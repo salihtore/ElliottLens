@@ -14,13 +14,17 @@ from elliottlens.api.models import (
     ScoreBreakdownOut,
 )
 from elliottlens.api.service import run_analysis
+from elliottlens.api.store import CountStore, InMemoryCountStore, JsonFileCountStore
 
 __all__ = [
     "AnalyzeRequest",
     "AnalyzeResponse",
     "CandleIn",
+    "CountStore",
     "HealthResponse",
+    "InMemoryCountStore",
     "InvalidationOut",
+    "JsonFileCountStore",
     "PivotOut",
     "RankedCountOut",
     "ScoreBreakdownOut",

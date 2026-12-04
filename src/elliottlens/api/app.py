@@ -2,15 +2,28 @@
 
 from __future__ import annotations
 
+import os
+from pathlib import Path
+
 from fastapi import FastAPI, HTTPException, status
 
 from elliottlens.api.models import AnalyzeRequest, AnalyzeResponse, HealthResponse
 from elliottlens.api.service import run_analysis
+from elliottlens.api.store import CountStore, InMemoryCountStore, JsonFileCountStore
 from elliottlens.data.validation import OHLCVValidationError
 
 
-def create_app() -> FastAPI:
+def _default_store() -> CountStore:
+    counts_dir = os.environ.get("ELLIOTTLENS_COUNTS_DIR")
+    if counts_dir:
+        return JsonFileCountStore(Path(counts_dir))
+    return InMemoryCountStore()
+
+
+def create_app(*, store: CountStore | None = None) -> FastAPI:
     """Create and configure the FastAPI application instance."""
+    active_store = store if store is not None else _default_store()
+
     application = FastAPI(
         title="ElliottLens API",
         version="0.0.1",
@@ -24,7 +37,7 @@ def create_app() -> FastAPI:
     @application.post("/analyze", response_model=AnalyzeResponse)
     def analyze(request: AnalyzeRequest) -> AnalyzeResponse:
         try:
-            return run_analysis(request)
+            result = run_analysis(request)
         except OHLCVValidationError as exc:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -36,6 +49,18 @@ def create_app() -> FastAPI:
                     ],
                 },
             ) from exc
+        active_store.save(result)
+        return result
+
+    @application.get("/counts/{count_id}", response_model=AnalyzeResponse)
+    def get_count(count_id: str) -> AnalyzeResponse:
+        saved = active_store.get(count_id)
+        if saved is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Count {count_id!r} not found",
+            )
+        return saved
 
     return application
 
