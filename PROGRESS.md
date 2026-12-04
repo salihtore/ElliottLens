@@ -28,3 +28,4 @@ APPROVED: P1
 - 2026-12-05 | P2.1 | N-mum uç nokta pivot dedektörü (`Pivot`, `detect_extrema_pivots`; R-PIV-1, R-MEAS-1) eklendi ve test edildi | feat(P2.1)
 - 2026-12-05 | P2.2 | Tepe/dip dönüşümü (`enforce_alternation`, `extract_pivots`; R-PIV-3) eklendi ve test edildi | feat(P2.2)
 - 2026-12-05 | P2.3 | Çok ölçekli pivot hiyerarşisi (`PivotHierarchy`, `extract_multiscale_pivots`; büyük N ⊆ küçük N) eklendi ve test edildi | feat(P2.3)
+- 2026-12-05 | P2.4 | Tam eşit fitilli ikili tepe/dip `tie_group` işaretleme (`mark_tie_groups`, `tie_groups_map`; R-PIV-2) eklendi ve test edildi | feat(P2.4)

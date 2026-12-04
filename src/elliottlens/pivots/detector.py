@@ -4,10 +4,16 @@ from __future__ import annotations
 
 from elliottlens.data.schema import OHLCVSeries
 from elliottlens.pivots.alternation import enforce_alternation
+from elliottlens.pivots.ties import mark_tie_groups
 from elliottlens.pivots.types import Pivot
 from elliottlens.rules import RuleId
 
-APPLIED_RULES: tuple[RuleId, ...] = (RuleId.R_MEAS_1, RuleId.R_PIV_1, RuleId.R_PIV_3)
+APPLIED_RULES: tuple[RuleId, ...] = (
+    RuleId.R_MEAS_1,
+    RuleId.R_PIV_1,
+    RuleId.R_PIV_2,
+    RuleId.R_PIV_3,
+)
 MIN_WINDOW_N: int = 1
 
 
@@ -80,21 +86,32 @@ def detect_extrema_pivots(series: OHLCVSeries, n: int) -> tuple[Pivot, ...]:
     return tuple(pivots)
 
 
-def extract_pivots(series: OHLCVSeries, n: int) -> tuple[Pivot, ...]:
-    """Detect N-bar wick extrema and enforce strict High/Low alternation.
+def extract_pivots(
+    series: OHLCVSeries,
+    n: int,
+    *,
+    keep_ties: bool = True,
+) -> tuple[Pivot, ...]:
+    """Detect N-bar wick extrema, enforce alternation, and mark equal-wick tie groups.
 
-    Combines ``R-PIV-1`` (N-bar extrema), ``R-MEAS-1`` (exact wicks), and
-    ``R-PIV-3`` (strict alternation).
+    Combines ``R-PIV-1`` (N-bar extrema), ``R-MEAS-1`` (exact wicks),
+    ``R-PIV-3`` (alternation), and ``R-PIV-2`` (equal-wick ``tie_group`` marking
+    when ``keep_ties=True``).
 
     Args:
         series: Source immutable ``OHLCVSeries``.
         n: Number of bars required on each side of each pivot (must be >= 1).
+        keep_ties: Whether to retain exact equal-wick double top/bottom candidates
+            and populate ``tie_group`` (default ``True``).
 
     Returns:
-        Strictly alternating tuple of ``Pivot`` objects at scale ``n``.
+        Tuple of ``Pivot`` objects at scale ``n``.
     """
     raw = detect_extrema_pivots(series, n)
-    return enforce_alternation(raw)
+    alternating = enforce_alternation(raw, preserve_ties=keep_ties)
+    if keep_ties:
+        return mark_tie_groups(alternating)
+    return alternating
 
 
 __all__ = ["APPLIED_RULES", "detect_extrema_pivots", "extract_pivots"]

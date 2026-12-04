@@ -9,10 +9,16 @@ from types import MappingProxyType
 from elliottlens.data.schema import OHLCVSeries
 from elliottlens.pivots.alternation import enforce_alternation
 from elliottlens.pivots.detector import MIN_WINDOW_N, detect_extrema_pivots
+from elliottlens.pivots.ties import mark_tie_groups
 from elliottlens.pivots.types import Pivot, PivotKind
 from elliottlens.rules import RuleId
 
-APPLIED_RULES: tuple[RuleId, ...] = (RuleId.R_MEAS_1, RuleId.R_PIV_1, RuleId.R_PIV_3)
+APPLIED_RULES: tuple[RuleId, ...] = (
+    RuleId.R_MEAS_1,
+    RuleId.R_PIV_1,
+    RuleId.R_PIV_2,
+    RuleId.R_PIV_3,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,17 +68,21 @@ def _validate_scales(scales: Sequence[int]) -> tuple[int, ...]:
 def extract_multiscale_pivots(
     series: OHLCVSeries,
     scales: Sequence[int],
+    *,
+    keep_ties: bool = True,
 ) -> PivotHierarchy:
-    """Extract strictly alternating pivots across multiple N scales as a nested hierarchy.
+    """Extract alternating pivots across multiple N scales as a nested hierarchy.
 
     For every ``n_small < n_large`` in ``scales``, the set of ``(index, kind)`` pairs
     at ``n_large`` is guaranteed to be a subset of those at ``n_small`` while still
     requiring each pivot at ``n_large`` to be an authentic ``n_large``-bar wick
-    extremum (``R-PIV-1``) and enforcing strict H/L alternation (``R-PIV-3``).
+    extremum (``R-PIV-1``), enforcing alternation (``R-PIV-3``), and optionally
+    marking exact-wick double top/bottom ``tie_group`` candidates (``R-PIV-2``).
 
     Args:
         series: Source immutable ``OHLCVSeries``.
         scales: Non-empty sequence of positive integer window sizes ``N``.
+        keep_ties: Whether to retain and tag equal-wick tie groups (default ``True``).
 
     Returns:
         An immutable ``PivotHierarchy`` keyed by ascending unique scales.
@@ -88,7 +98,9 @@ def extract_multiscale_pivots(
         raw = detect_extrema_pivots(series, n)
         if prev_keys is not None:
             raw = tuple(p for p in raw if (p.index, p.kind) in prev_keys)
-        level = enforce_alternation(raw)
+        level = enforce_alternation(raw, preserve_ties=keep_ties)
+        if keep_ties:
+            level = mark_tie_groups(level)
         levels[n] = level
         prev_keys = {(p.index, p.kind) for p in level}
 
