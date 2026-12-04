@@ -1,6 +1,7 @@
 import {
   CandlestickSeries,
   ColorType,
+  LineStyle,
   LineSeries,
   createChart,
   createSeriesMarkers,
@@ -11,15 +12,16 @@ import {
 } from "lightweight-charts";
 import { useEffect, useRef } from "react";
 import type { CandleDto, PivotDto, WaveNodeDto } from "../types";
-import { buildWaveOverlay, isoToUnixSeconds } from "../waveOverlay";
+import { buildInvalidationLine, buildWaveOverlay, isoToUnixSeconds } from "../waveOverlay";
 
 export interface ElliottChartProps {
   candles: readonly CandleDto[];
   pivots: readonly PivotDto[];
   activeTree: WaveNodeDto | null;
+  invalidationPrice: number | null;
 }
 
-export function ElliottChart({ candles, pivots, activeTree }: ElliottChartProps) {
+export function ElliottChart({ candles, pivots, activeTree, invalidationPrice }: ElliottChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -63,6 +65,18 @@ export function ElliottChart({ candles, pivots, activeTree }: ElliottChartProps)
       })),
     );
 
+    const invalidationLine = buildInvalidationLine(invalidationPrice);
+    if (invalidationLine) {
+      candleSeries.createPriceLine({
+        price: invalidationLine.price,
+        color: invalidationLine.color,
+        lineWidth: 2,
+        lineStyle: LineStyle.Dashed,
+        axisLabelVisible: true,
+        title: invalidationLine.title,
+      });
+    }
+
     if (activeTree) {
       const { polylines, markers } = buildWaveOverlay(activeTree, pivots, candles);
 
@@ -104,7 +118,7 @@ export function ElliottChart({ candles, pivots, activeTree }: ElliottChartProps)
       window.removeEventListener("resize", handleResize);
       chart.remove();
     };
-  }, [candles, pivots, activeTree]);
+  }, [candles, pivots, activeTree, invalidationPrice]);
 
   return <div ref={containerRef} className="chart-canvas" data-testid="elliott-chart" />;
 }

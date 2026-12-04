@@ -135,6 +135,7 @@ export function App() {
           candles={analysis?.candles ?? candles}
           pivots={analysis?.pivots ?? []}
           activeTree={activeCount?.tree ?? null}
+          invalidationPrice={activeCount?.invalidation.price ?? null}
         />
         <div className="legend-row">
           {DEGREE_COLORS.map((color, deg) => (

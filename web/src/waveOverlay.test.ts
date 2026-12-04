@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { CandleDto, PivotDto, RankedCountDto, WaveNodeDto } from "./types.ts";
 import { selectRankedCount } from "./countSelection.ts";
+import { buildInvalidationLine } from "./waveOverlay.ts";
 import { buildWaveOverlay, colorForDegree, DEGREE_COLORS } from "./waveOverlay.ts";
 
 function makeCandlesAndPivots(): { candles: CandleDto[]; pivots: PivotDto[] } {
@@ -124,4 +125,14 @@ test("selectRankedCount switches to a selected rank and falls back to the first 
   assert.equal(selectRankedCount(counts, 2)?.rank, 2);
   assert.equal(selectRankedCount(counts, 3)?.rank, 1);
   assert.equal(selectRankedCount([], 1), null);
+});
+
+test("buildInvalidationLine maps a finite invalidation price to a labeled level", () => {
+  assert.deepEqual(buildInvalidationLine(123.45), {
+    price: 123.45,
+    color: "#f97316",
+    title: "Geçersizleşme",
+  });
+  assert.equal(buildInvalidationLine(null), null);
+  assert.equal(buildInvalidationLine(Number.NaN), null);
 });

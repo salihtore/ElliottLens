@@ -14,10 +14,7 @@ APPROVED: P2
 APPROVED: P3
 APPROVED: P4
 APPROVED: P5
-P6.5: Geçersizleşme seviyesi çizgisi.
-1. Aktif sayımın invalidation seviyesini dalga overlay dönüştürücüsünde yatay çizgiye çeviren testi yaz (KIRMIZI).
-2. Seviyeyi Lightweight Charts grafiğinde çiz ve analiz/sayım değişince doğru seviyeyi göster.
-3. Web derlemesi, Node testleri, ruff ve pytest'i çalıştır.
+Faz 6 tamamlandı; insan faz kabulü bekleniyor. Uygulamayı çalıştırıp kendi veriyle grafiği incele. İnsan onayı gelmeden Faz 7'ye geçme.
 ## Engeller
 - (yok)
 
@@ -64,3 +61,4 @@ P6.5: Geçersizleşme seviyesi çizgisi.
 - 2026-12-05 | P6.2 | `GET /counts/{id}` ve kalıcı `CountStore` (`InMemoryCountStore`, `JsonFileCountStore`) eklendi | feat(P6.2)
 - 2026-12-05 | P6.3 | React + Lightweight Charts arayüzü, derece renkli dalga çizgileri/etiketleri ve API CORS desteği eklendi; derleme ve testler geçti | feat(P6.3)
 - 2026-12-05 | P6.4 | İlk 3 sayım arasında seçim alanı ve seçilen sayım ağacını güncelleyen davranış eklendi; web ve Python doğrulamaları geçti | feat(P6.4)
+- 2026-12-05 | P6.5 | Aktif sayımın geçersizleşme fiyatı kesikli yatay çizgi ve eksen etiketi olarak gösterildi; doğrulamalar geçti | feat(P6.5)

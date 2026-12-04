@@ -55,7 +55,7 @@ Kabul testi (insan): sıralamayı kendi sezginle karşılaştır.
 - [x] P6.2 `GET /counts/{id}` — kabul: kaydedilmiş sayımı döner.
 - [x] P6.3 Web: React + Lightweight Charts, dereceye göre renkli çizgi ve etiket — kabul: sayım grafikte görünür.
 - [x] P6.4 Alternatif sayım geçişi — kabul: arayüzde değiştirilebilir.
-- [ ] P6.5 Geçersizleşme seviyesi çizgisi — kabul: grafikte görünür.
+- [x] P6.5 Geçersizleşme seviyesi çizgisi — kabul: grafikte görünür.
 Kabul testi (insan): uygulamayı çalıştırıp kendi verinle dene.
 
 ## Faz 7 — Etiketleme aracı

@@ -34,6 +34,19 @@ export interface WaveMarkerItem {
   degree: number;
 }
 
+export interface InvalidationLine {
+  price: number;
+  color: string;
+  title: string;
+}
+
+export function buildInvalidationLine(price: number | null): InvalidationLine | null {
+  if (price === null || !Number.isFinite(price)) {
+    return null;
+  }
+  return { price, color: "#f97316", title: "Geçersizleşme" };
+}
+
 export function colorForDegree(degree: number): string {
   const safeIdx = Math.max(0, degree) % DEGREE_COLORS.length;
   return DEGREE_COLORS[safeIdx];
