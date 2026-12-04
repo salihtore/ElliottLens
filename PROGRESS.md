@@ -55,3 +55,4 @@ APPROVED: P4
 - 2026-12-05 | P5.2 | Alternasyon puanı (`score_alternation`; G-ALT-1 yapı + derinlik alternasyonu) eklendi ve test edildi | feat(P5.2)
 - 2026-12-05 | P5.3 | Süre oranı puanı (`score_time_ratio`; G-TIME-1 dalga süre orantılılığı) eklendi ve test edildi | feat(P5.3)
 - 2026-12-05 | P5.4 | Ağırlık yapılandırması (`config/scoring.yaml` weights, `ScoringWeights`, `load_scoring_config`, `score_count`) eklendi | feat(P5.4)
+- 2026-12-05 | P5.5 | İlk 3 sayım, geçersizleşme seviyesi ve güven puanı deterministik sıralaması (`rank_counts`, `compute_invalidation_level`) eklendi | feat(P5.5)
