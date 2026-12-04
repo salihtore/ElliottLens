@@ -5,6 +5,7 @@ from __future__ import annotations
 from elliottlens.validators.diagonal import DiagonalKind, is_diagonal
 from elliottlens.validators.flat import FlatKind, classify_flat, is_flat
 from elliottlens.validators.impulse import is_impulse
+from elliottlens.validators.triangle import is_triangle
 from elliottlens.validators.types import (
     CORRECTIVE_STRUCTURES,
     MOTIVE_STRUCTURES,
@@ -32,5 +33,6 @@ __all__ = [
     "is_diagonal",
     "is_flat",
     "is_impulse",
+    "is_triangle",
     "is_zigzag",
 ]
