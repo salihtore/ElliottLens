@@ -12,7 +12,7 @@ APPROVED: P0
 APPROVED: P1
 APPROVED: P2
 APPROVED: P3
-(yok)
+GATE: P4 insan onayı bekliyor (`docs/gates/P4.md`)
 ## Engeller
 - (yok)
 
