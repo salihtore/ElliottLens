@@ -49,6 +49,7 @@ def test_web_source_files_and_degree_colors_exist() -> None:
         "src/App.tsx",
         "src/types.ts",
         "src/waveOverlay.ts",
+        "src/countSelection.ts",
         "src/components/ElliottChart.tsx",
         "src/waveOverlay.test.ts",
     ):

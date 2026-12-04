@@ -1,5 +1,6 @@
 import { type ChangeEvent, useEffect, useState } from "react";
 import { ElliottChart } from "./components/ElliottChart";
+import { selectRankedCount } from "./countSelection";
 import { buildSampleImpulseCandles, parseCsvCandles } from "./sampleData";
 import type { AnalyzeResponseDto, CandleDto } from "./types";
 import { DEGREE_COLORS } from "./waveOverlay";
@@ -10,6 +11,7 @@ export function App() {
   const [timeframe, setTimeframe] = useState("5m");
   const [pivotScale, setPivotScale] = useState(4);
   const [analysis, setAnalysis] = useState<AnalyzeResponseDto | null>(null);
+  const [selectedRank, setSelectedRank] = useState<number | null>(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -61,7 +63,7 @@ export function App() {
     }
   };
 
-  const activeCount = analysis?.ranked_counts[0] ?? null;
+  const activeCount = selectRankedCount(analysis?.ranked_counts ?? [], selectedRank);
 
   return (
     <main className="app-shell">
@@ -92,6 +94,22 @@ export function App() {
           CSV Yükle
           <input type="file" accept=".csv" onChange={(e) => void handleFileChange(e)} />
         </label>
+        {analysis && analysis.ranked_counts.length > 1 && (
+          <label>
+            Alternatif Sayım
+            <select
+              aria-label="Alternatif sayım"
+              value={activeCount?.rank ?? ""}
+              onChange={(event) => setSelectedRank(Number(event.target.value))}
+            >
+              {analysis.ranked_counts.map((count) => (
+                <option key={count.rank} value={count.rank}>
+                  #{count.rank} · {count.tree.structure} · {(count.confidence * 100).toFixed(1)}%
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <button type="button" disabled={loading} onClick={() => void runAnalyze(candles, pivotScale)}>
           {loading ? "Analiz ediliyor..." : "Analiz Et"}
         </button>

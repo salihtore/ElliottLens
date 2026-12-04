@@ -52,13 +52,22 @@ body {
 }
 
 .controls-bar input[type="number"],
-.controls-bar input[type="text"] {
+.controls-bar input[type="text"],
+.controls-bar select {
   background: #0b1220;
   color: #e2e8f0;
   border: 1px solid #334155;
   border-radius: 6px;
   padding: 6px 8px;
+}
+
+.controls-bar input[type="number"],
+.controls-bar input[type="text"] {
   width: 84px;
+}
+
+.controls-bar select {
+  min-width: 180px;
 }
 
 .controls-bar button {

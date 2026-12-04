@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { CandleDto, PivotDto, WaveNodeDto } from "./types.ts";
+import type { CandleDto, PivotDto, RankedCountDto, WaveNodeDto } from "./types.ts";
+import { selectRankedCount } from "./countSelection.ts";
 import { buildWaveOverlay, colorForDegree, DEGREE_COLORS } from "./waveOverlay.ts";
 
 function makeCandlesAndPivots(): { candles: CandleDto[]; pivots: PivotDto[] } {
@@ -115,4 +116,12 @@ test("buildWaveOverlay maps degree colors, polylines, and sorted wave markers", 
   assert.equal(markers[0].position, "aboveBar");
   assert.equal(markers[1].position, "belowBar");
   assert.notEqual(colorForDegree(0), colorForDegree(1));
+});
+
+test("selectRankedCount switches to a selected rank and falls back to the first count", () => {
+  const counts = [1, 2].map((rank) => ({ rank }) as RankedCountDto);
+
+  assert.equal(selectRankedCount(counts, 2)?.rank, 2);
+  assert.equal(selectRankedCount(counts, 3)?.rank, 1);
+  assert.equal(selectRankedCount([], 1), null);
 });

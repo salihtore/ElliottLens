@@ -14,7 +14,10 @@ APPROVED: P2
 APPROVED: P3
 APPROVED: P4
 APPROVED: P5
-P6.3 tamamlandı; web derlemesi, overlay testi, ruff ve pytest geçti.
+P6.5: Geçersizleşme seviyesi çizgisi.
+1. Aktif sayımın invalidation seviyesini dalga overlay dönüştürücüsünde yatay çizgiye çeviren testi yaz (KIRMIZI).
+2. Seviyeyi Lightweight Charts grafiğinde çiz ve analiz/sayım değişince doğru seviyeyi göster.
+3. Web derlemesi, Node testleri, ruff ve pytest'i çalıştır.
 ## Engeller
 - (yok)
 
@@ -60,3 +63,4 @@ P6.3 tamamlandı; web derlemesi, overlay testi, ruff ve pytest geçti.
 - 2026-12-05 | P6.1 | FastAPI `POST /analyze` ve `GET /health` uç noktaları (`src/elliottlens/api/`) eklendi ve test edildi | feat(P6.1)
 - 2026-12-05 | P6.2 | `GET /counts/{id}` ve kalıcı `CountStore` (`InMemoryCountStore`, `JsonFileCountStore`) eklendi | feat(P6.2)
 - 2026-12-05 | P6.3 | React + Lightweight Charts arayüzü, derece renkli dalga çizgileri/etiketleri ve API CORS desteği eklendi; derleme ve testler geçti | feat(P6.3)
+- 2026-12-05 | P6.4 | İlk 3 sayım arasında seçim alanı ve seçilen sayım ağacını güncelleyen davranış eklendi; web ve Python doğrulamaları geçti | feat(P6.4)
