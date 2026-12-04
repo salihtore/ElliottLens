@@ -40,3 +40,4 @@ APPROVED: P2
 - 2026-12-05 | P3.2 | `is_impulse` doğrulayıcısı (R-IMP-1..4, R-MEAS-1) ve pozitif/negatif testler eklendi | feat(P3.2)
 - 2026-12-05 | P3.3 | `is_diagonal` doğrulayıcısı (R-DIA-1..6; daralan/genişleyen kama, flat yasağı, bitiş diyagonali W1 izni) eklendi | feat(P3.3)
 - 2026-12-05 | P3.4 | `is_zigzag` doğrulayıcısı (R-ZZ-1..3; iç sayımlı kısalmış C desteği) eklendi ve test edildi | feat(P3.4)
+- 2026-12-05 | P3.5 | `is_flat` ve `classify_flat` (R-FLT-1..3; %80 düzenli, %138 genişleyen/koşan) eklendi ve test edildi | feat(P3.5)

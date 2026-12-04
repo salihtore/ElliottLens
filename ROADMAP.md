@@ -28,7 +28,7 @@ Kabul testi (insan): `make verify`; kendi veride N=25 pivotlarını grafikle kar
 - [x] P3.2 `is_impulse` (R-IMP-*) — kabul: her kural için ayrı pozitif ve negatif test.
 - [x] P3.3 `is_diagonal` (R-DIA-*; 2 ve 4 flat olamaz; bitiş diyagonali 1. dalga olabilir) — kabul: aynı.
 - [x] P3.4 `is_zigzag` (R-ZZ-*) — kabul: aynı.
-- [ ] P3.5 `is_flat` (düzenli/genişleyen/koşan, R-FLT-*) — kabul: aynı.
+- [x] P3.5 `is_flat` (düzenli/genişleyen/koşan, R-FLT-*) — kabul: aynı.
 - [ ] P3.6 `is_triangle` (R-TRI-*) — kabul: aynı.
 - [ ] P3.7 `is_wxy` (çift/üçlü, R-WXY-*) — kabul: aynı.
 - [ ] P3.8 Fraktal denetçi: 5'li bacağın içi 5, 3'lü bacağın içi 3; iç yapı doğrulanamayan veya geometrik 3'lü bacak düzeltici (R-FRC-*) — kabul: "3'lü bacağı 5'li etiketleme" hatasını yakalayan testler.

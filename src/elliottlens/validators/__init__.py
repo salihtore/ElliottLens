@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from elliottlens.validators.diagonal import DiagonalKind, is_diagonal
+from elliottlens.validators.flat import FlatKind, classify_flat, is_flat
 from elliottlens.validators.impulse import is_impulse
 from elliottlens.validators.types import (
     CORRECTIVE_STRUCTURES,
@@ -21,12 +22,15 @@ __all__ = [
     "MOTIVE_STRUCTURES",
     "DiagonalKind",
     "Direction",
+    "FlatKind",
     "Leg",
     "Result",
     "StructureKind",
     "Wave",
     "WavePosition",
+    "classify_flat",
     "is_diagonal",
+    "is_flat",
     "is_impulse",
     "is_zigzag",
 ]
