@@ -31,7 +31,7 @@ Kabul testi (insan): `make verify`; kendi veride N=25 pivotlarını grafikle kar
 - [x] P3.5 `is_flat` (düzenli/genişleyen/koşan, R-FLT-*) — kabul: aynı.
 - [x] P3.6 `is_triangle` (R-TRI-*) — kabul: aynı.
 - [x] P3.7 `is_wxy` (çift/üçlü, R-WXY-*) — kabul: aynı.
-- [ ] P3.8 Fraktal denetçi: 5'li bacağın içi 5, 3'lü bacağın içi 3; iç yapı doğrulanamayan veya geometrik 3'lü bacak düzeltici (R-FRC-*) — kabul: "3'lü bacağı 5'li etiketleme" hatasını yakalayan testler.
+- [x] P3.8 Fraktal denetçi: 5'li bacağın içi 5, 3'lü bacağın içi 3; iç yapı doğrulanamayan veya geometrik 3'lü bacak düzeltici (R-FRC-*) — kabul: "3'lü bacağı 5'li etiketleme" hatasını yakalayan testler.
 Kabul testi (insan): `make verify`; ihlal mesajlarının kural kimliği taşıdığını elle doğrula.
 
 ## Faz 4 — Özyinelemeli ayrıştırıcı

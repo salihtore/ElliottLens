@@ -4,6 +4,12 @@ from __future__ import annotations
 
 from elliottlens.validators.diagonal import DiagonalKind, is_diagonal
 from elliottlens.validators.flat import FlatKind, classify_flat, is_flat
+from elliottlens.validators.fractal import (
+    FractalClass,
+    check_leg_fractal,
+    check_wave_fractal,
+    classify_leg_fractal,
+)
 from elliottlens.validators.impulse import is_impulse
 from elliottlens.validators.triangle import is_triangle
 from elliottlens.validators.types import (
@@ -25,12 +31,16 @@ __all__ = [
     "DiagonalKind",
     "Direction",
     "FlatKind",
+    "FractalClass",
     "Leg",
     "Result",
     "StructureKind",
     "Wave",
     "WavePosition",
+    "check_leg_fractal",
+    "check_wave_fractal",
     "classify_flat",
+    "classify_leg_fractal",
     "is_diagonal",
     "is_flat",
     "is_impulse",
