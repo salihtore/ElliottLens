@@ -14,6 +14,7 @@ from elliottlens.validators.types import (
     Wave,
     WavePosition,
 )
+from elliottlens.validators.zigzag import is_zigzag
 
 __all__ = [
     "CORRECTIVE_STRUCTURES",
@@ -27,4 +28,5 @@ __all__ = [
     "WavePosition",
     "is_diagonal",
     "is_impulse",
+    "is_zigzag",
 ]

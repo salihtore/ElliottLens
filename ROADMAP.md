@@ -27,7 +27,7 @@ Kabul testi (insan): `make verify`; kendi veride N=25 pivotlarını grafikle kar
 - [x] P3.1 Ortak tipler: `Wave`, `Leg`, `Result(valid, violations)` — kabul: tür denetimi ve testler.
 - [x] P3.2 `is_impulse` (R-IMP-*) — kabul: her kural için ayrı pozitif ve negatif test.
 - [x] P3.3 `is_diagonal` (R-DIA-*; 2 ve 4 flat olamaz; bitiş diyagonali 1. dalga olabilir) — kabul: aynı.
-- [ ] P3.4 `is_zigzag` (R-ZZ-*) — kabul: aynı.
+- [x] P3.4 `is_zigzag` (R-ZZ-*) — kabul: aynı.
 - [ ] P3.5 `is_flat` (düzenli/genişleyen/koşan, R-FLT-*) — kabul: aynı.
 - [ ] P3.6 `is_triangle` (R-TRI-*) — kabul: aynı.
 - [ ] P3.7 `is_wxy` (çift/üçlü, R-WXY-*) — kabul: aynı.
