@@ -1,0 +1,108 @@
+"""Pydantic request and response schemas for the ElliottLens FastAPI service."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+from elliottlens.parser.decision import CountStatus
+from elliottlens.pivots.types import PivotKind
+from elliottlens.scoring.ranking import DEFAULT_TOP_K
+
+
+class CandleIn(BaseModel):
+    """Single OHLCV candle bar input."""
+
+    timestamp: datetime
+    open: float
+    high: float
+    low: float
+    close: float
+    volume: float = Field(ge=0.0, default=0.0)
+
+
+class AnalyzeRequest(BaseModel):
+    """Input payload for ``POST /analyze``."""
+
+    candles: list[CandleIn]
+    symbol: str | None = None
+    timeframe: str | None = None
+    pivot_scale: int = Field(default=10, ge=1)
+    max_depth: int = Field(default=2, ge=1, le=4)
+    top_k: int = Field(default=DEFAULT_TOP_K, ge=1, le=10)
+    truncated_start: bool = False
+    check_gaps: bool = True
+
+
+class PivotOut(BaseModel):
+    """Serialized pivot point extracted from OHLCV wicks."""
+
+    index: int
+    timestamp: datetime
+    price: float
+    kind: PivotKind
+    scale: int
+    tie_group: int | None = None
+
+
+class ScoreBreakdownOut(BaseModel):
+    """Guideline score breakdown for a single ranked count."""
+
+    total: float
+    fibonacci: float
+    alternation: float
+    time_ratio: float
+
+
+class InvalidationOut(BaseModel):
+    """Structural invalidation level with governing rule ID."""
+
+    price: float
+    rule_id: str
+    reason: str
+
+
+class RankedCountOut(BaseModel):
+    """Single ranked Elliott Wave count with confidence, invalidation, and wave tree."""
+
+    rank: int
+    confidence: float
+    score_breakdown: ScoreBreakdownOut
+    invalidation: InvalidationOut
+    tree: dict[str, Any]
+
+
+class AnalyzeResponse(BaseModel):
+    """Complete analysis response returned by ``POST /analyze`` and ``GET /counts/{id}``."""
+
+    count_id: str
+    symbol: str | None
+    timeframe: str | None
+    pivot_scale: int
+    status: CountStatus
+    fallback_label: str | None
+    tentative: bool
+    total_valid_counts: int
+    pivots: list[PivotOut]
+    ranked_counts: list[RankedCountOut]
+    candles: list[CandleIn]
+
+
+class HealthResponse(BaseModel):
+    """Service liveness payload."""
+
+    status: Literal["ok"] = "ok"
+
+
+__all__ = [
+    "AnalyzeRequest",
+    "AnalyzeResponse",
+    "CandleIn",
+    "HealthResponse",
+    "InvalidationOut",
+    "PivotOut",
+    "RankedCountOut",
+    "ScoreBreakdownOut",
+]

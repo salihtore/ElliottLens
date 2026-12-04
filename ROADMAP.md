@@ -51,7 +51,7 @@ Kabul testi (insan): kendi grafiklerinde üretilen sayımları incele, hatalı s
 Kabul testi (insan): sıralamayı kendi sezginle karşılaştır.
 
 ## Faz 6 — API ve görselleştirme
-- [ ] P6.1 FastAPI `POST /analyze` — kabul: OHLCV al, sayım JSON'u dön.
+- [x] P6.1 FastAPI `POST /analyze` — kabul: OHLCV al, sayım JSON'u dön.
 - [ ] P6.2 `GET /counts/{id}` — kabul: kaydedilmiş sayımı döner.
 - [ ] P6.3 Web: React + Lightweight Charts, dereceye göre renkli çizgi ve etiket — kabul: sayım grafikte görünür.
 - [ ] P6.4 Alternatif sayım geçişi — kabul: arayüzde değiştirilebilir.

@@ -7,12 +7,15 @@ name = "elliottlens"
 version = "0.0.1"
 requires-python = ">=3.12"
 dependencies = [
+    "fastapi>=0.115",
     "pyarrow>=18.0",
     "pyyaml>=6.0",
+    "uvicorn>=0.32",
 ]
 
 [project.optional-dependencies]
 dev = [
+    "httpx>=0.27",
     "pytest>=8.0",
     "ruff>=0.8",
 ]

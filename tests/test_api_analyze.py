@@ -1,0 +1,142 @@
+"""Tests for FastAPI POST /analyze endpoint (P6.1)."""
+
+from __future__ import annotations
+
+from fastapi.testclient import TestClient
+
+from elliottlens.api import create_app
+from elliottlens.data import generate_synthetic_ohlcv
+
+
+def _candles_payload(waypoints: list[tuple[int, float]]) -> list[dict[str, object]]:
+    dataset = generate_synthetic_ohlcv(waypoints)
+    return [
+        {
+            "timestamp": c.timestamp.isoformat(),
+            "open": c.open,
+            "high": c.high,
+            "low": c.low,
+            "close": c.close,
+            "volume": c.volume,
+        }
+        for c in dataset.series
+    ]
+
+
+def test_post_analyze_returns_ranked_impulse_count_json() -> None:
+    """POST /analyze accepts OHLCV candles and returns deterministic ranked count JSON."""
+    client = TestClient(create_app())
+    candles = _candles_payload(
+        [
+            (0, 115.0),
+            (6, 100.0),
+            (16, 120.0),
+            (26, 107.64),
+            (38, 140.0),
+            (48, 127.64),
+            (60, 147.64),
+            (70, 130.0),
+        ]
+    )
+
+    resp = client.post(
+        "/analyze",
+        json={
+            "symbol": "XRPUSDT",
+            "timeframe": "5m",
+            "pivot_scale": 4,
+            "max_depth": 1,
+            "top_k": 3,
+            "candles": candles,
+        },
+    )
+
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["symbol"] == "XRPUSDT"
+    assert body["timeframe"] == "5m"
+    assert body["pivot_scale"] == 4
+    assert body["status"] == "counted"
+    assert body["fallback_label"] is None
+    assert body["total_valid_counts"] >= 1
+    assert 1 <= len(body["ranked_counts"]) <= 3
+    assert len(body["pivots"]) == 6
+
+    top = body["ranked_counts"][0]
+    assert top["rank"] == 1
+    assert 0.0 <= top["confidence"] <= 1.0
+    assert "invalidation" in top
+    assert top["invalidation"]["rule_id"].startswith("R-")
+    assert top["tree"]["degree"] == 0
+    assert top["tree"]["label"] == "root"
+    assert len(top["tree"]["children"]) == 5
+
+
+def test_post_analyze_returns_uncertain_fallback_when_no_valid_count() -> None:
+    """POST /analyze returns corrective_or_uncertain when pivots are insufficient."""
+    client = TestClient(create_app())
+    candles = _candles_payload([(0, 100.0), (10, 120.0), (20, 110.0)])
+
+    resp = client.post(
+        "/analyze",
+        json={
+            "pivot_scale": 4,
+            "candles": candles,
+        },
+    )
+
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["status"] == "corrective_or_uncertain"
+    assert body["fallback_label"] == "düzeltici/belirsiz"
+    assert body["ranked_counts"] == []
+    assert body["total_valid_counts"] == 0
+
+
+def test_post_analyze_rejects_corrupted_ohlcv_with_422() -> None:
+    """POST /analyze rejects invalid OHLCV (high < close or out-of-order) with HTTP 422."""
+    client = TestClient(create_app())
+    resp = client.post(
+        "/analyze",
+        json={
+            "candles": [
+                {
+                    "timestamp": "2025-01-01T00:00:00Z",
+                    "open": 100.0,
+                    "high": 99.0,  # invalid: high < open
+                    "low": 95.0,
+                    "close": 100.0,
+                    "volume": 10.0,
+                }
+            ]
+        },
+    )
+    assert resp.status_code == 422
+    assert "detail" in resp.json()
+
+
+def test_post_analyze_is_deterministic() -> None:
+    """Identical OHLCV input yields identical ranked_counts across repeated calls."""
+    client = TestClient(create_app())
+    payload = {
+        "symbol": "SOLUSDT",
+        "timeframe": "5m",
+        "pivot_scale": 4,
+        "candles": _candles_payload(
+            [
+                (0, 115.0),
+                (6, 100.0),
+                (16, 120.0),
+                (26, 107.64),
+                (38, 140.0),
+                (48, 127.64),
+                (60, 147.64),
+                (70, 130.0),
+            ]
+        ),
+    }
+
+    r1 = client.post("/analyze", json=payload).json()
+    r2 = client.post("/analyze", json=payload).json()
+    assert r1["ranked_counts"] == r2["ranked_counts"]
+    assert r1["pivots"] == r2["pivots"]
