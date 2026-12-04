@@ -24,7 +24,7 @@ Kabul testi (insan): `make verify`; kendi XRP/SOL OHLCV dosyanı `data/` altına
 Kabul testi (insan): `make verify`; kendi veride N=25 pivotlarını grafikle karşılaştır.
 
 ## Faz 3 — Kural doğrulayıcılar
-- [ ] P3.1 Ortak tipler: `Wave`, `Leg`, `Result(valid, violations)` — kabul: tür denetimi ve testler.
+- [x] P3.1 Ortak tipler: `Wave`, `Leg`, `Result(valid, violations)` — kabul: tür denetimi ve testler.
 - [ ] P3.2 `is_impulse` (R-IMP-*) — kabul: her kural için ayrı pozitif ve negatif test.
 - [ ] P3.3 `is_diagonal` (R-DIA-*; 2 ve 4 flat olamaz; bitiş diyagonali 1. dalga olabilir) — kabul: aynı.
 - [ ] P3.4 `is_zigzag` (R-ZZ-*) — kabul: aynı.

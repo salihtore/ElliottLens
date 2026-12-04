@@ -11,6 +11,7 @@ Açık madde (`- [ ]`) varsa `scripts/next_task.py` BLOCKED döner ve ajan çal�
 APPROVED: P0
 APPROVED: P1
 APPROVED: P2
+(yok)
 ## Engeller
 - (yok)
 
@@ -30,3 +31,4 @@ APPROVED: P2
 - 2026-12-05 | P2.3 | Çok ölçekli pivot hiyerarşisi (`PivotHierarchy`, `extract_multiscale_pivots`; büyük N ⊆ küçük N) eklendi ve test edildi | feat(P2.3)
 - 2026-12-05 | P2.4 | Tam eşit fitilli ikili tepe/dip `tie_group` işaretleme (`mark_tie_groups`, `tie_groups_map`; R-PIV-2) eklendi ve test edildi | feat(P2.4)
 - 2026-12-05 | P2.5 | XRP N=25 altın pivot testleri (`tests/test_golden_xrp_pivots.py`) eklendi; gerçek OHLCV kanca testi hazırlandı | feat(P2.5)
+- 2026-12-05 | P3.1 | Ortak doğrulayıcı tipleri (`Leg`, `Wave`, `Result`, `StructureKind`, `WavePosition`) eklendi ve test edildi | feat(P3.1)
