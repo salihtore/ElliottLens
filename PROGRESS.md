@@ -16,7 +16,12 @@ APPROVED: P2
 - (yok)
 
 ## Kural soruları
-- (yok)
+- [ ] R-MEAS-1: Eşitlik durumu — tam eşitlik ihlal sayılmaz, yalnızca aşma ihlaldir (varsayılan) onaylı mı?
+- [ ] R-DIA-2: Genişleyen (expanding) bitiş diyagonali kabul edilsin mi, yoksa yalnızca yakınsayan (daralan) kama mı geçerli olsun?
+- [ ] R-DIA-6: Diyagonalde 2. dalga 1. dalganın başlangıcını geçemez — onaylı mı?
+- [ ] R-ZZ-3: Zigzag'da kısalmış (truncated) C dalgasına izin verilsin mi, yoksa C her zaman A'nın sonunu geçmek zorunda mı?
+- [ ] R-FLT-2: Düzenli flat için B dalgasının A'yı geri alma alt eşiği %90 (0.90) onaylı mı?
+- [ ] R-FLT-3: Genişleyen/koşan flat için B dalgasının üst sınırı (öneri %138 / 1.38) onaylı mı, yoksa üst sınır olmasın mı?
 
 ## Günlük
 (tarih | görev | özet | commit)
