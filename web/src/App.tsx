@@ -109,6 +109,21 @@ export function App() {
         <span>Kural tabanlı Elliott dalga sayımı</span>
       </header>
 
+      <section className="workflow-guide" aria-labelledby="workflow-title">
+        <h2 id="workflow-title">Sayım nasıl etiketlenir?</h2>
+        <p>
+          Başlangıçta örnek grafik açılır. Kendi grafiğin için CSV ile kendi verini yükle ve Analiz Et'e bas.
+        </p>
+        <ol>
+          <li>Birden fazla sayım varsa Alternatif Sayım listesinden birini seç.</li>
+          <li>Grafikte seçili alternatif gösterilir. Dalga çizgilerini ve etiketleri incele.</li>
+          <li>Karar ver: Onayla kabul eder, Reddet neden etiketi ister, Düzelt değişiklik gerektiğini kaydeder.</li>
+        </ol>
+        <p className="workflow-note">
+          Her karar seçili sayım için kaydedilir. Reddet'te önce neden seç, sonra Reddet ve kaydet'e bas.
+        </p>
+      </section>
+
       <section className="controls-bar">
         <label>
           Sembol
@@ -137,7 +152,11 @@ export function App() {
             <select
               aria-label="Alternatif sayım"
               value={activeCount?.rank ?? ""}
-              onChange={(event) => setSelectedRank(Number(event.target.value))}
+              onChange={(event) => {
+                setSelectedRank(Number(event.target.value));
+                setReviewMessage(null);
+                setReviewError(null);
+              }}
             >
               {analysis.ranked_counts.map((count) => (
                 <option key={count.rank} value={count.rank}>
@@ -167,8 +186,22 @@ export function App() {
         </div>
       )}
 
+      {analysis && !activeCount && (
+        <div className="status-banner">
+          Bu analizde etiketlenebilecek geçerli sayım yok. Başka veri yükleyip yeniden analiz et.
+        </div>
+      )}
+
       {analysis && activeCount && (
         <section className="review-panel" aria-label="Sayım inceleme">
+          <h2>Seçili sayımı etiketle</h2>
+          <p className="review-summary">
+            Sayım #{activeCount.rank}: <strong>{activeCount.tree.structure}</strong>
+            {" · "}Güven: {(activeCount.confidence * 100).toFixed(1)}%
+          </p>
+          <p className="review-help">
+            Onayla: sayım uygun. Reddet: sayım uygun değil. Düzelt: sayımda değişiklik gerekiyor.
+          </p>
           {pendingDecision !== "reject" && (
             <label className="review-reason">
               İnceleme nedeni
@@ -194,6 +227,9 @@ export function App() {
                   </option>
                 ))}
               </select>
+              <small className="review-hint">
+                Nedeni seçtikten sonra Reddet ve kaydet düğmesine bas.
+              </small>
             </label>
           )}
           <div className="review-actions">

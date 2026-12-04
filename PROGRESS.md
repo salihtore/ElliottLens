@@ -15,9 +15,10 @@ APPROVED: P3
 APPROVED: P4
 APPROVED: P5
 APPROVED: P6
-Faz 7 tamamlandı; insan faz kabulü bekleniyor. CSV ve Parquet dışa aktarımını kendi etiketlerinle incele. İnsan onayı gelmeden Faz 8'e geçme.
+APPROVED: P7
+P8.1 beklemede: Faz 8'e başlamak için yeterli etiket bekleniyor.
 ## Engeller
-- (yok)
+- [ ] Faz 8 koşulu karşılanmıyor: `data/labels.sqlite3` içinde 3 sayım, 0 karar/etiket var. Arayüze etiketleme rehberi eklendi; etiketler ve yeterli sayının eşiği bekleniyor.
 
 ## Kural soruları
 - [x] R-MEAS-1: Eşitlik durumu — tam eşitlik ihlal sayılmaz, yalnızca aşma ihlaldir (varsayılan) onaylı mı?
@@ -67,3 +68,4 @@ Faz 7 tamamlandı; insan faz kabulü bekleniyor. CSV ve Parquet dışa aktarım�
 - 2026-12-05 | P7.2 | Onayla/reddet/düzelt UI'si, karar API'si ve SQLite kalıcılığı eklendi; API ve web doğrulamaları geçti | feat(P7.2)
 - 2026-12-05 | P7.3 | Reddetme için seçilebilir beş neden etiketi ve API doğrulaması eklendi; karar etiketi SQLite'a kaydediliyor | feat(P7.3)
 - 2026-12-05 | P7.4 | Etiketleri CSV/Parquet'e aktaran kütüphane ve CLI ile Türkçe şema belgesi eklendi; iki biçimin dışa aktarımı ve testler geçti | feat(P7.4)
+- 2026-12-05 | UX (P7.2 takip) | Etiketleme akışına adım adım rehber, seçili sayım özeti ve boş durum açıklaması eklendi | fix(P7.2)

@@ -131,6 +131,7 @@ body {
   color: #fca5a5;
 }
 
+.workflow-guide,
 .review-panel {
   display: flex;
   flex-wrap: wrap;
@@ -142,11 +143,52 @@ body {
   border-radius: 8px;
 }
 
+.workflow-guide h2,
+.review-panel h2 {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.workflow-guide p,
+.review-panel p {
+  margin: 0;
+}
+
+.workflow-guide ol {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 22px;
+}
+
+.workflow-guide > p,
+.workflow-guide > ol {
+  flex-basis: 100%;
+}
+
+.workflow-note,
+.review-help {
+  flex-basis: 100%;
+  color: #cbd5e1;
+  font-size: 0.9rem;
+}
+
+.review-summary {
+  flex-basis: 100%;
+  font-size: 0.95rem;
+}
+
 .review-reason {
   display: grid;
   gap: 6px;
   flex: 1 1 280px;
   font-size: 0.9rem;
+}
+
+.review-hint {
+  color: #cbd5e1;
+  font-size: 0.8rem;
 }
 
 .review-reason textarea {

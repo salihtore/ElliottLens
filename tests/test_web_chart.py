@@ -65,3 +65,14 @@ def test_web_source_files_and_degree_colors_exist() -> None:
             check=False,
         )
         assert proc.returncode == 0, f"web unit tests failed:\n{proc.stdout}\n{proc.stderr}"
+
+
+def test_labeling_panel_explains_the_review_workflow() -> None:
+    app_source = (WEB_DIR / "src" / "App.tsx").read_text(encoding="utf-8")
+
+    assert "Sayım nasıl etiketlenir?" in app_source
+    assert "CSV ile kendi verini yükle" in app_source
+    assert "Grafikte seçili alternatif gösterilir" in app_source
+    assert "Onayla" in app_source
+    assert "Reddet" in app_source
+    assert "Düzelt" in app_source
