@@ -53,3 +53,4 @@ APPROVED: P4
 - 2026-12-05 | P4.5 | Altın sayım regresyon testleri (`tests/golden/verified_wave_counts.json`, `tests/test_golden_counts.py`) eklendi; sıfır geçersiz sayım doğrulandı | feat(P4.5)
 - 2026-12-05 | P5.1 | Fibonacci oran puanı (`score_fibonacci`, `load_fibonacci_config`, `config/scoring.yaml`; G-FIB-1..2) eklendi | feat(P5.1)
 - 2026-12-05 | P5.2 | Alternasyon puanı (`score_alternation`; G-ALT-1 yapı + derinlik alternasyonu) eklendi ve test edildi | feat(P5.2)
+- 2026-12-05 | P5.3 | Süre oranı puanı (`score_time_ratio`; G-TIME-1 dalga süre orantılılığı) eklendi ve test edildi | feat(P5.3)

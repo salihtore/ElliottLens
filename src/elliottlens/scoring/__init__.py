@@ -10,6 +10,7 @@ from elliottlens.scoring.config import (
     load_fibonacci_config,
 )
 from elliottlens.scoring.fibonacci import ratio_proximity, score_fibonacci
+from elliottlens.scoring.time_ratio import score_time_ratio
 
 __all__ = [
     "DEFAULT_SCORING_CONFIG_PATH",
@@ -19,4 +20,5 @@ __all__ = [
     "ratio_proximity",
     "score_alternation",
     "score_fibonacci",
+    "score_time_ratio",
 ]

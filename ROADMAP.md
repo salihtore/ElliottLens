@@ -45,7 +45,7 @@ Kabul testi (insan): kendi grafiklerinde üretilen sayımları incele, hatalı s
 ## Faz 5 — Puanlama ve alternatifler
 - [x] P5.1 Fibonacci oran puanı (yönerge, ihlal değil) — kabul: parametreler YAML'da.
 - [x] P5.2 Alternasyon puanı — kabul: test.
-- [ ] P5.3 Süre oranı puanı — kabul: test.
+- [x] P5.3 Süre oranı puanı — kabul: test.
 - [ ] P5.4 Ağırlık yapılandırması (`config/scoring.yaml`) — kabul: değişiklik sıralamayı değiştirir.
 - [ ] P5.5 İlk 3 sayım, her biri için geçersizleşme seviyesi ve güven puanı; deterministik sıralama — kabul: aynı girdi aynı sıra.
 Kabul testi (insan): sıralamayı kendi sezginle karşılaştır.
