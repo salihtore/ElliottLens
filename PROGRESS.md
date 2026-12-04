@@ -14,7 +14,11 @@ APPROVED: P2
 APPROVED: P3
 APPROVED: P4
 APPROVED: P5
-Faz 6 tamamlandı; insan faz kabulü bekleniyor. Uygulamayı çalıştırıp kendi veriyle grafiği incele. İnsan onayı gelmeden Faz 7'ye geçme.
+APPROVED: P6
+P7.2: Onayla/reddet/düzelt arayüzü.
+1. Karar kaydetme API'si ve etiket arayüzü için başarısız testleri yaz.
+2. SQLite karar kaydını ve arayüzde onayla/reddet/düzelt akışını uygula.
+3. İlgili Python ve web doğrulamalarını çalıştır.
 ## Engeller
 - (yok)
 
@@ -62,3 +66,4 @@ Faz 6 tamamlandı; insan faz kabulü bekleniyor. Uygulamayı çalıştırıp ken
 - 2026-12-05 | P6.3 | React + Lightweight Charts arayüzü, derece renkli dalga çizgileri/etiketleri ve API CORS desteği eklendi; derleme ve testler geçti | feat(P6.3)
 - 2026-12-05 | P6.4 | İlk 3 sayım arasında seçim alanı ve seçilen sayım ağacını güncelleyen davranış eklendi; web ve Python doğrulamaları geçti | feat(P6.4)
 - 2026-12-05 | P6.5 | Aktif sayımın geçersizleşme fiyatı kesikli yatay çizgi ve eksen etiketi olarak gösterildi; doğrulamalar geçti | feat(P6.5)
+- 2026-12-05 | P7.1 | Sayım, karar, neden ve zaman alanlarını içeren SQLite şeması ile tekrarlanabilir v1 migrasyonu eklendi; migrasyon testleri geçti | feat(P7.1)
