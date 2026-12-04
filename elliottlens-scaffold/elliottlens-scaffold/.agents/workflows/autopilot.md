@@ -1,0 +1,28 @@
+---
+description: ROADMAP.md'deki sıradaki görevleri dur koşuluna kadar otonom uygular
+---
+# /autopilot
+
+Amaç: insan müdahalesi olmadan, yol haritasındaki görevleri tek tek bitirmek. Durum her zaman dosyalardadır (`ROADMAP.md`, `PROGRESS.md`); sohbet hafızasına güvenme.
+
+## Adımlar
+1. `python scripts/next_task.py` çalıştır ve çıktısının ilk kelimesine göre dallan:
+   - `BLOCKED` → açık maddeleri (Engeller / Kural soruları) özetle ve DUR.
+   - `GATE <Pn>` → `/phase-gate` iş akışını çalıştır ve DUR (onayı insan verir).
+   - `DONE` → "tüm fazlar onaylandı" de ve DUR.
+   - `TASK <id> <başlık>` → devam et.
+2. Görev bağlamını yükle: `ROADMAP.md`'deki görev satırı ve faz açıklaması, `docs/elliott_rules.md`'deki ilgili kural kimlikleri, ilgili mevcut kod/testler.
+3. Planı en fazla 5 satırda `PROGRESS.md` > "Güncel görev" bölümüne yaz.
+4. Önce test: `tests/` altında görevin kabul ölçütünü sınayan testleri yaz. `make test` ile testlerin KIRMIZI olduğunu doğrula.
+5. Uygula (yalnızca bu görevin kapsamı).
+6. `make verify` çalıştır; yeşil olana kadar düzelt. Aynı hatada 3 başarısız denemeden sonra "Engeller" bölümüne `- [ ] <görev>: <hata ve denemeler>` yaz ve DUR.
+7. Kural belirsizliği çıkarsa tahmin etme: "Kural soruları" bölümüne `- [ ] <kural kimliği>: <soru>` yaz ve DUR.
+8. Kayıt: `ROADMAP.md`'de görevi `[x]` yap; `PROGRESS.md` günlüğüne bir satır ekle (tarih | görev | özet | commit); "Güncel görev" bölümünü temizle.
+9. Commit: `git add -A && git commit -m "feat(<id>): <özet>"`.
+10. Bu oturumda 8 görev tamamlandıysa PROGRESS.md'yi güncelle, kısa rapor ver ve DUR (bağlam kirlenmesini önlemek için). Aksi halde 1. adıma dön.
+
+## Yasaklar
+- `docs/elliott_rules.md` dosyasını düzenleme.
+- `APPROVED:` satırı yazma.
+- Testi gevşeterek yeşil üretme.
+- Sıradaki görevin dışına çıkma.

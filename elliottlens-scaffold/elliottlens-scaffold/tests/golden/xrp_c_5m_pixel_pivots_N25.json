@@ -1,0 +1,20 @@
+{
+  "note": "XRP (C) dalgası 5 dk grafiğinin ekran görüntüsünden piksel analiziyle çıkarılan N=25 mum pivotları. x = piksel konumu (mum başına 3 px), y = piksel (küçük y = yüksek fiyat). Gerçek OHLCV ile yeniden üretilmeli; yapı (tip dizisi ve göreli sıra) referanstır.",
+  "N": 25,
+  "pivots": [
+    {"x": 4, "type": "H", "y": 28},
+    {"x": 244, "type": "L", "y": 568},
+    {"x": 394, "type": "H", "y": 441},
+    {"x": 454, "type": "L", "y": 577},
+    {"x": 535, "type": "H", "y": 401},
+    {"x": 919, "type": "L", "y": 721},
+    {"x": 967, "type": "H", "y": 603},
+    {"x": 1054, "type": "L", "y": 679},
+    {"x": 1144, "type": "H", "y": 607},
+    {"x": 1249, "type": "L", "y": 710},
+    {"x": 1294, "type": "H", "y": 631},
+    {"x": 1441, "type": "L", "y": 717},
+    {"x": 1474, "type": "H", "y": 609},
+    {"x": 1579, "type": "L", "y": 750}
+  ]
+}

@@ -1,0 +1,21 @@
+# ElliottLens – İlerleme Durumu
+
+Bu dosya ajanın hafızasıdır. Ajan: "Güncel görev", "Günlük", "Engeller" ve "Kural soruları" bölümlerini günceller.
+İnsan: `APPROVED: Pn` satırını ve açık maddelere cevapları yazar (açık madde `- [ ]`, kapalı madde `- [x]`).
+Açık madde (`- [ ]`) varsa `scripts/next_task.py` BLOCKED döner ve ajan çalışmaz.
+
+## Onaylı fazlar
+(İnsan her onayda bu bölüme, satır başında 'APPROVED:' ve faz numarasıyla tek satır ekler.)
+
+## Güncel görev
+(yok)
+
+## Engeller
+- (yok)
+
+## Kural soruları
+- (yok)
+
+## Günlük
+(tarih | görev | özet | commit)
+- 2026-12-05 | P0.1 | `src/elliottlens` paketi, `pyproject.toml` dev bağımlılıkları ve paket testi eklendi; ruff + pytest yeşil | feat(P0.1)
