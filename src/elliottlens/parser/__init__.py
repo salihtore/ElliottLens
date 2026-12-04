@@ -9,6 +9,7 @@ from elliottlens.parser.candidates import (
     generate_leg_groupings,
     resolve_tie_variants,
 )
+from elliottlens.parser.decision import CountStatus, ParseOutcome, analyze_pivots
 from elliottlens.parser.recursive import (
     DEFAULT_MAX_COUNTS_PER_SPAN,
     DEFAULT_MAX_DEPTH,
@@ -22,10 +23,13 @@ __all__ = [
     "DEFAULT_LEG_COUNTS",
     "DEFAULT_MAX_COUNTS_PER_SPAN",
     "DEFAULT_MAX_DEPTH",
+    "CountStatus",
     "LegGrouping",
+    "ParseOutcome",
     "ParseStats",
     "RecursiveParser",
     "WaveNode",
+    "analyze_pivots",
     "generate_candidate_groupings",
     "generate_leg_groupings",
     "parse_pivots",

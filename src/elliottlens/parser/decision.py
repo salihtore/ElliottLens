@@ -1,0 +1,148 @@
+"""Multi-count decision procedure implementing R-DEC-1..4."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
+from typing import Literal
+
+from elliottlens.parser.candidates import resolve_tie_variants
+from elliottlens.parser.recursive import (
+    DEFAULT_MAX_COUNTS_PER_SPAN,
+    DEFAULT_MAX_DEPTH,
+    RecursiveParser,
+    WaveNode,
+    _node_sort_key,
+)
+from elliottlens.pivots.types import Pivot
+from elliottlens.rules import RuleId
+from elliottlens.validators.types import StructureKind, WavePosition
+
+CountStatus = Literal["counted", "corrective_or_uncertain"]
+
+APPLIED_RULES: tuple[RuleId, ...] = (
+    RuleId.R_DEC_1,
+    RuleId.R_DEC_2,
+    RuleId.R_DEC_3,
+    RuleId.R_DEC_4,
+)
+FALLBACK_LABEL: str = "düzeltici/belirsiz"
+MIN_CHILDREN_FOR_ALTERNATION: int = 5
+
+
+@dataclass(frozen=True, slots=True)
+class ParseOutcome:
+    """Decision-layer result of analyzing a pivot sequence.
+
+    Attributes:
+        status: ``"counted"`` if one or more valid counts exist, else
+            ``"corrective_or_uncertain"`` (never forcing an invalid impulse, ``R-DEC-2``).
+        counts: All valid ``WaveNode`` counts ordered deterministically (``R-DEC-1``).
+        fallback_label: ``"düzeltici/belirsiz"`` when ``status == "corrective_or_uncertain"``,
+            otherwise ``None``.
+        tentative: True when input data has a truncated start (``R-DEC-4``).
+        rules_applied: Canonical ``RuleId`` tuple applied by the decision procedure.
+    """
+
+    status: CountStatus
+    counts: tuple[WaveNode, ...]
+    fallback_label: str | None
+    tentative: bool
+    rules_applied: tuple[RuleId, ...] = APPLIED_RULES
+
+
+def _has_alternation(node: WaveNode) -> bool:
+    """Return True if a 5-wave count has distinct Wave 2 and Wave 4 structures (G-ALT-1/R-DEC-1)."""
+    if len(node.children) < MIN_CHILDREN_FOR_ALTERNATION:
+        return False
+    w2_struct = node.children[1].structure
+    w4_struct = node.children[3].structure
+    return w2_struct != w4_struct
+
+
+def _decision_sort_key(node: WaveNode) -> tuple[object, ...]:
+    # R-DEC-1: Prefer counts obeying alternation and cleaner primary structures deterministically.
+    alternation_rank = 0 if _has_alternation(node) else 1
+    return (alternation_rank, _node_sort_key(node))
+
+
+def _mark_tentative(node: WaveNode) -> WaveNode:
+    """Mark root and its leading child as tentative ('olası') per R-DEC-4."""
+    if not node.children:
+        return replace(node, tentative=True)
+    updated_first = _mark_tentative(node.children[0])
+    return replace(
+        node,
+        tentative=True,
+        children=(updated_first, *node.children[1:]),
+    )
+
+
+def analyze_pivots(
+    pivots: Sequence[Pivot],
+    *,
+    max_depth: int = DEFAULT_MAX_DEPTH,
+    max_counts_per_span: int = DEFAULT_MAX_COUNTS_PER_SPAN,
+    allow_atomic_leaves: bool = True,
+    position: WavePosition | None = None,
+    truncated_start: bool = False,
+) -> ParseOutcome:
+    """Run the full rule-based Elliott Wave decision procedure over ``pivots``.
+
+    Implements:
+        - ``R-DEC-1``: Returns all valid counts, ordering alternation-compliant and cleaner
+          counts first deterministically.
+        - ``R-DEC-2``: Never forces an impulse when no count satisfies the rules; returns
+          ``status="corrective_or_uncertain"`` with ``fallback_label="düzeltici/belirsiz"``.
+        - ``R-DEC-3``: Pivots are never mutated; equal-wick ``tie_group`` candidates are
+          expanded immutably via ``resolve_tie_variants``.
+        - ``R-DEC-4``: Marks counts ``tentative=True`` ("olası") when ``truncated_start=True``.
+
+    Args:
+        pivots: Source immutable pivot sequence.
+        max_depth: Maximum recursive parsing depth.
+        max_counts_per_span: Upper bound on retained counts per structure per span.
+        allow_atomic_leaves: Whether atomic 1-leg spans without sub-pivots may act as leaves.
+        position: Optional parent ``WavePosition`` constraint.
+        truncated_start: Set True when leading market history is cut off (R-DEC-4).
+
+    Returns:
+        An immutable ``ParseOutcome``.
+    """
+    variants = resolve_tie_variants(pivots)
+    parser = RecursiveParser(
+        max_depth=max_depth,
+        max_counts_per_span=max_counts_per_span,
+        allow_atomic_leaves=allow_atomic_leaves,
+    )
+
+    unique_counts: dict[tuple[object, ...], WaveNode] = {}
+    for variant in variants:
+        for node in parser.parse(variant, position=position):
+            if node.structure is StructureKind.UNKNOWN or not node.children:
+                continue
+            final_node = _mark_tentative(node) if truncated_start else node
+            key = _node_sort_key(final_node)
+            if key not in unique_counts:
+                unique_counts[key] = final_node
+
+    if not unique_counts:
+        return ParseOutcome(
+            status="corrective_or_uncertain",
+            counts=(),
+            fallback_label=FALLBACK_LABEL,
+            tentative=truncated_start,
+            rules_applied=APPLIED_RULES,
+        )
+
+    ordered = tuple(sorted(unique_counts.values(), key=_decision_sort_key))
+    return ParseOutcome(
+        status="counted",
+        counts=ordered,
+        fallback_label=None,
+        tentative=truncated_start,
+        rules_applied=APPLIED_RULES,
+    )
+
+
+__all__ = ["APPLIED_RULES", "FALLBACK_LABEL", "CountStatus", "ParseOutcome", "analyze_pivots"]
