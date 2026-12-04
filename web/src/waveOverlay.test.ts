@@ -1,0 +1,118 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import type { CandleDto, PivotDto, WaveNodeDto } from "./types.ts";
+import { buildWaveOverlay, colorForDegree, DEGREE_COLORS } from "./waveOverlay.ts";
+
+function makeCandlesAndPivots(): { candles: CandleDto[]; pivots: PivotDto[] } {
+  const baseMs = Date.UTC(2025, 0, 1, 0, 0, 0);
+  const prices = [100, 120, 108, 140, 128, 150];
+  const candles: CandleDto[] = [];
+  const pivots: PivotDto[] = [];
+
+  for (let i = 0; i < 6; i += 1) {
+    const idx = i * 5;
+    const ts = new Date(baseMs + idx * 5 * 60_000).toISOString();
+    const p = prices[i];
+    candles[idx] = {
+      timestamp: ts,
+      open: p,
+      high: p,
+      low: p,
+      close: p,
+      volume: 100,
+    };
+    pivots.push({
+      index: idx,
+      timestamp: ts,
+      price: p,
+      kind: i % 2 === 0 ? "L" : "H",
+      scale: 4,
+      tie_group: null,
+    });
+  }
+  return { candles, pivots };
+}
+
+test("buildWaveOverlay maps degree colors, polylines, and sorted wave markers", () => {
+  const { candles, pivots } = makeCandlesAndPivots();
+  const root: WaveNodeDto = {
+    degree: 0,
+    label: "root",
+    structure: "impulse",
+    start_pivot_index: 0,
+    end_pivot_index: 25,
+    pivot_indices: [0, 5, 10, 15, 20, 25],
+    rules_used: ["R-IMP-1"],
+    tentative: false,
+    children: [
+      {
+        degree: 1,
+        label: "1",
+        structure: "impulse",
+        start_pivot_index: 0,
+        end_pivot_index: 5,
+        pivot_indices: [0, 5],
+        rules_used: ["R-MEAS-1"],
+        tentative: false,
+        children: [],
+      },
+      {
+        degree: 1,
+        label: "2",
+        structure: "zigzag",
+        start_pivot_index: 5,
+        end_pivot_index: 10,
+        pivot_indices: [5, 10],
+        rules_used: ["R-MEAS-1"],
+        tentative: false,
+        children: [],
+      },
+      {
+        degree: 1,
+        label: "3",
+        structure: "impulse",
+        start_pivot_index: 10,
+        end_pivot_index: 15,
+        pivot_indices: [10, 15],
+        rules_used: ["R-MEAS-1"],
+        tentative: false,
+        children: [],
+      },
+      {
+        degree: 1,
+        label: "4",
+        structure: "flat",
+        start_pivot_index: 15,
+        end_pivot_index: 20,
+        pivot_indices: [15, 20],
+        rules_used: ["R-MEAS-1"],
+        tentative: false,
+        children: [],
+      },
+      {
+        degree: 1,
+        label: "5",
+        structure: "impulse",
+        start_pivot_index: 20,
+        end_pivot_index: 25,
+        pivot_indices: [20, 25],
+        rules_used: ["R-MEAS-1"],
+        tentative: false,
+        children: [],
+      },
+    ],
+  };
+
+  const { polylines, markers } = buildWaveOverlay(root, pivots, candles);
+  assert.equal(polylines.length, 1);
+  assert.equal(polylines[0].degree, 0);
+  assert.equal(polylines[0].color, DEGREE_COLORS[0]);
+  assert.equal(polylines[0].points.length, 6);
+  assert.deepEqual(
+    markers.map((m) => m.text),
+    ["1", "2", "3", "4", "5"],
+  );
+  assert.equal(markers[0].position, "aboveBar");
+  assert.equal(markers[1].position, "belowBar");
+  assert.notEqual(colorForDegree(0), colorForDegree(1));
+});

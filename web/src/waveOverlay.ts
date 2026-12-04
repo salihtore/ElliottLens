@@ -1,0 +1,137 @@
+import type { CandleDto, PivotDto, WaveNodeDto } from "./types";
+
+/**
+ * Distinct color palette indexed by Elliott Wave nesting degree (0 = primary/root).
+ */
+export const DEGREE_COLORS: readonly string[] = [
+  "#38bdf8", // degree 0: cyan-blue
+  "#f59e0b", // degree 1: amber
+  "#a855f7", // degree 2: purple
+  "#10b981", // degree 3: emerald
+  "#f43f5e", // degree 4: rose
+];
+
+export const DEGREE_LINE_WIDTHS: readonly number[] = [3, 2, 1, 1];
+
+export interface LinePoint {
+  time: number;
+  value: number;
+}
+
+export interface DegreePolyline {
+  degree: number;
+  color: string;
+  lineWidth: number;
+  points: LinePoint[];
+}
+
+export interface WaveMarkerItem {
+  time: number;
+  position: "aboveBar" | "belowBar";
+  color: string;
+  shape: "circle";
+  text: string;
+  degree: number;
+}
+
+export function colorForDegree(degree: number): string {
+  const safeIdx = Math.max(0, degree) % DEGREE_COLORS.length;
+  return DEGREE_COLORS[safeIdx];
+}
+
+export function lineWidthForDegree(degree: number): number {
+  const idx = Math.min(Math.max(0, degree), DEGREE_LINE_WIDTHS.length - 1);
+  return DEGREE_LINE_WIDTHS[idx];
+}
+
+export function isoToUnixSeconds(iso: string): number {
+  return Math.floor(Date.parse(iso) / 1000);
+}
+
+/**
+ * Extract degree-grouped polylines and pivot labels from a WaveNode count tree.
+ * Child wave boundaries (degree >= 1) carry wave labels ("1".."5", "A".."E", "W".."Z").
+ */
+export function buildWaveOverlay(
+  root: WaveNodeDto,
+  pivots: readonly PivotDto[],
+  candles: readonly CandleDto[],
+): { polylines: DegreePolyline[]; markers: WaveMarkerItem[] } {
+  const pivotByIndex = new Map<number, PivotDto>();
+  for (const pivot of pivots) {
+    pivotByIndex.set(pivot.index, pivot);
+  }
+
+  const timeForBar = (barIndex: number): number | null => {
+    const pivot = pivotByIndex.get(barIndex);
+    if (pivot) {
+      return isoToUnixSeconds(pivot.timestamp);
+    }
+    const candle = candles[barIndex];
+    return candle ? isoToUnixSeconds(candle.timestamp) : null;
+  };
+
+  const priceForBar = (barIndex: number): number | null => {
+    const pivot = pivotByIndex.get(barIndex);
+    if (pivot) {
+      return pivot.price;
+    }
+    const candle = candles[barIndex];
+    return candle ? candle.close : null;
+  };
+
+  const polylines: DegreePolyline[] = [];
+  const markers: WaveMarkerItem[] = [];
+
+  const visit = (node: WaveNodeDto): void => {
+    if (node.children.length > 0) {
+      // Connect child wave boundaries at the child degree level (e.g. root's 1..5 at degree 1).
+      const lineDegree = node.degree;
+      const lineColor = colorForDegree(lineDegree);
+      const boundaryIndices: number[] = [
+        node.children[0].start_pivot_index,
+        ...node.children.map((c) => c.end_pivot_index),
+      ];
+
+      const points: LinePoint[] = [];
+      for (const barIdx of boundaryIndices) {
+        const t = timeForBar(barIdx);
+        const v = priceForBar(barIdx);
+        if (t !== null && v !== null) {
+          points.push({ time: t, value: v });
+        }
+      }
+      if (points.length >= 2) {
+        polylines.push({
+          degree: lineDegree,
+          color: lineColor,
+          lineWidth: lineWidthForDegree(lineDegree),
+          points,
+        });
+      }
+
+      for (const child of node.children) {
+        const endPivot = pivotByIndex.get(child.end_pivot_index);
+        const t = timeForBar(child.end_pivot_index);
+        if (t !== null) {
+          const isHigh = endPivot ? endPivot.kind === "H" : true;
+          const labelSuffix = child.tentative ? "?" : "";
+          markers.push({
+            time: t,
+            position: isHigh ? "aboveBar" : "belowBar",
+            color: lineColor,
+            shape: "circle",
+            text: `${child.label}${labelSuffix}`,
+            degree: lineDegree,
+          });
+        }
+        visit(child);
+      }
+    }
+  };
+
+  visit(root);
+  markers.sort((a, b) => a.time - b.time || a.degree - b.degree);
+
+  return { polylines, markers };
+}

@@ -1,7 +1,12 @@
 .venv/
+.venv312/
+src/*.egg-info/
 __pycache__/
 .pytest_cache/
 .ruff_cache/
 /data/
 *.parquet
 .env
+web/node_modules/
+web/dist/
+*.tsbuildinfo

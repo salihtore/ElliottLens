@@ -14,7 +14,7 @@ APPROVED: P2
 APPROVED: P3
 APPROVED: P4
 APPROVED: P5
-(yok)
+P6.3 tamamlandı; web derlemesi, overlay testi, ruff ve pytest geçti.
 ## Engeller
 - (yok)
 
@@ -59,3 +59,4 @@ APPROVED: P5
 - 2026-12-05 | P5.5 | İlk 3 sayım, geçersizleşme seviyesi ve güven puanı deterministik sıralaması (`rank_counts`, `compute_invalidation_level`) eklendi | feat(P5.5)
 - 2026-12-05 | P6.1 | FastAPI `POST /analyze` ve `GET /health` uç noktaları (`src/elliottlens/api/`) eklendi ve test edildi | feat(P6.1)
 - 2026-12-05 | P6.2 | `GET /counts/{id}` ve kalıcı `CountStore` (`InMemoryCountStore`, `JsonFileCountStore`) eklendi | feat(P6.2)
+- 2026-12-05 | P6.3 | React + Lightweight Charts arayüzü, derece renkli dalga çizgileri/etiketleri ve API CORS desteği eklendi; derleme ve testler geçti | feat(P6.3)

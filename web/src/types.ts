@@ -1,0 +1,66 @@
+export type PivotKind = "H" | "L";
+
+export interface CandleDto {
+  timestamp: string;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+}
+
+export interface PivotDto {
+  index: number;
+  timestamp: string;
+  price: number;
+  kind: PivotKind;
+  scale: number;
+  tie_group: number | null;
+}
+
+export interface WaveNodeDto {
+  degree: number;
+  label: string;
+  structure: string;
+  start_pivot_index: number;
+  end_pivot_index: number;
+  pivot_indices: number[];
+  rules_used: string[];
+  tentative: boolean;
+  children: WaveNodeDto[];
+}
+
+export interface ScoreBreakdownDto {
+  total: number;
+  fibonacci: number;
+  alternation: number;
+  time_ratio: number;
+}
+
+export interface InvalidationDto {
+  price: number;
+  rule_id: string;
+  reason: string;
+}
+
+export interface RankedCountDto {
+  rank: number;
+  confidence: number;
+  score_breakdown: ScoreBreakdownDto;
+  invalidation: InvalidationDto;
+  tree: WaveNodeDto;
+}
+
+export interface AnalyzeResponseDto {
+  count_id: string;
+  symbol: string | null;
+  timeframe: string | null;
+  pivot_scale: number;
+  status: "counted" | "corrective_or_uncertain";
+  fallback_label: string | null;
+  tentative: boolean;
+  total_valid_counts: number;
+  pivots: PivotDto[];
+  ranked_counts: RankedCountDto[];
+  candles: CandleDto[];
+}
