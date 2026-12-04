@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from elliottlens.validators.impulse import is_impulse
 from elliottlens.validators.types import (
     CORRECTIVE_STRUCTURES,
     MOTIVE_STRUCTURES,
@@ -22,4 +23,5 @@ __all__ = [
     "StructureKind",
     "Wave",
     "WavePosition",
+    "is_impulse",
 ]

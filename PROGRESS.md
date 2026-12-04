@@ -37,3 +37,4 @@ APPROVED: P2
 - 2026-12-05 | P2.4 | Tam eşit fitilli ikili tepe/dip `tie_group` işaretleme (`mark_tie_groups`, `tie_groups_map`; R-PIV-2) eklendi ve test edildi | feat(P2.4)
 - 2026-12-05 | P2.5 | XRP N=25 altın pivot testleri (`tests/test_golden_xrp_pivots.py`) eklendi; gerçek OHLCV kanca testi hazırlandı | feat(P2.5)
 - 2026-12-05 | P3.1 | Ortak doğrulayıcı tipleri (`Leg`, `Wave`, `Result`, `StructureKind`, `WavePosition`) eklendi ve test edildi | feat(P3.1)
+- 2026-12-05 | P3.2 | `is_impulse` doğrulayıcısı (R-IMP-1..4, R-MEAS-1) ve pozitif/negatif testler eklendi | feat(P3.2)
