@@ -18,11 +18,24 @@ from elliottlens.parser.recursive import (
     WaveNode,
     parse_pivots,
 )
+from elliottlens.parser.schema import (
+    COUNT_TREE_JSON_SCHEMA,
+    SCHEMA_VERSION,
+    outcome_from_dict,
+    outcome_from_json,
+    outcome_to_dict,
+    outcome_to_json,
+    validate_count_tree_dict,
+    wave_node_from_dict,
+    wave_node_to_dict,
+)
 
 __all__ = [
+    "COUNT_TREE_JSON_SCHEMA",
     "DEFAULT_LEG_COUNTS",
     "DEFAULT_MAX_COUNTS_PER_SPAN",
     "DEFAULT_MAX_DEPTH",
+    "SCHEMA_VERSION",
     "CountStatus",
     "LegGrouping",
     "ParseOutcome",
@@ -32,6 +45,13 @@ __all__ = [
     "analyze_pivots",
     "generate_candidate_groupings",
     "generate_leg_groupings",
+    "outcome_from_dict",
+    "outcome_from_json",
+    "outcome_to_dict",
+    "outcome_to_json",
     "parse_pivots",
     "resolve_tie_variants",
+    "validate_count_tree_dict",
+    "wave_node_from_dict",
+    "wave_node_to_dict",
 ]
