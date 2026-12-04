@@ -15,10 +15,7 @@ APPROVED: P3
 APPROVED: P4
 APPROVED: P5
 APPROVED: P6
-P7.4: Etiketlerin dışa aktarımı.
-1. CSV/Parquet dışa aktarım alanları ve round-trip için başarısız testleri yaz.
-2. SQLite etiket kayıtları için dışa aktarım API'sini uygula ve şemayı Türkçe belgede açıkla.
-3. Python doğrulamalarını çalıştır.
+Faz 7 tamamlandı; insan faz kabulü bekleniyor. CSV ve Parquet dışa aktarımını kendi etiketlerinle incele. İnsan onayı gelmeden Faz 8'e geçme.
 ## Engeller
 - (yok)
 
@@ -69,3 +66,4 @@ P7.4: Etiketlerin dışa aktarımı.
 - 2026-12-05 | P7.1 | Sayım, karar, neden ve zaman alanlarını içeren SQLite şeması ile tekrarlanabilir v1 migrasyonu eklendi; migrasyon testleri geçti | feat(P7.1)
 - 2026-12-05 | P7.2 | Onayla/reddet/düzelt UI'si, karar API'si ve SQLite kalıcılığı eklendi; API ve web doğrulamaları geçti | feat(P7.2)
 - 2026-12-05 | P7.3 | Reddetme için seçilebilir beş neden etiketi ve API doğrulaması eklendi; karar etiketi SQLite'a kaydediliyor | feat(P7.3)
+- 2026-12-05 | P7.4 | Etiketleri CSV/Parquet'e aktaran kütüphane ve CLI ile Türkçe şema belgesi eklendi; iki biçimin dışa aktarımı ve testler geçti | feat(P7.4)
