@@ -16,7 +16,7 @@ Kabul testi (insan): `make verify`
 Kabul testi (insan): `make verify`; kendi XRP/SOL OHLCV dosyanı `data/` altına koyup yükleyici ile aç.
 
 ## Faz 2 — Pivot motoru
-- [ ] P2.1 N-mum uç nokta pivotu (high/low fitil, R-PIV-1) — kabul: sentetik veride beklenen pivotlar.
+- [x] P2.1 N-mum uç nokta pivotu (high/low fitil, R-PIV-1) — kabul: sentetik veride beklenen pivotlar.
 - [ ] P2.2 Tepe/dip dönüşümü zorunluluğu (R-PIV-3) — kabul: ardışık aynı tip pivot kalmaz, uç olan korunur.
 - [ ] P2.3 Çok ölçek (N listesi) ve hiyerarşi — kabul: büyük N pivotları küçük N kümesinin alt kümesidir.
 - [ ] P2.4 Tam eşit fitilli ikili tepe/dip işaretleme (R-PIV-2); seçim sayım katmanına bırakılır — kabul: `tie_group` alanı dolu.

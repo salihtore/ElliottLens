@@ -10,6 +10,7 @@ Açık madde (`- [ ]`) varsa `scripts/next_task.py` BLOCKED döner ve ajan çal�
 ## Güncel görev
 APPROVED: P0
 APPROVED: P1
+(yok)
 ## Engeller
 - (yok)
 
@@ -24,3 +25,4 @@ APPROVED: P1
 - 2026-12-05 | P1.1 | `Candle`, `OHLCVSeries` şeması ve CSV/Parquet yükleyici (`load_csv`, `load_parquet`, `load_ohlcv`) eklendi | feat(P1.1)
 - 2026-12-05 | P1.2 | `validate_ohlcv`, `OHLCVValidationError` ve `DataIssue` eklendi; sıralı zaman, yinelenen/eksik mum ve OHLC tutarlılığı doğrulandı | feat(P1.2)
 - 2026-12-05 | P1.3 | Deterministik sentetik OHLCV üretici (`generate_synthetic_ohlcv`, `KnownPivot`, `SyntheticDataset`) eklendi ve test edildi | feat(P1.3)
+- 2026-12-05 | P2.1 | N-mum uç nokta pivot dedektörü (`Pivot`, `detect_extrema_pivots`; R-PIV-1, R-MEAS-1) eklendi ve test edildi | feat(P2.1)
