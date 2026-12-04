@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from elliottlens.rules import RuleId, Violation
+
 __version__ = "0.0.1"
 
-__all__ = ["__version__"]
+__all__ = ["RuleId", "Violation", "__version__"]

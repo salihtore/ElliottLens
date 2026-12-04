@@ -20,3 +20,4 @@ Açık madde (`- [ ]`) varsa `scripts/next_task.py` BLOCKED döner ve ajan çal�
 (tarih | görev | özet | commit)
 - 2026-12-05 | P0.1 | `src/elliottlens` paketi, `pyproject.toml` dev bağımlılıkları ve paket testi eklendi; ruff + pytest yeşil | feat(P0.1)
 - 2026-12-05 | P0.2 | `.github/workflows/ci.yml` eklendi (`make verify` + Python 3.12) ve test edildi | feat(P0.2)
+- 2026-12-05 | P0.3 | `RuleId` (31 kural kimliği) ve `Violation` sözleşmesi eklendi, belge ile 1-1 eşleşme test edildi | feat(P0.3)
