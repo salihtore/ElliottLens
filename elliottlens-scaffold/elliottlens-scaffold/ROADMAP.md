@@ -5,7 +5,7 @@ Ajan görevleri sırayla yapar; her faz sonunda insan onayı gerekir (`PROGRESS.
 
 ## Faz 0 — Temel
 - [x] P0.1 Proje iskeleti: `src/elliottlens` paketi, `make verify` (ruff + pytest) çalışır — kabul: `make verify` yeşil.
-- [ ] P0.2 CI: GitHub Actions'ta `make verify` — kabul: workflow dosyası mevcut ve yerelde aynı komutla geçer.
+- [x] P0.2 CI: GitHub Actions'ta `make verify` — kabul: workflow dosyası mevcut ve yerelde aynı komutla geçer.
 - [ ] P0.3 Kural kimliği sözleşmesi: `RuleId` sabitleri ve `Violation(rule_id, message)` tipi — kabul: `docs/elliott_rules.md`'deki her `R-...` kimliği kodda tanımlı (test eder).
 Kabul testi (insan): `make verify`
 
