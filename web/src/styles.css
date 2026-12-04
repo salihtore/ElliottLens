@@ -130,3 +130,73 @@ body {
   border-color: #ef4444;
   color: #fca5a5;
 }
+
+.review-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  padding: 12px;
+  background: #0f172a;
+  border: 1px solid #1e293b;
+  border-radius: 8px;
+}
+
+.review-reason {
+  display: grid;
+  gap: 6px;
+  flex: 1 1 280px;
+  font-size: 0.9rem;
+}
+
+.review-reason textarea {
+  min-height: 40px;
+  resize: vertical;
+  background: #0b1220;
+  color: #e2e8f0;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  padding: 8px;
+  font: inherit;
+}
+
+.review-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.review-actions button {
+  border: 0;
+  border-radius: 6px;
+  padding: 8px 12px;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.review-actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.review-approve {
+  background: #15803d;
+}
+
+.review-reject {
+  background: #b91c1c;
+}
+
+.review-correct {
+  background: #b45309;
+}
+
+.review-feedback {
+  flex-basis: 100%;
+  color: #86efac;
+  font-size: 0.875rem;
+}
+
+.review-error {
+  color: #fca5a5;
+}

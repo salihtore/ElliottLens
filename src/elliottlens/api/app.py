@@ -8,10 +8,17 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 
-from elliottlens.api.models import AnalyzeRequest, AnalyzeResponse, HealthResponse
+from elliottlens.api.models import (
+    AnalyzeRequest,
+    AnalyzeResponse,
+    HealthResponse,
+    ReviewDecisionRequest,
+    ReviewDecisionResponse,
+)
 from elliottlens.api.service import run_analysis
 from elliottlens.api.store import CountStore, InMemoryCountStore, JsonFileCountStore
 from elliottlens.data.validation import OHLCVValidationError
+from elliottlens.labeling import SQLiteLabelStore
 
 
 def _default_store() -> CountStore:
@@ -21,9 +28,21 @@ def _default_store() -> CountStore:
     return InMemoryCountStore()
 
 
-def create_app(*, store: CountStore | None = None) -> FastAPI:
+def _default_label_store() -> SQLiteLabelStore:
+    database_path = os.environ.get("ELLIOTTLENS_LABELS_DB")
+    if database_path:
+        return SQLiteLabelStore(database_path)
+    return SQLiteLabelStore(Path(__file__).resolve().parents[3] / "data" / "labels.sqlite3")
+
+
+def create_app(
+    *,
+    store: CountStore | None = None,
+    review_store: SQLiteLabelStore | None = None,
+) -> FastAPI:
     """Create and configure the FastAPI application instance."""
     active_store = store if store is not None else _default_store()
+    active_review_store = review_store if review_store is not None else _default_label_store()
 
     application = FastAPI(
         title="ElliottLens API",
@@ -58,6 +77,7 @@ def create_app(*, store: CountStore | None = None) -> FastAPI:
                 },
             ) from exc
         active_store.save(result)
+        active_review_store.save_count(result.count_id, result.model_dump_json())
         return result
 
     @application.get("/counts/{count_id}", response_model=AnalyzeResponse)
@@ -69,6 +89,30 @@ def create_app(*, store: CountStore | None = None) -> FastAPI:
                 detail=f"Count {count_id!r} not found",
             )
         return saved
+
+    @application.post(
+        "/counts/{count_id}/decision",
+        response_model=ReviewDecisionResponse,
+        status_code=status.HTTP_201_CREATED,
+    )
+    def record_decision(
+        count_id: str, request: ReviewDecisionRequest
+    ) -> ReviewDecisionResponse:
+        saved = active_store.get(count_id)
+        if saved is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Count {count_id!r} not found",
+            )
+        active_review_store.save_count(count_id, saved.model_dump_json())
+        decision = active_review_store.record_decision(count_id, request.decision, request.reason)
+        return ReviewDecisionResponse(
+            decision_id=decision.decision_id,
+            count_id=decision.count_id,
+            decision=decision.decision,
+            reason=decision.reason,
+            created_at=decision.created_at,
+        )
 
     return application
 

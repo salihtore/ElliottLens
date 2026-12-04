@@ -1,4 +1,5 @@
 export type PivotKind = "H" | "L";
+export type ReviewDecision = "approve" | "reject" | "correct";
 
 export interface CandleDto {
   timestamp: string;

@@ -60,7 +60,7 @@ Kabul testi (insan): uygulamayı çalıştırıp kendi verinle dene.
 
 ## Faz 7 — Etiketleme aracı
 - [x] P7.1 SQLite şeması (sayım, karar, neden, zaman) — kabul: migrasyon testi.
-- [ ] P7.2 Onayla/reddet/düzelt arayüzü — kabul: karar kaydedilir.
+- [x] P7.2 Onayla/reddet/düzelt arayüzü — kabul: karar kaydedilir.
 - [ ] P7.3 Ret nedeni etiketleri (örn. fraktal ihlal, yanlış pivot) — kabul: listeden seçilir.
 - [ ] P7.4 Etiketlerin dışa aktarımı (parquet/csv) — kabul: şema belgeli.
 Kabul testi (insan): birkaç sayımı etiketleyip dışa aktar.

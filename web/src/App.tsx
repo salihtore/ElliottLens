@@ -2,7 +2,7 @@ import { type ChangeEvent, useEffect, useState } from "react";
 import { ElliottChart } from "./components/ElliottChart";
 import { selectRankedCount } from "./countSelection";
 import { buildSampleImpulseCandles, parseCsvCandles } from "./sampleData";
-import type { AnalyzeResponseDto, CandleDto } from "./types";
+import type { AnalyzeResponseDto, CandleDto, ReviewDecision } from "./types";
 import { DEGREE_COLORS } from "./waveOverlay";
 
 export function App() {
@@ -12,6 +12,10 @@ export function App() {
   const [pivotScale, setPivotScale] = useState(4);
   const [analysis, setAnalysis] = useState<AnalyzeResponseDto | null>(null);
   const [selectedRank, setSelectedRank] = useState<number | null>(1);
+  const [reviewReason, setReviewReason] = useState("");
+  const [reviewMessage, setReviewMessage] = useState<string | null>(null);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [savingDecision, setSavingDecision] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -64,6 +68,35 @@ export function App() {
   };
 
   const activeCount = selectRankedCount(analysis?.ranked_counts ?? [], selectedRank);
+
+  const saveDecision = async (decision: ReviewDecision) => {
+    if (!analysis || !activeCount) {
+      return;
+    }
+    setSavingDecision(true);
+    setReviewError(null);
+    setReviewMessage(null);
+    try {
+      const response = await fetch(`/counts/${analysis.count_id}/decision`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          decision,
+          reason: reviewReason.trim() || null,
+        }),
+      });
+      if (!response.ok) {
+        const errorBody = await response.json().catch(() => ({}));
+        throw new Error(errorBody?.detail ?? `HTTP ${response.status}`);
+      }
+      setReviewMessage("Karar kaydedildi.");
+      setReviewReason("");
+    } catch (err) {
+      setReviewError(err instanceof Error ? err.message : "Karar kaydedilemedi.");
+    } finally {
+      setSavingDecision(false);
+    }
+  };
 
   return (
     <main className="app-shell">
@@ -128,6 +161,48 @@ export function App() {
             </>
           )}
         </div>
+      )}
+
+      {analysis && activeCount && (
+        <section className="review-panel" aria-label="Sayım inceleme">
+          <label className="review-reason">
+            İnceleme nedeni
+            <textarea
+              value={reviewReason}
+              maxLength={2000}
+              onChange={(event) => setReviewReason(event.target.value)}
+              placeholder="İsteğe bağlı not"
+            />
+          </label>
+          <div className="review-actions">
+            <button
+              type="button"
+              className="review-approve"
+              disabled={savingDecision}
+              onClick={() => void saveDecision("approve")}
+            >
+              Onayla
+            </button>
+            <button
+              type="button"
+              className="review-reject"
+              disabled={savingDecision}
+              onClick={() => void saveDecision("reject")}
+            >
+              Reddet
+            </button>
+            <button
+              type="button"
+              className="review-correct"
+              disabled={savingDecision}
+              onClick={() => void saveDecision("correct")}
+            >
+              Düzelt
+            </button>
+          </div>
+          {reviewError && <div className="review-feedback review-error">{reviewError}</div>}
+          {reviewMessage && <div className="review-feedback">{reviewMessage}</div>}
+        </section>
       )}
 
       <section className="chart-card">

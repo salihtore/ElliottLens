@@ -96,6 +96,23 @@ class HealthResponse(BaseModel):
     status: Literal["ok"] = "ok"
 
 
+class ReviewDecisionRequest(BaseModel):
+    """Human review decision submitted for a saved analysis count."""
+
+    decision: Literal["approve", "reject", "correct"]
+    reason: str | None = Field(default=None, max_length=2000)
+
+
+class ReviewDecisionResponse(BaseModel):
+    """Persisted human review decision."""
+
+    decision_id: int
+    count_id: str
+    decision: Literal["approve", "reject", "correct"]
+    reason: str | None
+    created_at: datetime
+
+
 __all__ = [
     "AnalyzeRequest",
     "AnalyzeResponse",
@@ -104,5 +121,7 @@ __all__ = [
     "InvalidationOut",
     "PivotOut",
     "RankedCountOut",
+    "ReviewDecisionRequest",
+    "ReviewDecisionResponse",
     "ScoreBreakdownOut",
 ]
