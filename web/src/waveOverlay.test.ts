@@ -4,6 +4,7 @@ import type { CandleDto, PivotDto, RankedCountDto, WaveNodeDto } from "./types.t
 import { selectRankedCount } from "./countSelection.ts";
 import { buildInvalidationLine } from "./waveOverlay.ts";
 import { buildWaveOverlay, colorForDegree, DEGREE_COLORS } from "./waveOverlay.ts";
+import { REJECTION_REASONS } from "./reviewReasons.ts";
 
 function makeCandlesAndPivots(): { candles: CandleDto[]; pivots: PivotDto[] } {
   const baseMs = Date.UTC(2025, 0, 1, 0, 0, 0);
@@ -135,4 +136,12 @@ test("buildInvalidationLine maps a finite invalidation price to a labeled level"
   });
   assert.equal(buildInvalidationLine(null), null);
   assert.equal(buildInvalidationLine(Number.NaN), null);
+});
+
+test("rejection reasons are selected from the supported labels", () => {
+  assert.deepEqual(
+    REJECTION_REASONS.map((reason) => reason.value),
+    ["fractal_violation", "wrong_pivot", "structure_mismatch", "incomplete_data", "other"],
+  );
+  assert.ok(REJECTION_REASONS.every((reason) => reason.label.length > 0));
 });

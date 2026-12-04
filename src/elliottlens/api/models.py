@@ -5,8 +5,9 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
+from elliottlens.labeling.reasons import REJECTION_REASON_CODES
 from elliottlens.parser.decision import CountStatus
 from elliottlens.pivots.types import PivotKind
 from elliottlens.scoring.ranking import DEFAULT_TOP_K
@@ -101,6 +102,13 @@ class ReviewDecisionRequest(BaseModel):
 
     decision: Literal["approve", "reject", "correct"]
     reason: str | None = Field(default=None, max_length=2000)
+
+    @model_validator(mode="after")
+    def validate_rejection_reason(self) -> ReviewDecisionRequest:
+        if self.decision == "reject" and self.reason not in REJECTION_REASON_CODES:
+            allowed = ", ".join(sorted(REJECTION_REASON_CODES))
+            raise ValueError(f"Rejected counts require a reason tag from: {allowed}")
+        return self
 
 
 class ReviewDecisionResponse(BaseModel):

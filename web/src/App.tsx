@@ -1,6 +1,7 @@
 import { type ChangeEvent, useEffect, useState } from "react";
 import { ElliottChart } from "./components/ElliottChart";
 import { selectRankedCount } from "./countSelection";
+import { REJECTION_REASONS } from "./reviewReasons";
 import { buildSampleImpulseCandles, parseCsvCandles } from "./sampleData";
 import type { AnalyzeResponseDto, CandleDto, ReviewDecision } from "./types";
 import { DEGREE_COLORS } from "./waveOverlay";
@@ -13,6 +14,8 @@ export function App() {
   const [analysis, setAnalysis] = useState<AnalyzeResponseDto | null>(null);
   const [selectedRank, setSelectedRank] = useState<number | null>(1);
   const [reviewReason, setReviewReason] = useState("");
+  const [rejectionReason, setRejectionReason] = useState<string>(REJECTION_REASONS[0].value);
+  const [pendingDecision, setPendingDecision] = useState<ReviewDecision | null>(null);
   const [reviewMessage, setReviewMessage] = useState<string | null>(null);
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [savingDecision, setSavingDecision] = useState(false);
@@ -82,7 +85,7 @@ export function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           decision,
-          reason: reviewReason.trim() || null,
+          reason: decision === "reject" ? rejectionReason : reviewReason.trim() || null,
         }),
       });
       if (!response.ok) {
@@ -91,6 +94,7 @@ export function App() {
       }
       setReviewMessage("Karar kaydedildi.");
       setReviewReason("");
+      setPendingDecision(null);
     } catch (err) {
       setReviewError(err instanceof Error ? err.message : "Karar kaydedilemedi.");
     } finally {
@@ -165,15 +169,33 @@ export function App() {
 
       {analysis && activeCount && (
         <section className="review-panel" aria-label="Sayım inceleme">
-          <label className="review-reason">
-            İnceleme nedeni
-            <textarea
-              value={reviewReason}
-              maxLength={2000}
-              onChange={(event) => setReviewReason(event.target.value)}
-              placeholder="İsteğe bağlı not"
-            />
-          </label>
+          {pendingDecision !== "reject" && (
+            <label className="review-reason">
+              İnceleme nedeni
+              <textarea
+                value={reviewReason}
+                maxLength={2000}
+                onChange={(event) => setReviewReason(event.target.value)}
+                placeholder="İsteğe bağlı not"
+              />
+            </label>
+          )}
+          {pendingDecision === "reject" && (
+            <label className="review-reason">
+              Ret nedeni
+              <select
+                aria-label="Ret nedeni"
+                value={rejectionReason}
+                onChange={(event) => setRejectionReason(event.target.value)}
+              >
+                {REJECTION_REASONS.map((reason) => (
+                  <option key={reason.value} value={reason.value}>
+                    {reason.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <div className="review-actions">
             <button
               type="button"
@@ -183,14 +205,38 @@ export function App() {
             >
               Onayla
             </button>
-            <button
-              type="button"
-              className="review-reject"
-              disabled={savingDecision}
-              onClick={() => void saveDecision("reject")}
-            >
-              Reddet
-            </button>
+            {pendingDecision === "reject" && (
+              <button
+                type="button"
+                className="review-reject"
+                disabled={savingDecision}
+                onClick={() => void saveDecision("reject")}
+              >
+                {savingDecision ? "Kaydediliyor..." : "Reddet ve kaydet"}
+              </button>
+            )}
+            {pendingDecision === "reject" ? (
+              <button
+                type="button"
+                disabled={savingDecision}
+                onClick={() => setPendingDecision(null)}
+              >
+                Vazgeç
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="review-reject"
+                disabled={savingDecision}
+                onClick={() => {
+                  setReviewMessage(null);
+                  setReviewError(null);
+                  setPendingDecision("reject");
+                }}
+              >
+                Reddet
+              </button>
+            )}
             <button
               type="button"
               className="review-correct"

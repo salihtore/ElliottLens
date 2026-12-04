@@ -15,10 +15,10 @@ APPROVED: P3
 APPROVED: P4
 APPROVED: P5
 APPROVED: P6
-P7.3: Ret nedeni etiketleri.
-1. Ret nedeni seçenekleri ve doğrulama sözleşmesi için başarısız testleri yaz.
-2. Reddet akışına etiket listesini ekle ve seçilen etiketi kararla kaydet.
-3. İlgili Python ve web doğrulamalarını çalıştır.
+P7.4: Etiketlerin dışa aktarımı.
+1. CSV/Parquet dışa aktarım alanları ve round-trip için başarısız testleri yaz.
+2. SQLite etiket kayıtları için dışa aktarım API'sini uygula ve şemayı Türkçe belgede açıkla.
+3. Python doğrulamalarını çalıştır.
 ## Engeller
 - (yok)
 
@@ -68,3 +68,4 @@ P7.3: Ret nedeni etiketleri.
 - 2026-12-05 | P6.5 | Aktif sayımın geçersizleşme fiyatı kesikli yatay çizgi ve eksen etiketi olarak gösterildi; doğrulamalar geçti | feat(P6.5)
 - 2026-12-05 | P7.1 | Sayım, karar, neden ve zaman alanlarını içeren SQLite şeması ile tekrarlanabilir v1 migrasyonu eklendi; migrasyon testleri geçti | feat(P7.1)
 - 2026-12-05 | P7.2 | Onayla/reddet/düzelt UI'si, karar API'si ve SQLite kalıcılığı eklendi; API ve web doğrulamaları geçti | feat(P7.2)
+- 2026-12-05 | P7.3 | Reddetme için seçilebilir beş neden etiketi ve API doğrulaması eklendi; karar etiketi SQLite'a kaydediliyor | feat(P7.3)

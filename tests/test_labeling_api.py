@@ -7,8 +7,10 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
 from elliottlens.api import create_app
+from elliottlens.api.models import ReviewDecisionRequest
 from elliottlens.data import generate_synthetic_ohlcv
 from elliottlens.labeling import SQLiteLabelStore
 
@@ -42,17 +44,18 @@ def test_review_decision_is_saved_for_analyzed_count(
     )
     assert analysis.status_code == 200
     count_id = analysis.json()["count_id"]
+    reason = "fractal_violation" if decision == "reject" else "Reviewed by analyst"
 
     response = client.post(
         f"/counts/{count_id}/decision",
-        json={"decision": decision, "reason": "Reviewed by analyst"},
+        json={"decision": decision, "reason": reason},
     )
 
     assert response.status_code == 201
     saved = response.json()
     assert saved["count_id"] == count_id
     assert saved["decision"] == decision
-    assert saved["reason"] == "Reviewed by analyst"
+    assert saved["reason"] == reason
     assert saved["created_at"]
     with sqlite3.connect(database_path) as connection:
         count = connection.execute(
@@ -62,7 +65,7 @@ def test_review_decision_is_saved_for_analyzed_count(
             "SELECT decision, reason FROM decisions WHERE count_id = ?", (count_id,)
         ).fetchone()
     assert count is not None and count_id in count[0]
-    assert decision_row == (decision, "Reviewed by analyst")
+    assert decision_row == (decision, reason)
 
 
 def test_review_decision_returns_404_for_unknown_count(tmp_path: Path) -> None:
@@ -74,3 +77,11 @@ def test_review_decision_returns_404_for_unknown_count(tmp_path: Path) -> None:
     )
 
     assert response.status_code == 404
+
+
+def test_rejection_reason_must_be_selected_from_the_reason_tags() -> None:
+    with pytest.raises(ValidationError):
+        ReviewDecisionRequest(decision="reject", reason="This is a free-form reason")
+
+    with pytest.raises(ValidationError):
+        ReviewDecisionRequest(decision="reject")

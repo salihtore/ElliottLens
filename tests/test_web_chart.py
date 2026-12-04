@@ -50,6 +50,7 @@ def test_web_source_files_and_degree_colors_exist() -> None:
         "src/types.ts",
         "src/waveOverlay.ts",
         "src/countSelection.ts",
+        "src/reviewReasons.ts",
         "src/components/ElliottChart.tsx",
         "src/waveOverlay.test.ts",
     ):
@@ -57,7 +58,7 @@ def test_web_source_files_and_degree_colors_exist() -> None:
 
     if (WEB_DIR / "node_modules").is_dir():
         proc = subprocess.run(
-            ["node", "--test", "src/waveOverlay.test.ts"],
+            ["node", "--test"],
             cwd=WEB_DIR,
             capture_output=True,
             text=True,

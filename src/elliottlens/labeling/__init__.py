@@ -6,5 +6,13 @@ from elliottlens.labeling.database import (
     SQLiteLabelStore,
     migrate_database,
 )
+from elliottlens.labeling.reasons import REJECTION_REASON_CODES, REJECTION_REASON_TAGS
 
-__all__ = ["MIGRATION_VERSION", "SQLiteLabelStore", "SavedDecision", "migrate_database"]
+__all__ = [
+    "MIGRATION_VERSION",
+    "REJECTION_REASON_CODES",
+    "REJECTION_REASON_TAGS",
+    "SQLiteLabelStore",
+    "SavedDecision",
+    "migrate_database",
+]
