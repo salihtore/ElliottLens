@@ -8,7 +8,7 @@ Açık madde (`- [ ]`) varsa `scripts/next_task.py` BLOCKED döner ve ajan çal�
 (İnsan her onayda bu bölüme, satır başında 'APPROVED:' ve faz numarasıyla tek satır ekler.)
 
 ## Güncel görev
-(yok)
+GATE: P0 insan onayı bekliyor (`docs/gates/P0.md`)
 
 ## Engeller
 - (yok)
