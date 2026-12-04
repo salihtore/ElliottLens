@@ -10,7 +10,7 @@ Açık madde (`- [ ]`) varsa `scripts/next_task.py` BLOCKED döner ve ajan çal�
 ## Güncel görev
 APPROVED: P0
 APPROVED: P1
-(yok)
+GATE: P2 insan onayı bekliyor (`docs/gates/P2.md`)
 ## Engeller
 - (yok)
 
