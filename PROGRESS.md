@@ -29,3 +29,4 @@ APPROVED: P1
 - 2026-12-05 | P2.2 | Tepe/dip dönüşümü (`enforce_alternation`, `extract_pivots`; R-PIV-3) eklendi ve test edildi | feat(P2.2)
 - 2026-12-05 | P2.3 | Çok ölçekli pivot hiyerarşisi (`PivotHierarchy`, `extract_multiscale_pivots`; büyük N ⊆ küçük N) eklendi ve test edildi | feat(P2.3)
 - 2026-12-05 | P2.4 | Tam eşit fitilli ikili tepe/dip `tie_group` işaretleme (`mark_tie_groups`, `tie_groups_map`; R-PIV-2) eklendi ve test edildi | feat(P2.4)
+- 2026-12-05 | P2.5 | XRP N=25 altın pivot testleri (`tests/test_golden_xrp_pivots.py`) eklendi; gerçek OHLCV kanca testi hazırlandı | feat(P2.5)

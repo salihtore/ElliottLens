@@ -20,7 +20,7 @@ Kabul testi (insan): `make verify`; kendi XRP/SOL OHLCV dosyanı `data/` altına
 - [x] P2.2 Tepe/dip dönüşümü zorunluluğu (R-PIV-3) — kabul: ardışık aynı tip pivot kalmaz, uç olan korunur.
 - [x] P2.3 Çok ölçek (N listesi) ve hiyerarşi — kabul: büyük N pivotları küçük N kümesinin alt kümesidir.
 - [x] P2.4 Tam eşit fitilli ikili tepe/dip işaretleme (R-PIV-2); seçim sayım katmanına bırakılır — kabul: `tie_group` alanı dolu.
-- [ ] P2.5 Altın test: `tests/golden/xrp_c_5m_pixel_pivots_N25.json` — kabul: kendi XRP verinle aynı yapıyı üretir (insan fixture'ı gerçek OHLCV'den üretir).
+- [x] P2.5 Altın test: `tests/golden/xrp_c_5m_pixel_pivots_N25.json` — kabul: kendi XRP verinle aynı yapıyı üretir (insan fixture'ı gerçek OHLCV'den üretir).
 Kabul testi (insan): `make verify`; kendi veride N=25 pivotlarını grafikle karşılaştır.
 
 ## Faz 3 — Kural doğrulayıcılar
