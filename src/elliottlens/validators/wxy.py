@@ -1,0 +1,93 @@
+"""Double/triple corrective combination validator implementing R-WXY-1..2."""
+
+from __future__ import annotations
+
+from elliottlens.rules import RuleId, Violation
+from elliottlens.validators.types import Result, StructureKind, Wave
+
+APPLIED_RULES: tuple[RuleId, ...] = (RuleId.R_WXY_1, RuleId.R_WXY_2)
+
+DOUBLE_COMBINATION_LEG_COUNT: int = 3
+TRIPLE_COMBINATION_LEG_COUNT: int = 5
+VALID_WXY_LEG_COUNTS: frozenset[int] = frozenset(
+    {
+        DOUBLE_COMBINATION_LEG_COUNT,
+        TRIPLE_COMBINATION_LEG_COUNT,
+    }
+)
+SIMPLE_CORRECTIONS: frozenset[StructureKind] = frozenset(
+    {
+        StructureKind.ZIGZAG,
+        StructureKind.FLAT,
+        StructureKind.TRIANGLE,
+    }
+)
+
+
+def is_wxy(wave: Wave) -> Result:
+    """Validate whether a candidate 3-leg (W-X-Y) or 5-leg (W-X-Y-X-Z) wave is a WXY combination.
+
+    Implements:
+        - ``R-WXY-1``: Double (W-X-Y) or triple (W-X-Y-X-Z) combination where every
+          connector X wave is a corrective (3-wave) structure.
+        - ``R-WXY-2``: W, Y (and Z for triple) must be simple corrections
+          (zigzag, flat, or triangle).
+
+    Args:
+        wave: Candidate ``Wave`` to validate.
+
+    Returns:
+        ``Result.ok()`` if valid, otherwise ``Result.fail(...)`` with every violation.
+    """
+    violations: list[Violation] = []
+
+    if len(wave) not in VALID_WXY_LEG_COUNTS:
+        violations.append(
+            Violation(
+                RuleId.R_WXY_1,
+                f"WXY combination requires {DOUBLE_COMBINATION_LEG_COUNT} (W-X-Y) or "
+                f"{TRIPLE_COMBINATION_LEG_COUNT} (W-X-Y-X-Z) legs, got {len(wave)}",
+            )
+        )
+        return Result.from_violations(violations)
+
+    labels = ("W", "X", "Y") if len(wave) == DOUBLE_COMBINATION_LEG_COUNT else (
+        "W",
+        "X1",
+        "Y",
+        "X2",
+        "Z",
+    )
+
+    for idx, (label, leg) in enumerate(zip(labels, wave.legs, strict=True)):
+        if idx % 2 == 1:
+            # Connector wave X (R-WXY-1)
+            if not leg.is_corrective_structure:
+                violations.append(
+                    Violation(
+                        RuleId.R_WXY_1,
+                        f"Connector wave {label} must be corrective (3-wave), "
+                        f"got {leg.structure.value}",
+                    )
+                )
+        else:
+            # Actionary corrective wave W, Y, or Z (R-WXY-2)
+            if leg.structure not in SIMPLE_CORRECTIONS:
+                violations.append(
+                    Violation(
+                        RuleId.R_WXY_2,
+                        f"Wave {label} must be a simple correction (zigzag, flat, or triangle), "
+                        f"got {leg.structure.value}",
+                    )
+                )
+
+    return Result.from_violations(violations)
+
+
+__all__ = [
+    "APPLIED_RULES",
+    "DOUBLE_COMBINATION_LEG_COUNT",
+    "SIMPLE_CORRECTIONS",
+    "TRIPLE_COMBINATION_LEG_COUNT",
+    "is_wxy",
+]

@@ -16,6 +16,7 @@ from elliottlens.validators.types import (
     Wave,
     WavePosition,
 )
+from elliottlens.validators.wxy import is_wxy
 from elliottlens.validators.zigzag import is_zigzag
 
 __all__ = [
@@ -34,5 +35,6 @@ __all__ = [
     "is_flat",
     "is_impulse",
     "is_triangle",
+    "is_wxy",
     "is_zigzag",
 ]
