@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from elliottlens.data.schema import OHLCVSeries
+from elliottlens.pivots.alternation import enforce_alternation
 from elliottlens.pivots.types import Pivot
 from elliottlens.rules import RuleId
 
-APPLIED_RULES: tuple[RuleId, ...] = (RuleId.R_MEAS_1, RuleId.R_PIV_1)
+APPLIED_RULES: tuple[RuleId, ...] = (RuleId.R_MEAS_1, RuleId.R_PIV_1, RuleId.R_PIV_3)
 MIN_WINDOW_N: int = 1
 
 
@@ -79,4 +80,21 @@ def detect_extrema_pivots(series: OHLCVSeries, n: int) -> tuple[Pivot, ...]:
     return tuple(pivots)
 
 
-__all__ = ["APPLIED_RULES", "detect_extrema_pivots"]
+def extract_pivots(series: OHLCVSeries, n: int) -> tuple[Pivot, ...]:
+    """Detect N-bar wick extrema and enforce strict High/Low alternation.
+
+    Combines ``R-PIV-1`` (N-bar extrema), ``R-MEAS-1`` (exact wicks), and
+    ``R-PIV-3`` (strict alternation).
+
+    Args:
+        series: Source immutable ``OHLCVSeries``.
+        n: Number of bars required on each side of each pivot (must be >= 1).
+
+    Returns:
+        Strictly alternating tuple of ``Pivot`` objects at scale ``n``.
+    """
+    raw = detect_extrema_pivots(series, n)
+    return enforce_alternation(raw)
+
+
+__all__ = ["APPLIED_RULES", "detect_extrema_pivots", "extract_pivots"]

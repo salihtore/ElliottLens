@@ -26,3 +26,4 @@ APPROVED: P1
 - 2026-12-05 | P1.2 | `validate_ohlcv`, `OHLCVValidationError` ve `DataIssue` eklendi; sıralı zaman, yinelenen/eksik mum ve OHLC tutarlılığı doğrulandı | feat(P1.2)
 - 2026-12-05 | P1.3 | Deterministik sentetik OHLCV üretici (`generate_synthetic_ohlcv`, `KnownPivot`, `SyntheticDataset`) eklendi ve test edildi | feat(P1.3)
 - 2026-12-05 | P2.1 | N-mum uç nokta pivot dedektörü (`Pivot`, `detect_extrema_pivots`; R-PIV-1, R-MEAS-1) eklendi ve test edildi | feat(P2.1)
+- 2026-12-05 | P2.2 | Tepe/dip dönüşümü (`enforce_alternation`, `extract_pivots`; R-PIV-3) eklendi ve test edildi | feat(P2.2)
