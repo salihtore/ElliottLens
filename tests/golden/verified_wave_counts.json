@@ -1,0 +1,77 @@
+{
+  "note": "Elle doğrulanmış Elliott dalga sayımı altın test senaryoları (P4.5). Her senaryo beklenen/yasaklı yapıları tanımlar; ayrıştırıcı hiçbir geçersiz sayım üretemez.",
+  "cases": [
+    {
+      "id": "bullish_impulse_basic",
+      "prices": [100.0, 120.0, 110.0, 150.0, 130.0, 165.0],
+      "max_depth": 1,
+      "position": null,
+      "expected_status": "counted",
+      "required_structures": ["impulse"],
+      "forbidden_structures": []
+    },
+    {
+      "id": "bearish_impulse_basic",
+      "prices": [200.0, 175.0, 188.0, 135.0, 158.0, 115.0],
+      "max_depth": 1,
+      "position": null,
+      "expected_status": "counted",
+      "required_structures": ["impulse"],
+      "forbidden_structures": []
+    },
+    {
+      "id": "overlapping_w4_diagonal_not_impulse",
+      "prices": [100.0, 120.0, 108.0, 126.0, 115.0, 130.0],
+      "max_depth": 1,
+      "position": "5",
+      "expected_status": "counted",
+      "required_structures": ["ending_diagonal"],
+      "forbidden_structures": ["impulse"]
+    },
+    {
+      "id": "w2_exceeds_w1_start_forbids_motive",
+      "prices": [100.0, 120.0, 95.0, 145.0, 125.0, 160.0],
+      "max_depth": 1,
+      "position": null,
+      "expected_status": "counted",
+      "required_structures": [],
+      "forbidden_structures": ["impulse", "leading_diagonal", "ending_diagonal"]
+    },
+    {
+      "id": "w3_shortest_forbids_motive",
+      "prices": [100.0, 130.0, 120.0, 132.0, 128.0, 158.0],
+      "max_depth": 1,
+      "position": null,
+      "expected_status": "counted",
+      "required_structures": [],
+      "forbidden_structures": ["impulse", "leading_diagonal", "ending_diagonal"]
+    },
+    {
+      "id": "bearish_expanded_flat_forbids_zigzag",
+      "prices": [100.0, 80.0, 106.0, 72.0],
+      "max_depth": 1,
+      "position": null,
+      "expected_status": "counted",
+      "required_structures": ["flat"],
+      "forbidden_structures": ["impulse", "zigzag"]
+    },
+    {
+      "id": "converging_triangle_wave4",
+      "prices": [100.0, 80.0, 96.0, 84.0, 92.0, 86.0],
+      "max_depth": 1,
+      "position": "4",
+      "expected_status": "counted",
+      "required_structures": ["triangle"],
+      "forbidden_structures": ["impulse"]
+    },
+    {
+      "id": "too_few_pivots_uncertain_fallback",
+      "prices": [100.0, 120.0, 90.0],
+      "max_depth": 1,
+      "position": null,
+      "expected_status": "corrective_or_uncertain",
+      "required_structures": [],
+      "forbidden_structures": ["impulse", "zigzag", "flat"]
+    }
+  ]
+}

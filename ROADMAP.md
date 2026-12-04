@@ -39,7 +39,7 @@ Kabul testi (insan): `make verify`; ihlal mesajlarının kural kimliği taşıd�
 - [x] P4.2 Üstten alta özyinelemeli ayrıştırma, memoization — kabul: sonuç deterministik.
 - [x] P4.3 Çoklu geçerli sayım, geçersizleri eleme, zorla itki yok (R-DEC-*) — kabul: geçerli sayım yoksa "düzeltici/belirsiz" döner.
 - [x] P4.4 Sayım ağacı JSON şeması (derece, etiket, pivot indeksleri, kullanılan kural kimlikleri) — kabul: şema testi.
-- [ ] P4.5 Altın testler: sohbetteki elle doğrulanmış sayımlar `tests/golden/` altında — kabul: geçersiz sayım üretilmez.
+- [x] P4.5 Altın testler: sohbetteki elle doğrulanmış sayımlar `tests/golden/` altında — kabul: geçersiz sayım üretilmez.
 Kabul testi (insan): kendi grafiklerinde üretilen sayımları incele, hatalı sayım varsa `tests/golden/`'a ekle.
 
 ## Faz 5 — Puanlama ve alternatifler
