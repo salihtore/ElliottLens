@@ -12,6 +12,7 @@ APPROVED: P0
 APPROVED: P1
 APPROVED: P2
 APPROVED: P3
+(yok)
 ## Engeller
 - (yok)
 
@@ -44,3 +45,4 @@ APPROVED: P3
 - 2026-12-05 | P3.6 | `is_triangle` doğrulayıcısı (R-TRI-1..2; 3-3-3-3-3, yakınsayan çizgiler, 4/B/X konumu) eklendi ve test edildi | feat(P3.6)
 - 2026-12-05 | P3.7 | `is_wxy` doğrulayıcısı (R-WXY-1..2; çift/üçlü düzeltme, basit düzeltme ve X kısıtları) eklendi ve test edildi | feat(P3.7)
 - 2026-12-05 | P3.8 | Fraktal denetçi (`classify_leg_fractal`, `check_leg_fractal`, `check_wave_fractal`; R-FRC-1..3) eklendi ve test edildi | feat(P3.8)
+- 2026-12-05 | P4.1 | Aday bacak gruplama üreticisi (`LegGrouping`, `generate_leg_groupings`, `generate_candidate_groupings`, `resolve_tie_variants`) eklendi | feat(P4.1)

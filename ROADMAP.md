@@ -35,7 +35,7 @@ Kabul testi (insan): `make verify`; kendi veride N=25 pivotlarını grafikle kar
 Kabul testi (insan): `make verify`; ihlal mesajlarının kural kimliği taşıdığını elle doğrula.
 
 ## Faz 4 — Özyinelemeli ayrıştırıcı
-- [ ] P4.1 Aday üretimi: pivot dizisinden bacak gruplamaları — kabul: küçük dizilerde tüm gruplamalar üretilir.
+- [x] P4.1 Aday üretimi: pivot dizisinden bacak gruplamaları — kabul: küçük dizilerde tüm gruplamalar üretilir.
 - [ ] P4.2 Üstten alta özyinelemeli ayrıştırma, memoization — kabul: sonuç deterministik.
 - [ ] P4.3 Çoklu geçerli sayım, geçersizleri eleme, zorla itki yok (R-DEC-*) — kabul: geçerli sayım yoksa "düzeltici/belirsiz" döner.
 - [ ] P4.4 Sayım ağacı JSON şeması (derece, etiket, pivot indeksleri, kullanılan kural kimlikleri) — kabul: şema testi.
