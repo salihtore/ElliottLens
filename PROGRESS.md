@@ -13,7 +13,7 @@ APPROVED: P1
 APPROVED: P2
 APPROVED: P3
 APPROVED: P4
-GATE: P5 insan onayı bekliyor (`docs/gates/P5.md`)
+APPROVED: P5 
 ## Engeller
 - (yok)
 
