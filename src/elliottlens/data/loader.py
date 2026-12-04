@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import csv
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +11,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from elliottlens.data.schema import OHLCV_COLUMNS, Candle, OHLCVSeries
+from elliottlens.data.validation import validate_ohlcv
 
 TIME_COLUMN_ALIASES: tuple[str, ...] = ("timestamp", "time", "datetime", "date", "open_time")
 CSV_EXTENSIONS: frozenset[str] = frozenset({".csv"})
@@ -121,6 +122,9 @@ def load_csv(
     *,
     symbol: str | None = None,
     timeframe: str | None = None,
+    validate: bool = True,
+    expected_interval: timedelta | None = None,
+    check_gaps: bool = True,
 ) -> OHLCVSeries:
     """Load an OHLCV series from a CSV file.
 
@@ -128,6 +132,9 @@ def load_csv(
         path: Path to the CSV file.
         symbol: Optional ticker symbol metadata.
         timeframe: Optional timeframe label (e.g. ``"5m"``).
+        validate: Whether to run ``validate_ohlcv`` before returning.
+        expected_interval: Optional expected bar spacing passed to validation.
+        check_gaps: Whether validation flags missing candle gaps.
 
     Returns:
         An immutable ``OHLCVSeries`` containing parsed candles.
@@ -155,7 +162,10 @@ def load_csv(
                 )
             )
 
-    return OHLCVSeries(candles=tuple(candles), symbol=symbol, timeframe=timeframe)
+    series = OHLCVSeries(candles=tuple(candles), symbol=symbol, timeframe=timeframe)
+    if validate:
+        return validate_ohlcv(series, expected_interval=expected_interval, check_gaps=check_gaps)
+    return series
 
 
 def load_parquet(
@@ -163,6 +173,9 @@ def load_parquet(
     *,
     symbol: str | None = None,
     timeframe: str | None = None,
+    validate: bool = True,
+    expected_interval: timedelta | None = None,
+    check_gaps: bool = True,
 ) -> OHLCVSeries:
     """Load an OHLCV series from a Parquet file.
 
@@ -170,6 +183,9 @@ def load_parquet(
         path: Path to the Parquet file.
         symbol: Optional ticker symbol metadata.
         timeframe: Optional timeframe label (e.g. ``"5m"``).
+        validate: Whether to run ``validate_ohlcv`` before returning.
+        expected_interval: Optional expected bar spacing passed to validation.
+        check_gaps: Whether validation flags missing candle gaps.
 
     Returns:
         An immutable ``OHLCVSeries`` containing parsed candles.
@@ -200,7 +216,10 @@ def load_parquet(
         for idx in range(table.num_rows)
     )
 
-    return OHLCVSeries(candles=candles, symbol=symbol, timeframe=timeframe)
+    series = OHLCVSeries(candles=candles, symbol=symbol, timeframe=timeframe)
+    if validate:
+        return validate_ohlcv(series, expected_interval=expected_interval, check_gaps=check_gaps)
+    return series
 
 
 def load_ohlcv(
@@ -208,6 +227,9 @@ def load_ohlcv(
     *,
     symbol: str | None = None,
     timeframe: str | None = None,
+    validate: bool = True,
+    expected_interval: timedelta | None = None,
+    check_gaps: bool = True,
 ) -> OHLCVSeries:
     """Load an OHLCV series from CSV or Parquet based on file extension.
 
@@ -215,6 +237,9 @@ def load_ohlcv(
         path: Path to a ``.csv``, ``.parquet``, or ``.pq`` file.
         symbol: Optional ticker symbol metadata.
         timeframe: Optional timeframe label.
+        validate: Whether to run ``validate_ohlcv`` before returning.
+        expected_interval: Optional expected bar spacing passed to validation.
+        check_gaps: Whether validation flags missing candle gaps.
 
     Returns:
         An immutable ``OHLCVSeries`` containing parsed candles.
@@ -225,9 +250,23 @@ def load_ohlcv(
 
     ext = file_path.suffix.lower()
     if ext in CSV_EXTENSIONS:
-        return load_csv(file_path, symbol=symbol, timeframe=timeframe)
+        return load_csv(
+            file_path,
+            symbol=symbol,
+            timeframe=timeframe,
+            validate=validate,
+            expected_interval=expected_interval,
+            check_gaps=check_gaps,
+        )
     if ext in PARQUET_EXTENSIONS:
-        return load_parquet(file_path, symbol=symbol, timeframe=timeframe)
+        return load_parquet(
+            file_path,
+            symbol=symbol,
+            timeframe=timeframe,
+            validate=validate,
+            expected_interval=expected_interval,
+            check_gaps=check_gaps,
+        )
 
     raise ValueError(f"Unsupported OHLCV file format: {ext!r} (expected .csv or .parquet)")
 

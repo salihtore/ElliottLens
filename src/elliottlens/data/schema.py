@@ -76,4 +76,4 @@ class OHLCVSeries:
         return tuple(c.volume for c in self.candles)
 
 
-__all__ = ["Candle", "OHLCVSeries", "OHLCV_COLUMNS"]
+__all__ = ["OHLCV_COLUMNS", "Candle", "OHLCVSeries"]

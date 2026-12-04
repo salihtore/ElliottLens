@@ -11,7 +11,7 @@ Kabul testi (insan): `make verify`
 
 ## Faz 1 — Veri katmanı
 - [x] P1.1 OHLCV şeması ve yükleyici (csv/parquet; zaman, open, high, low, close, volume) — kabul: örnek dosya doğru yüklenir.
-- [ ] P1.2 Doğrulama: sıralı zaman, yinelenen/eksik mum, high ≥ max(open, close, low) — kabul: bozuk veri anlamlı hata verir.
+- [x] P1.2 Doğrulama: sıralı zaman, yinelenen/eksik mum, high ≥ max(open, close, low) — kabul: bozuk veri anlamlı hata verir.
 - [ ] P1.3 Test için sentetik OHLCV üretici (bilinen pivotlu) — kabul: üretilen veride pivot konumları bilinir.
 Kabul testi (insan): `make verify`; kendi XRP/SOL OHLCV dosyanı `data/` altına koyup yükleyici ile aç.
 

@@ -22,3 +22,4 @@ APPROVED: P0
 - 2026-12-05 | P0.2 | `.github/workflows/ci.yml` eklendi (`make verify` + Python 3.12) ve test edildi | feat(P0.2)
 - 2026-12-05 | P0.3 | `RuleId` (31 kural kimliği) ve `Violation` sözleşmesi eklendi, belge ile 1-1 eşleşme test edildi | feat(P0.3)
 - 2026-12-05 | P1.1 | `Candle`, `OHLCVSeries` şeması ve CSV/Parquet yükleyici (`load_csv`, `load_parquet`, `load_ohlcv`) eklendi | feat(P1.1)
+- 2026-12-05 | P1.2 | `validate_ohlcv`, `OHLCVValidationError` ve `DataIssue` eklendi; sıralı zaman, yinelenen/eksik mum ve OHLC tutarlılığı doğrulandı | feat(P1.2)
