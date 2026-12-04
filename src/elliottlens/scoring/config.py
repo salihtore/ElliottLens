@@ -1,7 +1,8 @@
-"""YAML configuration loader for ElliottLens scoring guidelines."""
+"""YAML configuration loader for ElliottLens scoring weights and guidelines."""
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -12,6 +13,33 @@ import yaml
 DEFAULT_SCORING_CONFIG_PATH: Path = (
     Path(__file__).resolve().parents[3] / "config" / "scoring.yaml"
 )
+
+
+@dataclass(frozen=True, slots=True)
+class ScoringWeights:
+    """Normalized guideline weights for composite count scoring."""
+
+    fibonacci: float = 0.50
+    alternation: float = 0.30
+    time_ratio: float = 0.20
+
+    def __post_init__(self) -> None:
+        for name, val in (
+            ("fibonacci", self.fibonacci),
+            ("alternation", self.alternation),
+            ("time_ratio", self.time_ratio),
+        ):
+            if not math.isfinite(val) or val < 0.0:
+                raise ValueError(f"Weight {name!r} must be finite and >= 0, got {val!r}")
+
+        total = self.fibonacci + self.alternation + self.time_ratio
+        if total <= 0.0:
+            raise ValueError("Scoring weights sum must be > 0")
+
+        if not math.isclose(total, 1.0, rel_tol=0.0, abs_tol=1e-12):
+            object.__setattr__(self, "fibonacci", self.fibonacci / total)
+            object.__setattr__(self, "alternation", self.alternation / total)
+            object.__setattr__(self, "time_ratio", self.time_ratio / total)
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,6 +69,14 @@ class FibonacciConfig:
     wave_b_vs_a: FibonacciTargetSpec
 
 
+@dataclass(frozen=True, slots=True)
+class ScoringConfig:
+    """Complete scoring configuration loaded from ``config/scoring.yaml``."""
+
+    weights: ScoringWeights
+    fibonacci: FibonacciConfig
+
+
 def _parse_target_spec(raw: Mapping[str, Any], name: str) -> FibonacciTargetSpec:
     if "targets" not in raw or "sigma" not in raw:
         raise ValueError(f"Fibonacci config section {name!r} requires 'targets' and 'sigma'")
@@ -59,9 +95,7 @@ def _read_yaml(path: str | Path | None) -> dict[str, Any]:
     return loaded
 
 
-def load_fibonacci_config(path: str | Path | None = None) -> FibonacciConfig:
-    """Load Fibonacci guideline targets and sigmas from ``config/scoring.yaml``."""
-    data = _read_yaml(path)
+def _parse_fibonacci_section(data: Mapping[str, Any]) -> FibonacciConfig:
     fib = data.get("fibonacci")
     if not isinstance(fib, Mapping):
         raise TypeError("Scoring config missing 'fibonacci' mapping section")
@@ -79,9 +113,43 @@ def load_fibonacci_config(path: str | Path | None = None) -> FibonacciConfig:
     )
 
 
+def _parse_weights_section(data: Mapping[str, Any]) -> ScoringWeights:
+    raw = data.get("weights")
+    if raw is None:
+        return ScoringWeights()
+    if not isinstance(raw, Mapping):
+        raise TypeError("Scoring config 'weights' section must be a mapping")
+    required = ("fibonacci", "alternation", "time_ratio")
+    missing = [key for key in required if key not in raw]
+    if missing:
+        raise ValueError(f"Scoring config 'weights' missing key(s): {', '.join(missing)}")
+    return ScoringWeights(
+        fibonacci=float(raw["fibonacci"]),
+        alternation=float(raw["alternation"]),
+        time_ratio=float(raw["time_ratio"]),
+    )
+
+
+def load_fibonacci_config(path: str | Path | None = None) -> FibonacciConfig:
+    """Load Fibonacci guideline targets and sigmas from ``config/scoring.yaml``."""
+    return _parse_fibonacci_section(_read_yaml(path))
+
+
+def load_scoring_config(path: str | Path | None = None) -> ScoringConfig:
+    """Load complete weights and Fibonacci configuration from ``config/scoring.yaml``."""
+    data = _read_yaml(path)
+    return ScoringConfig(
+        weights=_parse_weights_section(data),
+        fibonacci=_parse_fibonacci_section(data),
+    )
+
+
 __all__ = [
     "DEFAULT_SCORING_CONFIG_PATH",
     "FibonacciConfig",
     "FibonacciTargetSpec",
+    "ScoringConfig",
+    "ScoringWeights",
     "load_fibonacci_config",
+    "load_scoring_config",
 ]
