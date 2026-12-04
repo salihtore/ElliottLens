@@ -43,7 +43,7 @@ Kabul testi (insan): `make verify`; ihlal mesajlarının kural kimliği taşıd�
 Kabul testi (insan): kendi grafiklerinde üretilen sayımları incele, hatalı sayım varsa `tests/golden/`'a ekle.
 
 ## Faz 5 — Puanlama ve alternatifler
-- [ ] P5.1 Fibonacci oran puanı (yönerge, ihlal değil) — kabul: parametreler YAML'da.
+- [x] P5.1 Fibonacci oran puanı (yönerge, ihlal değil) — kabul: parametreler YAML'da.
 - [ ] P5.2 Alternasyon puanı — kabul: test.
 - [ ] P5.3 Süre oranı puanı — kabul: test.
 - [ ] P5.4 Ağırlık yapılandırması (`config/scoring.yaml`) — kabul: değişiklik sıralamayı değiştirir.
