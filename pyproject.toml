@@ -6,7 +6,9 @@ build-backend = "setuptools.build_meta"
 name = "elliottlens"
 version = "0.0.1"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "pyarrow>=18.0",
+]
 
 [project.optional-dependencies]
 dev = [
