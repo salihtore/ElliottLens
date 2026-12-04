@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from elliottlens.scoring.alternation import score_alternation
 from elliottlens.scoring.config import (
     DEFAULT_SCORING_CONFIG_PATH,
     FibonacciConfig,
@@ -16,5 +17,6 @@ __all__ = [
     "FibonacciTargetSpec",
     "load_fibonacci_config",
     "ratio_proximity",
+    "score_alternation",
     "score_fibonacci",
 ]

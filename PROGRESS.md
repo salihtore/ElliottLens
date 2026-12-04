@@ -52,3 +52,4 @@ APPROVED: P4
 - 2026-12-05 | P4.4 | Sayım ağacı JSON şeması ve serileştirme (`COUNT_TREE_JSON_SCHEMA`, `outcome_to_json`, `outcome_from_json`, `validate_count_tree_dict`) eklendi | feat(P4.4)
 - 2026-12-05 | P4.5 | Altın sayım regresyon testleri (`tests/golden/verified_wave_counts.json`, `tests/test_golden_counts.py`) eklendi; sıfır geçersiz sayım doğrulandı | feat(P4.5)
 - 2026-12-05 | P5.1 | Fibonacci oran puanı (`score_fibonacci`, `load_fibonacci_config`, `config/scoring.yaml`; G-FIB-1..2) eklendi | feat(P5.1)
+- 2026-12-05 | P5.2 | Alternasyon puanı (`score_alternation`; G-ALT-1 yapı + derinlik alternasyonu) eklendi ve test edildi | feat(P5.2)
