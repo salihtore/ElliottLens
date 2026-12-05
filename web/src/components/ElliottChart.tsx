@@ -30,6 +30,7 @@ export function ElliottChart({ candles, pivots, activeTree, invalidationPrice, i
     if (!container) {
       return;
     }
+    container.dataset.markerCount = "0";
 
     const chart = createChart(container, {
       layout: {
@@ -80,6 +81,7 @@ export function ElliottChart({ candles, pivots, activeTree, invalidationPrice, i
 
     if (activeTree) {
       const { polylines, markers } = buildWaveOverlay(activeTree, pivots, candles, inProgress);
+      container.dataset.markerCount = String(markers.length);
 
       for (const poly of polylines) {
         const line = chart.addSeries(LineSeries, {

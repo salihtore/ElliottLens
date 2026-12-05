@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "test": "node --test src/waveOverlay.test.ts"
+    "test": "node --test src/waveOverlay.test.ts",
+    "test:e2e": "playwright test --workers=1"
   },
   "dependencies": {
     "lightweight-charts": "^5.0.0",
@@ -15,6 +16,7 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.3.4",
