@@ -118,6 +118,7 @@ class AnalyzeResponse(BaseModel):
     total_valid_counts: int
     pivots: list[PivotOut]
     ranked_counts: list[RankedCountOut]
+    verified_substructures: list[dict[str, Any]]
     candles: list[CandleIn]
     diagnostics: AnalysisDiagnostics
 

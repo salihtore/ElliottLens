@@ -274,6 +274,12 @@ export function App() {
               .join(" · ")}.
             {" "}{analysis.diagnostics.attempted_groupings.toLocaleString("tr-TR")} aday gruplama denendi.
           </p>
+          {analysis.verified_substructures.length > 0 && (
+            <p>
+              Tam sayım yok. Grafikte yalnızca {analysis.verified_substructures.length} doğrulanmış alt yapı gösteriliyor;
+              belirsiz bölümler etiketsiz bırakıldı.
+            </p>
+          )}
           {analysis.diagnostics.rejected_by_rule.length > 0 ? (
             <>
               <p>En sık ret nedenleri:</p>
@@ -401,7 +407,7 @@ export function App() {
         <ElliottChart
           candles={analysis?.candles ?? candles}
           pivots={analysis?.pivots ?? []}
-          activeTree={activeCount?.tree ?? null}
+          activeTree={activeCount?.tree ?? analysis?.verified_substructures[0] ?? null}
           invalidationPrice={activeCount?.invalidation.price ?? null}
           inProgress={activeCount?.in_progress ?? null}
         />

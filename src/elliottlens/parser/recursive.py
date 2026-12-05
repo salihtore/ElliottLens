@@ -274,6 +274,26 @@ class RecursiveParser:
                 return tuple(_redegree(node, degree=0, label="root") for node in raw)
         return ()
 
+    @property
+    def verified_substructures(self) -> tuple[WaveNode, ...]:
+        """Return validated multi-leg patterns discovered inside attempted spans."""
+        unique: dict[tuple[object, ...], WaveNode] = {}
+        for nodes in self._memo.values():
+            for node in nodes:
+                if len(node.pivot_indices) < FOUR_PIVOT_COUNT:
+                    continue
+                unique.setdefault(_node_sort_key(node), _redegree(node, 0, "partial"))
+        return tuple(
+            sorted(
+                unique.values(),
+                key=lambda node: (
+                    -node.end_pivot_index,
+                    node.start_pivot_index,
+                    _node_sort_key(node),
+                ),
+            )
+        )
+
     def _parse_span(
         self,
         pivots: tuple[Pivot, ...],

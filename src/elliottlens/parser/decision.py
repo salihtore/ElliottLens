@@ -43,6 +43,7 @@ class ParseOutcome:
         fallback_label: ``"düzeltici/belirsiz"`` when ``status == "corrective_or_uncertain"``,
             otherwise ``None``.
         tentative: True when input data has a truncated start (``R-DEC-4``).
+        partial_counts: Validated multi-leg substructures when no full recent count exists.
         rules_applied: Canonical ``RuleId`` tuple applied by the decision procedure.
     """
 
@@ -53,6 +54,7 @@ class ParseOutcome:
     rules_applied: tuple[RuleId, ...] = APPLIED_RULES
     attempted_groupings: int = field(default=0, compare=False)
     rejected_by_rule: tuple[RuleRejectionStat, ...] = field(default=(), compare=False)
+    partial_counts: tuple[WaveNode, ...] = ()
 
 
 def _has_alternation(node: WaveNode) -> bool:
@@ -128,6 +130,7 @@ def analyze_pivots(
     attempted_groupings = 0
     rejection_counts: Counter[RuleId] = Counter()
     rejection_messages: dict[RuleId, str] = {}
+    partial_counts_by_key: dict[tuple[object, ...], WaveNode] = {}
     for variant in variants:
         parse_variant = parser.parse_recent if mode == "recent" else parser.parse
         for node in parse_variant(variant, position=position):
@@ -137,6 +140,10 @@ def analyze_pivots(
             key = _node_sort_key(final_node)
             if key not in unique_counts:
                 unique_counts[key] = final_node
+        for node in parser.verified_substructures:
+            if variant and node.end_pivot_index < variant[-1].index:
+                partial_node = _mark_tentative(node) if truncated_start else node
+                partial_counts_by_key.setdefault(_node_sort_key(partial_node), partial_node)
         stats = parser.stats
         attempted_groupings += stats.attempted_groupings
         for rejection in stats.rejected_by_rule:
@@ -157,6 +164,16 @@ def analyze_pivots(
             rules_applied=APPLIED_RULES,
             attempted_groupings=attempted_groupings,
             rejected_by_rule=rejected_by_rule,
+            partial_counts=tuple(
+                sorted(
+                    partial_counts_by_key.values(),
+                    key=lambda node: (
+                        -node.end_pivot_index,
+                        node.start_pivot_index,
+                        _node_sort_key(node),
+                    ),
+                )
+            ),
         )
 
     ordered = tuple(sorted(unique_counts.values(), key=_decision_sort_key))

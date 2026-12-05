@@ -15,7 +15,7 @@ APPROVED: P6
 APPROVED: P7
 
 ## Güncel görev
-P10.4 sırada (Faz 10: kısmi gösterim).
+P10.5 sırada (Faz 10: web gösterimi ve uçtan uca doğrulama).
 
 ## Engeller
 - [x] Faz 8 koşulu karşılanmıyor (0 etiket). Cevap: Faz 8 ertelendi; ROADMAP.md'de en sona alındı. Önce Faz 10 ve Faz 9 yapılacak, etiketler birikince Faz 8'e dönülecek.
@@ -75,3 +75,4 @@ P10.4 sırada (Faz 10: kısmi gösterim).
 - 2026-12-06 | P10.1 | `/analyze` teşhisleri ve boş sonuç paneli eklendi; gerçek XRP 5 dk CSV'de N=15 ile 37 pivot, 75.478 grup denemesi ve ret nedenleri doğrulandı | feat(P10.1)
 - 2026-12-06 | P10.2 | `recent` varsayılanı (N, 2N, 4N ölçeklerinde son pivotla biten en kısa geçerli alt aralık), `full` seçeneği ve en güncel sayımı öne alan sıralama eklendi; gerçek XRP 5 dk CSV'sinde 2 geçerli sayım bulundu | feat(P10.2)
 - 2026-12-06 | P10.3 | R-DEC-5'e göre son doğrulanmış pivot ile son mum arasındaki hareket sayımdan ayrı `in_progress` alanında döndürülüp grafikte kesikli çizgi ve `?` ile gösteriliyor; kural kimlikleri eşitlendi | feat(P10.3)
+- 2026-12-06 | P10.4 | Tam sayım yokken doğrulanmış çok bacaklı alt yapılar API'de döndürülüyor ve grafikte gösteriliyor; doğrulanmamış kalan bölüm etiketsiz | feat(P10.4)

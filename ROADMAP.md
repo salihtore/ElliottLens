@@ -70,7 +70,7 @@ Sorun: gerçek (uzun) OHLCV verisinde grafikte dalga etiketi görünmüyor. Olas
 - [x] P10.1 Teşhis: `/analyze` yanıtına `diagnostics` ekle (ölçek başına pivot sayısı, denenen gruplama sayısı, ret nedenleri kural kimliğine göre sayılmış) ve arayüzde "neden sayım yok" paneli göster — kabul: gerçek XRP 5 dk verisinde boş sonucun nedeni ekranda okunur.
 - [x] P10.2 Analiz modları: `recent` (son pivotta biten kayan alt aralıklar, tüm ölçekler; varsayılan) ve `full` (tüm seri) — kabul: uzun gerçek seride en az bir geçerli sayım döner veya teşhis nedenini söyler.
 - [x] P10.3 Devam eden son dalga: son bacak tamamlanmamış olabilir; kurallar yalnızca tamamlanmış kısımda uygulanır, son dalga "devam ediyor" işaretlenir (R-DEC-5) — kabul: sonu yarım itki/zigzag örnekleri için testler.
-- [ ] P10.4 Kısmi gösterim: tam sayım yoksa yalnızca kesin doğrulanmış alt yapılar etiketlenir, gerisi etiketsiz bırakılır — kabul: geçersiz veya doğrulanmamış hiçbir etiket çizilmez (test eder).
+- [x] P10.4 Kısmi gösterim: tam sayım yoksa yalnızca kesin doğrulanmış alt yapılar etiketlenir, gerisi etiketsiz bırakılır — kabul: geçersiz veya doğrulanmamış hiçbir etiket çizilmez (test eder).
 - [ ] P10.5 Web: sayım boş değilken etiketler grafikte render edilir, boşsa teşhis paneli görünür; uçtan uca test — kabul: kullanıcının XRP 5 dk verisinde dalga etiketleri görünür.
 - [ ] P10.6 Altın regresyon: `tests/golden/` içindeki elle doğrulanmış XRP (C) 5 dk sayımı, `recent` modda çıktılar arasında bulunur — kabul: test geçer; bulunamazsa teşhis nedenini raporlar.
 Kabul testi (insan): kendi XRP 5 dk verini yükle, grafikte etiketleri ve (yoksa) teşhis panelini gör.

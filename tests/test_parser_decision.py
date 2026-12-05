@@ -103,3 +103,20 @@ def test_r_dec_4_truncated_start_marks_counts_tentative() -> None:
     assert out.tentative is True
     assert all(node.tentative is True for node in out.counts)
     assert all(node.children[0].tentative is True for node in out.counts if node.children)
+
+
+def test_recent_no_count_exposes_only_valid_non_terminal_substructures() -> None:
+    """P10.4: verified patterns before the final pivot remain available for partial display."""
+    pivots = _pivots_from_prices((100.0, 97.5, 130.0, 120.2, 112.9, 157.1))
+
+    out = analyze_pivots(pivots, max_depth=2, mode="recent")
+
+    assert out.status == "corrective_or_uncertain"
+    assert out.counts == ()
+    assert out.partial_counts
+    assert all(len(node.pivot_indices) >= 4 for node in out.partial_counts)
+    assert all(node.end_pivot_index < pivots[-1].index for node in out.partial_counts)
+
+    truncated = analyze_pivots(pivots, max_depth=2, mode="recent", truncated_start=True)
+    assert truncated.partial_counts
+    assert all(node.tentative for node in truncated.partial_counts)

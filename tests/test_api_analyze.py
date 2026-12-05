@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
+
 from fastapi.testclient import TestClient
 
 from elliottlens.api import create_app
 from elliottlens.data import generate_synthetic_ohlcv
+from elliottlens.pivots import Pivot, PivotHierarchy
 
 
 def _candles_payload(waypoints: list[tuple[int, float]]) -> list[dict[str, object]]:
@@ -113,11 +116,59 @@ def test_post_analyze_returns_uncertain_fallback_when_no_valid_count() -> None:
     assert body["fallback_label"] == "düzeltici/belirsiz"
     assert body["ranked_counts"] == []
     assert body["total_valid_counts"] == 0
+    assert body["verified_substructures"] == []
     assert body["diagnostics"] == {
         "pivot_counts_by_scale": {"4": 1, "8": 1, "16": 0},
         "attempted_groupings": 0,
         "rejected_by_rule": [],
     }
+
+
+def test_post_analyze_returns_valid_substructures_without_labeling_the_tail(
+    monkeypatch,
+) -> None:
+    """P10.4: a validated internal pattern is returned when the latest suffix has no count."""
+    prices = (100.0, 97.5, 130.0, 120.2, 112.9, 157.1)
+    timestamps = [datetime(2025, 1, 1, tzinfo=UTC) + timedelta(minutes=5 * i) for i in range(26)]
+    pivots = tuple(
+        Pivot(i * 5, timestamps[i * 5], price, "L" if i % 2 == 0 else "H", 1)
+        for i, price in enumerate(prices)
+    )
+    hierarchy = PivotHierarchy(
+        scales=(1, 2, 4),
+        levels={scale: pivots for scale in (1, 2, 4)},
+    )
+    monkeypatch.setattr(
+        "elliottlens.api.service.extract_multiscale_pivots",
+        lambda _series, _scales: hierarchy,
+    )
+    client = TestClient(create_app())
+    candles = [
+        {
+            "timestamp": timestamp.isoformat(),
+            "open": 100.0,
+            "high": 100.0,
+            "low": 100.0,
+            "close": 100.0,
+            "volume": 0.0,
+        }
+        for timestamp in timestamps
+    ]
+
+    response = client.post(
+        "/analyze",
+        json={"pivot_scale": 1, "max_depth": 2, "candles": candles},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["ranked_counts"] == []
+    assert body["verified_substructures"]
+    assert all(
+        node["end_pivot_index"] < len(body["candles"]) - 1
+        and len(node["pivot_indices"]) >= 4
+        for node in body["verified_substructures"]
+    )
 
 
 def test_post_analyze_full_mode_is_available() -> None:

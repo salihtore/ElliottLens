@@ -175,6 +175,9 @@ def run_analysis(
             )
             for rc in ranking.ranked_counts
         ],
+        verified_substructures=[
+            wave_node_to_dict(node) for node in outcome.partial_counts
+        ],
         candles=[
             CandleIn(
                 timestamp=c.timestamp,
@@ -228,6 +231,7 @@ def _in_progress_wave(
 def _combine_outcomes(outcomes: list[ParseOutcome]) -> ParseOutcome:
     """Merge valid counts and rejection diagnostics gathered at every pivot scale."""
     counts_by_json: dict[str, WaveNode] = {}
+    partial_counts_by_json: dict[str, WaveNode] = {}
     attempted_groupings = 0
     rejection_counts: Counter[RuleId] = Counter()
     rejection_messages: dict[RuleId, str] = {}
@@ -236,6 +240,9 @@ def _combine_outcomes(outcomes: list[ParseOutcome]) -> ParseOutcome:
         for count in outcome.counts:
             key = json.dumps(wave_node_to_dict(count), sort_keys=True)
             counts_by_json.setdefault(key, count)
+        for count in outcome.partial_counts:
+            key = json.dumps(wave_node_to_dict(count), sort_keys=True)
+            partial_counts_by_json.setdefault(key, count)
         for rejection in outcome.rejected_by_rule:
             rejection_counts[rejection.rule_id] += rejection.count
             rejection_messages.setdefault(rejection.rule_id, rejection.message)
@@ -256,6 +263,9 @@ def _combine_outcomes(outcomes: list[ParseOutcome]) -> ParseOutcome:
         tentative=any(outcome.tentative for outcome in outcomes),
         attempted_groupings=attempted_groupings,
         rejected_by_rule=rejected_by_rule,
+        partial_counts=(
+            tuple(partial_counts_by_json.values()) if not counts else ()
+        ),
     )
 
 

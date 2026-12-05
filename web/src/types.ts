@@ -74,6 +74,7 @@ export interface AnalyzeResponseDto {
   total_valid_counts: number;
   pivots: PivotDto[];
   ranked_counts: RankedCountDto[];
+  verified_substructures: WaveNodeDto[];
   candles: CandleDto[];
   diagnostics: AnalysisDiagnosticsDto;
 }
