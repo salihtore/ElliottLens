@@ -21,7 +21,7 @@ from elliottlens.validators.impulse import APPLIED_RULES as IMPULSE_RULES
 from elliottlens.validators.impulse import is_impulse
 from elliottlens.validators.triangle import APPLIED_RULES as TRIANGLE_RULES
 from elliottlens.validators.triangle import is_triangle
-from elliottlens.validators.types import Leg, StructureKind, Wave, WavePosition
+from elliottlens.validators.types import Leg, Result, StructureKind, Wave, WavePosition
 from elliottlens.validators.wxy import APPLIED_RULES as WXY_RULES
 from elliottlens.validators.wxy import is_wxy
 from elliottlens.validators.zigzag import APPLIED_RULES as ZIGZAG_RULES
@@ -98,12 +98,23 @@ class WaveNode:
 
 
 @dataclass(frozen=True, slots=True)
+class RuleRejectionStat:
+    """Count and first human-readable message for one rejected rule."""
+
+    rule_id: RuleId
+    count: int
+    message: str
+
+
+@dataclass(frozen=True, slots=True)
 class ParseStats:
     """Diagnostic statistics for a recursive parse run."""
 
     cache_hits: int
     cache_misses: int
     memo_entries: int
+    attempted_groupings: int = 0
+    rejected_by_rule: tuple[RuleRejectionStat, ...] = ()
 
 
 def _redegree(node: WaveNode, degree: int, label: str) -> WaveNode:
@@ -180,6 +191,8 @@ class RecursiveParser:
         self.allow_atomic_leaves = allow_atomic_leaves
         self._cache_hits = 0
         self._cache_misses = 0
+        self._attempted_groupings = 0
+        self._rejections_by_rule: dict[RuleId, tuple[int, str]] = {}
         self._memo: dict[
             tuple[int, int, int, WavePosition | None], tuple[WaveNode, ...]
         ] = {}
@@ -191,6 +204,13 @@ class RecursiveParser:
             cache_hits=self._cache_hits,
             cache_misses=self._cache_misses,
             memo_entries=len(self._memo),
+            attempted_groupings=self._attempted_groupings,
+            rejected_by_rule=tuple(
+                RuleRejectionStat(rule_id, count, message)
+                for rule_id, (count, message) in sorted(
+                    self._rejections_by_rule.items(), key=lambda item: item[0].value
+                )
+            ),
         )
 
     def parse(
@@ -203,6 +223,8 @@ class RecursiveParser:
         self._memo.clear()
         self._cache_hits = 0
         self._cache_misses = 0
+        self._attempted_groupings = 0
+        self._rejections_by_rule.clear()
 
         if len(pivots) < 2:
             return ()
@@ -293,9 +315,8 @@ class RecursiveParser:
         # 5-leg patterns: IMPULSE, LEADING_DIAGONAL, ENDING_DIAGONAL, TRIANGLE, triple WXY
         if span_len >= FIVE_LEG_COUNT:
             for grouping in generate_leg_groupings(sub_slice, leg_count=FIVE_LEG_COUNT):
-                abs_spans = tuple(
-                    (start_pos + a, start_pos + b) for a, b in grouping.spans
-                )
+                self._attempted_groupings += 1
+                abs_spans = tuple((start_pos + a, start_pos + b) for a, b in grouping.spans)
                 collected.extend(
                     self._evaluate_five_leg(
                         pivots,
@@ -310,9 +331,8 @@ class RecursiveParser:
         # 3-leg patterns: ZIGZAG, FLAT, double WXY
         if span_len >= THREE_LEG_COUNT:
             for grouping in generate_leg_groupings(sub_slice, leg_count=THREE_LEG_COUNT):
-                abs_spans = tuple(
-                    (start_pos + a, start_pos + b) for a, b in grouping.spans
-                )
+                self._attempted_groupings += 1
+                abs_spans = tuple((start_pos + a, start_pos + b) for a, b in grouping.spans)
                 collected.extend(
                     self._evaluate_three_leg(
                         pivots,
@@ -343,6 +363,15 @@ class RecursiveParser:
         ordered = tuple(bounded)
         self._memo[key] = ordered
         return ordered
+
+    def _is_valid(self, result: Result) -> bool:
+        """Record each validation failure while preserving the validator result."""
+        if result.valid:
+            return True
+        for violation in result.violations:
+            count, _ = self._rejections_by_rule.get(violation.rule_id, (0, violation.message))
+            self._rejections_by_rule[violation.rule_id] = (count + 1, violation.message)
+        return False
 
     def _evaluate_five_leg(
         self,
@@ -384,7 +413,7 @@ class RecursiveParser:
             )
             wave = Wave(legs=legs, position=position)
 
-            if is_impulse(wave).valid:
+            if self._is_valid(is_impulse(wave)):
                 children = tuple(
                     _redegree(combo[i], degree=1, label=IMPULSE_LABELS[i])
                     for i in range(FIVE_LEG_COUNT)
@@ -402,7 +431,7 @@ class RecursiveParser:
                     )
                 )
 
-            if is_diagonal(wave, kind="leading").valid:
+            if self._is_valid(is_diagonal(wave, kind="leading")):
                 children = tuple(
                     _redegree(combo[i], degree=1, label=IMPULSE_LABELS[i])
                     for i in range(FIVE_LEG_COUNT)
@@ -420,7 +449,7 @@ class RecursiveParser:
                     )
                 )
 
-            if is_diagonal(wave, kind="ending").valid:
+            if self._is_valid(is_diagonal(wave, kind="ending")):
                 children = tuple(
                     _redegree(combo[i], degree=1, label=IMPULSE_LABELS[i])
                     for i in range(FIVE_LEG_COUNT)
@@ -438,7 +467,7 @@ class RecursiveParser:
                     )
                 )
 
-            if is_triangle(wave, position=position).valid:
+            if self._is_valid(is_triangle(wave, position=position)):
                 children = tuple(
                     _redegree(combo[i], degree=1, label=TRIANGLE_LABELS[i])
                     for i in range(FIVE_LEG_COUNT)
@@ -456,7 +485,7 @@ class RecursiveParser:
                     )
                 )
 
-            if is_wxy(wave).valid:
+            if self._is_valid(is_wxy(wave)):
                 children = tuple(
                     _redegree(combo[i], degree=1, label=WXY_5_LABELS[i])
                     for i in range(FIVE_LEG_COUNT)
@@ -513,7 +542,7 @@ class RecursiveParser:
             )
             wave = Wave(legs=legs)
 
-            if is_zigzag(wave).valid:
+            if self._is_valid(is_zigzag(wave)):
                 children = tuple(
                     _redegree(combo[i], degree=1, label=ABC_LABELS[i])
                     for i in range(THREE_LEG_COUNT)
@@ -531,7 +560,7 @@ class RecursiveParser:
                     )
                 )
 
-            if is_flat(wave).valid:
+            if self._is_valid(is_flat(wave)):
                 children = tuple(
                     _redegree(combo[i], degree=1, label=ABC_LABELS[i])
                     for i in range(THREE_LEG_COUNT)
@@ -549,7 +578,7 @@ class RecursiveParser:
                     )
                 )
 
-            if is_wxy(wave).valid:
+            if self._is_valid(is_wxy(wave)):
                 children = tuple(
                     _redegree(combo[i], degree=1, label=WXY_3_LABELS[i])
                     for i in range(THREE_LEG_COUNT)
@@ -592,6 +621,7 @@ __all__ = [
     "DEFAULT_MAX_DEPTH",
     "ParseStats",
     "RecursiveParser",
+    "RuleRejectionStat",
     "WaveNode",
     "parse_pivots",
 ]

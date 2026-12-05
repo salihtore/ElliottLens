@@ -64,6 +64,19 @@ export interface AnalyzeResponseDto {
   pivots: PivotDto[];
   ranked_counts: RankedCountDto[];
   candles: CandleDto[];
+  diagnostics: AnalysisDiagnosticsDto;
+}
+
+export interface RuleRejectionDiagnosticDto {
+  rule_id: string;
+  count: number;
+  message: string;
+}
+
+export interface AnalysisDiagnosticsDto {
+  pivot_counts_by_scale: Record<string, number>;
+  attempted_groupings: number;
+  rejected_by_rule: RuleRejectionDiagnosticDto[];
 }
 
 export interface AnalysisJobDto {

@@ -67,7 +67,7 @@ Kabul testi (insan): birkaç sayımı etiketleyip dışa aktar.
 
 ## Faz 10 — Düzeltme: grafikte dalga etiketleme
 Sorun: gerçek (uzun) OHLCV verisinde grafikte dalga etiketi görünmüyor. Olası neden: ayrıştırıcı ilk ve son pivot arasının tamamını tek yapı olarak arıyor ve geçerli sayım bulamayınca (R-DEC-2) hiçbir şey çizilmiyor. Kural: geçersiz sayım ASLA çizilmez ve zorla sayım üretilmez; yalnızca aranan aralık ve gösterim değişir.
-- [ ] P10.1 Teşhis: `/analyze` yanıtına `diagnostics` ekle (ölçek başına pivot sayısı, denenen gruplama sayısı, ret nedenleri kural kimliğine göre sayılmış) ve arayüzde "neden sayım yok" paneli göster — kabul: gerçek XRP 5 dk verisinde boş sonucun nedeni ekranda okunur.
+- [x] P10.1 Teşhis: `/analyze` yanıtına `diagnostics` ekle (ölçek başına pivot sayısı, denenen gruplama sayısı, ret nedenleri kural kimliğine göre sayılmış) ve arayüzde "neden sayım yok" paneli göster — kabul: gerçek XRP 5 dk verisinde boş sonucun nedeni ekranda okunur.
 - [ ] P10.2 Analiz modları: `recent` (son pivotta biten kayan alt aralıklar, tüm ölçekler; varsayılan) ve `full` (tüm seri) — kabul: uzun gerçek seride en az bir geçerli sayım döner veya teşhis nedenini söyler.
 - [ ] P10.3 Devam eden son dalga: son bacak tamamlanmamış olabilir; kurallar yalnızca tamamlanmış kısımda uygulanır, son dalga "devam ediyor" işaretlenir (R-DEC-4) — kabul: sonu yarım itki/zigzag örnekleri için testler.
 - [ ] P10.4 Kısmi gösterim: tam sayım yoksa yalnızca kesin doğrulanmış alt yapılar etiketlenir, gerisi etiketsiz bırakılır — kabul: geçersiz veya doğrulanmamış hiçbir etiket çizilmez (test eder).

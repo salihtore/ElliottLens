@@ -6,6 +6,32 @@ import { buildSampleImpulseCandles, parseCsvCandles } from "./sampleData";
 import type { AnalysisJobDto, AnalyzeResponseDto, CandleDto, ReviewDecision } from "./types";
 import { DEGREE_COLORS } from "./waveOverlay";
 
+const RULE_SUMMARIES_TR: Record<string, string> = {
+  "R-IMP-1": "2. dalga, 1. dalganın başlangıcını aşamaz.",
+  "R-IMP-2": "3. dalga, 1., 3. ve 5. dalgaların en kısası olamaz.",
+  "R-IMP-3": "4. dalga, 1. dalganın fiyat bölgesine giremez.",
+  "R-IMP-4": "İtkinin iç dalgaları doğrulanmış 5-3-5-3-5 yapısında olmalı.",
+  "R-DIA-1": "Diyagonalde 3. dalga en kısa olamaz.",
+  "R-DIA-2": "Bitiş diyagonali kama yapısına uymalı.",
+  "R-DIA-3": "Öncü diyagonal, izin verilen iç yapıya ve kama sınırlarına uymalı.",
+  "R-DIA-4": "Diyagonalin 2. ve 4. dalgaları zigzag türü düzeltme olmalı.",
+  "R-DIA-5": "Bitiş diyagonali bu dalga konumunda kullanılamaz.",
+  "R-DIA-6": "2. dalga, 1. dalganın başlangıcını aşamaz.",
+  "R-ZZ-1": "Zigzag A ve C bacakları doğrulanmış itki veya diyagonal olmalı.",
+  "R-ZZ-2": "Zigzag B dalgası, A dalgasının başlangıcını aşamaz.",
+  "R-ZZ-3": "Kısalmış C dalgasının iç sayımı doğrulanamadı.",
+  "R-FLT-1": "Flat yapısının A-B-C alt dalgaları doğrulanamadı.",
+  "R-FLT-2": "Flat B dalgası, A dalgasının en az %80'ini geri almalı.",
+  "R-FLT-3": "Flat B dalgası, A dalgasına göre izin verilen üst sınırı aşıyor.",
+  "R-TRI-1": "Üçgenin A-B-C-D-E dalgaları ve trend çizgileri kurala uymalı.",
+  "R-TRI-2": "Üçgen yalnızca 4, B veya X dalgası konumunda olabilir.",
+  "R-WXY-1": "W-X-Y bağlantı dalgaları izin verilen düzeltme yapısında olmalı.",
+  "R-WXY-2": "W, Y ve Z dalgaları basit düzeltme olmalı.",
+  "R-FRC-1": "İtki bacağının iç yapısı beş alt dalga olmalı.",
+  "R-FRC-2": "Bu bacağın iç yapısı doğrulanmış düzeltme olarak çözümlenemedi.",
+  "R-FRC-3": "İtki etiketi için gerekli iç yapı doğrulanamadı.",
+};
+
 export function App() {
   const [candles, setCandles] = useState<CandleDto[]>(() => buildSampleImpulseCandles());
   const [symbol, setSymbol] = useState("XRPUSDT");
@@ -225,10 +251,40 @@ export function App() {
       )}
 
       {analysis && !activeCount && (
-        <div className="status-banner">
-          Bu veri analiz edildi ancak N={analysis.pivot_scale} için geçerli Elliott sayımı bulunamadı.
-          Daha küçük N (örneğin 10) ile yeniden dene; daha fazla pivot çıkar ve analiz daha uzun sürebilir.
-        </div>
+        <section className="diagnostics-panel" aria-labelledby="diagnostics-title">
+          <h2 id="diagnostics-title">Neden sayım bulunamadı?</h2>
+          <p>
+            {Object.entries(analysis.diagnostics.pivot_counts_by_scale)
+              .map(([scale, count]) => `N=${scale}: ${count} pivot`)
+              .join(" · ")}.
+            {" "}{analysis.diagnostics.attempted_groupings.toLocaleString("tr-TR")} aday gruplama denendi.
+          </p>
+          {analysis.diagnostics.rejected_by_rule.length > 0 ? (
+            <>
+              <p>En sık ret nedenleri:</p>
+              <ul>
+                {[...analysis.diagnostics.rejected_by_rule]
+                  .sort((a, b) => b.count - a.count)
+                  .slice(0, 5)
+                  .map((item) => (
+                    <li key={item.rule_id}>
+                      <strong>{item.rule_id}</strong> ({item.count.toLocaleString("tr-TR")}):{" "}
+                      {RULE_SUMMARIES_TR[item.rule_id] ?? item.message}
+                      <details>
+                        <summary>Teknik ayrıntı</summary>
+                        {item.message}
+                      </details>
+                    </li>
+                  ))}
+              </ul>
+            </>
+          ) : (
+            <p>
+              Kurallara göre doğrulanmış bir sayım oluşmadı. Daha küçük N daha fazla pivot çıkarabilir;
+              bu da analiz süresini uzatabilir.
+            </p>
+          )}
+        </section>
       )}
 
       {analysis && activeCount && (

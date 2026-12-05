@@ -15,7 +15,7 @@ APPROVED: P6
 APPROVED: P7
 
 ## Güncel görev
-P10.1 sırada (Faz 10: grafikte etiketleme düzeltmesi).
+P10.2 sırada (Faz 10: varsayılan recent arama).
 
 ## Engeller
 - [x] Faz 8 koşulu karşılanmıyor (0 etiket). Cevap: Faz 8 ertelendi; ROADMAP.md'de en sona alındı. Önce Faz 10 ve Faz 9 yapılacak, etiketler birikince Faz 8'e dönülecek.
@@ -70,3 +70,4 @@ P10.1 sırada (Faz 10: grafikte etiketleme düzeltmesi).
 - 2026-12-05 | P7.3 | Reddetme için seçilebilir beş neden etiketi ve API doğrulaması eklendi; karar etiketi SQLite'a kaydediliyor | feat(P7.3)
 - 2026-12-05 | P7.4 | Etiketleri CSV/Parquet'e aktaran kütüphane ve CLI ile Türkçe şema belgesi eklendi; iki biçimin dışa aktarımı ve testler geçti | feat(P7.4)
 - 2026-12-05 | UX (P7.2 takip) | Etiketleme akışına adım adım rehber, seçili sayım özeti ve boş durum açıklaması eklendi | fix(P7.2)
+- 2026-12-06 | P10.1 | `/analyze` teşhisleri ve boş sonuç paneli eklendi; gerçek XRP 5 dk CSV'de N=15 ile 37 pivot, 75.478 grup denemesi ve ret nedenleri doğrulandı | feat(P10.1)

@@ -15,6 +15,7 @@ from elliottlens.parser.recursive import (
     DEFAULT_MAX_DEPTH,
     ParseStats,
     RecursiveParser,
+    RuleRejectionStat,
     WaveNode,
     parse_pivots,
 )
@@ -41,6 +42,7 @@ __all__ = [
     "ParseOutcome",
     "ParseStats",
     "RecursiveParser",
+    "RuleRejectionStat",
     "WaveNode",
     "analyze_pivots",
     "generate_candidate_groupings",

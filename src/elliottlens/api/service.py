@@ -8,12 +8,14 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 
 from elliottlens.api.models import (
+    AnalysisDiagnostics,
     AnalyzeRequest,
     AnalyzeResponse,
     CandleIn,
     InvalidationOut,
     PivotOut,
     RankedCountOut,
+    RuleRejectionDiagnostic,
     ScoreBreakdownOut,
 )
 from elliottlens.data.schema import Candle, OHLCVSeries
@@ -148,6 +150,18 @@ def run_analysis(
             )
             for c in series
         ],
+        diagnostics=AnalysisDiagnostics(
+            pivot_counts_by_scale={request.pivot_scale: len(pivots)},
+            attempted_groupings=outcome.attempted_groupings,
+            rejected_by_rule=[
+                RuleRejectionDiagnostic(
+                    rule_id=item.rule_id.value,
+                    count=item.count,
+                    message=item.message,
+                )
+                for item in outcome.rejected_by_rule
+            ],
+        ),
     )
 
 

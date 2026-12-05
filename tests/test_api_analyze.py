@@ -61,6 +61,12 @@ def test_post_analyze_returns_ranked_impulse_count_json() -> None:
     assert body["total_valid_counts"] >= 1
     assert 1 <= len(body["ranked_counts"]) <= 3
     assert len(body["pivots"]) == 6
+    diagnostics = body["diagnostics"]
+    assert diagnostics["pivot_counts_by_scale"] == {"4": 6}
+    assert diagnostics["attempted_groupings"] > 0
+    assert isinstance(diagnostics["rejected_by_rule"], list)
+    if diagnostics["rejected_by_rule"]:
+        assert {"rule_id", "count", "message"} <= diagnostics["rejected_by_rule"][0].keys()
 
     top = body["ranked_counts"][0]
     assert top["rank"] == 1
@@ -91,6 +97,11 @@ def test_post_analyze_returns_uncertain_fallback_when_no_valid_count() -> None:
     assert body["fallback_label"] == "düzeltici/belirsiz"
     assert body["ranked_counts"] == []
     assert body["total_valid_counts"] == 0
+    assert body["diagnostics"] == {
+        "pivot_counts_by_scale": {"4": 1},
+        "attempted_groupings": 0,
+        "rejected_by_rule": [],
+    }
 
 
 def test_post_analyze_rejects_corrupted_ohlcv_with_422() -> None:

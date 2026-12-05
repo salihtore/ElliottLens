@@ -75,6 +75,22 @@ class RankedCountOut(BaseModel):
     tree: dict[str, Any]
 
 
+class RuleRejectionDiagnostic(BaseModel):
+    """Most common rule violation recorded while rejecting candidate counts."""
+
+    rule_id: str
+    count: int
+    message: str
+
+
+class AnalysisDiagnostics(BaseModel):
+    """Explain pivot extraction and candidate rejection for one analysis request."""
+
+    pivot_counts_by_scale: dict[int, int]
+    attempted_groupings: int
+    rejected_by_rule: list[RuleRejectionDiagnostic]
+
+
 class AnalyzeResponse(BaseModel):
     """Complete analysis response returned by ``POST /analyze`` and ``GET /counts/{id}``."""
 
@@ -89,6 +105,7 @@ class AnalyzeResponse(BaseModel):
     pivots: list[PivotOut]
     ranked_counts: list[RankedCountOut]
     candles: list[CandleIn]
+    diagnostics: AnalysisDiagnostics
 
 
 class HealthResponse(BaseModel):
@@ -122,6 +139,7 @@ class ReviewDecisionResponse(BaseModel):
 
 
 __all__ = [
+    "AnalysisDiagnostics",
     "AnalyzeRequest",
     "AnalyzeResponse",
     "CandleIn",
@@ -131,5 +149,6 @@ __all__ = [
     "RankedCountOut",
     "ReviewDecisionRequest",
     "ReviewDecisionResponse",
+    "RuleRejectionDiagnostic",
     "ScoreBreakdownOut",
 ]

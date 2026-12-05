@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from elliottlens.parser.candidates import resolve_tie_variants
@@ -11,6 +12,7 @@ from elliottlens.parser.recursive import (
     DEFAULT_MAX_COUNTS_PER_SPAN,
     DEFAULT_MAX_DEPTH,
     RecursiveParser,
+    RuleRejectionStat,
     WaveNode,
     _node_sort_key,
 )
@@ -49,6 +51,8 @@ class ParseOutcome:
     fallback_label: str | None
     tentative: bool
     rules_applied: tuple[RuleId, ...] = APPLIED_RULES
+    attempted_groupings: int = field(default=0, compare=False)
+    rejected_by_rule: tuple[RuleRejectionStat, ...] = field(default=(), compare=False)
 
 
 def _has_alternation(node: WaveNode) -> bool:
@@ -117,6 +121,9 @@ def analyze_pivots(
     )
 
     unique_counts: dict[tuple[object, ...], WaveNode] = {}
+    attempted_groupings = 0
+    rejection_counts: Counter[RuleId] = Counter()
+    rejection_messages: dict[RuleId, str] = {}
     for variant in variants:
         for node in parser.parse(variant, position=position):
             if node.structure is StructureKind.UNKNOWN or not node.children:
@@ -125,6 +132,16 @@ def analyze_pivots(
             key = _node_sort_key(final_node)
             if key not in unique_counts:
                 unique_counts[key] = final_node
+        stats = parser.stats
+        attempted_groupings += stats.attempted_groupings
+        for rejection in stats.rejected_by_rule:
+            rejection_counts[rejection.rule_id] += rejection.count
+            rejection_messages.setdefault(rejection.rule_id, rejection.message)
+
+    rejected_by_rule = tuple(
+        RuleRejectionStat(rule_id, rejection_counts[rule_id], rejection_messages[rule_id])
+        for rule_id in sorted(rejection_counts, key=lambda item: item.value)
+    )
 
     if not unique_counts:
         return ParseOutcome(
@@ -133,6 +150,8 @@ def analyze_pivots(
             fallback_label=FALLBACK_LABEL,
             tentative=truncated_start,
             rules_applied=APPLIED_RULES,
+            attempted_groupings=attempted_groupings,
+            rejected_by_rule=rejected_by_rule,
         )
 
     ordered = tuple(sorted(unique_counts.values(), key=_decision_sort_key))
@@ -142,6 +161,8 @@ def analyze_pivots(
         fallback_label=None,
         tentative=truncated_start,
         rules_applied=APPLIED_RULES,
+        attempted_groupings=attempted_groupings,
+        rejected_by_rule=rejected_by_rule,
     )
 
 
