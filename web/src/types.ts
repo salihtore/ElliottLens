@@ -65,3 +65,14 @@ export interface AnalyzeResponseDto {
   ranked_counts: RankedCountDto[];
   candles: CandleDto[];
 }
+
+export interface AnalysisJobDto {
+  job_id: string;
+  status: "running" | "completed" | "failed";
+  phase: string;
+  processed_candles: number;
+  total_candles: number;
+  progress_percent: number;
+  result: AnalyzeResponseDto | null;
+  error: string | null;
+}

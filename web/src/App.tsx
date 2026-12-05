@@ -3,7 +3,7 @@ import { ElliottChart } from "./components/ElliottChart";
 import { selectRankedCount } from "./countSelection";
 import { REJECTION_REASONS } from "./reviewReasons";
 import { buildSampleImpulseCandles, parseCsvCandles } from "./sampleData";
-import type { AnalyzeResponseDto, CandleDto, ReviewDecision } from "./types";
+import type { AnalysisJobDto, AnalyzeResponseDto, CandleDto, ReviewDecision } from "./types";
 import { DEGREE_COLORS } from "./waveOverlay";
 
 export function App() {
@@ -20,13 +20,14 @@ export function App() {
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [savingDecision, setSavingDecision] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [analysisProgress, setAnalysisProgress] = useState<AnalysisJobDto | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const runAnalyze = async (targetCandles: CandleDto[], n: number) => {
     setLoading(true);
     setError(null);
     try {
-      const resp = await fetch("/analyze", {
+      const resp = await fetch("/analysis-jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -42,8 +43,19 @@ export function App() {
         const errBody = await resp.json().catch(() => ({}));
         throw new Error(errBody?.detail?.message ?? `HTTP ${resp.status}`);
       }
-      const data: AnalyzeResponseDto = await resp.json();
-      setAnalysis(data);
+      const { job_id: jobId }: { job_id: string } = await resp.json();
+      while (true) {
+        const statusResponse = await fetch(`/analysis-jobs/${jobId}`);
+        if (!statusResponse.ok) throw new Error(`İlerleme alınamadı: HTTP ${statusResponse.status}`);
+        const job: AnalysisJobDto = await statusResponse.json();
+        setAnalysisProgress(job);
+        if (job.status === "failed") throw new Error(job.error ?? "Analiz başarısız oldu.");
+        if (job.status === "completed" && job.result) {
+          setAnalysis(job.result);
+          break;
+        }
+        await new Promise((resolve) => window.setTimeout(resolve, 200));
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Analiz sırasında hata oluştu");
     } finally {
@@ -170,6 +182,30 @@ export function App() {
           {loading ? "Analiz ediliyor..." : "Analiz Et"}
         </button>
       </section>
+
+      {loading && analysisProgress && (
+        <section className="analysis-progress" aria-live="polite" aria-label="Analiz ilerlemesi">
+          <div className="analysis-progress-heading">
+            <strong>
+              {analysisProgress.phase === "dalga_sayımı"
+                ? "Mum taraması tamamlandı · Dalga sayımı hesaplanıyor"
+                : "CSV mumları analiz ediliyor"}
+            </strong>
+            <span>{analysisProgress.progress_percent}%</span>
+          </div>
+          <progress
+            max={100}
+            value={analysisProgress.progress_percent}
+            aria-label="Analiz edilen veri yüzdesi"
+          />
+          <span className="analysis-progress-detail">
+            {analysisProgress.processed_candles.toLocaleString("tr-TR")} / {analysisProgress.total_candles.toLocaleString("tr-TR")} mum tarandı
+            {analysisProgress.total_candles > analysisProgress.processed_candles && (
+              <> · {(analysisProgress.total_candles - analysisProgress.processed_candles).toLocaleString("tr-TR")} mum kaldı</>
+            )}
+          </span>
+        </section>
+      )}
 
       {error && <div className="status-banner status-error">{error}</div>}
 

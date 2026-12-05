@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime
 
 from elliottlens.api.models import (
@@ -19,7 +20,9 @@ from elliottlens.data.schema import Candle, OHLCVSeries
 from elliottlens.data.validation import validate_ohlcv
 from elliottlens.parser.decision import analyze_pivots
 from elliottlens.parser.schema import wave_node_to_dict
-from elliottlens.pivots.detector import extract_pivots
+from elliottlens.pivots.alternation import enforce_alternation
+from elliottlens.pivots.detector import extract_pivots, iter_extrema_pivot_scan
+from elliottlens.pivots.ties import mark_tie_groups
 from elliottlens.scoring.ranking import rank_counts
 
 
@@ -57,7 +60,11 @@ def _deterministic_count_id(request: AnalyzeRequest) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:16]
 
 
-def run_analysis(request: AnalyzeRequest) -> AnalyzeResponse:
+def run_analysis(
+    request: AnalyzeRequest,
+    *,
+    progress_callback: Callable[[int, int, str], None] | None = None,
+) -> AnalyzeResponse:
     """Validate OHLCV input, extract pivots, parse valid wave counts, and rank top-k."""
     candles = tuple(
         Candle(
@@ -75,7 +82,15 @@ def run_analysis(request: AnalyzeRequest) -> AnalyzeResponse:
         check_gaps=request.check_gaps,
     )
 
-    pivots = extract_pivots(series, n=request.pivot_scale)
+    if progress_callback is None:
+        pivots = extract_pivots(series, n=request.pivot_scale)
+    else:
+        raw_pivots = []
+        for processed, batch in iter_extrema_pivot_scan(series, request.pivot_scale):
+            raw_pivots.extend(batch)
+            progress_callback(processed, len(series), "mumları_tarama")
+        pivots = mark_tie_groups(enforce_alternation(raw_pivots, preserve_ties=True))
+        progress_callback(len(series), len(series), "dalga_sayımı")
     outcome = analyze_pivots(
         pivots,
         max_depth=request.max_depth,

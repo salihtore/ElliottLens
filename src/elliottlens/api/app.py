@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+import threading
+import uuid
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, status
@@ -43,6 +45,8 @@ def create_app(
     """Create and configure the FastAPI application instance."""
     active_store = store if store is not None else _default_store()
     active_review_store = review_store if review_store is not None else _default_label_store()
+    jobs: dict[str, dict[str, object]] = {}
+    jobs_lock = threading.Lock()
 
     application = FastAPI(
         title="ElliottLens API",
@@ -80,6 +84,65 @@ def create_app(
         active_review_store.save_count(result.count_id, result.model_dump_json())
         return result
 
+    @application.post("/analysis-jobs", status_code=status.HTTP_202_ACCEPTED)
+    def start_analysis_job(request: AnalyzeRequest) -> dict[str, str]:
+        job_id = uuid.uuid4().hex
+        job: dict[str, object] = {
+            "job_id": job_id,
+            "status": "running",
+            "phase": "mumları_tarama",
+            "processed_candles": 0,
+            "total_candles": len(request.candles),
+            "progress_percent": 0,
+            "result": None,
+            "error": None,
+        }
+        with jobs_lock:
+            jobs[job_id] = job
+
+        def update_progress(processed: int, total: int, phase: str) -> None:
+            with jobs_lock:
+                job.update(
+                    processed_candles=processed,
+                    total_candles=total,
+                    progress_percent=round(processed * 100 / total) if total else 100,
+                    phase=phase,
+                )
+
+        def work() -> None:
+            try:
+                result = run_analysis(request, progress_callback=update_progress)
+                active_store.save(result)
+                active_review_store.save_count(result.count_id, result.model_dump_json())
+                with jobs_lock:
+                    job.update(
+                        status="completed",
+                        phase="tamamlandı",
+                        processed_candles=len(request.candles),
+                        total_candles=len(request.candles),
+                        progress_percent=100,
+                        result=result.model_dump(mode="json"),
+                    )
+            except OHLCVValidationError as exc:
+                with jobs_lock:
+                    job.update(status="failed", phase="hata", error=str(exc))
+            except Exception as exc:  # noqa: BLE001 - surface background failures in job state.
+                with jobs_lock:
+                    job.update(status="failed", phase="hata", error=str(exc))
+
+        threading.Thread(target=work, daemon=True).start()
+        return {"job_id": job_id}
+
+    @application.get("/analysis-jobs/{job_id}")
+    def get_analysis_job(job_id: str) -> dict[str, object]:
+        with jobs_lock:
+            job = jobs.get(job_id)
+            if job is None:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND, detail="Analysis job not found"
+                )
+            return dict(job)
+
     @application.get("/counts/{count_id}", response_model=AnalyzeResponse)
     def get_count(count_id: str) -> AnalyzeResponse:
         saved = active_store.get(count_id)
@@ -95,9 +158,7 @@ def create_app(
         response_model=ReviewDecisionResponse,
         status_code=status.HTTP_201_CREATED,
     )
-    def record_decision(
-        count_id: str, request: ReviewDecisionRequest
-    ) -> ReviewDecisionResponse:
+    def record_decision(count_id: str, request: ReviewDecisionRequest) -> ReviewDecisionResponse:
         saved = active_store.get(count_id)
         if saved is None:
             raise HTTPException(

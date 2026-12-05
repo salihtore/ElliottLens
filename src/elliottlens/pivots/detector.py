@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 from elliottlens.data.schema import OHLCVSeries
 from elliottlens.pivots.alternation import enforce_alternation
 from elliottlens.pivots.ties import mark_tie_groups
@@ -41,49 +43,39 @@ def detect_extrema_pivots(series: OHLCVSeries, n: int) -> tuple[Pivot, ...]:
     Raises:
         ValueError: If ``n < 1``.
     """
+    return tuple(pivot for _, batch in iter_extrema_pivot_scan(series, n) for pivot in batch)
+
+
+def iter_extrema_pivot_scan(series: OHLCVSeries, n: int) -> Iterator[tuple[int, tuple[Pivot, ...]]]:
+    """Yield deterministic pivot batches with the candle index scanned so far."""
     if isinstance(n, bool) or not isinstance(n, int) or n < MIN_WINDOW_N:
         raise ValueError(f"Window size n must be an integer >= {MIN_WINDOW_N}, got {n!r}")
 
     candles = series.candles
     count = len(candles)
-    min_required = 2 * n + 1
-    if count < min_required:
-        return ()
-
+    if count < 2 * n + 1:
+        return
     highs = [c.high for c in candles]
     lows = [c.low for c in candles]
-    pivots: list[Pivot] = []
-
     for idx in range(n, count - n):
         window_highs = highs[idx - n : idx + n + 1]
-        max_high = max(window_highs)
-        min_high = min(window_highs)
+        max_high, min_high = max(window_highs), min(window_highs)
+        batch: list[Pivot] = []
         if highs[idx] == max_high and max_high > min_high:
-            pivots.append(
+            batch.append(
                 Pivot(
-                    index=idx,
-                    timestamp=candles[idx].timestamp,
-                    price=highs[idx],
-                    kind="H",
-                    scale=n,
+                    index=idx, timestamp=candles[idx].timestamp, price=highs[idx], kind="H", scale=n
                 )
             )
-
         window_lows = lows[idx - n : idx + n + 1]
-        min_low = min(window_lows)
-        max_low = max(window_lows)
+        min_low, max_low = min(window_lows), max(window_lows)
         if lows[idx] == min_low and min_low < max_low:
-            pivots.append(
+            batch.append(
                 Pivot(
-                    index=idx,
-                    timestamp=candles[idx].timestamp,
-                    price=lows[idx],
-                    kind="L",
-                    scale=n,
+                    index=idx, timestamp=candles[idx].timestamp, price=lows[idx], kind="L", scale=n
                 )
             )
-
-    return tuple(pivots)
+        yield min(idx + n + 1, count), tuple(batch)
 
 
 def extract_pivots(
@@ -114,4 +106,4 @@ def extract_pivots(
     return alternating
 
 
-__all__ = ["APPLIED_RULES", "detect_extrema_pivots", "extract_pivots"]
+__all__ = ["APPLIED_RULES", "detect_extrema_pivots", "extract_pivots", "iter_extrema_pivot_scan"]
