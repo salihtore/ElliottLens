@@ -12,7 +12,7 @@ from elliottlens.rules import RuleId, Violation
 
 ROOT = Path(__file__).resolve().parent.parent
 RULES_DOC = ROOT / "docs" / "elliott_rules.md"
-RULE_BULLET_RE = re.compile(r"^-\s+\*\*(R-[A-Z]+-\d+)\*\*")
+RULE_BULLET_RE = re.compile(r"^(?:-\s+\*\*)?(R-[A-Z]+-\d+)(?:\*\*)?\b")
 
 
 def _extract_doc_rule_ids() -> set[str]:
@@ -30,6 +30,11 @@ def test_every_doc_rule_id_is_defined_in_code() -> None:
     code_ids = {rule.value for rule in RuleId}
     assert len(doc_ids) > 0
     assert code_ids == doc_ids
+
+
+def test_ongoing_wave_rule_has_a_canonical_identifier() -> None:
+    """R-DEC-5 identifies an ongoing final wave separately from truncated history."""
+    assert RuleId.R_DEC_5.value == "R-DEC-5"
 
 
 def test_rule_id_member_names_match_values() -> None:

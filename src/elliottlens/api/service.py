@@ -14,6 +14,7 @@ from elliottlens.api.models import (
     AnalyzeRequest,
     AnalyzeResponse,
     CandleIn,
+    InProgressWaveOut,
     InvalidationOut,
     PivotOut,
     RankedCountOut,
@@ -26,6 +27,7 @@ from elliottlens.parser.decision import FALLBACK_LABEL, ParseOutcome, analyze_pi
 from elliottlens.parser.recursive import RuleRejectionStat, WaveNode
 from elliottlens.parser.schema import wave_node_to_dict
 from elliottlens.pivots.multiscale import extract_multiscale_pivots
+from elliottlens.pivots.types import Pivot
 from elliottlens.rules import RuleId
 from elliottlens.scoring.ranking import rank_counts
 
@@ -91,6 +93,11 @@ def run_analysis(
 
     scales = tuple(request.pivot_scale * multiplier for multiplier in RECENT_SCALE_MULTIPLIERS)
     hierarchy = extract_multiscale_pivots(series, scales)
+    pivots_by_index = {
+        pivot.index: pivot
+        for scale in scales
+        for pivot in hierarchy.at_scale(scale)
+    }
     if progress_callback is not None:
         progress_callback(len(series), len(series), "mumları_tarama")
         progress_callback(len(series), len(series), "dalga_sayımı")
@@ -156,6 +163,15 @@ def run_analysis(
                     reason=rc.invalidation.reason,
                 ),
                 tree=wave_node_to_dict(rc.count),
+                in_progress=_in_progress_wave(
+                    rc.count.end_pivot_index,
+                    candles[-1].close,
+                    len(candles) - 1,
+                    pivots_by_index,
+                    has_later_pivot=any(
+                        index > rc.count.end_pivot_index for index in pivots_by_index
+                    ),
+                ),
             )
             for rc in ranking.ranked_counts
         ],
@@ -184,6 +200,28 @@ def run_analysis(
                 for item in outcome.rejected_by_rule
             ],
         ),
+    )
+
+
+def _in_progress_wave(
+    start_index: int,
+    current_price: float,
+    end_index: int,
+    pivots_by_index: dict[int, Pivot],
+    *,
+    has_later_pivot: bool,
+) -> InProgressWaveOut | None:
+    """Describe the unconfirmed candle tail without adding a synthetic pivot."""
+    if start_index >= end_index or has_later_pivot:
+        return None
+    pivot = pivots_by_index.get(start_index)
+    if pivot is None:
+        return None
+    return InProgressWaveOut(
+        start_index=start_index,
+        end_index=end_index,
+        start_price=pivot.price,
+        current_price=current_price,
     )
 
 

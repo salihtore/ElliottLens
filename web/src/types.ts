@@ -50,6 +50,16 @@ export interface RankedCountDto {
   score_breakdown: ScoreBreakdownDto;
   invalidation: InvalidationDto;
   tree: WaveNodeDto;
+  in_progress: InProgressWaveDto | null;
+}
+
+export interface InProgressWaveDto {
+  label: "?";
+  start_index: number;
+  end_index: number;
+  start_price: number;
+  current_price: number;
+  rule_id: "R-DEC-5";
 }
 
 export interface AnalyzeResponseDto {

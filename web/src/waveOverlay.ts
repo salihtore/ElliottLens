@@ -1,4 +1,4 @@
-import type { CandleDto, PivotDto, WaveNodeDto } from "./types";
+import type { CandleDto, InProgressWaveDto, PivotDto, WaveNodeDto } from "./types";
 
 /**
  * Distinct color palette indexed by Elliott Wave nesting degree (0 = primary/root).
@@ -23,6 +23,7 @@ export interface DegreePolyline {
   color: string;
   lineWidth: number;
   points: LinePoint[];
+  dashed?: boolean;
 }
 
 export interface WaveMarkerItem {
@@ -69,6 +70,7 @@ export function buildWaveOverlay(
   root: WaveNodeDto,
   pivots: readonly PivotDto[],
   candles: readonly CandleDto[],
+  inProgress: InProgressWaveDto | null = null,
 ): { polylines: DegreePolyline[]; markers: WaveMarkerItem[] } {
   const pivotByIndex = new Map<number, PivotDto>();
   for (const pivot of pivots) {
@@ -144,6 +146,31 @@ export function buildWaveOverlay(
   };
 
   visit(root);
+
+  if (inProgress) {
+    const startTime = timeForBar(inProgress.start_index);
+    const endTime = timeForBar(inProgress.end_index);
+    if (startTime !== null && endTime !== null) {
+      polylines.push({
+        degree: 0,
+        color: colorForDegree(0),
+        lineWidth: lineWidthForDegree(0),
+        dashed: true,
+        points: [
+          { time: startTime, value: inProgress.start_price },
+          { time: endTime, value: inProgress.current_price },
+        ],
+      });
+      markers.push({
+        time: endTime,
+        position: inProgress.current_price >= inProgress.start_price ? "aboveBar" : "belowBar",
+        color: colorForDegree(0),
+        shape: "circle",
+        text: inProgress.label,
+        degree: 0,
+      });
+    }
+  }
   markers.sort((a, b) => a.time - b.time || a.degree - b.degree);
 
   return { polylines, markers };

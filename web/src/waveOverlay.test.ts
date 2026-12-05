@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { CandleDto, PivotDto, RankedCountDto, WaveNodeDto } from "./types.ts";
 import { selectRankedCount } from "./countSelection.ts";
-import { buildInvalidationLine } from "./waveOverlay.ts";
+import { buildInvalidationLine, isoToUnixSeconds } from "./waveOverlay.ts";
 import { buildWaveOverlay, colorForDegree, DEGREE_COLORS } from "./waveOverlay.ts";
 import { REJECTION_REASONS } from "./reviewReasons.ts";
 
@@ -118,6 +118,22 @@ test("buildWaveOverlay maps degree colors, polylines, and sorted wave markers", 
   assert.equal(markers[0].position, "aboveBar");
   assert.equal(markers[1].position, "belowBar");
   assert.notEqual(colorForDegree(0), colorForDegree(1));
+
+  const ongoing = buildWaveOverlay(root, pivots, candles, {
+    label: "?",
+    start_index: 20,
+    end_index: 25,
+    start_price: 128,
+    current_price: 130,
+    rule_id: "R-DEC-5",
+  });
+  assert.equal(ongoing.polylines.length, 2);
+  assert.equal(ongoing.polylines[1].dashed, true);
+  assert.deepEqual(ongoing.polylines[1].points, [
+    { time: isoToUnixSeconds(candles[20].timestamp), value: 128 },
+    { time: isoToUnixSeconds(candles[25].timestamp), value: 130 },
+  ]);
+  assert.equal(ongoing.markers.at(-1)?.text, "?");
 });
 
 test("selectRankedCount switches to a selected rank and falls back to the first count", () => {

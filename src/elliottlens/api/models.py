@@ -66,6 +66,17 @@ class InvalidationOut(BaseModel):
     reason: str
 
 
+class InProgressWaveOut(BaseModel):
+    """Unconfirmed price movement after the last validated pivot."""
+
+    label: Literal["?"] = "?"
+    start_index: int
+    end_index: int
+    start_price: float
+    current_price: float
+    rule_id: Literal["R-DEC-5"] = "R-DEC-5"
+
+
 class RankedCountOut(BaseModel):
     """Single ranked Elliott Wave count with confidence, invalidation, and wave tree."""
 
@@ -74,6 +85,7 @@ class RankedCountOut(BaseModel):
     score_breakdown: ScoreBreakdownOut
     invalidation: InvalidationOut
     tree: dict[str, Any]
+    in_progress: InProgressWaveOut | None = None
 
 
 class RuleRejectionDiagnostic(BaseModel):
@@ -146,6 +158,7 @@ __all__ = [
     "AnalyzeResponse",
     "CandleIn",
     "HealthResponse",
+    "InProgressWaveOut",
     "InvalidationOut",
     "PivotOut",
     "RankedCountOut",

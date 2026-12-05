@@ -14,6 +14,7 @@ class RuleId(StrEnum):
     R_PIV_1 = "R-PIV-1"
     R_PIV_2 = "R-PIV-2"
     R_PIV_3 = "R-PIV-3"
+    R_PIV_4 = "R-PIV-4"
 
     # 2. Impulse
     R_IMP_1 = "R-IMP-1"
@@ -51,6 +52,9 @@ class RuleId(StrEnum):
     R_DEC_2 = "R-DEC-2"
     R_DEC_3 = "R-DEC-3"
     R_DEC_4 = "R-DEC-4"
+    R_DEC_5 = "R-DEC-5"
+    R_DEC_6 = "R-DEC-6"
+    R_DEC_7 = "R-DEC-7"
 
 
 @dataclass(frozen=True, slots=True)

@@ -15,13 +15,14 @@ APPROVED: P6
 APPROVED: P7
 
 ## Güncel görev
-P10.3 sırada (Faz 10: devam eden son dalga).
+P10.4 sırada (Faz 10: kısmi gösterim).
 
 ## Engeller
 - [x] Faz 8 koşulu karşılanmıyor (0 etiket). Cevap: Faz 8 ertelendi; ROADMAP.md'de en sona alındı. Önce Faz 10 ve Faz 9 yapılacak, etiketler birikince Faz 8'e dönülecek.
 
 ## Kural soruları
-- [ ] R-DEC-4 kapsamı: docs/elliott_rules.md R-DEC-4 yalnızca başlangıç geçmişi kesik olduğunda sayımı "olası" işaretliyor. P10.3 ise tamamlanmamış son dalganın "devam ediyor" olarak işaretlenmesini R-DEC-4'e bağlıyor. Devam eden son dalga için ayrı bir alan/kimlik mi kullanılmalı, yoksa insan kural belgesini genişletip R-DEC-4'ü güncellemeli mi?
+- [x] R-DEC-4 kapsamı: Cevap: ayrı kimlik kullanılsın. R-DEC-4 başlangıç kesikliği için kalır; devam eden son dalga R-DEC-5'tir.
+- [x] R-DEC-5 uygulaması: Cevap: Son onaylı pivot başlangıç kabul edilir; son mum yeni pivot sayılmaz, yalnızca devam eden dalganın çizim ucu olur. Tamamlanmış önceki bacaklar doğrulanır; son dalga `in_progress` işaretlenir.
 - [x] Analiz aralığı: Cevap: her ikisi. Varsayılan `recent` (son mumda biten kayan alt aralıklar, tüm ölçekler), `full` seçenek olarak kalsın. Son dalga tamamlanmamış olabilir; devam eden dalga desteklensin (Faz 10). Geçersiz veya doğrulanmamış sayım yine çizilmez.
 - [x] R-MEAS-1: Eşitlik durumu — tam eşitlik ihlal sayılmaz, yalnızca aşma ihlaldir (varsayılan) onaylı mı?
 - [x] R-DIA-2: Genişleyen (expanding) bitiş diyagonali kabul edilsin mi, yoksa yalnızca yakınsayan (daralan) kama mı geçerli olsun?
@@ -73,3 +74,4 @@ P10.3 sırada (Faz 10: devam eden son dalga).
 - 2026-12-05 | UX (P7.2 takip) | Etiketleme akışına adım adım rehber, seçili sayım özeti ve boş durum açıklaması eklendi | fix(P7.2)
 - 2026-12-06 | P10.1 | `/analyze` teşhisleri ve boş sonuç paneli eklendi; gerçek XRP 5 dk CSV'de N=15 ile 37 pivot, 75.478 grup denemesi ve ret nedenleri doğrulandı | feat(P10.1)
 - 2026-12-06 | P10.2 | `recent` varsayılanı (N, 2N, 4N ölçeklerinde son pivotla biten en kısa geçerli alt aralık), `full` seçeneği ve en güncel sayımı öne alan sıralama eklendi; gerçek XRP 5 dk CSV'sinde 2 geçerli sayım bulundu | feat(P10.2)
+- 2026-12-06 | P10.3 | R-DEC-5'e göre son doğrulanmış pivot ile son mum arasındaki hareket sayımdan ayrı `in_progress` alanında döndürülüp grafikte kesikli çizgi ve `?` ile gösteriliyor; kural kimlikleri eşitlendi | feat(P10.3)

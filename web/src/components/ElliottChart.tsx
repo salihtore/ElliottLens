@@ -11,7 +11,7 @@ import {
   type UTCTimestamp,
 } from "lightweight-charts";
 import { useEffect, useRef } from "react";
-import type { CandleDto, PivotDto, WaveNodeDto } from "../types";
+import type { CandleDto, InProgressWaveDto, PivotDto, WaveNodeDto } from "../types";
 import { buildInvalidationLine, buildWaveOverlay, isoToUnixSeconds } from "../waveOverlay";
 
 export interface ElliottChartProps {
@@ -19,9 +19,10 @@ export interface ElliottChartProps {
   pivots: readonly PivotDto[];
   activeTree: WaveNodeDto | null;
   invalidationPrice: number | null;
+  inProgress: InProgressWaveDto | null;
 }
 
-export function ElliottChart({ candles, pivots, activeTree, invalidationPrice }: ElliottChartProps) {
+export function ElliottChart({ candles, pivots, activeTree, invalidationPrice, inProgress }: ElliottChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -78,12 +79,13 @@ export function ElliottChart({ candles, pivots, activeTree, invalidationPrice }:
     }
 
     if (activeTree) {
-      const { polylines, markers } = buildWaveOverlay(activeTree, pivots, candles);
+      const { polylines, markers } = buildWaveOverlay(activeTree, pivots, candles, inProgress);
 
       for (const poly of polylines) {
         const line = chart.addSeries(LineSeries, {
           color: poly.color,
           lineWidth: poly.lineWidth as LineWidth,
+          lineStyle: poly.dashed ? LineStyle.Dashed : LineStyle.Solid,
           priceLineVisible: false,
           lastValueVisible: false,
         });
@@ -118,7 +120,7 @@ export function ElliottChart({ candles, pivots, activeTree, invalidationPrice }:
       window.removeEventListener("resize", handleResize);
       chart.remove();
     };
-  }, [candles, pivots, activeTree, invalidationPrice]);
+  }, [candles, pivots, activeTree, invalidationPrice, inProgress]);
 
   return <div ref={containerRef} className="chart-canvas" data-testid="elliott-chart" />;
 }

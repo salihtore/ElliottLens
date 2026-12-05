@@ -80,6 +80,18 @@ def test_post_analyze_returns_ranked_impulse_count_json() -> None:
     assert top["tree"]["degree"] == 0
     assert top["tree"]["label"] == "root"
     assert len(top["tree"]["children"]) in {3, 5}
+    assert top["in_progress"] == {
+        "label": "?",
+        "start_index": top["tree"]["end_pivot_index"],
+        "end_index": len(body["candles"]) - 1,
+        "start_price": next(
+            pivot["price"]
+            for pivot in body["pivots"]
+            if pivot["index"] == top["tree"]["end_pivot_index"]
+        ),
+        "current_price": body["candles"][-1]["close"],
+        "rule_id": "R-DEC-5",
+    }
 
 
 def test_post_analyze_returns_uncertain_fallback_when_no_valid_count() -> None:
