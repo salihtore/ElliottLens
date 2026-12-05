@@ -56,6 +56,9 @@ def test_web_source_files_and_degree_colors_exist() -> None:
     ):
         assert (WEB_DIR / rel).is_file(), f"Missing web file: {rel}"
 
+    vite_config = (WEB_DIR / "vite.config.ts").read_text(encoding="utf-8")
+    assert '"/analysis-jobs": "http://127.0.0.1:8000"' in vite_config
+
     if (WEB_DIR / "node_modules").is_dir():
         proc = subprocess.run(
             ["node", "--test"],
