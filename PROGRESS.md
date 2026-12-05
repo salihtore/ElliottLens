@@ -21,6 +21,7 @@ P8.1 beklemede: Faz 8'e başlamak için yeterli etiket bekleniyor.
 - [ ] Faz 8 koşulu karşılanmıyor: `data/labels.sqlite3` içinde 3 sayım, 0 karar/etiket var. Arayüze etiketleme rehberi eklendi; etiketler ve yeterli sayının eşiği bekleniyor.
 
 ## Kural soruları
+- [ ] Analiz aralığı: analyze_pivots şu an ilk ve son pivot arasının tamamını tek yapı olarak arıyor. CSV'de tek tüm-seri sayımı mı isteniyor, yoksa son mumda biten kayan alt aralıklardaki geçerli sayımlardan en güncel olan(lar) mı gösterilmeli?
 - [x] R-MEAS-1: Eşitlik durumu — tam eşitlik ihlal sayılmaz, yalnızca aşma ihlaldir (varsayılan) onaylı mı?
 - [x] R-DIA-2: Genişleyen (expanding) bitiş diyagonali kabul edilsin mi, yoksa yalnızca yakınsayan (daralan) kama mı geçerli olsun?
 - [x] R-DIA-6: Diyagonalde 2. dalga 1. dalganın başlangıcını geçemez — onaylı mı?
