@@ -214,6 +214,7 @@ export function App() {
         <div className="status-banner">
           Durum: <strong>{analysis.status === "counted" ? "Sayıldı" : analysis.fallback_label}</strong>
           {" | "}Geçerli sayım: <strong>{analysis.total_valid_counts}</strong>
+          {" | "}Tespit edilen pivot: <strong>{analysis.pivots.length}</strong>
           {activeCount && (
             <>
               {" | "}Yapı: <strong>{activeCount.tree.structure}</strong>
@@ -225,7 +226,8 @@ export function App() {
 
       {analysis && !activeCount && (
         <div className="status-banner">
-          Bu analizde etiketlenebilecek geçerli sayım yok. Başka veri yükleyip yeniden analiz et.
+          Bu veri analiz edildi ancak N={analysis.pivot_scale} için geçerli Elliott sayımı bulunamadı.
+          Daha küçük N (örneğin 10) ile yeniden dene; daha fazla pivot çıkar ve analiz daha uzun sürebilir.
         </div>
       )}
 

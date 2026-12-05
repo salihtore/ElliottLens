@@ -61,6 +61,8 @@ def test_web_source_files_and_degree_colors_exist() -> None:
     app_source = (WEB_DIR / "src" / "App.tsx").read_text(encoding="utf-8")
     assert "useState(15)" in app_source
     assert "N büyüdükçe daha az pivot" in app_source
+    assert "Tespit edilen pivot:" in app_source
+    assert "Daha küçük N (örneğin 10) ile yeniden dene" in app_source
 
     if (WEB_DIR / "node_modules").is_dir():
         proc = subprocess.run(
