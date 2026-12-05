@@ -85,6 +85,7 @@ def _mark_tentative(node: WaveNode) -> WaveNode:
 def analyze_pivots(
     pivots: Sequence[Pivot],
     *,
+    mode: Literal["recent", "full"] = "full",
     max_depth: int = DEFAULT_MAX_DEPTH,
     max_counts_per_span: int = DEFAULT_MAX_COUNTS_PER_SPAN,
     allow_atomic_leaves: bool = True,
@@ -113,6 +114,9 @@ def analyze_pivots(
     Returns:
         An immutable ``ParseOutcome``.
     """
+    if mode not in {"recent", "full"}:
+        raise ValueError(f"mode must be 'recent' or 'full', got {mode!r}")
+
     variants = resolve_tie_variants(pivots)
     parser = RecursiveParser(
         max_depth=max_depth,
@@ -125,7 +129,8 @@ def analyze_pivots(
     rejection_counts: Counter[RuleId] = Counter()
     rejection_messages: dict[RuleId, str] = {}
     for variant in variants:
-        for node in parser.parse(variant, position=position):
+        parse_variant = parser.parse_recent if mode == "recent" else parser.parse
+        for node in parse_variant(variant, position=position):
             if node.structure is StructureKind.UNKNOWN or not node.children:
                 continue
             final_node = _mark_tentative(node) if truncated_start else node

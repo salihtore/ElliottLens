@@ -30,6 +30,7 @@ class AnalyzeRequest(BaseModel):
     candles: list[CandleIn]
     symbol: str | None = None
     timeframe: str | None = None
+    analysis_mode: Literal["recent", "full"] = "recent"
     pivot_scale: int = Field(default=10, ge=1)
     max_depth: int = Field(default=2, ge=1, le=4)
     top_k: int = Field(default=DEFAULT_TOP_K, ge=1, le=10)
@@ -97,6 +98,7 @@ class AnalyzeResponse(BaseModel):
     count_id: str
     symbol: str | None
     timeframe: str | None
+    analysis_mode: Literal["recent", "full"]
     pivot_scale: int
     status: CountStatus
     fallback_label: str | None

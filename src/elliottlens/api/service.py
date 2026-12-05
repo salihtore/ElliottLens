@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections import Counter
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, datetime
 
 from elliottlens.api.models import (
@@ -20,12 +22,14 @@ from elliottlens.api.models import (
 )
 from elliottlens.data.schema import Candle, OHLCVSeries
 from elliottlens.data.validation import validate_ohlcv
-from elliottlens.parser.decision import analyze_pivots
+from elliottlens.parser.decision import FALLBACK_LABEL, ParseOutcome, analyze_pivots
+from elliottlens.parser.recursive import RuleRejectionStat, WaveNode
 from elliottlens.parser.schema import wave_node_to_dict
-from elliottlens.pivots.alternation import enforce_alternation
-from elliottlens.pivots.detector import extract_pivots, iter_extrema_pivot_scan
-from elliottlens.pivots.ties import mark_tie_groups
+from elliottlens.pivots.multiscale import extract_multiscale_pivots
+from elliottlens.rules import RuleId
 from elliottlens.scoring.ranking import rank_counts
+
+RECENT_SCALE_MULTIPLIERS: tuple[int, ...] = (1, 2, 4)
 
 
 def _ensure_utc(ts: datetime) -> datetime:
@@ -39,6 +43,7 @@ def _deterministic_count_id(request: AnalyzeRequest) -> str:
         {
             "symbol": request.symbol,
             "timeframe": request.timeframe,
+            "analysis_mode": request.analysis_mode,
             "pivot_scale": request.pivot_scale,
             "max_depth": request.max_depth,
             "top_k": request.top_k,
@@ -84,26 +89,41 @@ def run_analysis(
         check_gaps=request.check_gaps,
     )
 
-    if progress_callback is None:
-        pivots = extract_pivots(series, n=request.pivot_scale)
-    else:
-        raw_pivots = []
-        for processed, batch in iter_extrema_pivot_scan(series, request.pivot_scale):
-            raw_pivots.extend(batch)
-            progress_callback(processed, len(series), "mumları_tarama")
-        pivots = mark_tie_groups(enforce_alternation(raw_pivots, preserve_ties=True))
+    scales = tuple(request.pivot_scale * multiplier for multiplier in RECENT_SCALE_MULTIPLIERS)
+    hierarchy = extract_multiscale_pivots(series, scales)
+    if progress_callback is not None:
+        progress_callback(len(series), len(series), "mumları_tarama")
         progress_callback(len(series), len(series), "dalga_sayımı")
-    outcome = analyze_pivots(
-        pivots,
-        max_depth=request.max_depth,
-        truncated_start=request.truncated_start,
-    )
+
+    outcomes = [
+        analyze_pivots(
+            hierarchy.at_scale(scale),
+            mode=request.analysis_mode,
+            max_depth=request.max_depth,
+            truncated_start=request.truncated_start,
+        )
+        for scale in scales
+    ]
+    pivots = hierarchy.highest_scale_pivots()
+    outcome = _combine_outcomes(outcomes)
     ranking = rank_counts(outcome, pivots, top_k=request.top_k)
+    if request.analysis_mode == "recent" and len(ranking.ranked_counts) > 1:
+        newest_first = sorted(
+            ranking.ranked_counts,
+            key=lambda item: (-item.count.end_pivot_index, -item.confidence, item.rank),
+        )
+        ranking = replace(
+            ranking,
+            ranked_counts=tuple(
+                replace(item, rank=rank) for rank, item in enumerate(newest_first, start=1)
+            ),
+        )
 
     return AnalyzeResponse(
         count_id=_deterministic_count_id(request),
         symbol=request.symbol,
         timeframe=request.timeframe,
+        analysis_mode=request.analysis_mode,
         pivot_scale=request.pivot_scale,
         status=ranking.status,
         fallback_label=ranking.fallback_label,
@@ -151,7 +171,9 @@ def run_analysis(
             for c in series
         ],
         diagnostics=AnalysisDiagnostics(
-            pivot_counts_by_scale={request.pivot_scale: len(pivots)},
+            pivot_counts_by_scale={
+                scale: len(hierarchy.at_scale(scale)) for scale in scales
+            },
             attempted_groupings=outcome.attempted_groupings,
             rejected_by_rule=[
                 RuleRejectionDiagnostic(
@@ -162,6 +184,40 @@ def run_analysis(
                 for item in outcome.rejected_by_rule
             ],
         ),
+    )
+
+
+def _combine_outcomes(outcomes: list[ParseOutcome]) -> ParseOutcome:
+    """Merge valid counts and rejection diagnostics gathered at every pivot scale."""
+    counts_by_json: dict[str, WaveNode] = {}
+    attempted_groupings = 0
+    rejection_counts: Counter[RuleId] = Counter()
+    rejection_messages: dict[RuleId, str] = {}
+    for outcome in outcomes:
+        attempted_groupings += outcome.attempted_groupings
+        for count in outcome.counts:
+            key = json.dumps(wave_node_to_dict(count), sort_keys=True)
+            counts_by_json.setdefault(key, count)
+        for rejection in outcome.rejected_by_rule:
+            rejection_counts[rejection.rule_id] += rejection.count
+            rejection_messages.setdefault(rejection.rule_id, rejection.message)
+
+    rejected_by_rule = tuple(
+        RuleRejectionStat(
+            rule_id=rule_id,
+            count=rejection_counts[rule_id],
+            message=rejection_messages[rule_id],
+        )
+        for rule_id in sorted(rejection_counts, key=lambda item: item.value)
+    ) if rejection_counts else ()
+    counts = tuple(counts_by_json.values())
+    return ParseOutcome(
+        status="counted" if counts else "corrective_or_uncertain",
+        counts=counts,
+        fallback_label=None if counts else FALLBACK_LABEL,
+        tentative=any(outcome.tentative for outcome in outcomes),
+        attempted_groupings=attempted_groupings,
+        rejected_by_rule=rejected_by_rule,
     )
 
 

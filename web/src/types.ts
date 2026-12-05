@@ -56,6 +56,7 @@ export interface AnalyzeResponseDto {
   count_id: string;
   symbol: string | null;
   timeframe: string | null;
+  analysis_mode: "recent" | "full";
   pivot_scale: number;
   status: "counted" | "corrective_or_uncertain";
   fallback_label: string | null;

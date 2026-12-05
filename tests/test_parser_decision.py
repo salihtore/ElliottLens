@@ -58,6 +58,23 @@ def test_r_dec_1_returns_all_valid_counts_deterministically() -> None:
     assert first.counts[0].structure is StructureKind.IMPULSE
 
 
+def test_recent_mode_finds_latest_valid_suffix_when_full_series_has_no_count() -> None:
+    """Recent mode searches suffixes ending at the last pivot; full mode remains unchanged."""
+    pivots = _pivots_from_prices(
+        (80.0, 120.0, 90.0, 100.0, 120.0, 110.0, 150.0, 130.0, 165.0)
+    )
+
+    full = analyze_pivots(pivots, max_depth=1, mode="full")
+    recent = analyze_pivots(pivots, max_depth=1, mode="recent")
+
+    assert full.status == "corrective_or_uncertain"
+    assert full.counts == ()
+    assert recent.status == "counted"
+    assert recent.counts
+    assert all(node.start_pivot_index >= pivots[3].index for node in recent.counts)
+    assert all(node.end_pivot_index == pivots[-1].index for node in recent.counts)
+
+
 def test_r_dec_3_resolves_tie_groups_without_mutating_pivots() -> None:
     """R-DEC-3 + R-PIV-2: Consecutive equal-wick ties are evaluated across variants immutably."""
     t0 = datetime(2025, 1, 1, 0, 0, tzinfo=UTC)

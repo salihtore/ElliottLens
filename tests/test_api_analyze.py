@@ -56,17 +56,21 @@ def test_post_analyze_returns_ranked_impulse_count_json() -> None:
     assert body["symbol"] == "XRPUSDT"
     assert body["timeframe"] == "5m"
     assert body["pivot_scale"] == 4
+    assert body["analysis_mode"] == "recent"
     assert body["status"] == "counted"
     assert body["fallback_label"] is None
     assert body["total_valid_counts"] >= 1
     assert 1 <= len(body["ranked_counts"]) <= 3
     assert len(body["pivots"]) == 6
     diagnostics = body["diagnostics"]
-    assert diagnostics["pivot_counts_by_scale"] == {"4": 6}
+    assert diagnostics["pivot_counts_by_scale"]["4"] == 6
+    assert set(diagnostics["pivot_counts_by_scale"]) == {"4", "8", "16"}
     assert diagnostics["attempted_groupings"] > 0
     assert isinstance(diagnostics["rejected_by_rule"], list)
     if diagnostics["rejected_by_rule"]:
         assert {"rule_id", "count", "message"} <= diagnostics["rejected_by_rule"][0].keys()
+    ranked_end_indices = [count["tree"]["end_pivot_index"] for count in body["ranked_counts"]]
+    assert ranked_end_indices == sorted(ranked_end_indices, reverse=True)
 
     top = body["ranked_counts"][0]
     assert top["rank"] == 1
@@ -75,7 +79,7 @@ def test_post_analyze_returns_ranked_impulse_count_json() -> None:
     assert top["invalidation"]["rule_id"].startswith("R-")
     assert top["tree"]["degree"] == 0
     assert top["tree"]["label"] == "root"
-    assert len(top["tree"]["children"]) == 5
+    assert len(top["tree"]["children"]) in {3, 5}
 
 
 def test_post_analyze_returns_uncertain_fallback_when_no_valid_count() -> None:
@@ -98,10 +102,28 @@ def test_post_analyze_returns_uncertain_fallback_when_no_valid_count() -> None:
     assert body["ranked_counts"] == []
     assert body["total_valid_counts"] == 0
     assert body["diagnostics"] == {
-        "pivot_counts_by_scale": {"4": 1},
+        "pivot_counts_by_scale": {"4": 1, "8": 1, "16": 0},
         "attempted_groupings": 0,
         "rejected_by_rule": [],
     }
+
+
+def test_post_analyze_full_mode_is_available() -> None:
+    client = TestClient(create_app())
+    resp = client.post(
+        "/analyze",
+        json={
+            "analysis_mode": "full",
+            "pivot_scale": 4,
+            "max_depth": 1,
+            "candles": _candles_payload(
+                [(0, 115.0), (6, 100.0), (16, 120.0), (26, 107.64), (38, 140.0), (48, 127.64), (60, 147.64), (70, 130.0)]
+            ),
+        },
+    )
+
+    assert resp.status_code == 200
+    assert resp.json()["analysis_mode"] == "full"
 
 
 def test_post_analyze_rejects_corrupted_ohlcv_with_422() -> None:

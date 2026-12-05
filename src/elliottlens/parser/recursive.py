@@ -31,6 +31,7 @@ DEFAULT_MAX_DEPTH: int = 2
 DEFAULT_MAX_COUNTS_PER_SPAN: int = 32
 FIVE_LEG_COUNT: int = 5
 THREE_LEG_COUNT: int = 3
+FOUR_PIVOT_COUNT: int = THREE_LEG_COUNT + 1
 
 IMPULSE_LABELS: tuple[str, ...] = ("1", "2", "3", "4", "5")
 IMPULSE_POSITIONS: tuple[WavePosition, ...] = (
@@ -240,6 +241,38 @@ class RecursiveParser:
             position=position,
         )
         return tuple(_redegree(node, degree=0, label="root") for node in raw)
+
+    def parse_recent(
+        self,
+        pivots: Sequence[Pivot],
+        *,
+        position: WavePosition | None = None,
+    ) -> tuple[WaveNode, ...]:
+        """Return counts for the shortest valid suffix ending at the last pivot."""
+        self._memo.clear()
+        self._cache_hits = 0
+        self._cache_misses = 0
+        self._attempted_groupings = 0
+        self._rejections_by_rule.clear()
+
+        if len(pivots) < FOUR_PIVOT_COUNT:
+            return ()
+
+        pivot_tuple = tuple(pivots)
+        pivots_by_bar = {pivot.index: pivot for pivot in pivot_tuple}
+        end_pos = len(pivot_tuple) - 1
+        for start_pos in range(end_pos - THREE_LEG_COUNT, -1, -1):
+            raw = self._parse_span(
+                pivot_tuple,
+                pivots_by_bar,
+                start_pos=start_pos,
+                end_pos=end_pos,
+                remaining_depth=self.max_depth,
+                position=position,
+            )
+            if raw:
+                return tuple(_redegree(node, degree=0, label="root") for node in raw)
+        return ()
 
     def _parse_span(
         self,

@@ -37,6 +37,7 @@ export function App() {
   const [symbol, setSymbol] = useState("XRPUSDT");
   const [timeframe, setTimeframe] = useState("5m");
   const [pivotScale, setPivotScale] = useState(15);
+  const [analysisMode, setAnalysisMode] = useState<"recent" | "full">("recent");
   const [analysis, setAnalysis] = useState<AnalyzeResponseDto | null>(null);
   const [selectedRank, setSelectedRank] = useState<number | null>(1);
   const [reviewReason, setReviewReason] = useState("");
@@ -59,6 +60,7 @@ export function App() {
         body: JSON.stringify({
           symbol,
           timeframe,
+          analysis_mode: analysisMode,
           pivot_scale: n,
           max_depth: 2,
           top_k: 3,
@@ -179,7 +181,19 @@ export function App() {
             value={pivotScale}
             onChange={(e) => setPivotScale(Math.max(1, Number(e.target.value) || 1))}
           />
-          <small className="pivot-help">N büyüdükçe daha az pivot çıkar ve analiz hızlanır.</small>
+          <small className="pivot-help">
+            N büyüdükçe daha az pivot çıkar. Güncel mod N, 2N, 4N ölçeklerini tarar.
+          </small>
+        </label>
+        <label>
+          Analiz Aralığı
+          <select
+            value={analysisMode}
+            onChange={(event) => setAnalysisMode(event.target.value as "recent" | "full")}
+          >
+            <option value="recent">Güncel yapı (önerilen)</option>
+            <option value="full">Tüm veri</option>
+          </select>
         </label>
         <label>
           CSV Yükle
@@ -240,6 +254,7 @@ export function App() {
         <div className="status-banner">
           Durum: <strong>{analysis.status === "counted" ? "Sayıldı" : analysis.fallback_label}</strong>
           {" | "}Geçerli sayım: <strong>{analysis.total_valid_counts}</strong>
+          {" | "}Aralık: <strong>{analysis.analysis_mode === "recent" ? "Güncel yapı" : "Tüm veri"}</strong>
           {" | "}Tespit edilen pivot: <strong>{analysis.pivots.length}</strong>
           {activeCount && (
             <>

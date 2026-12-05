@@ -66,6 +66,9 @@ def test_web_source_files_and_degree_colors_exist() -> None:
     assert "rejected_by_rule" in app_source
     assert "RULE_SUMMARIES_TR" in app_source
     assert "Teknik ayrıntı" in app_source
+    assert "Analiz Aralığı" in app_source
+    assert 'value="recent"' in app_source
+    assert 'value="full"' in app_source
 
     if (WEB_DIR / "node_modules").is_dir():
         proc = subprocess.run(
