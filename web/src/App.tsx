@@ -10,7 +10,7 @@ export function App() {
   const [candles, setCandles] = useState<CandleDto[]>(() => buildSampleImpulseCandles());
   const [symbol, setSymbol] = useState("XRPUSDT");
   const [timeframe, setTimeframe] = useState("5m");
-  const [pivotScale, setPivotScale] = useState(4);
+  const [pivotScale, setPivotScale] = useState(15);
   const [analysis, setAnalysis] = useState<AnalyzeResponseDto | null>(null);
   const [selectedRank, setSelectedRank] = useState<number | null>(1);
   const [reviewReason, setReviewReason] = useState("");
@@ -145,7 +145,7 @@ export function App() {
           Zaman Dilimi
           <input type="text" value={timeframe} onChange={(e) => setTimeframe(e.target.value)} />
         </label>
-        <label>
+        <label className="pivot-scale-control">
           Pivot N
           <input
             type="number"
@@ -153,6 +153,7 @@ export function App() {
             value={pivotScale}
             onChange={(e) => setPivotScale(Math.max(1, Number(e.target.value) || 1))}
           />
+          <small className="pivot-help">N büyüdükçe daha az pivot çıkar ve analiz hızlanır.</small>
         </label>
         <label>
           CSV Yükle

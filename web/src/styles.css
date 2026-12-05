@@ -51,6 +51,18 @@ body {
   font-size: 0.9rem;
 }
 
+.controls-bar label.pivot-scale-control {
+  display: grid;
+  grid-template-columns: auto 84px;
+  align-items: center;
+}
+
+.pivot-help {
+  grid-column: 1 / -1;
+  color: #cbd5e1;
+  font-size: 0.72rem;
+}
+
 .controls-bar input[type="number"],
 .controls-bar input[type="text"],
 .controls-bar select {

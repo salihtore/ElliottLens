@@ -58,6 +58,9 @@ def test_web_source_files_and_degree_colors_exist() -> None:
 
     vite_config = (WEB_DIR / "vite.config.ts").read_text(encoding="utf-8")
     assert '"/analysis-jobs": "http://127.0.0.1:8000"' in vite_config
+    app_source = (WEB_DIR / "src" / "App.tsx").read_text(encoding="utf-8")
+    assert "useState(15)" in app_source
+    assert "N büyüdükçe daha az pivot" in app_source
 
     if (WEB_DIR / "node_modules").is_dir():
         proc = subprocess.run(
