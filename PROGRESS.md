@@ -21,6 +21,7 @@ P10.3 sırada (Faz 10: devam eden son dalga).
 - [x] Faz 8 koşulu karşılanmıyor (0 etiket). Cevap: Faz 8 ertelendi; ROADMAP.md'de en sona alındı. Önce Faz 10 ve Faz 9 yapılacak, etiketler birikince Faz 8'e dönülecek.
 
 ## Kural soruları
+- [ ] R-DEC-4 kapsamı: docs/elliott_rules.md R-DEC-4 yalnızca başlangıç geçmişi kesik olduğunda sayımı "olası" işaretliyor. P10.3 ise tamamlanmamış son dalganın "devam ediyor" olarak işaretlenmesini R-DEC-4'e bağlıyor. Devam eden son dalga için ayrı bir alan/kimlik mi kullanılmalı, yoksa insan kural belgesini genişletip R-DEC-4'ü güncellemeli mi?
 - [x] Analiz aralığı: Cevap: her ikisi. Varsayılan `recent` (son mumda biten kayan alt aralıklar, tüm ölçekler), `full` seçenek olarak kalsın. Son dalga tamamlanmamış olabilir; devam eden dalga desteklensin (Faz 10). Geçersiz veya doğrulanmamış sayım yine çizilmez.
 - [x] R-MEAS-1: Eşitlik durumu — tam eşitlik ihlal sayılmaz, yalnızca aşma ihlaldir (varsayılan) onaylı mı?
 - [x] R-DIA-2: Genişleyen (expanding) bitiş diyagonali kabul edilsin mi, yoksa yalnızca yakınsayan (daralan) kama mı geçerli olsun?
