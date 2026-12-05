@@ -1,13 +1,10 @@
-# ElliottLens – İlerleme Durumu
+﻿# ElliottLens – İlerleme Durumu
 
 Bu dosya ajanın hafızasıdır. Ajan: "Güncel görev", "Günlük", "Engeller" ve "Kural soruları" bölümlerini günceller.
 İnsan: `APPROVED: Pn` satırını ve açık maddelere cevapları yazar (açık madde `- [ ]`, kapalı madde `- [x]`).
 Açık madde (`- [ ]`) varsa `scripts/next_task.py` BLOCKED döner ve ajan çalışmaz.
 
 ## Onaylı fazlar
-(İnsan her onayda bu bölüme, satır başında 'APPROVED:' ve faz numarasıyla tek satır ekler.)
-
-## Güncel görev
 APPROVED: P0
 APPROVED: P1
 APPROVED: P2
@@ -16,12 +13,15 @@ APPROVED: P4
 APPROVED: P5
 APPROVED: P6
 APPROVED: P7
-P8.1 beklemede: Faz 8'e başlamak için yeterli etiket bekleniyor.
+
+## Güncel görev
+P10.1 sırada (Faz 10: grafikte etiketleme düzeltmesi).
+
 ## Engeller
-- [ ] Faz 8 koşulu karşılanmıyor: `data/labels.sqlite3` içinde 3 sayım, 0 karar/etiket var. Arayüze etiketleme rehberi eklendi; etiketler ve yeterli sayının eşiği bekleniyor.
+- [x] Faz 8 koşulu karşılanmıyor (0 etiket). Cevap: Faz 8 ertelendi; ROADMAP.md'de en sona alındı. Önce Faz 10 ve Faz 9 yapılacak, etiketler birikince Faz 8'e dönülecek.
 
 ## Kural soruları
-- [ ] Analiz aralığı: analyze_pivots şu an ilk ve son pivot arasının tamamını tek yapı olarak arıyor. CSV'de tek tüm-seri sayımı mı isteniyor, yoksa son mumda biten kayan alt aralıklardaki geçerli sayımlardan en güncel olan(lar) mı gösterilmeli?
+- [x] Analiz aralığı: Cevap: her ikisi. Varsayılan `recent` (son mumda biten kayan alt aralıklar, tüm ölçekler), `full` seçenek olarak kalsın. Son dalga tamamlanmamış olabilir; devam eden dalga desteklensin (Faz 10). Geçersiz veya doğrulanmamış sayım yine çizilmez.
 - [x] R-MEAS-1: Eşitlik durumu — tam eşitlik ihlal sayılmaz, yalnızca aşma ihlaldir (varsayılan) onaylı mı?
 - [x] R-DIA-2: Genişleyen (expanding) bitiş diyagonali kabul edilsin mi, yoksa yalnızca yakınsayan (daralan) kama mı geçerli olsun?
 - [x] R-DIA-6: Diyagonalde 2. dalga 1. dalganın başlangıcını geçemez — onaylı mı?

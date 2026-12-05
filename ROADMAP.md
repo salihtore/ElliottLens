@@ -65,15 +65,26 @@ Kabul testi (insan): uygulamayı çalıştırıp kendi verinle dene.
 - [x] P7.4 Etiketlerin dışa aktarımı (parquet/csv) — kabul: şema belgeli.
 Kabul testi (insan): birkaç sayımı etiketleyip dışa aktar.
 
-## Faz 8 — ML sıralayıcı (yalnızca yeterli etiket varsa)
-- [ ] P8.1 Özellik çıkarımı (oranlar, uzunluklar, hangi kural ne kadar zorlandı) — kabul: sabit şema.
-- [ ] P8.2 Zamana göre eğitim/test ayrımı (sızıntı yok) — kabul: test ayrıştırma sınır testi.
-- [ ] P8.3 Kural tabanlı sıralama ile model karşılaştırması — kabul: rapor üretilir; model geçmezse kural tabanlı kalır.
-- [ ] P8.4 Model kaydı ve sürümleme — kabul: yükle/tahmin et döngüsü.
-Kabul testi (insan): karşılaştırma raporunu incele.
+## Faz 10 — Düzeltme: grafikte dalga etiketleme
+Sorun: gerçek (uzun) OHLCV verisinde grafikte dalga etiketi görünmüyor. Olası neden: ayrıştırıcı ilk ve son pivot arasının tamamını tek yapı olarak arıyor ve geçerli sayım bulamayınca (R-DEC-2) hiçbir şey çizilmiyor. Kural: geçersiz sayım ASLA çizilmez ve zorla sayım üretilmez; yalnızca aranan aralık ve gösterim değişir.
+- [ ] P10.1 Teşhis: `/analyze` yanıtına `diagnostics` ekle (ölçek başına pivot sayısı, denenen gruplama sayısı, ret nedenleri kural kimliğine göre sayılmış) ve arayüzde "neden sayım yok" paneli göster — kabul: gerçek XRP 5 dk verisinde boş sonucun nedeni ekranda okunur.
+- [ ] P10.2 Analiz modları: `recent` (son pivotta biten kayan alt aralıklar, tüm ölçekler; varsayılan) ve `full` (tüm seri) — kabul: uzun gerçek seride en az bir geçerli sayım döner veya teşhis nedenini söyler.
+- [ ] P10.3 Devam eden son dalga: son bacak tamamlanmamış olabilir; kurallar yalnızca tamamlanmış kısımda uygulanır, son dalga "devam ediyor" işaretlenir (R-DEC-4) — kabul: sonu yarım itki/zigzag örnekleri için testler.
+- [ ] P10.4 Kısmi gösterim: tam sayım yoksa yalnızca kesin doğrulanmış alt yapılar etiketlenir, gerisi etiketsiz bırakılır — kabul: geçersiz veya doğrulanmamış hiçbir etiket çizilmez (test eder).
+- [ ] P10.5 Web: sayım boş değilken etiketler grafikte render edilir, boşsa teşhis paneli görünür; uçtan uca test — kabul: kullanıcının XRP 5 dk verisinde dalga etiketleri görünür.
+- [ ] P10.6 Altın regresyon: `tests/golden/` içindeki elle doğrulanmış XRP (C) 5 dk sayımı, `recent` modda çıktılar arasında bulunur — kabul: test geçer; bulunamazsa teşhis nedenini raporlar.
+Kabul testi (insan): kendi XRP 5 dk verini yükle, grafikte etiketleri ve (yoksa) teşhis panelini gör.
 
 ## Faz 9 — Yayın
 - [ ] P9.1 Tüm altın testler CI'da regresyon olarak çalışır — kabul: CI yeşil.
 - [ ] P9.2 Dockerfile — kabul: container ayağa kalkar.
 - [ ] P9.3 Dokümantasyon (kurulum, kullanım, kural belgesi) — kabul: README adımları sıfırdan çalışır.
 Kabul testi (insan): sıfır ortamda README'yi izle.
+    
+
+## Faz 8 — ML sıralayıcı (yalnızca yeterli etiket varsa; ertelendi, dosyada sonda)
+- [ ] P8.1 Özellik çıkarımı (oranlar, uzunluklar, hangi kural ne kadar zorlandı) — kabul: sabit şema.
+- [ ] P8.2 Zamana göre eğitim/test ayrımı (sızıntı yok) — kabul: test ayrıştırma sınır testi.
+- [ ] P8.3 Kural tabanlı sıralama ile model karşılaştırması — kabul: rapor üretilir; model geçmezse kural tabanlı kalır.
+- [ ] P8.4 Model kaydı ve sürümleme — kabul: yükle/tahmin et döngüsü.
+Kabul testi (insan): karşılaştırma raporunu incele.
