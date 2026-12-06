@@ -18,6 +18,7 @@ APPROVED: P11
 APPROVED: P13
 APPROVED: P14
 ## Güncel görev
+GATE: P15 insan onayı bekliyor (rapor: `docs/gates/P15.md`)
 
 ## Engeller
 - [x] Faz 8 koşulu karşılanmıyor (0 etiket). Cevap: Faz 8 ertelendi; ROADMAP.md'de en sona alındı. Önce Faz 10 ve Faz 9 yapılacak, etiketler birikince Faz 8'e dönülecek.
