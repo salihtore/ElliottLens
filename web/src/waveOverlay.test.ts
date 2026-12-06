@@ -4,6 +4,7 @@ import type { CandleDto, PivotDto, RankedCountDto, WaveNodeDto } from "./types.t
 import { selectRankedCount } from "./countSelection.ts";
 import { buildInvalidationLine, isoToUnixSeconds } from "./waveOverlay.ts";
 import { buildWaveOverlay, colorForDegree, DEGREE_COLORS, UNVERIFIED_COLOR } from "./waveOverlay.ts";
+import { overlayPivots } from "./waveOverlay.ts";
 import { REJECTION_REASONS } from "./reviewReasons.ts";
 
 function makeCandlesAndPivots(): { candles: CandleDto[]; pivots: PivotDto[] } {
@@ -220,6 +221,42 @@ test("buildInvalidationLine maps a finite invalidation price to a labeled level"
   });
   assert.equal(buildInvalidationLine(null), null);
   assert.equal(buildInvalidationLine(Number.NaN), null);
+});
+
+test("overlayPivots adds fine verification pivots for lookup; count pivots win (R-FRC-4)", () => {
+  const { candles, pivots } = makeCandlesAndPivots();
+  const fineTs = new Date(Date.UTC(2025, 0, 1, 0, 10, 0)).toISOString();
+  const fine: PivotDto[] = [
+    { index: 2, timestamp: fineTs, price: 113, kind: "H", scale: 2, tie_group: null },
+    { index: 5, timestamp: fineTs, price: 999, kind: "L", scale: 2, tie_group: null },
+  ];
+  const merged = overlayPivots(pivots, fine);
+  assert.equal(merged.length, pivots.length + 1);
+  assert.equal(merged.find((p) => p.index === 5)?.price, 120);
+
+  const root: WaveNodeDto = {
+    degree: 0,
+    label: "root",
+    structure: "zigzag",
+    start_pivot_index: 0,
+    end_pivot_index: 5,
+    pivot_indices: [0, 2, 3, 5],
+    rules_used: [],
+    tentative: false,
+    verified: true,
+    verification_scale: 2,
+    children: [],
+  };
+  const parent: WaveNodeDto = {
+    ...root,
+    children: [
+      { ...root, degree: 1, label: "A", pivot_indices: [0, 2], end_pivot_index: 2 },
+      { ...root, degree: 1, label: "B", pivot_indices: [2, 5], start_pivot_index: 2 },
+    ],
+  };
+  const { polylines } = buildWaveOverlay(parent, merged, candles);
+  // Bar 2 has no candle in the fixture: its point only resolves through the fine pivot.
+  assert.deepEqual(polylines[0].points.map((p) => p.value), [100, 113, 120]);
 });
 
 test("rejection reasons are selected from the supported labels", () => {

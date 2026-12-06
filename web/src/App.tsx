@@ -1,10 +1,10 @@
-import { type ChangeEvent, type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
+import { type ChangeEvent, type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ElliottChart } from "./components/ElliottChart";
 import { selectRankedCount } from "./countSelection";
 import { REJECTION_REASONS } from "./reviewReasons";
 import { parseCsvCandles } from "./sampleData";
 import type { AnalysisJobDto, AnalyzeResponseDto, CandleDto, ReviewDecision } from "./types";
-import { colorForDegree, DEGREE_COLORS } from "./waveOverlay";
+import { colorForDegree, DEGREE_COLORS, overlayPivots } from "./waveOverlay";
 
 const RULE_SUMMARIES_TR: Record<string, string> = {
   "R-IMP-1": "2. dalga, 1. dalganın başlangıcını aşamaz.",
@@ -112,6 +112,11 @@ export function App() {
   };
 
   const activeCount = selectRankedCount(analysis?.ranked_counts ?? [], selectedRank);
+  // R-FRC-4: fine verification pivots resolve tree bars only; count pivots win on a shared bar.
+  const analysisOverlayPivots = useMemo(
+    () => overlayPivots(analysis?.pivots ?? [], analysis?.verification_pivots ?? []),
+    [analysis],
+  );
   const activeRuleIds = activeCount ? collectRuleIds(activeCount.tree) : [];
 
   const saveDecision = useCallback(async (decision: ReviewDecision) => {
@@ -306,7 +311,7 @@ export function App() {
           </div>}
           {candles.length > 0 ? <ElliottChart
             candles={analysis?.candles ?? candles}
-            pivots={analysis?.pivots ?? []}
+            pivots={analysisOverlayPivots}
             activeTree={activeCount?.tree ?? analysis?.verified_substructures[0] ?? null}
             invalidationPrice={activeCount?.invalidation.price ?? null}
             inProgress={activeCount?.in_progress ?? null}

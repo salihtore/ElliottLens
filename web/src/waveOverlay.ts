@@ -73,6 +73,18 @@ export function isoToUnixSeconds(iso: string): number {
  * Child wave boundaries (degree >= 1) carry wave labels ("1".."5", "A".."E", "W".."Z").
  * Unverified (base-degree) children are drawn gray and never labeled (R-FRC-4, R-DEC-7).
  */
+/**
+ * Pivots used to resolve tree bars: count-level pivots plus fine verification pivots
+ * (R-FRC-4). Fine pivots are lookup-only; a count-level pivot on the same bar wins.
+ */
+export function overlayPivots(
+  pivots: readonly PivotDto[],
+  verificationPivots: readonly PivotDto[] = [],
+): PivotDto[] {
+  const countBars = new Set(pivots.map((p) => p.index));
+  return [...pivots, ...verificationPivots.filter((p) => !countBars.has(p.index))];
+}
+
 export function buildWaveOverlay(
   root: WaveNodeDto,
   pivots: readonly PivotDto[],

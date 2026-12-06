@@ -252,6 +252,18 @@ def _base_leaf(start: Pivot, end: Pivot) -> WaveNode:
     )
 
 
+def same_bar_high_low_bars(pivots: Sequence[Pivot]) -> frozenset[int]:
+    """Bars that carry both a high and a low pivot on one scale (outside bars).
+
+    The intra-bar order of such a bar's high and low is unknown from OHLC, so a leg that
+    touches it cannot be measured on that scale (R-MEAS-1, R-FRC-3).
+    """
+    kinds_by_bar: dict[int, set[str]] = {}
+    for pivot in pivots:
+        kinds_by_bar.setdefault(pivot.index, set()).add(pivot.kind)
+    return frozenset(bar for bar, kinds in kinds_by_bar.items() if len(kinds) > 1)
+
+
 def _sanitize_ties(pivots: Sequence[Pivot], keep: frozenset[int]) -> tuple[Pivot, ...]:
     """Collapse consecutive same-kind tie runs (R-PIV-2) of a verifying scale.
 
@@ -299,6 +311,7 @@ class RecursiveParser:
         self._finer: RecursiveParser | None = None
         self._finer_pivots: tuple[Pivot, ...] = ()
         self._finer_pos: dict[int, int] = {}
+        self._finer_outside_bars: frozenset[int] = frozenset()
         self._all_by_bar: dict[int, Pivot] = {}
         self._cache_hits = 0
         self._cache_misses = 0
@@ -362,12 +375,18 @@ class RecursiveParser:
             )
             self._finer._reset(finer_pivots)
             self._finer_pivots = finer_pivots
-            self._finer_pos = {p.index: i for i, p in enumerate(finer_pivots)}
+            self._finer_outside_bars = same_bar_high_low_bars(finer_pivots)
+            self._finer_pos = {
+                p.index: i
+                for i, p in enumerate(finer_pivots)
+                if p.index not in self._finer_outside_bars
+            }
             self._all_by_bar = {**self._finer._all_by_bar}
         else:
             self._finer = None
             self._finer_pivots = ()
             self._finer_pos = {}
+            self._finer_outside_bars = frozenset()
             self._all_by_bar = {}
         self._all_by_bar.update({p.index: p for p in pivots})
 
@@ -642,14 +661,27 @@ class RecursiveParser:
         remaining_depth: int,
         position: WavePosition | None,
     ) -> tuple[WaveNode, ...]:
-        """Verify an atomic leg with the next finer scale's interior pivots (R-FRC-4)."""
+        """Verify an atomic leg with the finer scales' interior pivots (R-FRC-4).
+
+        The leg is parsed on the next finer scale; if it is atomic there too, that scale
+        descends further, down to the lowest scale ("en alt ölçekte iç pivot yoksa"). A leg
+        whose span on the verifying scale touches a bar carrying both a high and a low pivot
+        is not verified there (intra-bar order unknown, R-MEAS-1, R-FRC-3).
+        """
         finer = self._finer
         a = self._finer_pos.get(start.index)
         b = self._finer_pos.get(end.index)
-        if finer is None or a is None or b is None or b - a < THREE_LEG_COUNT:
+        if finer is None or a is None or b is None:
             self._record(
                 RuleId.R_FRC_4,
                 "Leg has no interior pivots on the lowest scale (base degree, unverified)",
+            )
+            return ()
+        if any(p.index in self._finer_outside_bars for p in self._finer_pivots[a : b + 1]):
+            self._record(
+                RuleId.R_FRC_4,
+                "Leg spans a bar that is both a high and a low pivot on the verifying scale "
+                "(intra-bar order unknown, unverified)",
             )
             return ()
         return finer._parse_span(

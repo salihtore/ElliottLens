@@ -92,7 +92,7 @@ Sorun: recent modu en kısa geçerli alt aralığı seçiyor; sayım amatör gö
 ## Faz 13 — Doğrulama merdiveni ve kapsam teşhisi
 Sorun: gerçek XRP'de bacakların çoğu taban derecede doğrulanamıyor (verified_ratio düşük) ve sayım bulunamayan aralıklarda kullanıcı nedenini göremiyor. Kurallar: R-FRC-4 (ince doğrulama ölçekleri), R-DEC-2, R-DEC-7.
 
-- [ ] P13.1 İnce doğrulama ölçekleri (R-FRC-4): pivot hiyerarşisini temel N'in altına genişlet (N/2, N/4, min 2); yalnızca bacak doğrulamasında kullan — kabul: gerçek XRP N=10'da #1 sayımın verified_ratio'su rapora göre artar; değişmezler 1–4 yeşil; analiz süresi makul (raporla).
+- [x] P13.1 İnce doğrulama ölçekleri (R-FRC-4): pivot hiyerarşisini temel N'in altına genişlet (N/2, N/4, min 2); yalnızca bacak doğrulamasında kullan — kabul: gerçek XRP N=10'da #1 sayımın verified_ratio'su rapora göre artar; değişmezler 1–4 yeşil; analiz süresi makul (raporla).
 - [ ] P13.2 Near-miss teşhisi: bir aralık için geçerli sayım yoksa en az ihlalli en iyi 3 aday ve ihlal ettikleri kurallar (kural kimliği + hangi bacak) — kabul: `/analyze` yanıtında `near_misses` ve arayüzde sayım yokken gösterilen panel; test.
 - [ ] P13.3 Kapsam deneyi raporu (docs/quality/P13_coverage_report.md): global tepe (bar 99) ve N=10/15 için, ince doğrulama sonrası geçerli sayım sayısı, #1 kapsamı, near-miss özetleri.
 

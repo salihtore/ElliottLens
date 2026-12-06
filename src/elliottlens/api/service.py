@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 
@@ -25,9 +25,13 @@ from elliottlens.data.schema import Candle, OHLCVSeries
 from elliottlens.data.validation import validate_ohlcv
 from elliottlens.parser.decision import FALLBACK_LABEL, ParseOutcome, analyze_pivots
 from elliottlens.parser.hierarchy import deepen_count
-from elliottlens.parser.recursive import RuleRejectionStat, WaveNode
+from elliottlens.parser.recursive import (
+    RuleRejectionStat,
+    WaveNode,
+    same_bar_high_low_bars,
+)
 from elliottlens.parser.schema import wave_node_to_dict
-from elliottlens.pivots.multiscale import extract_multiscale_pivots
+from elliottlens.pivots.multiscale import extract_multiscale_pivots, fine_verification_scales
 from elliottlens.pivots.scale_selection import select_pivot_scale
 from elliottlens.pivots.types import Pivot
 from elliottlens.quality.report import verified_ratio
@@ -77,11 +81,14 @@ def run_analysis(
     *,
     progress_callback: Callable[[int, int, str], None] | None = None,
     significance_filter: bool = True,
+    fine_verification: bool = True,
 ) -> AnalyzeResponse:
     """Validate OHLCV input, extract pivots, parse valid wave counts, and rank top-k.
 
     ``significance_filter`` (R-PIV-4) is on for every API call; ``False`` exists only so the
-    quality report can reproduce the pre-P11.3 pipeline for comparison.
+    quality report can reproduce the pre-P11.3 pipeline for comparison. Likewise
+    ``fine_verification`` (R-FRC-4 fine scales N/2, N/4) is on for every API call; ``False``
+    reproduces the pre-P13.1 pipeline for comparison reports.
     """
     candles = tuple(
         Candle(
@@ -114,18 +121,30 @@ def run_analysis(
         for scale in scales
         for pivot in hierarchy.at_scale(scale)
     }
+    # R-FRC-4: verification-only scales below N (N/2, N/4, min 2). They are extracted on
+    # their own (unfiltered, like the base N) so the count levels above stay untouched.
+    fine_scales = fine_verification_scales(base_scale) if fine_verification else ()
+    fine_levels: dict[int, tuple[Pivot, ...]] = {}
+    if fine_scales:
+        fine_hierarchy = extract_multiscale_pivots(series, (*fine_scales, base_scale))
+        fine_levels = {scale: fine_hierarchy.at_scale(scale) for scale in fine_scales}
+    fine_descending = tuple(fine_levels[scale] for scale in reversed(fine_scales))
     if progress_callback is not None:
         progress_callback(len(series), len(series), "mumları_tarama")
         progress_callback(len(series), len(series), "dalga_sayımı")
 
-    # R-FRC-4: legs that are atomic on one scale are verified with the next finer scales.
+    # R-FRC-4: legs that are atomic on one scale are verified with the finer scales, down to
+    # the fine verification scales. Count levels stay N, 2N, 4N.
     outcomes = [
         analyze_pivots(
             hierarchy.at_scale(scale),
             mode=request.analysis_mode,
             max_depth=request.max_depth,
             truncated_start=request.truncated_start,
-            sub_scales=tuple(hierarchy.at_scale(finer) for finer in reversed(scales[:position])),
+            sub_scales=(
+                *(hierarchy.at_scale(finer) for finer in reversed(scales[:position])),
+                *fine_descending,
+            ),
         )
         for position, scale in enumerate(scales)
     ]
@@ -134,6 +153,7 @@ def run_analysis(
     ranking = rank_counts(outcome, pivots, top_k=request.top_k, candles=candles)
     # R-DEC-7 (P11.2): every leg of a returned count gets its verified lower-degree count.
     pivots_by_scale = {scale: hierarchy.at_scale(scale) for scale in scales}
+    pivots_by_scale.update(fine_levels)
     ranking = replace(
         ranking,
         ranked_counts=tuple(
@@ -145,6 +165,14 @@ def run_analysis(
         ),
     )
     # R-DEC-6 (coverage, then score) and R-DEC-5 ordering come from rank_counts.
+    verification_pivots = _verification_pivots(
+        (
+            *(item.count for item in ranking.ranked_counts),
+            *outcome.partial_counts,
+        ),
+        base_bars=frozenset(pivots_by_index),
+        fine_levels=fine_levels,
+    )
 
     return AnalyzeResponse(
         count_id=_deterministic_count_id(request),
@@ -168,6 +196,7 @@ def run_analysis(
             )
             for p in pivots
         ],
+        verification_pivots=[_pivot_out(p) for p in verification_pivots],
         ranked_counts=[
             RankedCountOut(
                 rank=rc.rank,
@@ -225,8 +254,48 @@ def run_analysis(
                 )
                 for item in outcome.rejected_by_rule
             ],
+            verification_scales=list(fine_scales),
         ),
     )
+
+
+def _pivot_out(pivot: Pivot) -> PivotOut:
+    return PivotOut(
+        index=pivot.index,
+        timestamp=pivot.timestamp,
+        price=pivot.price,
+        kind=pivot.kind,
+        scale=pivot.scale,
+        tie_group=pivot.tie_group,
+    )
+
+
+def _walk_nodes(node: WaveNode) -> Iterator[WaveNode]:
+    yield node
+    for child in node.children:
+        yield from _walk_nodes(child)
+
+
+def _verification_pivots(
+    trees: Iterable[WaveNode],
+    *,
+    base_bars: frozenset[int],
+    fine_levels: Mapping[int, Sequence[Pivot]],
+) -> tuple[Pivot, ...]:
+    """Fine-scale pivots (R-FRC-4) drawn by ``trees`` that are not count-level pivots.
+
+    Each bar is taken from the coarsest fine scale that holds it; bars that carry both a
+    high and a low pivot on a scale are never referenced by a tree (intra-bar order unknown).
+    """
+    used = {bar for tree in trees for node in _walk_nodes(tree) for bar in node.pivot_indices}
+    wanted = used - base_bars
+    found: dict[int, Pivot] = {}
+    for scale in sorted(fine_levels, reverse=True):
+        outside = same_bar_high_low_bars(fine_levels[scale])
+        for pivot in fine_levels[scale]:
+            if pivot.index in wanted and pivot.index not in outside:
+                found.setdefault(pivot.index, pivot)
+    return tuple(found[bar] for bar in sorted(found))
 
 
 def _in_progress_wave(

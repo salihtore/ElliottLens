@@ -107,6 +107,8 @@ class AnalysisDiagnostics(BaseModel):
     pivot_counts_by_scale: dict[int, int]
     attempted_groupings: int
     rejected_by_rule: list[RuleRejectionDiagnostic]
+    # R-FRC-4: verification-only scales below the base N (N/2, N/4, at least 2).
+    verification_scales: list[int] = []
 
 
 class AnalyzeResponse(BaseModel):
@@ -124,6 +126,9 @@ class AnalyzeResponse(BaseModel):
     tentative: bool
     total_valid_counts: int
     pivots: list[PivotOut]
+    # R-FRC-4: fine-scale pivots referenced by returned trees (verification only; not count
+    # levels). Bars already in ``pivots`` are not repeated.
+    verification_pivots: list[PivotOut] = []
     ranked_counts: list[RankedCountOut]
     verified_substructures: list[dict[str, Any]]
     candles: list[CandleIn]

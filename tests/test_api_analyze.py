@@ -120,7 +120,10 @@ def test_post_analyze_returns_uncertain_fallback_when_no_valid_count() -> None:
         "pivot_counts_by_scale": {"4": 1, "8": 1, "16": 0},
         "attempted_groupings": 0,
         "rejected_by_rule": [],
+        # R-FRC-4 (P13.1): verification-only scales below N=4 are N/2 = N/4 -> 2.
+        "verification_scales": [2],
     }
+    assert body["verification_pivots"] == []
 
 
 def test_post_analyze_returns_valid_substructures_without_labeling_the_tail(

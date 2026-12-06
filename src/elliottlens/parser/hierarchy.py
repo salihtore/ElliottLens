@@ -25,6 +25,7 @@ from elliottlens.parser.recursive import (
     WaveNode,
     _redegree,
     _sanitize_ties,
+    same_bar_high_low_bars,
     wave_node_to_wave,
 )
 from elliottlens.pivots.types import Pivot
@@ -110,9 +111,15 @@ class _Deepener:
     ) -> None:
         self._scales = {scale: tuple(p) for scale, p in pivots_by_scale.items()}
         self._max_depth = max_depth
+        self._outside_bars = {
+            scale: same_bar_high_low_bars(pivots) for scale, pivots in self._scales.items()
+        }
+        # Finest first so a coarser scale's pivot wins on a shared bar.
         self._by_bar: dict[int, Pivot] = {}
-        for scale in sorted(self._scales, reverse=True):
-            self._by_bar.update({p.index: p for p in self._scales[scale]})
+        for scale in sorted(self._scales):
+            self._by_bar.update(
+                {p.index: p for p in self._scales[scale] if p.index not in self._outside_bars[scale]}
+            )
 
     @property
     def by_bar(self) -> dict[int, Pivot]:
@@ -127,6 +134,9 @@ class _Deepener:
         if leg.start_pivot_index not in bars or leg.end_pivot_index not in bars:
             return ()
         raw_span = pivots[bars.index(leg.start_pivot_index) : bars.index(leg.end_pivot_index) + 1]
+        # A bar that is both a high and a low pivot has no known intra-bar order (R-MEAS-1).
+        if any(p.index in self._outside_bars[scale] for p in raw_span):
+            return ()
         # R-PIV-2: collapse equal-wick tie runs deterministically, keeping the leg's boundaries.
         span = _sanitize_ties(raw_span, frozenset({leg.start_pivot_index, leg.end_pivot_index}))
         if (span[0].index, span[-1].index) != (leg.start_pivot_index, leg.end_pivot_index):

@@ -79,6 +79,8 @@ export interface AnalyzeResponseDto {
   tentative: boolean;
   total_valid_counts: number;
   pivots: PivotDto[];
+  /** Fine-scale pivots referenced by trees (R-FRC-4 verification only; not count levels). */
+  verification_pivots?: PivotDto[];
   ranked_counts: RankedCountDto[];
   verified_substructures: WaveNodeDto[];
   candles: CandleDto[];
@@ -95,6 +97,8 @@ export interface AnalysisDiagnosticsDto {
   pivot_counts_by_scale: Record<string, number>;
   attempted_groupings: number;
   rejected_by_rule: RuleRejectionDiagnosticDto[];
+  /** R-FRC-4 verification-only scales below N (N/2, N/4, min 2). */
+  verification_scales?: number[];
 }
 
 export interface AnalysisJobDto {

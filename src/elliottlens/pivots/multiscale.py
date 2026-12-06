@@ -20,7 +20,29 @@ APPLIED_RULES: tuple[RuleId, ...] = (
     RuleId.R_PIV_2,
     RuleId.R_PIV_3,
     RuleId.R_PIV_4,
+    RuleId.R_FRC_4,
 )
+
+# R-FRC-4: verification-only scales below the base N are N/2 and N/4, never below N=2.
+FINE_SCALE_DIVISORS: tuple[int, ...] = (2, 4)
+MIN_FINE_SCALE: int = 2
+
+
+def fine_verification_scales(base_n: int) -> tuple[int, ...]:
+    """Return the ascending verification-only scales below ``base_n`` (R-FRC-4).
+
+    Each divisor ``d`` of ``FINE_SCALE_DIVISORS`` gives ``max(base_n // d, MIN_FINE_SCALE)``
+    (integer window sizes, rounded down); scales not strictly below ``base_n`` are dropped.
+    These scales only verify legs; they never become count levels.
+
+    Args:
+        base_n: Base pivot window size ``N``.
+
+    Returns:
+        Ascending unique fine scales (empty when ``base_n <= MIN_FINE_SCALE``).
+    """
+    scales = {max(base_n // divisor, MIN_FINE_SCALE) for divisor in FINE_SCALE_DIVISORS}
+    return tuple(sorted(s for s in scales if s < base_n))
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,4 +140,11 @@ def extract_multiscale_pivots(
     return PivotHierarchy(scales=ordered_scales, levels=levels)
 
 
-__all__ = ["APPLIED_RULES", "PivotHierarchy", "extract_multiscale_pivots"]
+__all__ = [
+    "APPLIED_RULES",
+    "FINE_SCALE_DIVISORS",
+    "MIN_FINE_SCALE",
+    "PivotHierarchy",
+    "extract_multiscale_pivots",
+    "fine_verification_scales",
+]
