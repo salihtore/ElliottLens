@@ -97,3 +97,4 @@ APPROVED: P10
 - 2026-12-06 | rules | R-TRI-2/R-WXY-2: üçgen yalnızca WXY'nin son bileşeni (Y/Z), W asla; R-WXY-3 eşitlik geçerli | docs(rules), fix(rules)
 - 2026-12-06 | P11.8 | R-ZZ-3: ağaçtaki her kısalmış-c zigzag puanı `penalties.truncated_c_factor` (0.8) ile çarpar; `ScoreBreakdown.truncated_c_count` | feat(P11.8)
 - 2026-12-06 | P11.9 | R-DEC-5: sayım bitişinden sonraki herhangi bir fitil geçersizleşme seviyesini aşarsa (eşitlik hariç) `invalidated_by_price: true`, sıralamada sona; arayüzde "Geçersiz (R-DEC-5)" rozeti ve panel uyarısı; pytest + Playwright E2E | feat(P11.9)
+- 2026-12-06 | P11.1 | R-DEC-6: `recent` son pivotta biten tüm geçerli son-ekleri döndürür; sıralama (R-DEC-5, -kapsam, -puan); "en yeni önce" kaldırıldı. Gerçek XRP N=10 recent: 9 sayım, #1 leading_diagonal bar 234–960 (727 mum, 2g 12s 30dk); N=10 full ve N=15 (recent/full): 0 sayım. Gerçek veri testi `data/xrpusdt_5m.csv` (git dışı) veya `ELLIOTTLENS_XRP_CSV` ile çalışır | feat(P11.1)

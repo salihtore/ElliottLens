@@ -27,6 +27,7 @@ APPLIED_RULES: tuple[RuleId, ...] = (
     RuleId.R_DEC_2,
     RuleId.R_DEC_3,
     RuleId.R_DEC_4,
+    RuleId.R_DEC_6,
 )
 FALLBACK_LABEL: str = "düzeltici/belirsiz"
 MIN_CHILDREN_FOR_ALTERNATION: int = 5
@@ -66,10 +67,15 @@ def _has_alternation(node: WaveNode) -> bool:
     return w2_struct != w4_struct
 
 
+def coverage(node: WaveNode) -> int:
+    """Bar range a count covers (R-DEC-6: wider counts rank first)."""
+    return node.end_pivot_index - node.start_pivot_index
+
+
 def _decision_sort_key(node: WaveNode) -> tuple[object, ...]:
-    # R-DEC-1: Prefer counts obeying alternation and cleaner primary structures deterministically.
+    # R-DEC-6: widest coverage first; R-DEC-1: then alternation and cleaner structures.
     alternation_rank = 0 if _has_alternation(node) else 1
-    return (alternation_rank, _node_sort_key(node))
+    return (-coverage(node), alternation_rank, _node_sort_key(node))
 
 
 def _mark_tentative(node: WaveNode) -> WaveNode:
@@ -189,4 +195,11 @@ def analyze_pivots(
     )
 
 
-__all__ = ["APPLIED_RULES", "FALLBACK_LABEL", "CountStatus", "ParseOutcome", "analyze_pivots"]
+__all__ = [
+    "APPLIED_RULES",
+    "FALLBACK_LABEL",
+    "CountStatus",
+    "ParseOutcome",
+    "analyze_pivots",
+    "coverage",
+]

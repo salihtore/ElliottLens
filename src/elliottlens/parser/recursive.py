@@ -412,14 +412,18 @@ class RecursiveParser:
         *,
         position: WavePosition | None = None,
     ) -> tuple[WaveNode, ...]:
-        """Return counts for the shortest valid suffix ending at the last pivot."""
+        """Return counts for every valid suffix ending at the last pivot (R-DEC-6).
+
+        Wider suffixes come first; shorter valid sub-ranges stay as alternatives.
+        """
         pivot_tuple = tuple(pivots)
         self._reset(pivot_tuple)
         if len(pivot_tuple) < FOUR_PIVOT_COUNT:
             return ()
 
         end_pos = len(pivot_tuple) - 1
-        for start_pos in range(end_pos - THREE_LEG_COUNT, -1, -1):
+        found: list[WaveNode] = []
+        for start_pos in range(end_pos - THREE_LEG_COUNT + 1):
             raw = self._parse_span(
                 pivot_tuple,
                 self._all_by_bar,
@@ -428,10 +432,8 @@ class RecursiveParser:
                 remaining_depth=self.max_depth,
                 position=position,
             )
-            verified = self._verified_roots(raw)
-            if verified:
-                return verified
-        return ()
+            found.extend(self._verified_roots(raw))
+        return tuple(found)
 
     @property
     def verified_substructures(self) -> tuple[WaveNode, ...]:

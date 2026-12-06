@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from elliottlens.data.schema import Candle
-from elliottlens.parser.decision import CountStatus, ParseOutcome
+from elliottlens.parser.decision import CountStatus, ParseOutcome, coverage
 from elliottlens.parser.invalidation import (
     InvalidationLevel,
     compute_invalidation_level,
@@ -49,6 +49,7 @@ def _ranking_sort_key(
     node, breakdown, invalidated = item
     return (
         invalidated,  # R-DEC-5: counts already invalidated by later price go last.
+        -coverage(node),  # R-DEC-6: widest valid structure first, then score.
         -round(breakdown.total, 12),
         -round(breakdown.fibonacci, 12),
         -round(breakdown.alternation, 12),

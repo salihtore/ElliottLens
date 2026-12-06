@@ -6,7 +6,6 @@ import hashlib
 import json
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import replace
 from datetime import UTC, datetime
 
 from elliottlens.api.models import (
@@ -116,22 +115,7 @@ def run_analysis(
     pivots = hierarchy.highest_scale_pivots()
     outcome = _combine_outcomes(outcomes)
     ranking = rank_counts(outcome, pivots, top_k=request.top_k, candles=candles)
-    if request.analysis_mode == "recent" and len(ranking.ranked_counts) > 1:
-        newest_first = sorted(
-            ranking.ranked_counts,
-            key=lambda item: (
-                item.invalidated_by_price,  # R-DEC-5: invalidated counts stay last.
-                -item.count.end_pivot_index,
-                -item.confidence,
-                item.rank,
-            ),
-        )
-        ranking = replace(
-            ranking,
-            ranked_counts=tuple(
-                replace(item, rank=rank) for rank, item in enumerate(newest_first, start=1)
-            ),
-        )
+    # R-DEC-6 (coverage, then score) and R-DEC-5 ordering come from rank_counts.
 
     return AnalyzeResponse(
         count_id=_deterministic_count_id(request),
