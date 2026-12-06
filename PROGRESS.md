@@ -15,7 +15,7 @@ APPROVED: P6
 APPROVED: P7
 
 ## Güncel görev
-Faz 10 kapısı bekleniyor (P10.6 kullanıcı kararıyla ertelendi; kullanıcı önceliğiyle Faz 12 arayüz işleri tamamlandı).
+P11.5–P11.7 tamamlandı (kural sözleşmesi, fraktal doğrulama, WXY kısıtları). Sırada P11.1; ancak önce Faz 10 kapısı insan onayı bekliyor ve aşağıdaki iki açık kural sorusu cevaplanmalı.
 
 ## Engeller
 - [x] Faz 8 koşulu karşılanmıyor (0 etiket). Cevap: Faz 8 ertelendi; ROADMAP.md'de en sona alındı. Önce Faz 10 ve Faz 9 yapılacak, etiketler birikince Faz 8'e dönülecek.
@@ -35,6 +35,8 @@ Faz 10 kapısı bekleniyor (P10.6 kullanıcı kararıyla ertelendi; kullanıcı 
 - [x] R-FLT-2: Düzenli flat için B dalgasının A'yı geri alma alt eşiği %80 (0.80) onaylı mı? yüzde 80 onaylı
 - [x] R-FLT-3: Genişleyen/koşan flat için B dalgasının üst sınırı (öneri %138 / 1.38) onaylı mı, yoksa üst sınır olmasın mı?
   - 2026-12-06: kullanıcı tüm öneri kararlarını onayladı (belge güncellendi)
+- [ ] R-TRI-2 / R-WXY-2 çelişkisi: R-WXY-2 W, Y, Z için üçgene izin veriyor; R-TRI-2 üçgeni yalnızca 4, B, X konumunda kabul ediyor. Kod şimdilik kısıtlayıcı olanı uyguluyor (Y/Z konumunda üçgen reddedilir). Y/Z (son düzeltme) üçgen olabilsin mi?
+- [ ] R-WXY-3 eşitlik: metin "X, W'yi %100'den az geri alır" diyor; R-MEAS-1 ise tam eşitliği ihlal saymıyor. Kod şimdilik R-MEAS-1'i uyguluyor (X tam W başlangıcına eşitse geçerli). Doğru mu?
 
 ## Günlük
 (2026-12-06 | P10.6 | Kullanıcı kararıyla güvenilir insan onaylı XRP (C) altın etiket bulunmadığından altın regresyon ertelendi; Faz 10 kapısı bekleniyor | docs)
@@ -84,3 +86,7 @@ Faz 10 kapısı bekleniyor (P10.6 kullanıcı kararıyla ertelendi; kullanıcı 
 - 2026-12-06 | P10.3 | R-DEC-5'e göre son doğrulanmış pivot ile son mum arasındaki hareket sayımdan ayrı `in_progress` alanında döndürülüp grafikte kesikli çizgi ve `?` ile gösteriliyor; kural kimlikleri eşitlendi | feat(P10.3)
 - 2026-12-06 | P10.4 | Tam sayım yokken doğrulanmış çok bacaklı alt yapılar API'de döndürülüyor ve grafikte gösteriliyor; doğrulanmamış kalan bölüm etiketsiz | feat(P10.4)
 - 2026-12-06 | P10.5 | Sayım/teşhis durumlarını doğrulayan Playwright E2E testleri eklendi; kullanıcının XRP 5 dk CSV'si arayüzden yüklenince 37 pivot, 2 sayım, WXY etiketleri ve devam eden son hareket grafikte render edildi | feat(P10.5)
+- 2026-12-06 | docs(rules) | Onaylanan kararlar kural belgesine yazıldı (R-PIV-4, R-WXY-3/4, R-FRC-4, R-DEC-5/6/7; kurallarda TODO(user) kalmadı); koruma geçici kaldırılıp geri yüklendi | docs(rules), chore
+- 2026-12-06 | P11.5 | İki yönlü kural sözleşmesi: belge R-/G- kimlikleri == RuleId/GuidelineId, kaynakta geçen her kimlik belgede tanımlı; temiz checkout'ta yeşil | feat(P11.5)
+- 2026-12-06 | P11.6 | Atomik bacak artık itki/zigzag yaprağı değil (R-FRC-4 taban derece, doğrulanmamış); alt ölçek pivotlarıyla bacak doğrulama, her adayda check_wave_fractal, JSON/web'de verified + verification_scale; değişmez 1, 2, 5 yeşil; altın senaryolar iç pivotlu | feat(P11.6)
+- 2026-12-06 | P11.7 | is_wxy fiyat ilişkisi (R-WXY-3), WXY geçersizleşmesi W başlangıcı (R-WXY-4), bilinmeyen kökte üçgen yok ve çocuk konumu ebeveyn türüne göre (R-TRI-2), kendi bacaklarıyla aşılmış geçersizleşme elenir; değişmez 3, 4 yeşil | feat(P11.7)

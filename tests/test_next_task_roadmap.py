@@ -49,7 +49,17 @@ def test_roadmap_phase_order_is_preserved() -> None:
     assert order == ["P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P10", "P11", "P12", "P9", "P8"]
 
 
-def test_after_p10_approval_next_task_is_p11_5() -> None:
+def test_after_p10_approval_next_task_is_first_open_p11_task_in_file_order() -> None:
+    # File order is work order: P11.5-P11.7 precede P11.1-P11.4.
+    open_p11 = [tid for done, tid, _ in _phases()["P11"] if not done]
     out, code = nt.decide(ROADMAP, _approvals_before("P11"))
+    assert code == 0
+    assert open_p11
+    assert out.startswith(f"TASK {open_p11[0]} ")
+
+
+def test_with_nothing_done_in_p11_the_first_task_is_p11_5() -> None:
+    fresh = ROADMAP.replace("- [x] P11.", "- [ ] P11.")
+    out, code = nt.decide(fresh, _approvals_before("P11"))
     assert code == 0
     assert out.startswith("TASK P11.5 ")

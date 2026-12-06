@@ -79,9 +79,9 @@ Kabul testi (insan): kendi XRP 5 dk verini yükle, grafikte etiketleri ve (yoksa
 ## Faz 11 — Analiz kalitesi (kapsam ve hiyerarşi)
 Sorun: recent modu en kısa geçerli alt aralığı seçiyor; sayım amatör görünüyor. Kurallar: R-DEC-6, R-DEC-7, R-PIV-4. Geçersiz veya doğrulanmamış sayım yine çizilmez.
 
-- [ ] P11.5 Kural belgesi sözleşmesi: belgedeki tüm R-/G- kimlikleri kodda var, kodda olan her kural belgede var — kabul: test_rules_contract temiz checkout'ta yeşil.
-- [ ] P11.6 Fraktal doğrulamayı ayrıştırıcıya bağla (R-FRC-1..4) — kabul: "Uçtan uca değişmezler" 1, 2, 5.
-- [ ] P11.7 WXY ve ilgili kısıtlar (R-WXY-3/4, R-TRI-1/2, R-FLT-2) — kabul: değişmezler 3, 4.
+- [x] P11.5 Kural belgesi sözleşmesi: belgedeki tüm R-/G- kimlikleri kodda var, kodda olan her kural belgede var — kabul: test_rules_contract temiz checkout'ta yeşil.
+- [x] P11.6 Fraktal doğrulamayı ayrıştırıcıya bağla (R-FRC-1..4) — kabul: "Uçtan uca değişmezler" 1, 2, 5.
+- [x] P11.7 WXY ve ilgili kısıtlar (R-WXY-3/4, R-TRI-1/2, R-FLT-2) — kabul: değişmezler 3, 4.
 - [ ] P11.1 Sıralama: önce kapsam (en geniş geçerli yapı), sonra puan; kısa alt aralıklar alternatif (R-DEC-6) — kabul: gerçek XRP 5 dk'da #1 sayım en geniş geçerli olandır, test eder.
 - [ ] P11.2 Hiyerarşik sayım: seçilen sayımın her bacağı için doğrulanmış alt derece sayımı üretilir; doğrulanamayan bacak etiketsiz (R-DEC-7, R-FRC-3) — kabul: ağaçta derinlik ≥ 2 düğüm var; doğrulanmamış etiket çizilmez (test).
 - [ ] P11.3 Anlamlılık filtresi ve otomatik ölçek seçimi (R-PIV-4; yalnızca TODO(user) onaylandıysa) — kabul: 5 dk XRP'de gürültü pivotu azalır, pivot sayısı makul aralıkta.
