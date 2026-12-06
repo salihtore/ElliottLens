@@ -16,9 +16,8 @@ APPROVED: P7
 APPROVED: P10
 APPROVED: P11
 APPROVED: P13
+APPROVED: P14
 ## Güncel görev
-Faz 14 kapısı: insan onayı bekleniyor (docs/gates/P14.md).
-GATE: P14 insan onayı bekliyor
 
 ## Engeller
 - [x] Faz 8 koşulu karşılanmıyor (0 etiket). Cevap: Faz 8 ertelendi; ROADMAP.md'de en sona alındı. Önce Faz 10 ve Faz 9 yapılacak, etiketler birikince Faz 8'e dönülecek.
@@ -119,3 +118,4 @@ GATE: P14 insan onayı bekliyor
 - 2026-12-06 | P14.2 | Near-miss: aynı yapı + bar aralığı tek aday (en iyi varyant, `variant_count`), `MAX_NEAR_MISS_PIVOTS` 24→40, `search_near_misses` süre bütçesi `NEAR_MISS_TIME_BUDGET_S`=15 sn (enjekte edilebilir saat; aşılırsa kısmi sonuç, `truncated`), ölçekler kabadan inceye taranır. API: `near_misses[].variant_count`, `near_misses_truncated`; arayüz özeti pivotları ve varyant sayısını gösterir, kısmi sonuç notu (birim + E2E). `test_all_violations_are_collected_not_only_the_first` aynı adayı (ana pivotlar) artık birleştirme öncesi değerlendiriciyle sınıyor (birleştirme o varyantı daha iyisiyle değiştirdiği için; iddialar aynı). Gerçek XRP N=15 recent: sınır 24 → en iyi aday 43 varyantın birleşimi (P13'teki 3 'aynı' satır); sınır 40 → ölçek 15 tarandı, #1 flat 41-70-99-967 (R-FRC-3 @ C), #2/#3 impulse/leading_diagonal 99→967 (R-FRC-3 @ 5, 990 varyant), 3,5 sn, truncated yok. Rapor §2 | feat(P14.2)
 - 2026-12-06 | P14.3 | `verification_summary(node, pivots_by_scale)`: iç pivotu hâlâ bir ölçekte bulunan (R-PIV-6 engeli olmadan) ama ağaçta hiç denenmemiş doğrulanmamış yaprak `out_of_budget` (paydadan çıkar); `failed_legs` = denenip başarısız (R-FRC-4 taban derece veya yalnızca R-PIV-6 engelli). Pivot verilmezse eski tanım. API: `ranked_counts[].verified_ratio` yeni tanım, `out_of_budget` alanı; puana/sıralamaya katılmaz. Gerçek XRP N=10 #1 impulse 99–960: 15/56 = 0,27 → 15/30 = 0,50 (bütçe dışı 26, doğrulanamadı 15; d3: 0/30 → 18 bütçe dışı); ilk 10 ortalaması 0,27 → 0,49. N=15: sayım yok. `test_real_xrp_n10_top_count_verified_ratio_increases` API değerini yeni tanımla karşılaştırıyor (P13.1 kabul iddiası korunuyor). Rapor §3 | feat(P14.3)
 - 2026-12-06 | P14.4 | Rapor §4: `rank_all_counts` (API ile aynı sıralama, derinleştirme öncesi; ilk 10'un API ile birebir aynı olduğu test edildi). Gerçek XRP N=10 recent: 127 sayım, kök aralığı + yapıya göre 21 grup; 99–960'ta 24 sayım (12 impulse + 12 leading_diagonal). #1–#4 aynı pivotlar (99-360-386-572-619-960) ve tüm puan bileşenleri aynı (0,5890); farkları yalnızca kök yapı (impulse/leading_diagonal) ve 1. dalga alt yapısı (leading/ending diagonal), aralarındaki sıra deterministik yapı anahtarından. #5 yalnızca eşit fitilli 385/386 ikilisinin (R-PIV-2) diğer üyesi (puan −0,0029, süre bileşeni). En yüksek puan 0,8215 (zigzag 340–960) kapsam önce geldiği için 83. sırada (R-DEC-6). R-DEC-5 ile geçersizleşen sayım yok | feat(P14.4)
+- 2026-12-06 | roadmap | Faz 15 (recent bitişi R-DEC-5/6, R-FRC-4 alt ölçeğe iniş, arama budaması, determinizm, eşit sayımlar, etki raporu; P15.1–P15.7) Faz 12'den önce eklendi | docs(roadmap)

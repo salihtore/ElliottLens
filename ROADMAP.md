@@ -105,6 +105,18 @@ Sorun: gerçek XRP N=15'te en iyi adayların tek ihlali 5. bacağın (682→876,
 - [x] P14.4 Sıralama incelemesi: N=10 recent'teki 127 sayımı kök aralığı+yapıya göre grupla; ilk 5'in farkları, #1'in neden #1 olduğu (kapsam, ihlalsizlik, puan) rapora — kabul: rapor.
 Kabul testi (insan): `docs/quality/P14_diagnosis_report.md`'yi oku; N=15 5. bacak teşhisine ve sıralama gerekçesine bak.
 
+## Faz 15 — Recent bitişi, alt ölçeğe iniş ve determinizm
+Sorun: P14 teşhisi — recent sayımları son pivotta bitmek zorunda (uç türü ters olabilir) ve atomik olmayan bacak alt ölçekte denenmiyor; süre bütçeleri makineye bağlı. Kurallar: R-DEC-5, R-DEC-6, R-FRC-4, R-PIV-6, R-DIA-1. Kural belgesine yalnızca insanın verdiği R-DEC-5/6 ve R-FRC-4 metinleri eklenir (geçici izin, P14 koruma prosedürü).
+
+- [ ] P15.1 Kural metinleri: R-DEC-5/6 (recent bitişi: son veya bir önceki pivotta bitiş, uç türü son hareket yönüyle uyumlu, sonrası `in_progress` kuyruğu, R-DEC-5 fiyat kontrolü son muma kadar, eşitlikte son pivotta biten önce) ve R-FRC-4 (alt ölçeğe iniş: ilk atomik olmayan ölçekte doğrulanamazsa veya R-PIV-6 engeli varsa kümedeki bir sonraki ince ölçek; küme dışına inilmez, derece değişmez, `verified_scale`) + bağlayan testler — kabul: koruma kaldır/ekle/geri koy; hook dosyası eskisiyle bayt bayt aynı.
+- [ ] P15.2 R-DEC-5/6 uygulaması: API yanıtında `in_progress` (start_bar, end_bar, direction); arayüzde kuyruk kesikli ve etiketsiz — kabul: test; değişmezler 1–5 korunur.
+- [ ] P15.3 R-FRC-4 alt ölçeğe iniş: ayrıştırıcı, near-miss ve diagnose_leg aynı mantık; `verified_scale` ağaçta ve API'de — kabul: test.
+- [ ] P15.4 Arama iyileştirmesi (kural değil): uç türü yönle uyumsuz bacak üreten aday pivot dizileri üretimde ve near-miss'te elenir — kabul: N=10, 15, 20 için önce/sonra geçerli sayım kümeleri birebir aynı (P15.2–P15.3 uygulanmış); fixture testleri. Fark çıkarsa geri al ve raporla.
+- [ ] P15.5 Determinizm: near-miss ve arama bütçesi adım/düğüm bütçesi; saat yalnızca güvenlik tavanı (aşılırsa `truncated`) — kabul: aynı girdi her makinede aynı çıktı (test).
+- [ ] P15.6 Eşit sayımlar: pivotları ve tüm puan bileşenleri aynı sayımlara ortak `tie_group` (API ve arayüz), birleştirme yok; N=10 #1–#4 için 4→1 örtüşme ve 1-3/2-4 trend çizgisi ölçümü, R-DIA alıntısı — kabul: test + rapor; kural değişikliği yok.
+- [ ] P15.7 Etki raporu: `scripts/diagnosis_report.py` → `docs/quality/P15_report.md` (N=10/15/20/Oto önce/sonra, N=15 sonucu, P15.3 yeni doğrulanan bacaklar ve `verified_scale`, süreler; N=15'te sayım varsa `docs/gates/screenshots/P15_xrp_N15_recent_rank1.png`) — kabul: rapor.
+Kabul testi (insan): `docs/quality/P15_report.md` ve `docs/gates/P15.md`'yi oku.
+
 ## Faz 12 — Profesyonel arayüz
 
 Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başlamadan önce dosyayı tamamen oku.
@@ -117,7 +129,7 @@ Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başla
 - [ ] P12.6 Responsive, erişilebilirlik ve görsel regresyon (Playwright ekran görüntüleri) — kabul: CI'da ekran görüntüsü testi geçer. (açık: durum ekran görüntüleri / CI'da Playwright) Kabul testi (insan): uygulamayı aç ve şartnamedeki "kabul kontrol listesi"ni tek tek işaretle.
 - [ ] P12.7 Arayüze 'Oto N' seçeneği (R-PIV-5)
 
-Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 12, 9, 8.
+Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 12, 9, 8.
 ## Faz 9 — Yayın
 - [ ] P9.1 Tüm altın testler CI'da regresyon olarak çalışır — kabul: CI yeşil.
 - [ ] P9.2 Dockerfile — kabul: container ayağa kalkar.
