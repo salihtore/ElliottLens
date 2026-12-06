@@ -3,10 +3,11 @@ R-TRI-1, R-WXY-4) and the own-leg breach check used by the parser (P11.7)."""
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from elliottlens.data.schema import Candle
 from elliottlens.pivots.types import Pivot
 from elliottlens.rules import RuleId
 from elliottlens.validators.flat import FLAT_MAX_B_RETRACEMENT
@@ -117,8 +118,33 @@ def invalidation_breached_by_own_legs(
     return None
 
 
+def invalidated_by_price(
+    node: WaveNode,
+    pivots_by_bar: Mapping[int, Pivot],
+    candles: Sequence[Candle],
+) -> bool:
+    """True when price after the count's end has exceeded its invalidation level (R-DEC-5).
+
+    ``candles[i]`` is bar ``i``. Only bars after ``node.end_pivot_index`` are compared, using
+    wicks (low for an up-starting count, high for a down-starting one); touching the level is
+    not a breach (R-MEAS-1). Counts without a rule-defined level are never flagged.
+    """
+    if not node.children or node.structure in NO_INVALIDATION_STRUCTURES:
+        return False
+    level = compute_invalidation_level(node, pivots_by_bar).price
+    first_up = (
+        pivots_by_bar[node.children[0].end_pivot_index].price
+        > pivots_by_bar[node.start_pivot_index].price
+    )
+    for candle in candles[node.end_pivot_index + 1 :]:
+        if (first_up and candle.low < level) or (not first_up and candle.high > level):
+            return True
+    return False
+
+
 __all__ = [
     "InvalidationLevel",
     "compute_invalidation_level",
+    "invalidated_by_price",
     "invalidation_breached_by_own_legs",
 ]

@@ -86,6 +86,8 @@ class RankedCountOut(BaseModel):
     invalidation: InvalidationOut
     tree: dict[str, Any]
     in_progress: InProgressWaveOut | None = None
+    # R-DEC-5: later price already exceeded the invalidation level (count ranked last).
+    invalidated_by_price: bool = False
 
 
 class RuleRejectionDiagnostic(BaseModel):

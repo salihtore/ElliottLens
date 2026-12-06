@@ -5,8 +5,13 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from elliottlens.data.schema import Candle
 from elliottlens.parser.decision import CountStatus, ParseOutcome
-from elliottlens.parser.invalidation import InvalidationLevel, compute_invalidation_level
+from elliottlens.parser.invalidation import (
+    InvalidationLevel,
+    compute_invalidation_level,
+    invalidated_by_price,
+)
 from elliottlens.parser.recursive import WaveNode, _node_sort_key
 from elliottlens.pivots.types import Pivot
 from elliottlens.scoring.composite import ScoreBreakdown, score_count
@@ -24,6 +29,7 @@ class RankedCount:
     confidence: float
     score_breakdown: ScoreBreakdown
     invalidation: InvalidationLevel
+    invalidated_by_price: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,10 +44,11 @@ class RankingOutcome:
 
 
 def _ranking_sort_key(
-    item: tuple[WaveNode, ScoreBreakdown],
+    item: tuple[WaveNode, ScoreBreakdown, bool],
 ) -> tuple[object, ...]:
-    node, breakdown = item
+    node, breakdown, invalidated = item
     return (
+        invalidated,  # R-DEC-5: counts already invalidated by later price go last.
         -round(breakdown.total, 12),
         -round(breakdown.fibonacci, 12),
         -round(breakdown.alternation, 12),
@@ -56,6 +63,7 @@ def rank_counts(
     *,
     top_k: int = DEFAULT_TOP_K,
     config: ScoringConfig | None = None,
+    candles: Sequence[Candle] | None = None,
 ) -> RankingOutcome:
     """Score and deterministically rank valid counts, returning up to ``top_k`` (default 3).
 
@@ -64,6 +72,9 @@ def rank_counts(
         pivots: Source pivot sequence used for length and invalidation calculations.
         top_k: Maximum number of top counts to return (must be >= 1; default 3).
         config: Optional ``ScoringConfig`` (defaults to ``config/scoring.yaml``).
+        candles: Optional price bars (``candles[i]`` is bar ``i``); when given, counts whose
+            invalidation level was exceeded after their end are flagged and ranked last
+            (R-DEC-5).
 
     Returns:
         Deterministic ``RankingOutcome`` containing up to ``top_k`` ``RankedCount`` items.
@@ -84,7 +95,11 @@ def rank_counts(
     pivots_by_bar = {p.index: p for p in pivots}
 
     scored = [
-        (node, score_count(node, pivots_by_bar, config=cfg))
+        (
+            node,
+            score_count(node, pivots_by_bar, config=cfg),
+            candles is not None and invalidated_by_price(node, pivots_by_bar, candles),
+        )
         for node in outcome.counts
     ]
     ordered = sorted(scored, key=_ranking_sort_key)
@@ -96,8 +111,9 @@ def rank_counts(
             confidence=breakdown.total,
             score_breakdown=breakdown,
             invalidation=compute_invalidation_level(node, pivots_by_bar),
+            invalidated_by_price=invalidated,
         )
-        for idx, (node, breakdown) in enumerate(ordered[:top_k], start=1)
+        for idx, (node, breakdown, invalidated) in enumerate(ordered[:top_k], start=1)
     )
 
     return RankingOutcome(

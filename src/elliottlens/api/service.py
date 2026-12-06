@@ -115,11 +115,16 @@ def run_analysis(
     ]
     pivots = hierarchy.highest_scale_pivots()
     outcome = _combine_outcomes(outcomes)
-    ranking = rank_counts(outcome, pivots, top_k=request.top_k)
+    ranking = rank_counts(outcome, pivots, top_k=request.top_k, candles=candles)
     if request.analysis_mode == "recent" and len(ranking.ranked_counts) > 1:
         newest_first = sorted(
             ranking.ranked_counts,
-            key=lambda item: (-item.count.end_pivot_index, -item.confidence, item.rank),
+            key=lambda item: (
+                item.invalidated_by_price,  # R-DEC-5: invalidated counts stay last.
+                -item.count.end_pivot_index,
+                -item.confidence,
+                item.rank,
+            ),
         )
         ranking = replace(
             ranking,
@@ -165,6 +170,7 @@ def run_analysis(
                     reason=rc.invalidation.reason,
                 ),
                 tree=wave_node_to_dict(rc.count),
+                invalidated_by_price=rc.invalidated_by_price,
                 in_progress=_in_progress_wave(
                     rc.count.end_pivot_index,
                     candles[-1].close,

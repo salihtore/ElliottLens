@@ -33,7 +33,7 @@ const wave = (label: string, start: number, end: number) => ({
   children: [],
 });
 
-function analysisResult(withCount: boolean, withAlternative = false) {
+function analysisResult(withCount: boolean, withAlternative = false, invalidatedAlternative = false) {
   const root = {
     degree: 0,
     label: "root",
@@ -76,6 +76,7 @@ function analysisResult(withCount: boolean, withAlternative = false) {
                 invalidation: { price: 98, rule_id: "R-ZZ-2", reason: "Alternative invalidation" },
                 tree: { ...root, structure: "flat" },
                 in_progress: null,
+                invalidated_by_price: invalidatedAlternative,
               }]
             : []),
         ]
@@ -86,7 +87,7 @@ function analysisResult(withCount: boolean, withAlternative = false) {
   };
 }
 
-async function mockAnalysisJob(page: Page, withCount: boolean, withAlternative = false) {
+async function mockAnalysisJob(page: Page, withCount: boolean, withAlternative = false, invalidatedAlternative = false) {
   await page.route("**/analysis-jobs", async (route) => {
     await route.fulfill({ status: 202, json: { job_id: "e2e-job" } });
   });
@@ -99,7 +100,7 @@ async function mockAnalysisJob(page: Page, withCount: boolean, withAlternative =
         processed_candles: candles.length,
         total_candles: candles.length,
         progress_percent: 100,
-        result: analysisResult(withCount, withAlternative),
+        result: analysisResult(withCount, withAlternative, invalidatedAlternative),
         error: null,
       },
     });
@@ -330,4 +331,17 @@ test("renders the professional terminal shell without page overflow at 1440x900"
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true);
   await expect(page).toHaveScreenshot("terminal-shell.png", { fullPage: true });
   expect(consoleErrors).toEqual([]);
+});
+
+test("marks a count invalidated by later price with a warning badge (R-DEC-5)", async ({ page }) => {
+  await mockAnalysisJob(page, true, true, true);
+  await page.goto("/");
+  await loadFixtureCsv(page);
+
+  await expect(page.getByTestId("count-option-2")).toBeVisible();
+  await expect(page.getByTestId("invalidated-badge-2")).toContainText("Geçersiz (R-DEC-5)");
+  await expect(page.getByTestId("invalidated-badge-1")).toHaveCount(0);
+  await expect(page.getByTestId("invalidated-warning")).toHaveCount(0);
+  await page.getByTestId("count-option-2").click();
+  await expect(page.getByTestId("invalidated-warning")).toContainText("R-DEC-5");
 });

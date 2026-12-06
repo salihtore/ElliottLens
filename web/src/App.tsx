@@ -353,7 +353,16 @@ export function App() {
                     >
                       <span className="count-option-heading">
                         <strong>#{count.rank} · {count.tree.structure}</strong>
-                        {count.rank === 1 && <span className="recommended-badge">Önerilen</span>}
+                        {count.rank === 1 && !count.invalidated_by_price && <span className="recommended-badge">Önerilen</span>}
+                        {count.invalidated_by_price && (
+                          <span
+                            className="invalidated-badge"
+                            data-testid={`invalidated-badge-${count.rank}`}
+                            title="R-DEC-5: son fiyat geçersizleşme seviyesini aştı"
+                          >
+                            Geçersiz (R-DEC-5)
+                          </span>
+                        )}
                       </span>
                       <span className="count-option-meta">
                         {scope.toLocaleString("tr-TR")} mum · %{(count.confidence * 100).toFixed(1)}
@@ -401,6 +410,11 @@ export function App() {
               <strong>{activeCount.invalidation.price.toLocaleString("tr-TR")}</strong>
               <p>{activeCount.invalidation.reason}</p>
               <small>{activeCount.invalidation.rule_id} aşılırsa sayım geçersiz.</small>
+              {activeCount.invalidated_by_price && (
+                <p className="invalidated-warning" role="alert" data-testid="invalidated-warning">
+                  R-DEC-5: Fiyat bu seviyeyi aştı; bu sayım geçersiz.
+                </p>
+              )}
             </section>
           )}
 

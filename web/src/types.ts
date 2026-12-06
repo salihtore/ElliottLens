@@ -55,6 +55,8 @@ export interface RankedCountDto {
   invalidation: InvalidationDto;
   tree: WaveNodeDto;
   in_progress: InProgressWaveDto | null;
+  /** R-DEC-5: later price already exceeded the invalidation level (ranked last). */
+  invalidated_by_price?: boolean;
 }
 
 export interface InProgressWaveDto {

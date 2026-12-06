@@ -96,3 +96,4 @@ APPROVED: P10
 - 2026-12-06 | P11.7 | is_wxy fiyat ilişkisi (R-WXY-3), WXY geçersizleşmesi W başlangıcı (R-WXY-4), bilinmeyen kökte üçgen yok ve çocuk konumu ebeveyn türüne göre (R-TRI-2), kendi bacaklarıyla aşılmış geçersizleşme elenir; değişmez 3, 4 yeşil | feat(P11.7)
 - 2026-12-06 | rules | R-TRI-2/R-WXY-2: üçgen yalnızca WXY'nin son bileşeni (Y/Z), W asla; R-WXY-3 eşitlik geçerli | docs(rules), fix(rules)
 - 2026-12-06 | P11.8 | R-ZZ-3: ağaçtaki her kısalmış-c zigzag puanı `penalties.truncated_c_factor` (0.8) ile çarpar; `ScoreBreakdown.truncated_c_count` | feat(P11.8)
+- 2026-12-06 | P11.9 | R-DEC-5: sayım bitişinden sonraki herhangi bir fitil geçersizleşme seviyesini aşarsa (eşitlik hariç) `invalidated_by_price: true`, sıralamada sona; arayüzde "Geçersiz (R-DEC-5)" rozeti ve panel uyarısı; pytest + Playwright E2E | feat(P11.9)
