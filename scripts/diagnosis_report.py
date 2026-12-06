@@ -405,6 +405,7 @@ def rank_all_counts(series: OHLCVSeries, n: int) -> RankingOutcome:
         top_k=len(counts),
         candles=series.candles,
         last_pivot_bars=frozenset(levels[s][-1].index for s in scales if levels[s]),
+        sub_pivots=tuple(p for s in sorted(levels) for p in levels[s]),
     )
 
 

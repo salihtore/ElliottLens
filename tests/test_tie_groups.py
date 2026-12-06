@@ -14,7 +14,11 @@ from elliottlens.data import generate_synthetic_ohlcv
 from elliottlens.parser import analyze_pivots
 from elliottlens.scoring.ranking import rank_counts
 
-MAJORS = (100.0, 120.0, 110.0, 150.0, 130.0, 165.0)
+# P16.2: wave 4 (115) enters wave 1 (120): impulse is invalid, the root is a leading or an
+# ending diagonal on the same pivots with equal scores (a genuine tie). The P15.6 fixture
+# (impulse vs non-overlapping diagonal) is no longer tied: G-DIA-1 splits it.
+MAJORS = (100.0, 120.0, 110.0, 150.0, 115.0, 165.0)
+INNER = "33333"
 
 
 def _key(rc) -> tuple[object, ...]:  # type: ignore[no-untyped-def]
@@ -26,12 +30,13 @@ def _key(rc) -> tuple[object, ...]:  # type: ignore[no-untyped-def]
         round(b.alternation, 12),
         round(b.time_ratio, 12),
         b.truncated_c_count,
+        round(b.diagonal_overlap, 12),
         rc.invalidated_by_price,
     )
 
 
 def test_tie_groups_mark_equal_pivots_and_scores_without_merging() -> None:
-    pivots = pivots_from_prices(fractal_prices(MAJORS, "53535"))
+    pivots = pivots_from_prices(fractal_prices(MAJORS, INNER))
     outcome = analyze_pivots(pivots, max_depth=2)
     ranked = rank_counts(outcome, pivots, top_k=len(outcome.counts))
     items = ranked.ranked_counts
@@ -50,7 +55,7 @@ def test_tie_groups_mark_equal_pivots_and_scores_without_merging() -> None:
 
 
 def test_tie_group_ids_are_deterministic() -> None:
-    pivots = pivots_from_prices(fractal_prices(MAJORS, "53535"))
+    pivots = pivots_from_prices(fractal_prices(MAJORS, INNER))
     outcome = analyze_pivots(pivots, max_depth=2)
     a = rank_counts(outcome, pivots, top_k=10)
     b = rank_counts(outcome, pivots, top_k=10)
@@ -58,7 +63,7 @@ def test_tie_group_ids_are_deterministic() -> None:
 
 
 def test_api_exposes_tie_group() -> None:
-    prices = fractal_prices(MAJORS, "53535")
+    prices = fractal_prices(MAJORS, INNER)
     body_waypoints = [(8 + 6 * i, p) for i, p in enumerate(prices)]
     waypoints = [(0, 104.0), *body_waypoints, (body_waypoints[-1][0] + 8, 158.0)]
     candles = [

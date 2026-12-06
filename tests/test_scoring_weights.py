@@ -72,14 +72,20 @@ def _impulse_node(
 
 
 def test_default_scoring_yaml_loads_weights_and_fibonacci() -> None:
-    """config/scoring.yaml defines positive weights for fibonacci, alternation, and time_ratio."""
+    """config/scoring.yaml defines positive weights for every guideline (G-DIA-1 since P16.2)."""
     cfg = load_scoring_config(DEFAULT_SCORING_CONFIG_PATH)
     assert isinstance(cfg, ScoringConfig)
     assert isinstance(cfg.weights, ScoringWeights)
     assert cfg.weights.fibonacci > 0.0
     assert cfg.weights.alternation > 0.0
     assert cfg.weights.time_ratio > 0.0
-    total = cfg.weights.fibonacci + cfg.weights.alternation + cfg.weights.time_ratio
+    assert cfg.weights.diagonal_overlap > 0.0
+    total = (
+        cfg.weights.fibonacci
+        + cfg.weights.alternation
+        + cfg.weights.time_ratio
+        + cfg.weights.diagonal_overlap
+    )
     assert pytest.approx(1.0) == total
 
 

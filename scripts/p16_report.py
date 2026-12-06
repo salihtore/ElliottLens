@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+"""P16 impact report: G-DIA-1 ranking changes on the real XRP 5m CSV.
+
+"Before" is ``docs/quality/P16_baseline.json`` (``scripts/run_summary.py`` on the pre-P16.2
+checkout e1ca3c6, in a temporary git worktree); "after" is computed with the current code
+the same way. Rendering is pure (tested); only ``main`` reads data and runs the analysis.
+
+    .venv312/Scripts/python.exe scripts/p16_report.py [--no-timings]
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import sys
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+from elliottlens.scoring.config import load_scoring_config
+
+ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_CSV = ROOT / "data" / "xrpusdt_5m.csv"
+DEFAULT_OUT = ROOT / "docs" / "quality" / "P16_report.md"
+DEFAULT_BASELINE = ROOT / "docs" / "quality" / "P16_baseline.json"
+BASELINE_COMMIT = "e1ca3c6"
+REPORT_NS: tuple[int, ...] = (10, 15, 20)
+TIE_REVIEW = 4
+SECTION_HEADINGS: tuple[str, ...] = (
+    "## 1) G-DIA-1 ağırlığı",
+    "## 2) P16.2 sıralama: N=10, 15, 20 ilk 10 sayım önce/sonra",
+    "## 3) N=10 #1–#4 `tie_group` bölünmesi",
+)
+
+Entry = Mapping[str, Any]
+
+
+def count_key(entry: Entry) -> tuple[str, str, str | None]:
+    """Identity of a count across runs: root structure, root pivots, wave 1 structure."""
+    return (str(entry["structure"]), str(entry["pivots"]), entry.get("wave1"))
+
+
+def keyed(entries: Sequence[Entry]) -> dict[tuple[object, ...], Entry]:
+    """Entries by ``count_key`` plus occurrence index.
+
+    Distinct counts may share the key (they differ below wave 1); both runs order them the
+    same deterministic way, so the k-th occurrence before is the k-th occurrence after.
+    """
+    seen: dict[tuple[str, str, str | None], int] = {}
+    out: dict[tuple[object, ...], Entry] = {}
+    for e in entries:
+        key = count_key(e)
+        out[(*key, seen.get(key, 0))] = e
+        seen[key] = seen.get(key, 0) + 1
+    return out
+
+
+def _num(value: float | None, digits: int = 4) -> str:
+    return "—" if value is None else f"{value:.{digits}f}".replace(".", ",")
+
+
+def _tie(value: int | None) -> str:
+    return "—" if value is None else str(value)
+
+
+def ranking_change_table(before: Sequence[Entry], after: Sequence[Entry]) -> list[str]:
+    """Table of the after top list with each count's rank and tie group before."""
+    before_by_key = keyed(before)
+    lines = [
+        ("| sıra (sonra) | yapı | pivotlar | 1. dalga | puan | G-DIA-1 | tie_group "
+        "| sıra (önce) | puan (önce) | tie_group (önce) |"),
+        "|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for key, e in keyed(after).items():
+        old = before_by_key.get(key)
+        old_cols = (
+            f"| {old['rank']} | {_num(old['score'])} | {_tie(old['tie_group'])} |"
+            if old is not None
+            else "| ilk 10 dışı | — | — |"
+        )
+        lines.append(
+            f"| {e['rank']} | {e['structure']} | {e['pivots']} | {e.get('wave1') or '—'} | "
+            f"{_num(e['score'])} | {_num(e.get('diagonal_overlap'), 2)} | "
+            f"{_tie(e['tie_group'])} {old_cols}"
+        )
+    return lines
+
+
+def tie_split_table(before: Sequence[Entry], after: Sequence[Entry], *, top: int) -> list[str]:
+    """Where each member of the before top ``top`` went (rank and tie group after)."""
+    after_by_key = keyed(after)
+    lines = [
+        "| sıra (önce) | tie_group (önce) | yapı | 1. dalga | sıra (sonra) | tie_group (sonra) |",
+        "|---|---|---|---|---|---|",
+    ]
+    for key, e in list(keyed(before).items())[:top]:
+        new = after_by_key.get(key)
+        new_cols = (
+            f"{new['rank']} | {_tie(new['tie_group'])} |" if new is not None else "ilk 10 dışı | — |"
+        )
+        lines.append(
+            f"| {e['rank']} | {_tie(e['tie_group'])} | {e['structure']} | "
+            f"{e.get('wave1') or '—'} | {new_cols}"
+        )
+    return lines
+
+
+def weight_section() -> list[str]:
+    """G-DIA-1 weight: raw value in config/scoring.yaml and normalized share."""
+    raw = load_scoring_config().weights
+    # ScoringWeights normalizes the raw YAML values (0.50/0.30/0.20/0.20) to sum to 1.
+    raw_values = {"fibonacci": 0.50, "alternation": 0.30, "time_ratio": 0.20, "G-DIA-1": 0.20}
+    normalized = {
+        "fibonacci": raw.fibonacci,
+        "alternation": raw.alternation,
+        "time_ratio": raw.time_ratio,
+        "G-DIA-1": raw.diagonal_overlap,
+    }
+    lines = [
+        ("G-DIA-1 bileşeni: ağaçtaki 5 alt dalgalı her diyagonal düğüm (kök ve iç, öncü ve "
+        "bitiş) için 4. dalga 1. dalganın fiyat alanına giriyorsa 1, girmiyorsa 0; bileşen "
+        "bunların ortalamasıdır. Ağaçta diyagonal yoksa 1 (yönerge yalnızca düşürür). Tam "
+        "temas girmek sayılmaz (R-MEAS-1, R-IMP-3 ile aynı karşılaştırma). Bileşen diğer "
+        "yönergeler gibi ağırlıklı toplama girer."),
+        "",
+        "| yönerge | ham ağırlık (`config/scoring.yaml`) | normalize |",
+        "|---|---|---|",
+    ]
+    for name, value in raw_values.items():
+        lines.append(f"| {name} | {_num(value, 2)} | {_num(normalized[name])} |")
+    lines += [
+        "",
+        ("Ağırlık G-TIME-1 ile aynı (en küçük mevcut ağırlık). Örtüşmesiz tek diyagonallı bir "
+        f"ağacın toplam puanı {_num(raw.diagonal_overlap)} düşer; diyagonalsiz ağaçların "
+        "puanları ortak bir doğrusal dönüşümle değişir (aralarındaki sıra korunur)."),
+    ]
+    return lines
+
+
+def _run(runs: Sequence[Mapping[str, Any]], n: int) -> Mapping[str, Any] | None:
+    return next((r for r in runs if r["n"] == n), None)
+
+
+def render(
+    before: Sequence[Mapping[str, Any]], after: Sequence[Mapping[str, Any]], *, timings: bool
+) -> str:
+    """Markdown report from run summaries (deterministic when ``timings`` is False)."""
+    out = [
+        "# P16 etki raporu",
+        "",
+        (f"Önce: P16.2 öncesi kod ({BASELINE_COMMIT}, `docs/quality/P16_baseline.json`). "
+        "Sonra: güncel kod. Veri: gerçek XRP 5 dk, recent, max_depth=2, top_k=10."),
+        "",
+        SECTION_HEADINGS[0],
+        "",
+        *weight_section(),
+        "",
+        SECTION_HEADINGS[1],
+        "",
+    ]
+    for n in REPORT_NS:
+        b, a = _run(before, n), _run(after, n)
+        if b is None or a is None:
+            continue
+        out += [f"### N={n}", "", *ranking_change_table(b["top10"], a["top10"]), ""]
+        if timings:
+            out += [f"Süre: önce {b['seconds']} sn, sonra {a['seconds']} sn.", ""]
+    out += [SECTION_HEADINGS[2], ""]
+    b10, a10 = _run(before, 10), _run(after, 10)
+    if b10 is not None and a10 is not None:
+        out += [*tie_split_table(b10["top10"], a10["top10"], top=TIE_REVIEW), ""]
+    return "\n".join(out).rstrip() + "\n"
+
+
+def _load_run_summary() -> Any:
+    spec = importlib.util.spec_from_file_location(
+        "run_summary", ROOT / "scripts" / "run_summary.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """CLI entry point."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--csv", default=str(DEFAULT_CSV))
+    parser.add_argument("--baseline", default=str(DEFAULT_BASELINE))
+    parser.add_argument("--out", default=str(DEFAULT_OUT))
+    parser.add_argument("--no-timings", action="store_true")
+    args = parser.parse_args(argv)
+    from elliottlens.data.loader import load_csv
+
+    rs = _load_run_summary()
+    series = load_csv(Path(args.csv))
+    before = json.loads(Path(args.baseline).read_text(encoding="utf-8"))
+    after = [rs.summarize(series, n) for n in REPORT_NS]
+    Path(args.out).write_text(render(before, after, timings=not args.no_timings), "utf-8")
+    sys.stdout.buffer.write(f"wrote {args.out}\n".encode())
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

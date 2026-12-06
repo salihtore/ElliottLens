@@ -8,7 +8,8 @@ so the same file can summarize an older checkout:
     .venv312/Scripts/python.exe scripts/run_summary.py --src <tmp>/src --out before.json
 
 Each run: N (``auto`` = R-PIV-5), status, total valid counts, the #1 count (structure,
-pivots, coverage in bars, score) and its in-progress tail, plus the wall-clock seconds.
+pivots, coverage in bars, score) and its in-progress tail, the top 10 (``top10``, P16.2;
+fields missing in an older checkout are ``null``), plus the wall-clock seconds.
 """
 
 from __future__ import annotations
@@ -39,6 +40,27 @@ def _tail(tail: Any) -> dict[str, Any] | None:
     if direction is None:
         direction = "up" if data["current_price"] >= data["start_price"] else "down"
     return {"start_bar": start, "end_bar": end, "direction": direction}
+
+
+def top_entry(rc: Any) -> dict[str, Any]:
+    """One ranked count of an /analyze response (P16.2 before/after tables).
+
+    Attributes added after P15 (``end_provisional``, ``score_breakdown.diagonal_overlap``)
+    are read with ``getattr`` so an older checkout still summarizes (``None``).
+    """
+    children = rc.tree.get("children") or []
+    breakdown = rc.score_breakdown
+    overlap = getattr(breakdown, "diagonal_overlap", None)
+    return {
+        "rank": rc.rank,
+        "structure": rc.tree["structure"],
+        "pivots": "-".join(str(b) for b in rc.tree["pivot_indices"]),
+        "wave1": children[0]["structure"] if children else None,
+        "score": round(rc.confidence, 4),
+        "diagonal_overlap": None if overlap is None else round(overlap, 4),
+        "tie_group": getattr(rc, "tie_group", None),
+        "end_provisional": getattr(rc, "end_provisional", None),
+    }
 
 
 def summarize(series: Any, n: int | None) -> dict[str, Any]:
@@ -77,6 +99,7 @@ def summarize(series: Any, n: int | None) -> dict[str, Any]:
             "score": round(top.confidence, 4),
             "in_progress": _tail(top.in_progress),
         },
+        "top10": [top_entry(rc) for rc in response.ranked_counts[:TOP_K]],
         "seconds": round(seconds, 1),
     }
 

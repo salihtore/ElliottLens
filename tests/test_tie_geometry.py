@@ -50,6 +50,9 @@ def test_real_xrp_n10_top_four_tie_geometry() -> None:
     section = "\n".join(dr.tie_geometry_section(dr.load_csv(REAL_CSV)))
     assert "99-360-386-572-619-960" in section
     assert "| 1 | 1 | impulse |" in section
-    assert "| 4 | 1 | leading_diagonal |" in section
+    # P16.2 (G-DIA-1): the non-overlapping leading diagonal on the same pivots no longer ties
+    # with the impulse (P15.6 had it at #4 in tie group 1); only the two impulses stay tied.
+    assert "| 2 | 1 | impulse |" in section
+    assert "| 1 | leading_diagonal |" not in section
     assert "hayır" in section  # wave 4 does not enter wave 1
     assert "genişliyor" in section

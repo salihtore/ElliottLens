@@ -15,6 +15,8 @@ DEFAULT_SCORING_CONFIG_PATH: Path = (
 )
 # R-ZZ-3: score multiplier per truncated-c zigzag when the YAML omits ``penalties``.
 DEFAULT_TRUNCATED_C_FACTOR: float = 0.8
+# G-DIA-1: raw weight of the diagonal 4->1 overlap component, on the scale of G-TIME-1 (0.20).
+DEFAULT_DIAGONAL_OVERLAP_WEIGHT: float = 0.20
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,17 +26,19 @@ class ScoringWeights:
     fibonacci: float = 0.50
     alternation: float = 0.30
     time_ratio: float = 0.20
+    diagonal_overlap: float = DEFAULT_DIAGONAL_OVERLAP_WEIGHT  # G-DIA-1
 
     def __post_init__(self) -> None:
         for name, val in (
             ("fibonacci", self.fibonacci),
             ("alternation", self.alternation),
             ("time_ratio", self.time_ratio),
+            ("diagonal_overlap", self.diagonal_overlap),
         ):
             if not math.isfinite(val) or val < 0.0:
                 raise ValueError(f"Weight {name!r} must be finite and >= 0, got {val!r}")
 
-        total = self.fibonacci + self.alternation + self.time_ratio
+        total = self.fibonacci + self.alternation + self.time_ratio + self.diagonal_overlap
         if total <= 0.0:
             raise ValueError("Scoring weights sum must be > 0")
 
@@ -42,6 +46,7 @@ class ScoringWeights:
             object.__setattr__(self, "fibonacci", self.fibonacci / total)
             object.__setattr__(self, "alternation", self.alternation / total)
             object.__setattr__(self, "time_ratio", self.time_ratio / total)
+            object.__setattr__(self, "diagonal_overlap", self.diagonal_overlap / total)
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,6 +140,8 @@ def _parse_weights_section(data: Mapping[str, Any]) -> ScoringWeights:
         fibonacci=float(raw["fibonacci"]),
         alternation=float(raw["alternation"]),
         time_ratio=float(raw["time_ratio"]),
+        # G-DIA-1: a weights section written without the key keeps its old three-way split.
+        diagonal_overlap=float(raw.get("diagonal_overlap", 0.0)),
     )
 
 
@@ -163,6 +170,7 @@ def load_scoring_config(path: str | Path | None = None) -> ScoringConfig:
 
 
 __all__ = [
+    "DEFAULT_DIAGONAL_OVERLAP_WEIGHT",
     "DEFAULT_SCORING_CONFIG_PATH",
     "DEFAULT_TRUNCATED_C_FACTOR",
     "FibonacciConfig",

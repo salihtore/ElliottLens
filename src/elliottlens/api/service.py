@@ -35,7 +35,11 @@ from elliottlens.parser.recursive import (
     same_bar_high_low_bars,
 )
 from elliottlens.parser.schema import wave_node_to_dict
-from elliottlens.pivots.multiscale import extract_multiscale_pivots, fine_verification_scales
+from elliottlens.pivots.multiscale import (
+    PivotHierarchy,
+    extract_multiscale_pivots,
+    fine_verification_scales,
+)
 from elliottlens.pivots.scale_selection import select_pivot_scale
 from elliottlens.pivots.types import Pivot
 from elliottlens.quality.report import verification_summary
@@ -164,6 +168,7 @@ def run_analysis(
         top_k=request.top_k,
         candles=candles,
         last_pivot_bars=last_pivot_bars if request.analysis_mode == "recent" else frozenset(),
+        sub_pivots=_all_scale_pivots(hierarchy, scales, fine_levels),
     )
     # R-DEC-7 (P11.2): every leg of a returned count gets its verified lower-degree count.
     pivots_by_scale = {scale: hierarchy.at_scale(scale) for scale in scales}
@@ -241,6 +246,7 @@ def run_analysis(
                     fibonacci=rc.score_breakdown.fibonacci,
                     alternation=rc.score_breakdown.alternation,
                     time_ratio=rc.score_breakdown.time_ratio,
+                    diagonal_overlap=rc.score_breakdown.diagonal_overlap,
                 ),
                 invalidation=InvalidationOut(
                     price=rc.invalidation.price,
@@ -390,6 +396,16 @@ def _in_progress_wave(
         start_price=pivot.price,
         current_price=current_price,
     )
+
+
+def _all_scale_pivots(
+    hierarchy: PivotHierarchy,
+    scales: Sequence[int],
+    fine_levels: Mapping[int, Sequence[Pivot]],
+) -> tuple[Pivot, ...]:
+    """Pivots of every count and fine scale, finest first (scoring price lookup only)."""
+    levels = [*(fine_levels[s] for s in sorted(fine_levels)), *map(hierarchy.at_scale, scales)]
+    return tuple(p for level in levels for p in level)
 
 
 def _combine_outcomes(outcomes: list[ParseOutcome]) -> ParseOutcome:

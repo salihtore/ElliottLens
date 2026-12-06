@@ -57,6 +57,8 @@ class ScoreBreakdownOut(BaseModel):
     fibonacci: float
     alternation: float
     time_ratio: float
+    # G-DIA-1: share of the tree's diagonals whose wave 4 enters wave 1 (1.0 without diagonal).
+    diagonal_overlap: float = 1.0
 
 
 class InvalidationOut(BaseModel):

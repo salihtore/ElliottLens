@@ -9,6 +9,7 @@ from elliottlens.parser.recursive import WaveNode
 from elliottlens.pivots.types import Pivot
 from elliottlens.scoring.alternation import score_alternation
 from elliottlens.scoring.config import ScoringConfig, load_scoring_config
+from elliottlens.scoring.diagonal import NO_DIAGONAL_SCORE, score_diagonal_overlap
 from elliottlens.scoring.fibonacci import score_fibonacci
 from elliottlens.scoring.time_ratio import score_time_ratio
 from elliottlens.validators.types import StructureKind
@@ -25,6 +26,8 @@ class ScoreBreakdown:
     alternation: float
     time_ratio: float
     truncated_c_count: int = 0
+    # G-DIA-1: share of the tree's diagonals whose wave 4 enters wave 1 (1.0 without diagonal).
+    diagonal_overlap: float = NO_DIAGONAL_SCORE
 
 
 def _walk(node: WaveNode) -> list[WaveNode]:
@@ -58,17 +61,20 @@ def score_count(
 ) -> ScoreBreakdown:
     """Compute a deterministic weighted score breakdown for a valid ``WaveNode``.
 
-    Guidelines (G-FIB, G-ALT, G-TIME) form a weighted sum; each truncated-c zigzag in the tree
+    Guidelines (G-FIB, G-ALT, G-TIME, G-DIA-1) form a weighted sum; each truncated-c zigzag in the tree
     multiplies it by ``config.truncated_c_factor`` (R-ZZ-3: "puanı düşürülür").
     """
     cfg = config if config is not None else load_scoring_config()
     fib = score_fibonacci(node, pivots_by_bar, config=cfg.fibonacci)
     alt = score_alternation(node, pivots_by_bar)
     tim = score_time_ratio(node)
+    dia = score_diagonal_overlap(node, pivots_by_bar)
 
     w = cfg.weights
     truncated = count_truncated_c(node, pivots_by_bar)
-    total = w.fibonacci * fib + w.alternation * alt + w.time_ratio * tim
+    total = (
+        w.fibonacci * fib + w.alternation * alt + w.time_ratio * tim + w.diagonal_overlap * dia
+    )
     total *= cfg.truncated_c_factor**truncated
     return ScoreBreakdown(
         total=total,
@@ -76,6 +82,7 @@ def score_count(
         alternation=alt,
         time_ratio=tim,
         truncated_c_count=truncated,
+        diagonal_overlap=dia,
     )
 
 

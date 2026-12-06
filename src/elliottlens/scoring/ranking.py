@@ -60,6 +60,7 @@ def _ranking_sort_key(
         -round(breakdown.fibonacci, 12),
         -round(breakdown.alternation, 12),
         -round(breakdown.time_ratio, 12),
+        -round(breakdown.diagonal_overlap, 12),
         _node_sort_key(node),
     )
 
@@ -73,6 +74,7 @@ def _tie_key(item: tuple[WaveNode, ScoreBreakdown, bool]) -> tuple[object, ...]:
         round(breakdown.alternation, 12),
         round(breakdown.time_ratio, 12),
         breakdown.truncated_c_count,
+        round(breakdown.diagonal_overlap, 12),
         invalidated,
     )
 
@@ -96,6 +98,7 @@ def rank_counts(
     config: ScoringConfig | None = None,
     candles: Sequence[Candle] | None = None,
     last_pivot_bars: frozenset[int] = frozenset(),
+    sub_pivots: Sequence[Pivot] = (),
 ) -> RankingOutcome:
     """Score and deterministically rank valid counts, returning up to ``top_k`` (default 3).
 
@@ -110,6 +113,9 @@ def rank_counts(
         last_pivot_bars: Bars of the last pivot of each count scale (recent mode). With equal
             coverage and score a count ending there ranks before one ending at the previous
             pivot (R-DEC-6). Empty: no such tie-break.
+        sub_pivots: Pivots of the other (finer) scales the counts' nested nodes were parsed
+            on (R-FRC-4 descent). Only used to look up those nodes' prices for scoring
+            (G-DIA-1, R-ZZ-3); a bar present in ``pivots`` keeps the ``pivots`` entry.
 
     Returns:
         Deterministic ``RankingOutcome`` containing up to ``top_k`` ``RankedCount`` items.
@@ -127,7 +133,8 @@ def rank_counts(
         )
 
     cfg = config if config is not None else load_scoring_config()
-    pivots_by_bar = {p.index: p for p in pivots}
+    pivots_by_bar = {p.index: p for p in sub_pivots}
+    pivots_by_bar.update({p.index: p for p in pivots})
 
     scored = [
         (
