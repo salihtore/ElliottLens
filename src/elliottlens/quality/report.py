@@ -12,14 +12,20 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from elliottlens.parser.decision import analyze_pivots
-from elliottlens.parser.recursive import RuleRejectionStat, WaveNode
+from elliottlens.parser.recursive import RuleRejectionStat, WaveNode, same_bar_high_low_bars
 from elliottlens.pivots.types import Pivot
 from elliottlens.rules import RuleId
 from elliottlens.scoring.ranking import rank_counts
 from elliottlens.validators.types import WavePosition
 
-# R-FRC-3 / R-FRC-4: verified vs base-degree (unverified) legs; R-DEC-6: #1 is the ranked head.
-APPLIED_RULES: tuple[RuleId, ...] = (RuleId.R_FRC_3, RuleId.R_FRC_4, RuleId.R_DEC_6)
+# R-FRC-3 / R-FRC-4: verified vs base-degree (unverified) legs; R-PIV-6: no verification
+# through an outside bar; R-DEC-6: #1 is the ranked head.
+APPLIED_RULES: tuple[RuleId, ...] = (
+    RuleId.R_FRC_3,
+    RuleId.R_FRC_4,
+    RuleId.R_PIV_6,
+    RuleId.R_DEC_6,
+)
 
 DEFAULT_TOP_REJECTIONS: int = 5
 # Golden scenario layout (same as tests/test_golden_counts.py): one pivot every 5 bars.
@@ -33,42 +39,99 @@ MIN_RANGE_PIVOTS: int = 4
 class VerificationSummary:
     """Verified vs unverified legs of one count tree (every node below the root is a leg).
 
+    P14.3: an unverified leaf is *out of budget* when its span still has interior pivots on
+    some scale (no R-PIV-6 outside bar in the span there): the tree stops at it (max_depth),
+    so its verification was never attempted. Such legs leave the denominator. Every other
+    unverified leg failed verification ("doğrulanamadı": no interior pivot on any scale,
+    R-FRC-4 base degree, or only through an outside bar, R-PIV-6).
+
     Attributes:
         verified_legs: Legs whose internal structure was verified (R-FRC-4).
         total_legs: All legs at every degree below the root.
-        ratio: ``verified_legs / total_legs`` (``0.0`` for a tree without legs).
+        out_of_budget_legs: Unverified leaves never attempted (depth budget).
+        ratio: ``verified_legs / (total_legs - out_of_budget_legs)`` (``0.0`` when empty).
         by_degree: ``(relative_depth, verified, total)`` per depth, depth 1 = root's children.
+        out_of_budget_by_degree: ``(relative_depth, out_of_budget)`` per depth.
     """
 
     verified_legs: int
     total_legs: int
     ratio: float
     by_degree: tuple[tuple[int, int, int], ...]
+    out_of_budget_legs: int = 0
+    out_of_budget_by_degree: tuple[tuple[int, int], ...] = ()
+
+    @property
+    def failed_legs(self) -> int:
+        """Unverified legs whose verification was attempted and failed."""
+        return self.total_legs - self.verified_legs - self.out_of_budget_legs
 
 
-def verification_summary(node: WaveNode) -> VerificationSummary:
-    """Count verified and unverified legs at every depth of ``node`` (reporting only)."""
+def _has_clean_interior(
+    start: int, end: int, pivots_by_scale: Mapping[int, Sequence[Pivot]]
+) -> bool:
+    """True when some scale has both endpoints, an interior pivot and no outside bar (R-PIV-6)."""
+    lo, hi = min(start, end), max(start, end)
+    for pivots in pivots_by_scale.values():
+        bars = {p.index for p in pivots}
+        if start not in bars or end not in bars:
+            continue
+        span = [p for p in pivots if lo <= p.index <= hi]
+        if not any(lo < p.index < hi for p in span):
+            continue
+        outside = same_bar_high_low_bars(pivots)
+        if any(p.index in outside for p in span):
+            continue
+        return True
+    return False
+
+
+def verification_summary(
+    node: WaveNode, pivots_by_scale: Mapping[int, Sequence[Pivot]] | None = None
+) -> VerificationSummary:
+    """Count verified, failed and out-of-budget legs at every depth (reporting only).
+
+    Args:
+        node: Count tree root.
+        pivots_by_scale: Count and verification scales. Without them no leaf can be shown to
+            be out of budget and every unverified leg counts as failed.
+    """
     per_depth: dict[int, list[int]] = {}
     stack: list[tuple[WaveNode, int]] = [(child, 1) for child in node.children]
     while stack:
         current, depth = stack.pop()
-        bucket = per_depth.setdefault(depth, [0, 0])
-        bucket[0] += 1 if current.verified else 0
+        bucket = per_depth.setdefault(depth, [0, 0, 0])
         bucket[1] += 1
+        if current.verified:
+            bucket[0] += 1
+        elif (
+            not current.children
+            and pivots_by_scale is not None
+            and _has_clean_interior(
+                current.start_pivot_index, current.end_pivot_index, pivots_by_scale
+            )
+        ):
+            bucket[2] += 1
         stack.extend((child, depth + 1) for child in current.children)
-    verified = sum(v for v, _ in per_depth.values())
-    total = sum(t for _, t in per_depth.values())
+    verified = sum(v for v, _, _ in per_depth.values())
+    total = sum(t for _, t, _ in per_depth.values())
+    out_of_budget = sum(o for _, _, o in per_depth.values())
+    attempted = total - out_of_budget
     return VerificationSummary(
         verified_legs=verified,
         total_legs=total,
-        ratio=verified / total if total else 0.0,
+        ratio=verified / attempted if attempted else 0.0,
         by_degree=tuple((d, per_depth[d][0], per_depth[d][1]) for d in sorted(per_depth)),
+        out_of_budget_legs=out_of_budget,
+        out_of_budget_by_degree=tuple((d, per_depth[d][2]) for d in sorted(per_depth)),
     )
 
 
-def verified_ratio(node: WaveNode) -> float:
-    """Return verified legs / all legs of ``node``'s tree (not part of the score)."""
-    return verification_summary(node).ratio
+def verified_ratio(
+    node: WaveNode, pivots_by_scale: Mapping[int, Sequence[Pivot]] | None = None
+) -> float:
+    """Verified legs / attempted legs of ``node``'s tree (P14.3; not part of the score)."""
+    return verification_summary(node, pivots_by_scale).ratio
 
 
 def pivot_agreement(expected_bars: Sequence[int], actual_bars: Sequence[int]) -> float:

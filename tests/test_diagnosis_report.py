@@ -68,3 +68,11 @@ def test_real_xrp_near_miss_section_compares_bounds() -> None:
     section = "\n".join(dr.near_miss_section(dr.load_csv(REAL_CSV), timings=False))
     assert "| 24 | hayır | 1 |" in section
     assert "| 40 | hayır | 1 |" in section
+
+
+def test_real_xrp_verified_ratio_section_has_before_after_rows() -> None:
+    if not REAL_CSV.is_file():
+        pytest.skip("Real XRP 5m CSV not found (data/ is git-ignored).")
+    section = "\n".join(dr.verified_ratio_section(dr.load_csv(REAL_CSV)))
+    assert "| 10 | 1 |" in section
+    assert "| 15 | — |" in section  # N=15 still has no valid count

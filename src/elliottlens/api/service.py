@@ -38,7 +38,7 @@ from elliottlens.parser.schema import wave_node_to_dict
 from elliottlens.pivots.multiscale import extract_multiscale_pivots, fine_verification_scales
 from elliottlens.pivots.scale_selection import select_pivot_scale
 from elliottlens.pivots.types import Pivot
-from elliottlens.quality.report import verified_ratio
+from elliottlens.quality.report import verification_summary
 from elliottlens.rules import RuleId
 from elliottlens.scoring.ranking import rank_counts
 
@@ -193,6 +193,9 @@ def run_analysis(
         fine_levels=fine_levels,
     )
 
+    summaries = {
+        rc.rank: verification_summary(rc.count, pivots_by_scale) for rc in ranking.ranked_counts
+    }
     return AnalyzeResponse(
         count_id=_deterministic_count_id(request),
         symbol=request.symbol,
@@ -216,6 +219,7 @@ def run_analysis(
             for p in pivots
         ],
         verification_pivots=[_pivot_out(p) for p in verification_pivots],
+        # P14.3: legs never attempted (depth budget) leave the verified_ratio denominator.
         ranked_counts=[
             RankedCountOut(
                 rank=rc.rank,
@@ -233,7 +237,8 @@ def run_analysis(
                 ),
                 tree=wave_node_to_dict(rc.count),
                 invalidated_by_price=rc.invalidated_by_price,
-                verified_ratio=verified_ratio(rc.count),
+                verified_ratio=summaries[rc.rank].ratio,
+                out_of_budget=summaries[rc.rank].out_of_budget_legs,
                 in_progress=_in_progress_wave(
                     rc.count.end_pivot_index,
                     candles[-1].close,

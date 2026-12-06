@@ -280,7 +280,7 @@ P13 kapı raporundaki 5. bacaklar (ölçek 30, near-miss arama sınırı 24 iken
 | 2 | ending_diagonal | 99-161-194-717-793-960 | 1 | R-FRC-3 @ 3 |
 | 3 | zigzag | 99-658-727-960 | 1 | R-FRC-3 @ A |
 
-Süre: 5.7 sn
+Süre: 5.9 sn
 
 ## 2) P14.2 Near-miss: tekilleştirme, arama sınırı 24 → 40, süre bütçesi
 
@@ -291,6 +291,16 @@ Aynı yapı + bar aralığına sahip adaylar (iç pivot varyantları) tek adayda
 | 24 | hayır | 1 | leading_diagonal | 30 | 41-70-234-326-385-876 | 43 | R-FRC-3 @ 5 | 0.8 sn |
 | 24 | hayır | 2 | ending_diagonal | 30 | 41-70-234-326-385-876 | 43 | R-FRC-3 @ 5 | 0.8 sn |
 | 24 | hayır | 3 | flat | 30 | 41-70-99-876 | 11 | R-FRC-3 @ C | 0.8 sn |
-| 40 | hayır | 1 | flat | 15 | 41-70-99-967 | 65 | R-FRC-3 @ C | 3.6 sn |
-| 40 | hayır | 2 | impulse | 15 | 99-360-385-572-682-967 | 990 | R-FRC-3 @ 5 | 3.6 sn |
-| 40 | hayır | 3 | leading_diagonal | 15 | 99-360-385-572-682-967 | 990 | R-FRC-3 @ 5 | 3.6 sn |
+| 40 | hayır | 1 | flat | 15 | 41-70-99-967 | 65 | R-FRC-3 @ C | 3.5 sn |
+| 40 | hayır | 2 | impulse | 15 | 99-360-385-572-682-967 | 990 | R-FRC-3 @ 5 | 3.5 sn |
+| 40 | hayır | 3 | leading_diagonal | 15 | 99-360-385-572-682-967 | 990 | R-FRC-3 @ 5 | 3.5 sn |
+
+## 3) P14.3 verified_ratio: bütçe dışı yapraklar paydadan çıktı
+
+Önce (P11.4): doğrulanmış / tüm bacaklar. Sonra (P14.3): doğrulanmış / denenen bacaklar; iç pivotu hâlâ bir ölçekte bulunan (R-PIV-6 engeli olmadan) ama ağacın derinlik bütçesinde (max_depth) hiç denenmemiş yapraklar `out_of_budget` olarak ayrı sayılır. `doğrulanamadı` = denenip başarısız (R-FRC-4 taban derece veya R-PIV-6). `recent`, max_depth=2, ilk 10 sayım.
+
+| N | sıra | #1 yapı / aralık | önce | out_of_budget | doğrulanamadı | sonra | derinlik (doğrulanmış/toplam, bütçe dışı) |
+|---|---|---|---|---|---|---|---|
+| 10 | 1 | impulse 99–960 | 15/56 = 0.27 | 26 | 15 | 15/30 = 0.50 | d1: 5/5, 0; d2: 10/21, 8; d3: 0/30, 18 |
+| 10 | ilk 10 ort. | — | 0.27 | 25.4 | — | 0.49 | — |
+| 15 | — | sayım yok | — | — | — | — | — |

@@ -138,7 +138,11 @@ def _walk_legs(node: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def test_api_ranked_counts_expose_verified_ratio_outside_the_score(monkeypatch) -> None:
-    """``verified_ratio`` = verified legs / all legs of the returned tree; score unaffected."""
+    """``verified_ratio`` = verified / attempted legs (P14.3); score unaffected.
+
+    Every scale holds the same pivots and N=1 has no finer scale, so every unverified leaf is
+    base degree (attempted, failed): nothing is out of budget here.
+    """
     from datetime import UTC, datetime, timedelta
 
     from fastapi.testclient import TestClient
@@ -171,6 +175,7 @@ def test_api_ranked_counts_expose_verified_ratio_outside_the_score(monkeypatch) 
     assert body["ranked_counts"]
     for item in body["ranked_counts"]:
         legs = _walk_legs(item["tree"])
+        assert item["out_of_budget"] == 0
         expected = sum(1 for leg in legs if leg["verified"]) / len(legs)
         assert item["verified_ratio"] == pytest.approx(expected)
         assert 0.0 < item["verified_ratio"] < 1.0

@@ -241,6 +241,10 @@ def test_real_xrp_n10_top_count_verified_ratio_increases(real_xrp: OHLCVSeries) 
     after = run_analysis(_request(real_xrp, 10))
     assert after.ranked_counts
     top = after.ranked_counts[0]
+    # P11.4 definition (every leg in the denominator) for the P13.1 acceptance comparison.
     summary = verification_summary(wave_node_from_dict(top.tree))
     assert summary.ratio > P11_XRP_N10_VERIFIED_LEGS / P11_XRP_N10_TOTAL_LEGS
-    assert top.verified_ratio == pytest.approx(summary.ratio)
+    # P14.3: the API ratio leaves out-of-budget legs out of the denominator.
+    attempted = summary.total_legs - top.out_of_budget
+    assert top.verified_ratio == pytest.approx(summary.verified_legs / attempted)
+    assert top.verified_ratio >= summary.ratio

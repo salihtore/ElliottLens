@@ -89,8 +89,11 @@ class RankedCountOut(BaseModel):
     in_progress: InProgressWaveOut | None = None
     # R-DEC-5: later price already exceeded the invalidation level (count ranked last).
     invalidated_by_price: bool = False
-    # P11.4 (R-FRC-4): verified legs / all legs of ``tree``; reporting only, not in the score.
+    # P11.4/P14.3 (R-FRC-4): verified legs / attempted legs of ``tree`` (legs never attempted
+    # because of the depth budget are excluded and counted in ``out_of_budget``); reporting
+    # only, not in the score.
     verified_ratio: float = 0.0
+    out_of_budget: int = 0
 
 
 class RuleRejectionDiagnostic(BaseModel):

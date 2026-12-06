@@ -10,6 +10,7 @@ Sections (real XRP 5m CSV: ``--csv``, ``ELLIOTTLENS_XRP_CSV`` or ``data/xrpusdt_
        extreme pivot when its endpoint kinds contradict its direction.
     2. P14.2 N=15 recent near misses with the P13 search bound (24) and the new one (40),
        variants merged, time budget and truncated flag.
+    3. P14.3 verified_ratio before (all legs) / after (attempted legs) for N=10 and N=15.
 Output is UTF-8 Markdown. ``--no-timings`` drops wall-clock values (deterministic output).
 """
 
@@ -25,7 +26,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from elliottlens.api.service import RECENT_SCALE_MULTIPLIERS
+from elliottlens.api.models import AnalyzeRequest, CandleIn
+from elliottlens.api.service import RECENT_SCALE_MULTIPLIERS, run_analysis
 from elliottlens.data.loader import load_csv
 from elliottlens.data.schema import OHLCVSeries
 from elliottlens.parser.near_miss import (
@@ -38,8 +40,10 @@ from elliottlens.parser.near_miss import (
     find_near_misses,
     search_near_misses,
 )
+from elliottlens.parser.schema import wave_node_from_dict
 from elliottlens.pivots import Pivot, extract_multiscale_pivots
 from elliottlens.pivots.multiscale import fine_verification_scales
+from elliottlens.quality import verification_summary
 from elliottlens.validators.types import WavePosition
 
 DEFAULT_OUT = ROOT / "docs" / "quality" / "P14_diagnosis_report.md"
@@ -50,7 +54,10 @@ LEG_DIAGNOSIS_N = 15
 SECTION_HEADINGS: tuple[str, ...] = (
     "## 1) P14.1 Doğrulanamayan bacak teşhisi",
     "## 2) P14.2 Near-miss: tekilleştirme, arama sınırı 24 → 40, süre bütçesi",
+    "## 3) P14.3 verified_ratio: bütçe dışı yapraklar paydadan çıktı",
 )
+RATIO_SCALES: tuple[int, ...] = (10, 15)
+TOP_K = 10
 # Legs reported in docs/gates/P13.md (N=15, scale 30, 5th leg of the best near misses).
 P13_GATE_LEGS: tuple[tuple[int, int, int, str], ...] = ((30, 682, 876, "5"), (30, 385, 876, "5"))
 P13_NEAR_MISS_PIVOTS = 24
@@ -281,6 +288,76 @@ def near_miss_section(series: OHLCVSeries, *, timings: bool) -> list[str]:
     return lines
 
 
+def _request(series: OHLCVSeries, n: int) -> AnalyzeRequest:
+    return AnalyzeRequest(
+        candles=[
+            CandleIn(
+                timestamp=c.timestamp, open=c.open, high=c.high, low=c.low, close=c.close,
+                volume=c.volume,
+            )
+            for c in series
+        ],
+        pivot_scale=n,
+        analysis_mode="recent",
+        check_gaps=False,
+        top_k=TOP_K,
+        max_depth=MAX_DEPTH,
+    )
+
+
+def _ratio_cell(verified: int, denominator: int) -> str:
+    return f"{verified}/{denominator} = {verified / denominator:.2f}" if denominator else "—"
+
+
+def verified_ratio_section(series: OHLCVSeries) -> list[str]:
+    """Section 3 (P14.3): verified_ratio before (all legs) and after (attempted legs)."""
+    lines = [
+        SECTION_HEADINGS[2],
+        "",
+        ("Önce (P11.4): doğrulanmış / tüm bacaklar. Sonra (P14.3): doğrulanmış / denenen "
+         "bacaklar; iç pivotu hâlâ bir ölçekte bulunan (R-PIV-6 engeli olmadan) ama ağacın "
+         "derinlik bütçesinde (max_depth) hiç denenmemiş yapraklar `out_of_budget` olarak "
+         "ayrı sayılır. `doğrulanamadı` = denenip başarısız (R-FRC-4 taban derece veya "
+         "R-PIV-6). `recent`, max_depth=2, ilk 10 sayım."),
+        "",
+        ("| N | sıra | #1 yapı / aralık | önce | out_of_budget | doğrulanamadı | sonra "
+        "| derinlik (doğrulanmış/toplam, bütçe dışı) |"),
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for n in RATIO_SCALES:
+        response = run_analysis(_request(series, n))
+        _, levels = levels_for(series, n)
+        if not response.ranked_counts:
+            lines.append(f"| {n} | — | sayım yok | — | — | — | — | — |")
+            continue
+        for item in response.ranked_counts[:1]:
+            tree = wave_node_from_dict(item.tree)
+            summary = verification_summary(tree, levels)
+            assert summary.ratio == item.verified_ratio  # same definition as the API
+            oob = dict(summary.out_of_budget_by_degree)
+            depths = "; ".join(f"d{d}: {v}/{t}, {oob.get(d, 0)}" for d, v, t in summary.by_degree)
+            lines.append(
+                f"| {n} | {item.rank} | {tree.structure.value} "
+                f"{tree.start_pivot_index}–{tree.end_pivot_index} | "
+                f"{_ratio_cell(summary.verified_legs, summary.total_legs)} | "
+                f"{summary.out_of_budget_legs} | {summary.failed_legs} | "
+                f"{_ratio_cell(summary.verified_legs, summary.total_legs - summary.out_of_budget_legs)}"
+                f" | {depths} |"
+            )
+        ratios_before = [
+            verification_summary(wave_node_from_dict(rc.tree)).ratio
+            for rc in response.ranked_counts
+        ]
+        ratios_after = [rc.verified_ratio for rc in response.ranked_counts]
+        lines.append(
+            f"| {n} | ilk {len(ratios_after)} ort. | — | {sum(ratios_before) / len(ratios_before):.2f} "
+            f"| {sum(rc.out_of_budget for rc in response.ranked_counts) / len(ratios_after):.1f} "
+            f"| — | {sum(ratios_after) / len(ratios_after):.2f} | — |"
+        )
+    lines.append("")
+    return lines
+
+
 def build_report(csv_path: Path | None, *, timings: bool = True) -> str:
     """Return the full Markdown report (or a note when no CSV is available)."""
     lines = ["# P14 Teşhis raporu", ""]
@@ -295,6 +372,7 @@ def build_report(csv_path: Path | None, *, timings: bool = True) -> str:
     ]
     lines += leg_diagnosis_section(series, timings=timings)
     lines += near_miss_section(series, timings=timings)
+    lines += verified_ratio_section(series)
     return "\n".join(lines)
 
 
