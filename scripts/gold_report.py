@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""Gold label set report (P17.3 rule audit).
+
+    .venv312/Scripts/python.exe scripts/gold_report.py [--dir data/labels] [--out FILE]
+
+Each gold count (``scripts/import_labels.py``) is audited with the existing validators and the
+R-FRC-3/4 verification on its own candles (``elliottlens.labels.audit``; base scale N from
+R-PIV-5). Rules are not changed; the tables only report.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from collections.abc import Sequence
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))
+
+from elliottlens.labels.audit import (
+    AuditStatus,
+    AuditViolation,
+    CountAudit,
+    LegAudit,
+    audit_gold_set,
+)
+from elliottlens.labels.goldset import discover_label_set
+from elliottlens.pivots.multiscale import MIN_FINE_SCALE
+
+DEFAULT_DIR = ROOT / "data" / "labels"
+NONE = "—"
+STATUS_TEXT: dict[AuditStatus, str] = {
+    AuditStatus.VALID: "geçerli",
+    AuditStatus.INVALID: "geçersiz",
+    AuditStatus.NOT_ON_SCALE: "geçersiz (pivot ölçekte yok)",
+    AuditStatus.INCOMPLETE: "eksik (kök kuralları uygulanmadı)",
+}
+
+
+def _cell(text: str) -> str:
+    return text.replace("|", "\\|").replace("\n", " ")
+
+
+def group_violations(violations: Sequence[AuditViolation]) -> str:
+    """``R-FRC-3 (1, 3); R-DIA-3`` — rules in first-seen order with their legs."""
+    if not violations:
+        return "yok"
+    legs: dict[str, list[str]] = {}
+    for violation in violations:
+        items = legs.setdefault(violation.rule_id.value, [])
+        if violation.leg is not None and violation.leg not in items:
+            items.append(violation.leg)
+    return "; ".join(
+        f"{rule} ({', '.join(items)})" if items else rule for rule, items in legs.items()
+    )
+
+
+def pivot_note(
+    *, bar: int, scales: Sequence[int], candle_count: int, min_scale: int = MIN_FINE_SCALE
+) -> str:
+    """Scales holding a hand-made pivot, or why none does (end of data, R-PIV-1)."""
+    if scales:
+        return ", ".join(str(s) for s in scales)
+    after = candle_count - 1 - bar
+    if after < min_scale:
+        return f"yok (veri sonuna {after} mum)"
+    return "yok"
+
+
+def leg_reason(leg: LegAudit) -> str:
+    """Why a leg is (not) verified on the scales of the set (R-FRC-3, R-FRC-4, R-PIV-6)."""
+    if leg.verified_scale is not None:
+        return ""
+    if leg.endpoint_scale is None:
+        return "uç pivotlar hiçbir ölçekte birlikte yok"
+    blocked = [lv.scale for lv in leg.levels if lv.status == "outside_bar"]
+    searched = [f"ölçek {lv.scale}: {lv.best}" for lv in leg.levels if lv.best]
+    parts: list[str] = []
+    if blocked:
+        parts.append(f"R-PIV-6 dış mum: ölçek {', '.join(map(str, blocked))}")
+    parts.extend(searched)
+    if not parts and all(lv.status == "atomic" for lv in leg.levels):
+        finest = min(lv.scale for lv in leg.levels)
+        parts.append(f"atomik (ölçek {finest} dahil hiçbir ölçekte iç pivot yok)")
+    if not parts:
+        parts.append(", ".join(f"ölçek {lv.scale}: {lv.status}" for lv in leg.levels))
+    return "; ".join(parts)
+
+
+def render_audit_table(audits: Sequence[CountAudit]) -> str:
+    """P17.3 summary: one row per gold count."""
+    lines = [
+        (
+            "| Altın sayım | Yapı | N | Sayım ölçeği | Sonuç | İhlaller (kural (bacak)) "
+            "| Yalnız fiyat kuralları | Bacak: doğrulama ölçeği |"
+        ),
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for audit in audits:
+        n = f"{audit.base_scale}{' (oto)' if audit.base_scale_auto else ''}"
+        legs = ", ".join(
+            f"{leg.label}: {NONE if leg.verified_scale is None else leg.verified_scale}"
+            for leg in audit.legs
+        )
+        cells = [
+            audit.key,
+            audit.root_structure,
+            n,
+            NONE if audit.count_scale is None else str(audit.count_scale),
+            STATUS_TEXT[audit.status],
+            group_violations(audit.violations),
+            group_violations(audit.price_violations) if audit.complete else NONE,
+            legs,
+        ]
+        lines.append("| " + " | ".join(_cell(c) for c in cells) + " |")
+    return "\n".join(lines)
+
+
+def render_leg_table(audits: Sequence[CountAudit]) -> str:
+    """P17.3 detail: one row per leg, with the verification scale or the reason."""
+    lines = [
+        "| Altın sayım | Bacak | Barlar | Uç ölçeği | Doğrulama ölçeği | Doğrulanan yapı | Neden |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for audit in audits:
+        for leg in audit.legs:
+            cells = [
+                audit.key,
+                leg.label,
+                f"{leg.start_bar}→{leg.end_bar}",
+                NONE if leg.endpoint_scale is None else str(leg.endpoint_scale),
+                NONE if leg.verified_scale is None else str(leg.verified_scale),
+                ", ".join(leg.verified_structures) or NONE,
+                leg_reason(leg) or NONE,
+            ]
+            lines.append("| " + " | ".join(_cell(c) for c in cells) + " |")
+    return "\n".join(lines)
+
+
+def render_pivot_table(audits: Sequence[CountAudit]) -> str:
+    """P17.3 detail: scales on which each hand-made pivot is a detector pivot."""
+    lines = [
+        "| Altın sayım | Ölçekler | Pivotlar (etiket@bar tür: ölçekler) |",
+        "| --- | --- | --- |",
+    ]
+    for audit in audits:
+        pivots = "; ".join(
+            f"{p.label}@{p.bar} {p.kind}: "
+            + pivot_note(
+                bar=p.bar,
+                scales=p.scales,
+                candle_count=audit.candle_count,
+                min_scale=min(audit.scales),
+            )
+            for p in audit.pivots
+        )
+        scales = ", ".join(map(str, audit.scales))
+        lines.append(f"| {_cell(audit.key)} | {scales} | {_cell(pivots)} |")
+    return "\n".join(lines)
+
+
+def render_audit_section(audits: Sequence[CountAudit]) -> str:
+    """Markdown of the whole P17.3 section."""
+    return "\n\n".join(
+        [
+            render_audit_table(audits),
+            render_leg_table(audits),
+            render_pivot_table(audits),
+        ]
+    )
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Print (or write) the gold report."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dir", type=Path, default=DEFAULT_DIR)
+    parser.add_argument("--out", type=Path, default=None)
+    args = parser.parse_args(argv)
+    gold = discover_label_set(args.dir)
+    text = render_audit_section(audit_gold_set(gold)) + "\n"
+    if args.out is None:
+        if hasattr(sys.stdout, "reconfigure"):
+            sys.stdout.reconfigure(encoding="utf-8")  # Windows consoles default to cp125x
+        sys.stdout.write(text)
+    else:
+        args.out.write_text(text, encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

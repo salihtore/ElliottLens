@@ -6,7 +6,7 @@ import hashlib
 import json
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 
 from elliottlens.api.models import (
@@ -47,6 +47,57 @@ from elliottlens.rules import RuleId
 from elliottlens.scoring.ranking import rank_counts
 
 RECENT_SCALE_MULTIPLIERS: tuple[int, ...] = (1, 2, 4)
+
+
+@dataclass(frozen=True, slots=True)
+class AnalysisLevels:
+    """Pivot levels of one analysis: count scales N, 2N, 4N and R-FRC-4 fine scales.
+
+    Attributes:
+        base_scale: Base window size N.
+        count_scales: N, 2N, 4N (``RECENT_SCALE_MULTIPLIERS``).
+        hierarchy: Count-scale pivots (R-PIV-4 filter on 2N, 4N when enabled).
+        fine_scales: Verification-only scales below N (R-FRC-4), ascending.
+        fine_levels: Pivots of each fine scale (unfiltered, like the base N).
+    """
+
+    base_scale: int
+    count_scales: tuple[int, ...]
+    hierarchy: PivotHierarchy
+    fine_scales: tuple[int, ...]
+    fine_levels: Mapping[int, tuple[Pivot, ...]]
+
+    @property
+    def pivots_by_scale(self) -> dict[int, tuple[Pivot, ...]]:
+        """Count and fine scales together, as the parser and near-miss search see them."""
+        levels = {scale: self.hierarchy.at_scale(scale) for scale in self.count_scales}
+        levels.update(self.fine_levels)
+        return levels
+
+
+def analysis_levels(
+    series: OHLCVSeries,
+    base_scale: int,
+    *,
+    significance_filter: bool = True,
+    fine_verification: bool = True,
+) -> AnalysisLevels:
+    """Extract the pivot levels ``run_analysis`` uses for base scale ``base_scale``.
+
+    R-PIV-4: higher degrees (2N, 4N) drop swings smaller than 2 x ATR(14); base N is raw.
+    R-FRC-4: verification-only scales below N (N/2, N/4, min 2) are extracted on their own
+    (unfiltered, like the base N) so the count levels above stay untouched.
+    """
+    scales = tuple(base_scale * multiplier for multiplier in RECENT_SCALE_MULTIPLIERS)
+    hierarchy = extract_multiscale_pivots(
+        series, scales, significance_filter=significance_filter
+    )
+    fine_scales = fine_verification_scales(base_scale) if fine_verification else ()
+    fine_levels: dict[int, tuple[Pivot, ...]] = {}
+    if fine_scales:
+        fine_hierarchy = extract_multiscale_pivots(series, (*fine_scales, base_scale))
+        fine_levels = {scale: fine_hierarchy.at_scale(scale) for scale in fine_scales}
+    return AnalysisLevels(base_scale, scales, hierarchy, fine_scales, fine_levels)
 
 
 def _ensure_utc(ts: datetime) -> datetime:
@@ -119,23 +170,20 @@ def run_analysis(
     base_scale = (
         select_pivot_scale(series) if request.pivot_scale is None else request.pivot_scale
     )
-    scales = tuple(base_scale * multiplier for multiplier in RECENT_SCALE_MULTIPLIERS)
-    # R-PIV-4: higher degrees (2N, 4N) drop swings smaller than 2 x ATR(14); base N is raw.
-    hierarchy = extract_multiscale_pivots(
-        series, scales, significance_filter=significance_filter
+    # R-PIV-4 (2N, 4N filtered) and R-FRC-4 fine scales: see ``analysis_levels``.
+    levels = analysis_levels(
+        series,
+        base_scale,
+        significance_filter=significance_filter,
+        fine_verification=fine_verification,
     )
+    scales, hierarchy = levels.count_scales, levels.hierarchy
+    fine_scales, fine_levels = levels.fine_scales, dict(levels.fine_levels)
     pivots_by_index = {
         pivot.index: pivot
         for scale in scales
         for pivot in hierarchy.at_scale(scale)
     }
-    # R-FRC-4: verification-only scales below N (N/2, N/4, min 2). They are extracted on
-    # their own (unfiltered, like the base N) so the count levels above stay untouched.
-    fine_scales = fine_verification_scales(base_scale) if fine_verification else ()
-    fine_levels: dict[int, tuple[Pivot, ...]] = {}
-    if fine_scales:
-        fine_hierarchy = extract_multiscale_pivots(series, (*fine_scales, base_scale))
-        fine_levels = {scale: fine_hierarchy.at_scale(scale) for scale in fine_scales}
     fine_descending = tuple(fine_levels[scale] for scale in reversed(fine_scales))
     if progress_callback is not None:
         progress_callback(len(series), len(series), "mumları_tarama")
@@ -450,4 +498,4 @@ def _combine_outcomes(outcomes: list[ParseOutcome]) -> ParseOutcome:
     )
 
 
-__all__ = ["run_analysis"]
+__all__ = ["RECENT_SCALE_MULTIPLIERS", "AnalysisLevels", "analysis_levels", "run_analysis"]

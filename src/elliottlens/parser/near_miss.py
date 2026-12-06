@@ -508,6 +508,98 @@ def find_near_misses(
     ).candidates
 
 
+def evaluate_pattern(
+    pivots_by_scale: Mapping[int, Sequence[Pivot]],
+    *,
+    scale: int,
+    structure: StructureKind,
+    bars: Sequence[int],
+    max_depth: int,
+    wave_position: WavePosition | None = None,
+) -> NearMiss:
+    """Evaluate one given pattern (e.g. a hand-made count, P17.3) with ALL its violations.
+
+    The same evaluation as a near-miss candidate: R-FRC-3 per leg whose internal structure is
+    not verified on any finer scale (R-FRC-4), every violation of the structure's validator
+    and, when every leg is verified, ``check_wave_fractal`` and the own-leg invalidation. For
+    structures with several leg-slot families (leading diagonal: 5-3-5-3-5 or 3-3-3-3-3) the
+    family with the fewest violations is returned. Pivots are never moved (R-DEC-3).
+
+    Args:
+        pivots_by_scale: Count scales and finer verifying scales together.
+        scale: Scale whose pivots carry ``bars``.
+        structure: Pattern structure (a ``_FAMILIES`` structure).
+        bars: Boundary bars, chronological; ``len(bars) - 1`` legs.
+        max_depth: Parser depth budget.
+        wave_position: Position of the pattern in a parent, for position rules.
+
+    Returns:
+        The evaluated pattern; ``violations`` is empty when every rule holds.
+
+    Raises:
+        ValueError: A bar is not a pivot of ``scale``, is an R-PIV-6 outside bar there, or no
+            family of ``structure`` has ``len(bars) - 1`` legs.
+    """
+    raw = tuple(pivots_by_scale[scale])
+    outside = same_bar_high_low_bars(raw)
+    blocked = sorted(set(bars) & outside)
+    if blocked:
+        raise ValueError(f"R-PIV-6: bars {blocked} are outside bars on scale {scale}")
+    pivots = _sanitize_ties(tuple(p for p in raw if p.index not in outside), frozenset(bars))
+    positions = {p.index: i for i, p in enumerate(pivots)}
+    missing = [bar for bar in bars if bar not in positions]
+    if missing:
+        raise ValueError(f"bars {missing} are not pivots on scale {scale}")
+    families = [
+        f for f in _FAMILIES if f.structure is structure and len(f.labels) == len(bars) - 1
+    ]
+    if not families:
+        raise ValueError(f"no {structure.value} family with {len(bars) - 1} legs")
+    scales = sorted(pivots_by_scale)
+    finer = tuple(tuple(pivots_by_scale[s]) for s in reversed(scales) if s < scale)
+    search = _ScaleSearch(scale, pivots, finer, max_depth)
+    bounds = tuple(positions[bar] for bar in bars)
+    evaluated = [search._evaluate(family, bounds, wave_position) for family in families]
+    return min(evaluated, key=_sort_key)
+
+
+def evaluate_prices(
+    structure: StructureKind,
+    pivots: Sequence[Pivot],
+    wave_position: WavePosition | None = None,
+) -> tuple[NearMissViolation, ...]:
+    """Violations of the structure's validator judged on the boundary prices only (P17.3).
+
+    Every leg gets the hypothetical structure of its slot (motive -> impulse, corrective ->
+    zigzag), exactly as an unverified leg in ``evaluate_pattern``, so no fractal rule fires;
+    the pivots need not belong to any scale. With several families (leading diagonal) the
+    family with the fewest violations is returned.
+
+    Raises:
+        ValueError: No family of ``structure`` has ``len(pivots) - 1`` legs.
+    """
+    families = [
+        f for f in _FAMILIES if f.structure is structure and len(f.labels) == len(pivots) - 1
+    ]
+    if not families:
+        raise ValueError(f"no {structure.value} family with {len(pivots) - 1} legs")
+    best: tuple[NearMissViolation, ...] | None = None
+    for family in families:
+        legs = tuple(
+            Leg(start=a, end=b, structure=_HYPOTHETICAL[slot])
+            for (a, b), slot in zip(pairwise(pivots), family.slots, strict=True)
+        )
+        found = tuple(
+            _ScaleSearch._from_result(
+                family.validate(Wave(legs=legs, position=wave_position)), family.labels
+            )
+        )
+        if best is None or len(found) < len(best):
+            best = found
+    assert best is not None
+    return best
+
+
 # --- P14.1: recursive near-miss of one leg rejected by R-FRC-3 ---------------------------------
 
 # Sub-count candidates shown per scale (P14.1: "her ince ölçekte en iyi 3 alt sayım adayı").
@@ -818,6 +910,8 @@ __all__ = [
     "NearMissViolation",
     "TruncatedReason",
     "diagnose_leg",
+    "evaluate_pattern",
+    "evaluate_prices",
     "find_near_misses",
     "search_near_misses",
 ]

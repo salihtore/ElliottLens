@@ -1,0 +1,339 @@
+"""Audit hand-made gold counts with the existing rules (P17.3).
+
+Each gold count is turned into an ElliottLens pattern on its own candles and checked with
+the existing validators (R-IMP, R-DIA, R-ZZ, R-FLT, R-TRI, R-WXY) and the fractal
+verification (R-FRC-3, R-FRC-4 descent). Rules are never changed; pivots are never moved
+(R-DEC-3): when a hand-made pivot is no pivot of any scale, that is reported, not fixed.
+
+Scales: the analysis levels of the base scale N (R-PIV-5 automatic N unless given): count
+scales N, 2N, 4N and the R-FRC-4 fine scales N/2, N/4 (``analysis_levels``), as the tool sees
+them. The count is evaluated on the coarsest scale that holds all its pivots.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from enum import StrEnum
+from itertools import pairwise
+
+from elliottlens.api.service import analysis_levels
+from elliottlens.data.schema import OHLCVSeries
+from elliottlens.labels.goldset import GoldSet
+from elliottlens.labels.types import LabelCount
+from elliottlens.parser.near_miss import (
+    LegDiagnosis,
+    NearMissViolation,
+    diagnose_leg,
+    evaluate_pattern,
+    evaluate_prices,
+)
+from elliottlens.parser.recursive import same_bar_high_low_bars
+from elliottlens.pivots.scale_selection import select_pivot_scale
+from elliottlens.pivots.types import Pivot
+from elliottlens.rules import RuleId
+from elliottlens.validators.types import StructureKind, WavePosition
+
+# Parser depth budget of an analysis (``AnalyzeRequest.max_depth`` default).
+DEFAULT_MAX_DEPTH: int = 2
+# Scale tag of hand-made pivots in price-only evaluation (they belong to no detector scale).
+LABEL_PIVOT_SCALE: int = 0
+
+
+class AuditStatus(StrEnum):
+    """Outcome of auditing one gold count."""
+
+    VALID = "valid"  # every rule holds on the count scale, every leg verified
+    INVALID = "invalid"  # at least one rule violation on the count scale
+    NOT_ON_SCALE = "not_on_scale"  # some pivot is no pivot of any scale: cannot be valid
+    INCOMPLETE = "incomplete"  # not all labels present: root rules not applied
+
+
+@dataclass(frozen=True, slots=True)
+class AuditViolation:
+    """One violated rule of a gold count (rule id, leg label or ``None``, message)."""
+
+    rule_id: RuleId
+    leg: str | None
+    message: str
+
+    def __str__(self) -> str:
+        leg = f" [{self.leg}]" if self.leg is not None else ""
+        return f"{self.rule_id.value}{leg}: {self.message}"
+
+
+@dataclass(frozen=True, slots=True)
+class PivotPresence:
+    """Scales on which a hand-made pivot is a detector pivot of the same kind."""
+
+    label: str
+    bar: int
+    kind: str
+    scales: tuple[int, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class LegLevel:
+    """One scale of a leg's R-FRC-4 verification (see ``LegScaleDiagnosis``)."""
+
+    scale: int
+    status: str
+    sub_leg_count: int | None
+    used_by_parser: bool
+    verified: bool
+    best: str | None  # best candidate and its violated rules when not verified
+
+
+@dataclass(frozen=True, slots=True)
+class LegAudit:
+    """R-FRC-3/4 verification of one leg of a gold count.
+
+    Attributes:
+        label: Leg label (the label of its end pivot, e.g. ``"3"``).
+        start_bar: Start bar.
+        end_bar: End bar.
+        endpoint_scale: Coarsest scale where both endpoints are pivots; ``None`` = none.
+        verified_scale: Scale the leg is verified on (R-FRC-4), ``None`` = not verified.
+        verified_structures: Structures of the violation-free candidates there.
+        levels: The leg on each scale at or below ``endpoint_scale``, coarsest first.
+    """
+
+    label: str
+    start_bar: int
+    end_bar: int
+    endpoint_scale: int | None
+    verified_scale: int | None
+    verified_structures: tuple[str, ...]
+    levels: tuple[LegLevel, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class CountAudit:
+    """Rule audit of one gold count.
+
+    Attributes:
+        key: Gold count key ``{json stem}#{count id}``.
+        root_structure: Hand-made root structure.
+        complete: Whether all labels of the structure are present.
+        base_scale: Base scale N of the analysis levels.
+        base_scale_auto: True when N came from R-PIV-5.
+        scales: All scales of the levels (count and fine), ascending.
+        count_scale: Scale the count was evaluated on, ``None`` if no scale holds it.
+        status: See ``AuditStatus``.
+        violations: All violations (on ``count_scale``; otherwise price rules plus one
+            R-FRC-3 per unverified leg).
+        price_violations: Validator violations judged on the hand-made prices only.
+        legs: Per-leg R-FRC-3/4 verification.
+        pivots: Per-pivot scale presence.
+        candle_count: Number of candles (a pivot closer than N bars to the end cannot be
+            a confirmed pivot of scale N, R-PIV-1).
+    """
+
+    key: str
+    root_structure: str
+    complete: bool
+    base_scale: int
+    base_scale_auto: bool
+    scales: tuple[int, ...]
+    count_scale: int | None
+    status: AuditStatus
+    violations: tuple[AuditViolation, ...]
+    price_violations: tuple[AuditViolation, ...]
+    legs: tuple[LegAudit, ...]
+    pivots: tuple[PivotPresence, ...]
+    candle_count: int
+
+    @property
+    def valid(self) -> bool | None:
+        """``True``/``False``; ``None`` for an incomplete count (root rules not applied)."""
+        if self.status is AuditStatus.INCOMPLETE:
+            return None
+        return self.status is AuditStatus.VALID
+
+
+def _violation(item: NearMissViolation) -> AuditViolation:
+    return AuditViolation(item.rule_id, item.leg, item.message)
+
+
+def _has(levels: Mapping[int, Sequence[Pivot]], scale: int, bar: int, kind: str) -> bool:
+    return any(p.index == bar and p.kind == kind for p in levels[scale])
+
+
+def _leg_levels(diagnosis: LegDiagnosis) -> tuple[LegLevel, ...]:
+    out: list[LegLevel] = []
+    for level in diagnosis.levels:
+        best: str | None = None
+        if level.candidates and not level.verified:
+            top = level.candidates[0]
+            rules = ", ".join(
+                f"{v.rule_id.value}" + (f"({v.leg})" if v.leg else "") for v in top.violations
+            )
+            best = f"{top.structure.value}: {rules}"
+        out.append(
+            LegLevel(
+                scale=level.scale,
+                status=level.status.value,
+                sub_leg_count=level.sub_leg_count,
+                used_by_parser=level.used_by_parser,
+                verified=level.verified,
+                best=best,
+            )
+        )
+    return tuple(out)
+
+
+def audit_count(
+    series: OHLCVSeries,
+    count: LabelCount,
+    *,
+    key: str,
+    base_scale: int | None = None,
+    max_depth: int = DEFAULT_MAX_DEPTH,
+) -> CountAudit:
+    """Audit one gold count; pure and deterministic.
+
+    Args:
+        series: The count's candles.
+        count: The hand-made count (pivots bound to bars).
+        key: Gold count key used in reports.
+        base_scale: Base scale N; ``None`` = R-PIV-5 automatic N.
+        max_depth: Parser depth budget (legs get ``max_depth - 1``).
+
+    Returns:
+        The audit (status, violations with rule id and leg, per-leg verification scale).
+    """
+    auto = base_scale is None
+    n = select_pivot_scale(series) if base_scale is None else base_scale
+    levels = analysis_levels(series, n).pivots_by_scale
+    scales = tuple(sorted(levels))
+    structure = StructureKind(count.root_structure)
+
+    presence = tuple(
+        PivotPresence(
+            p.label, p.bar, p.kind, tuple(s for s in scales if _has(levels, s, p.bar, p.kind))
+        )
+        for p in count.pivots
+    )
+
+    legs: list[LegAudit] = []
+    for a, b in pairwise(count.pivots):
+        endpoint_scale = next(
+            (
+                s
+                for s in reversed(scales)
+                if _has(levels, s, a.bar, a.kind) and _has(levels, s, b.bar, b.kind)
+            ),
+            None,
+        )
+        if endpoint_scale is None:
+            legs.append(LegAudit(b.label, a.bar, b.bar, None, None, (), ()))
+            continue
+        diagnosis = diagnose_leg(
+            levels,
+            start_bar=a.bar,
+            end_bar=b.bar,
+            scale=endpoint_scale,
+            remaining_depth=max_depth - 1,
+            wave_position=WavePosition(b.label),
+        )
+        verified_structures: tuple[str, ...] = ()
+        if diagnosis.verified_scale is not None:
+            level = next(lv for lv in diagnosis.levels if lv.scale == diagnosis.verified_scale)
+            verified_structures = tuple(
+                dict.fromkeys(c.structure.value for c in level.candidates if not c.violations)
+            )
+        legs.append(
+            LegAudit(
+                b.label,
+                a.bar,
+                b.bar,
+                endpoint_scale,
+                diagnosis.verified_scale,
+                verified_structures,
+                _leg_levels(diagnosis),
+            )
+        )
+
+    unverified = tuple(
+        AuditViolation(
+            RuleId.R_FRC_3,
+            leg.label,
+            f"Bacak {leg.label} ({leg.start_bar}->{leg.end_bar}): iç yapısı hiçbir alt ölçekte "
+            "doğrulanamadı (R-FRC-3, R-FRC-4)"
+            + ("" if leg.endpoint_scale is not None else "; uç pivotları hiçbir ölçekte yok"),
+        )
+        for leg in legs
+        if leg.verified_scale is None
+    )
+
+    def result(
+        status: AuditStatus,
+        count_scale: int | None,
+        violations: tuple[AuditViolation, ...],
+        price: tuple[AuditViolation, ...],
+    ) -> CountAudit:
+        return CountAudit(
+            key=key,
+            root_structure=count.root_structure,
+            complete=count.is_complete,
+            base_scale=n,
+            base_scale_auto=auto,
+            scales=scales,
+            count_scale=count_scale,
+            status=status,
+            violations=violations,
+            price_violations=price,
+            legs=tuple(legs),
+            pivots=presence,
+            candle_count=len(series),
+        )
+
+    if not count.is_complete:
+        return result(AuditStatus.INCOMPLETE, None, unverified, ())
+
+    human = tuple(Pivot(p.bar, p.time, p.price, p.kind, LABEL_PIVOT_SCALE) for p in count.pivots)
+    price = tuple(_violation(v) for v in evaluate_prices(structure, human))
+    bars = tuple(p.bar for p in count.pivots)
+    count_scale = next(
+        (
+            s
+            for s in reversed(scales)
+            if all(_has(levels, s, p.bar, p.kind) for p in count.pivots)
+            and not set(bars) & same_bar_high_low_bars(levels[s])
+        ),
+        None,
+    )
+    if count_scale is None:
+        return result(AuditStatus.NOT_ON_SCALE, None, (*price, *unverified), price)
+    evaluated = evaluate_pattern(
+        levels, scale=count_scale, structure=structure, bars=bars, max_depth=max_depth
+    )
+    violations = tuple(_violation(v) for v in evaluated.violations)
+    status = AuditStatus.INVALID if violations else AuditStatus.VALID
+    return result(status, count_scale, violations, price)
+
+
+def audit_gold_set(
+    gold: GoldSet,
+    *,
+    base_scale: int | None = None,
+    max_depth: int = DEFAULT_MAX_DEPTH,
+) -> tuple[CountAudit, ...]:
+    """Audit every gold count of a gold set, in gold-set order."""
+    return tuple(
+        audit_count(label_file.series, count, key=key, base_scale=base_scale, max_depth=max_depth)
+        for key, label_file, count in gold.gold_counts()
+    )
+
+
+__all__ = [
+    "DEFAULT_MAX_DEPTH",
+    "AuditStatus",
+    "AuditViolation",
+    "CountAudit",
+    "LegAudit",
+    "LegLevel",
+    "PivotPresence",
+    "audit_count",
+    "audit_gold_set",
+]
