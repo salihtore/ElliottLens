@@ -33,10 +33,10 @@ Fiyat yönü: "yukarı" = fiyat artışı. Tüm karşılaştırmalar fiyat üzer
 - **R-FLT-2** Düzenli flat: b, a'nın en az %80'i kadar geri alır.
 - **R-FLT-3** Genişleyen flat: b, a'nın başlangıcını aşar (en fazla a'nın %138'i); c, a'nın sonunu aşar. Koşan flat: c, a'nın sonuna ulaşmaz.
 - **R-TRI-1** Üçgen 3-3-3-3-3 (a-b-c-d-e); yakınsayan trend çizgileri. e dalgası c'nin ötesine geçemez.
-- **R-TRI-2** Üçgen yalnızca 4. dalga, B veya X konumunda aranır. Konumu bilinmeyen kökte üçgene izin verilmez.
+- **R-TRI-2** Üçgen yalnızca 4. dalga, B, X konumunda veya W-X-Y(-X-Z) kombinasyonunun SON bileşeni (Y/Z) olarak aranır. W üçgen olamaz. Konumu bilinmeyen kökte üçgene izin verilmez.
 - **R-WXY-1** Çift/üçlü düzeltme: W-X-Y(-X-Z); X bağlantı dalgası üçlüdür.
-- **R-WXY-2** W, Y, Z basit düzeltmelerdir (zigzag, flat, üçgen).
-- **R-WXY-3** X dalgası W'nin başlangıcını geçemez (X, W'yi %100'den az geri alır). W ve Y aynı yöndedir.
+- **R-WXY-2** W, Y, Z basit düzeltmelerdir (zigzag, flat); üçgen yalnızca son bileşen (Y/Z) olarak olabilir.
+- **R-WXY-3** X dalgası W'nin başlangıcını geçemez (X, W'yi %100'den az geri alır). W ve Y aynı yöndedir. (Tam eşitlik ihlal sayılmaz, R-MEAS-1.)
 - **R-WXY-4** W-X-Y sayımının geçersizleşme seviyesi W'nin başlangıcıdır.
 
 ## 5. Fraktal tutarlılık
