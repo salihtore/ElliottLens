@@ -127,6 +127,18 @@ Sorun: P15.6 — örtüşmesiz yapı aynı pivotlarda impulse ve diyagonal olara
 - [x] P16.5 Faz 12'nin kalanı: P12.5/P12.6 Playwright ekran görüntüleri CI'da (CI Python 3.12), P12.7 arayüzde "Oto N"; README'deki eski Antigravity bölümü güncel Claude Code akışıyla değiştirilir — kabul: CI iş akışı + testler; README güncel.
 Kabul testi (insan): `docs/gates/P16.md`'yi oku.
 
+## Faz 17 — Altın etiket kümesi: içe aktarma, kural denetimi, araçla karşılaştırma
+Sorun: elle Elliott etiketleri crypto-chart projesinden `docs/contracts/label_format.md` (schema_version 1) biçiminde geliyor; bu biçim sözleşmedir, ondan sapılmaz. İnsan sayımlarının kurallara uyumu ve aracın bu sayımları hangi sırada bulduğu ölçülmüyor. Kurallar: tüm R-* doğrulayıcıları, R-FRC-3/4. Kural belgesi değişmez; yalnızca raporlama.
+
+- [ ] P17.1 İçe aktarıcı `src/elliottlens/labels/`: JSON şema doğrulaması (`docs/contracts/label_format.schema.json`); `candles_file` okunur; pivot time → bar eşlemesi (eşleşmeyen zaman hatadır); price o barın high/low değerine eşit (tolerans 1e-9); kind H/L tutarlılığı; ardışık pivotlarda H/L sırası; parent_id/parent_label bağları ve alt sayım uçlarının üst bacakla eşleşmesi. Hatalar dosya ve pivot bazında açık mesajlı — kabul: test.
+- [ ] P17.2 Altın küme: `data/labels/` altındaki tüm çiftler `scripts/import_labels.py` ile listelenir ve doğrulanır; sentetik test etiketleri `tests/fixtures/labels/` altında — kabul: test + betik çıktısı.
+- [ ] P17.3 İnsan sayımını kurallarla denetle: her altın sayım ElliottLens ağacına çevrilip mevcut doğrulayıcılar ve fraktal denetimle (R-FRC-3/4) kontrol edilir. Çıktı: geçerli mi; değilse hangi kural, hangi bacak, hangi ölçek. Kural değiştirilmez — kabul: test + tablo.
+- [ ] P17.4 Araçla karşılaştırma: her altın sayım için aynı CSV'de Oto N ve N=10/15/20 analizi. Metrikler: aynı kök yapı + tüm pivotlar birebir eşleşen sayımın sırası; ±2 bar toleransla eşleşen sayımın sırası; eşleşme yoksa en yakın sayım ve pivot farkları; eşleşen sayımın `tie_group` ve `end_provisional` değeri — kabul: test + tablo.
+- [ ] P17.5 Regresyon: `tests/gold/baseline.json` her altın sayımın mevcut eşleşme sırasını tutar; sıra kötüleşirse test başarısız. Baseline yalnızca insan onayıyla güncellenir — kabul: test; PROGRESS notu.
+- [ ] P17.6 `data/xrp_c_5m.csv` isteyen ve atlanan iki test: dosya üretilebiliyorsa üret ve testleri çalıştır; üretilemiyorsa nedenini ve öneriyi raporla. Kendi başına silme yok — kabul: rapor.
+- [ ] P17.7 Rapor: `docs/quality/P17_gold_report.md` (P17.3 ve P17.4 tabloları), betikle yeniden üretilebilir — kabul: rapor.
+Kabul testi (insan): `docs/gates/P17.md` ve `docs/quality/P17_gold_report.md`'yi oku.
+
 ## Faz 12 — Profesyonel arayüz
 
 Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başlamadan önce dosyayı tamamen oku.
@@ -139,7 +151,7 @@ Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başla
 - [x] P12.6 Responsive, erişilebilirlik ve görsel regresyon (Playwright ekran görüntüleri) — kabul: CI'da ekran görüntüsü testi geçer. (P16.5: CI `e2e` işi Playwright imajında; push yapılmadığı için GitHub'da çalıştırılmadı, aynı imajla yerelde geçti) Kabul testi (insan): uygulamayı aç ve şartnamedeki "kabul kontrol listesi"ni tek tek işaretle.
 - [x] P12.7 Arayüze 'Oto N' seçeneği (R-PIV-5) (P16.5)
 
-Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 12, 9, 8.
+Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 12, 9, 8.
 ## Faz 9 — Yayın
 - [ ] P9.1 Tüm altın testler CI'da regresyon olarak çalışır — kabul: CI yeşil.
 - [ ] P9.2 Dockerfile — kabul: container ayağa kalkar.
