@@ -15,7 +15,7 @@ APPROVED: P6
 APPROVED: P7
 APPROVED: P10
 ## Güncel görev
-P11.5–P11.7 tamamlandı (kural sözleşmesi, fraktal doğrulama, WXY kısıtları). Sırada P11.1; ancak önce Faz 10 kapısı insan onayı bekliyor ve aşağıdaki iki açık kural sorusu cevaplanmalı.
+(boş)
 
 ## Engeller
 - [x] Faz 8 koşulu karşılanmıyor (0 etiket). Cevap: Faz 8 ertelendi; ROADMAP.md'de en sona alındı. Önce Faz 10 ve Faz 9 yapılacak, etiketler birikince Faz 8'e dönülecek.
@@ -94,3 +94,5 @@ P11.5–P11.7 tamamlandı (kural sözleşmesi, fraktal doğrulama, WXY kısıtla
 - 2026-12-06 | P11.5 | İki yönlü kural sözleşmesi: belge R-/G- kimlikleri == RuleId/GuidelineId, kaynakta geçen her kimlik belgede tanımlı; temiz checkout'ta yeşil | feat(P11.5)
 - 2026-12-06 | P11.6 | Atomik bacak artık itki/zigzag yaprağı değil (R-FRC-4 taban derece, doğrulanmamış); alt ölçek pivotlarıyla bacak doğrulama, her adayda check_wave_fractal, JSON/web'de verified + verification_scale; değişmez 1, 2, 5 yeşil; altın senaryolar iç pivotlu | feat(P11.6)
 - 2026-12-06 | P11.7 | is_wxy fiyat ilişkisi (R-WXY-3), WXY geçersizleşmesi W başlangıcı (R-WXY-4), bilinmeyen kökte üçgen yok ve çocuk konumu ebeveyn türüne göre (R-TRI-2), kendi bacaklarıyla aşılmış geçersizleşme elenir; değişmez 3, 4 yeşil | feat(P11.7)
+- 2026-12-06 | rules | R-TRI-2/R-WXY-2: üçgen yalnızca WXY'nin son bileşeni (Y/Z), W asla; R-WXY-3 eşitlik geçerli | docs(rules), fix(rules)
+- 2026-12-06 | P11.8 | R-ZZ-3: ağaçtaki her kısalmış-c zigzag puanı `penalties.truncated_c_factor` (0.8) ile çarpar; `ScoreBreakdown.truncated_c_count` | feat(P11.8)

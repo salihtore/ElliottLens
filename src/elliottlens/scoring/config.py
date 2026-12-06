@@ -13,6 +13,8 @@ import yaml
 DEFAULT_SCORING_CONFIG_PATH: Path = (
     Path(__file__).resolve().parents[3] / "config" / "scoring.yaml"
 )
+# R-ZZ-3: score multiplier per truncated-c zigzag when the YAML omits ``penalties``.
+DEFAULT_TRUNCATED_C_FACTOR: float = 0.8
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,6 +77,12 @@ class ScoringConfig:
 
     weights: ScoringWeights
     fibonacci: FibonacciConfig
+    truncated_c_factor: float = DEFAULT_TRUNCATED_C_FACTOR
+
+    def __post_init__(self) -> None:
+        factor = self.truncated_c_factor
+        if not math.isfinite(factor) or not 0.0 < factor <= 1.0:
+            raise ValueError(f"R-ZZ-3: truncated_c_factor must be in (0, 1], got {factor!r}")
 
 
 def _parse_target_spec(raw: Mapping[str, Any], name: str) -> FibonacciTargetSpec:
@@ -130,6 +138,15 @@ def _parse_weights_section(data: Mapping[str, Any]) -> ScoringWeights:
     )
 
 
+def _parse_penalties_section(data: Mapping[str, Any]) -> float:
+    raw = data.get("penalties")
+    if raw is None:
+        return DEFAULT_TRUNCATED_C_FACTOR
+    if not isinstance(raw, Mapping):
+        raise TypeError("Scoring config 'penalties' section must be a mapping")
+    return float(raw.get("truncated_c_factor", DEFAULT_TRUNCATED_C_FACTOR))
+
+
 def load_fibonacci_config(path: str | Path | None = None) -> FibonacciConfig:
     """Load Fibonacci guideline targets and sigmas from ``config/scoring.yaml``."""
     return _parse_fibonacci_section(_read_yaml(path))
@@ -141,11 +158,13 @@ def load_scoring_config(path: str | Path | None = None) -> ScoringConfig:
     return ScoringConfig(
         weights=_parse_weights_section(data),
         fibonacci=_parse_fibonacci_section(data),
+        truncated_c_factor=_parse_penalties_section(data),
     )
 
 
 __all__ = [
     "DEFAULT_SCORING_CONFIG_PATH",
+    "DEFAULT_TRUNCATED_C_FACTOR",
     "FibonacciConfig",
     "FibonacciTargetSpec",
     "ScoringConfig",

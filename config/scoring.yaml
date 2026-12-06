@@ -1,6 +1,10 @@
 # ElliottLens puanlama parametreleri (yönergeler: G-FIB-1, G-FIB-2, G-ALT-1, G-TIME-1).
 # Yönergeler yalnızca sıralama puanını etkiler; geçerli bir sayımı geçersiz kılmaz.
 
+# R-ZZ-3: kısalmış c'li her zigzag için toplam puan bu çarpanla çarpılır (geçerliliği etkilemez).
+penalties:
+  truncated_c_factor: 0.8
+
 weights:
   fibonacci: 0.50
   alternation: 0.30
