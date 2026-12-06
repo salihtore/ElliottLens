@@ -275,7 +275,28 @@ test("near-miss helpers name the violated leg and summarize the candidate (P13.2
     violations: [{ rule_id: "R-FRC-3", message: "m", leg: "5" }],
     legs: [],
   };
-  assert.equal(nearMissSummary(item), "impulse · bar 99–876 · N=30 · 1 ihlal");
+  assert.equal(
+    nearMissSummary(item),
+    "impulse · bar 99–876 · N=30 · 1 ihlal · pivotlar 99-234-326-385-447-876",
+  );
+});
+
+test("near-miss summary shows merged inner-pivot variants (P14.2)", () => {
+  const item: NearMissDto = {
+    structure: "leading_diagonal",
+    scale: 30,
+    start_bar: 41,
+    end_bar: 876,
+    pivot_indices: [41, 70, 234, 326, 385, 876],
+    violation_count: 1,
+    violations: [{ rule_id: "R-FRC-3", message: "m", leg: "5" }],
+    legs: [],
+    variant_count: 4,
+  };
+  assert.equal(
+    nearMissSummary(item),
+    "leading_diagonal · bar 41–876 · N=30 · 1 ihlal · pivotlar 41-70-234-326-385-876 · 4 varyant",
+  );
 });
 
 test("rejection reasons are selected from the supported labels", () => {

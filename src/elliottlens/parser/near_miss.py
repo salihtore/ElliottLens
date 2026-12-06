@@ -18,8 +18,9 @@ structure order. Pure and deterministic; nothing here feeds the counts, score or
 from __future__ import annotations
 
 import re
+import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from itertools import pairwise
 from typing import Literal
@@ -72,9 +73,14 @@ APPLIED_RULES: tuple[RuleId, ...] = (RuleId.R_DEC_2, RuleId.R_FRC_3, RuleId.R_FR
 # Number of near misses returned to the user (P13.2: "en iyi 3 aday").
 MAX_NEAR_MISSES: int = 3
 # Search bound (not a rule threshold): ranges with more pivots on a scale are skipped there;
-# a coarser count scale covers them with fewer pivots.
-MAX_NEAR_MISS_PIVOTS: int = 24
+# a coarser count scale covers them with fewer pivots (P14.2: 24 -> 40).
+MAX_NEAR_MISS_PIVOTS: int = 40
 MIN_RANGE_PIVOTS: int = 4
+# Wall-clock budget of one near-miss search in seconds (P14.2; search bound, not a rule).
+# When exceeded the candidates found so far are returned with ``truncated=True``.
+NEAR_MISS_TIME_BUDGET_S: float = 15.0
+# Clock reads are amortized over this many evaluated candidates.
+_BUDGET_CHECK_EVERY: int = 64
 
 _MOTIVE: str = "M"
 _CORRECTIVE: str = "C"
@@ -111,7 +117,11 @@ class NearMissLeg:
 
 @dataclass(frozen=True, slots=True)
 class NearMiss:
-    """A rejected candidate pattern with every rule it violates."""
+    """A rejected candidate pattern with every rule it violates.
+
+    ``variant_count`` is the number of candidates with the same structure and bar range
+    (different interior pivots) merged into this one, the best of them (P14.2).
+    """
 
     structure: StructureKind
     scale: int
@@ -120,6 +130,7 @@ class NearMiss:
     pivot_indices: tuple[int, ...]
     legs: tuple[NearMissLeg, ...]
     violations: tuple[NearMissViolation, ...]
+    variant_count: int = 1
 
     @property
     def violation_count(self) -> int:
@@ -343,15 +354,41 @@ def _sort_key(item: NearMiss) -> tuple[object, ...]:
     )
 
 
-def find_near_misses(
+@dataclass(frozen=True, slots=True)
+class NearMissSearch:
+    """Result of a near-miss search.
+
+    Attributes:
+        candidates: Ranked candidates (fewest violations, widest, coarsest scale first).
+        truncated: True when the time budget ran out before every range was searched; the
+            candidates are then the best of the ranges searched so far.
+    """
+
+    candidates: tuple[NearMiss, ...]
+    truncated: bool
+
+
+class _BudgetExceeded(Exception):
+    pass
+
+
+def search_near_misses(
     pivots_by_scale: Mapping[int, Sequence[Pivot]],
     *,
     max_depth: int,
     count_scales: Sequence[int] | None = None,
     start_bars: Sequence[int] | None = None,
     limit: int | None = MAX_NEAR_MISSES,
-) -> tuple[NearMiss, ...]:
+    time_budget_s: float | None = NEAR_MISS_TIME_BUDGET_S,
+    clock: Callable[[], float] = time.perf_counter,
+    max_range_pivots: int = MAX_NEAR_MISS_PIVOTS,
+) -> NearMissSearch:
     """Return the best rejected candidates ending at each count scale's last pivot.
+
+    Candidates with the same structure and bar range are merged into one (the best; P14.2).
+    Scales are searched coarsest first and, on each scale, widest ranges first, so a
+    truncated search keeps the widest ranges. The ranking of a complete search does not
+    depend on that order.
 
     Args:
         pivots_by_scale: Pivots keyed by scale; count scales and finer verifying scales
@@ -361,38 +398,80 @@ def find_near_misses(
         start_bars: Only ranges starting at these bars (default: every start). On each scale
             only ranges of ``MIN_RANGE_PIVOTS..MAX_NEAR_MISS_PIVOTS`` pivots are searched.
         limit: Number of candidates returned (``None`` = all).
+        time_budget_s: Wall-clock budget in seconds (``None`` = unbounded).
+        clock: Monotonic clock in seconds (injectable for deterministic tests).
+        max_range_pivots: Largest range searched on one scale (search bound).
 
     Returns:
-        Candidates with at least one violation, fewest violations first, then widest.
+        Candidates with at least one violation, and whether the budget truncated the search.
     """
+    started = clock()
+    evaluated = 0
+
+    def _check_budget() -> None:
+        if time_budget_s is not None and clock() - started > time_budget_s:
+            raise _BudgetExceeded
+
     scales = sorted(pivots_by_scale)
-    best: dict[tuple[StructureKind, tuple[int, ...]], NearMiss] = {}
-    for scale in sorted(count_scales if count_scales is not None else scales):
-        raw = tuple(pivots_by_scale[scale])
-        # R-PIV-6: no candidate leg starts or ends at an outside bar of this scale.
-        outside = same_bar_high_low_bars(raw)
-        pivots = _sanitize_ties(tuple(p for p in raw if p.index not in outside), frozenset())
-        if len(pivots) < MIN_RANGE_PIVOTS:
-            continue
-        finer = tuple(tuple(pivots_by_scale[s]) for s in reversed(scales) if s < scale)
-        search = _ScaleSearch(scale, pivots, finer, max_depth)
-        end = len(pivots) - 1
-        wanted = None if start_bars is None else set(start_bars)
-        starts = [
-            i
-            for i in range(end)
-            if MIN_RANGE_PIVOTS <= end - i + 1 <= MAX_NEAR_MISS_PIVOTS
-            and (wanted is None or pivots[i].index in wanted)
-        ]
-        for start in starts:
-            for item in search.candidates(start, end):
-                if not item.violations:
-                    continue
-                key = (item.structure, item.pivot_indices)
-                if key not in best or _sort_key(item) < _sort_key(best[key]):
-                    best[key] = item
-    ranked = sorted(best.values(), key=_sort_key)
-    return tuple(ranked if limit is None else ranked[:limit])
+    best: dict[tuple[StructureKind, int, int], NearMiss] = {}
+    variants: dict[tuple[StructureKind, int, int], set[tuple[int, ...]]] = {}
+    truncated = False
+    try:
+        for scale in sorted(count_scales if count_scales is not None else scales, reverse=True):
+            _check_budget()
+            raw = tuple(pivots_by_scale[scale])
+            # R-PIV-6: no candidate leg starts or ends at an outside bar of this scale.
+            outside = same_bar_high_low_bars(raw)
+            pivots = _sanitize_ties(tuple(p for p in raw if p.index not in outside), frozenset())
+            if len(pivots) < MIN_RANGE_PIVOTS:
+                continue
+            finer = tuple(tuple(pivots_by_scale[s]) for s in reversed(scales) if s < scale)
+            search = _ScaleSearch(scale, pivots, finer, max_depth)
+            end = len(pivots) - 1
+            wanted = None if start_bars is None else set(start_bars)
+            starts = [
+                i
+                for i in range(end)
+                if MIN_RANGE_PIVOTS <= end - i + 1 <= max_range_pivots
+                and (wanted is None or pivots[i].index in wanted)
+            ]
+            for start in starts:
+                for item in search.candidates(start, end):
+                    evaluated += 1
+                    if evaluated % _BUDGET_CHECK_EVERY == 0:
+                        _check_budget()
+                    if not item.violations:
+                        continue
+                    key = (item.structure, item.start_bar, item.end_bar)
+                    variants.setdefault(key, set()).add(item.pivot_indices)
+                    if key not in best or _sort_key(item) < _sort_key(best[key]):
+                        best[key] = item
+    except _BudgetExceeded:
+        truncated = True
+    merged = [replace(item, variant_count=len(variants[key])) for key, item in best.items()]
+    ranked = sorted(merged, key=_sort_key)
+    return NearMissSearch(
+        candidates=tuple(ranked if limit is None else ranked[:limit]), truncated=truncated
+    )
+
+
+def find_near_misses(
+    pivots_by_scale: Mapping[int, Sequence[Pivot]],
+    *,
+    max_depth: int,
+    count_scales: Sequence[int] | None = None,
+    start_bars: Sequence[int] | None = None,
+    limit: int | None = MAX_NEAR_MISSES,
+) -> tuple[NearMiss, ...]:
+    """Complete (unbudgeted) ``search_near_misses``; returns only the ranked candidates."""
+    return search_near_misses(
+        pivots_by_scale,
+        max_depth=max_depth,
+        count_scales=count_scales,
+        start_bars=start_bars,
+        limit=limit,
+        time_budget_s=None,
+    ).candidates
 
 
 # --- P14.1: recursive near-miss of one leg rejected by R-FRC-3 ---------------------------------
@@ -690,12 +769,15 @@ __all__ = [
     "MAX_NEAR_MISSES",
     "MAX_NEAR_MISS_PIVOTS",
     "MIN_RANGE_PIVOTS",
+    "NEAR_MISS_TIME_BUDGET_S",
     "LegDiagnosis",
     "LegScaleDiagnosis",
     "LegScaleStatus",
     "NearMiss",
     "NearMissLeg",
+    "NearMissSearch",
     "NearMissViolation",
     "diagnose_leg",
     "find_near_misses",
+    "search_near_misses",
 ]

@@ -84,6 +84,8 @@ export interface AnalyzeResponseDto {
   ranked_counts: RankedCountDto[];
   verified_substructures: WaveNodeDto[];
   near_misses?: NearMissDto[];
+  /** P14.2: true when the near-miss time budget ran out (partial result). */
+  near_misses_truncated?: boolean;
   candles: CandleDto[];
   diagnostics: AnalysisDiagnosticsDto;
 }
@@ -113,6 +115,8 @@ export interface NearMissDto {
   violation_count: number;
   violations: NearMissViolationDto[];
   legs: NearMissLegDto[];
+  /** P14.2: candidates of the same structure + bar range merged into this best one. */
+  variant_count?: number;
 }
 
 export interface RuleRejectionDiagnosticDto {

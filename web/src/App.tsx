@@ -439,6 +439,11 @@ export function App() {
               <p>
                 Geçerli sayım değiller (R-DEC-2); grafikte çizilmezler. Her adayın ihlal ettiği tüm kurallar:
               </p>
+              {analysis.near_misses_truncated && (
+                <p data-testid="near-miss-truncated">
+                  Arama süre bütçesi doldu; liste kısmi sonuçtur (en geniş aralıklar önce tarandı).
+                </p>
+              )}
               <ol>
                 {(analysis.near_misses ?? []).map((item) => (
                   <li key={`${item.structure}-${item.pivot_indices.join("-")}`}>

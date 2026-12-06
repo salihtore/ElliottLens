@@ -8,9 +8,14 @@ from fractal_fixtures import fractal_prices, major_positions, pivots_from_prices
 from elliottlens.api import create_app
 from elliottlens.data import generate_synthetic_ohlcv
 from elliottlens.parser.near_miss import (
+    _FAMILIES,
+    MAX_NEAR_MISS_PIVOTS,
     MAX_NEAR_MISSES,
+    NEAR_MISS_TIME_BUDGET_S,
     NearMiss,
+    _ScaleSearch,
     find_near_misses,
+    search_near_misses,
 )
 from elliottlens.rules import RuleId
 from elliottlens.validators import StructureKind
@@ -46,9 +51,12 @@ def test_all_violations_are_collected_not_only_the_first() -> None:
     kinds = "53535"
     prices = fractal_prices((100.0, 120.0, 95.0, 140.0, 118.0, 160.0), kinds)
     pivots = pivots_from_prices(prices)
-    bars = _majors(len(pivots), kinds)
-
-    impulse = _impulse(find_near_misses({5: pivots}, max_depth=2, limit=None), bars)
+    # P14.2 merges inner-pivot variants of one structure+range into the best one, so this
+    # exact candidate (the majors) is evaluated directly.
+    search = _ScaleSearch(5, pivots, (), 2)
+    impulse = search._evaluate(_FAMILIES[0], major_positions(kinds))
+    assert impulse.structure is StructureKind.IMPULSE
+    assert impulse.pivot_indices == _majors(len(pivots), kinds)
 
     pairs = {(v.rule_id, v.leg) for v in impulse.violations}
     assert {(RuleId.R_IMP_1, "2"), (RuleId.R_IMP_3, "4")} <= pairs
@@ -120,3 +128,69 @@ def test_analyze_returns_no_near_misses_when_counts_exist() -> None:
     ).json()
     assert body["ranked_counts"]
     assert body["near_misses"] == []
+
+
+# --- P14.2: one candidate per structure + range, wider search, time budget -------------------
+
+
+def test_search_constants_p14_2() -> None:
+    assert MAX_NEAR_MISS_PIVOTS == 40
+    assert NEAR_MISS_TIME_BUDGET_S == 15.0
+
+
+def test_inner_pivot_variants_are_merged_into_one_candidate() -> None:
+    """Same structure and bar range -> a single candidate (the best), variants counted."""
+    kinds = "53535"
+    pivots = pivots_from_prices(fractal_prices((100.0, 120.0, 95.0, 140.0, 118.0, 160.0), kinds))
+    found = find_near_misses({5: pivots}, max_depth=2, limit=None)
+    keys = [(c.structure, c.start_bar, c.end_bar) for c in found]
+    assert len(keys) == len(set(keys))
+    assert all(c.variant_count >= 1 for c in found)
+    assert any(c.variant_count > 1 for c in found)
+    # The kept candidate is the best variant of its structure + range (fewest violations).
+    bars = _majors(len(pivots), kinds)
+    impulse = next(
+        c
+        for c in found
+        if c.structure is StructureKind.IMPULSE and (c.start_bar, c.end_bar) == (bars[0], bars[-1])
+    )
+    majors_variant = _ScaleSearch(5, pivots, (), 2)._evaluate(
+        _FAMILIES[0], major_positions(kinds)
+    )
+    assert impulse.violation_count <= majors_variant.violation_count
+
+
+def test_time_budget_returns_partial_result_with_truncated_flag() -> None:
+    kinds = "53535"
+    pivots = pivots_from_prices(fractal_prices((100.0, 120.0, 95.0, 140.0, 118.0, 160.0), kinds))
+    full = search_near_misses({5: pivots}, max_depth=2, limit=None, time_budget_s=None)
+    assert not full.truncated
+    assert full.candidates == find_near_misses({5: pivots}, max_depth=2, limit=None)
+
+    ticks = iter(range(10_000))
+    partial = search_near_misses(
+        {5: pivots},
+        max_depth=2,
+        limit=None,
+        time_budget_s=2.0,
+        clock=lambda: float(next(ticks)),
+    )
+    assert partial.truncated
+    assert len(partial.candidates) < len(full.candidates)
+    # Partial results are still ranked and each one is a real candidate of the full search.
+    full_keys = {(c.structure, c.start_bar, c.end_bar) for c in full.candidates}
+    assert {(c.structure, c.start_bar, c.end_bar) for c in partial.candidates} <= full_keys
+
+
+def test_analyze_near_misses_show_pivots_variants_and_truncated_flag() -> None:
+    waypoints = [(0, 100.0), (10, 120.0), (20, 110.0), (30, 140.0), (40, 130.0), (50, 150.0)]
+    body = TestClient(create_app()).post(
+        "/analyze", json={"pivot_scale": 4, "candles": _payload(waypoints)}
+    ).json()
+    assert body["near_misses_truncated"] is False
+    for item in body["near_misses"]:
+        assert item["variant_count"] >= 1
+        assert item["pivot_indices"][0] == item["start_bar"]
+        assert item["pivot_indices"][-1] == item["end_bar"]
+    keys = [(i["structure"], i["start_bar"], i["end_bar"]) for i in body["near_misses"]]
+    assert len(keys) == len(set(keys))

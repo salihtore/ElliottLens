@@ -100,7 +100,7 @@ Sorun: gerçek XRP'de bacakların çoğu taban derecede doğrulanamıyor (verifi
 Sorun: gerçek XRP N=15'te en iyi adayların tek ihlali 5. bacağın (682→876, 385→876) R-FRC-3 ile doğrulanamaması; nedeni görünmüyor. Kurallar: R-FRC-3, R-FRC-4, R-PIV-6, R-DEC-2, R-DEC-6. Kural değiştirilmez; yalnızca teşhis ve raporlama.
 
 - [x] P14.1 Özyinelemeli near-miss: R-FRC-3 ile elenen bacak için, her ince ölçekte en iyi 3 alt sayım adayı ve ihlalleri (kural + alt bacak) — kabul: N=15, 5. bacak (682→876 ve 385→876) için rapor; test.
-- [ ] P14.2 Near-miss iyileştirme: aynı yapı+aralık için tek aday (iç pivot varyantları birleştirilsin), özette pivotlar görünsün; MAX_NEAR_MISS_PIVOTS 24→40, toplam süre bütçesi (varsayılan 15 sn) aşılırsa kısmi sonuç ve `truncated: true` — kabul: test.
+- [x] P14.2 Near-miss iyileştirme: aynı yapı+aralık için tek aday (iç pivot varyantları birleştirilsin), özette pivotlar görünsün; MAX_NEAR_MISS_PIVOTS 24→40, toplam süre bütçesi (varsayılan 15 sn) aşılırsa kısmi sonuç ve `truncated: true` — kabul: test.
 - [ ] P14.3 verified_ratio tanımı: bütçe dışı (max_depth) yapraklar paydadan çıkar, ayrı alan `out_of_budget` olarak raporlanır; "doğrulanamadı" yalnızca doğrulama denenip başarısız olanlar — kabul: test; N=10/N=15 önce/sonra tablosu.
 - [ ] P14.4 Sıralama incelemesi: N=10 recent'teki 127 sayımı kök aralığı+yapıya göre grupla; ilk 5'in farkları, #1'in neden #1 olduğu (kapsam, ihlalsizlik, puan) rapora — kabul: rapor.
 Kabul testi (insan): `docs/quality/P14_diagnosis_report.md`'yi oku; N=15 5. bacak teşhisine ve sıralama gerekçesine bak.

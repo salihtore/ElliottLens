@@ -97,8 +97,10 @@ function analysisResult(withCount: boolean, withAlternative = false, invalidated
               { rule_id: "R-FRC-3", message: "Bacak 3: iç yapısı doğrulanamadı", leg: "3" },
             ],
             legs: [],
+            variant_count: 2,
           },
         ],
+    near_misses_truncated: !withCount,
     candles,
     diagnostics: { pivot_counts_by_scale: { 1: 4 }, attempted_groupings: 1, rejected_by_rule: [] },
   };
@@ -175,6 +177,9 @@ test("shows diagnostics without wave markers when no count exists", async ({ pag
   const nearMiss = page.getByTestId("near-miss-panel");
   await expect(nearMiss.getByRole("heading", { name: "En yakın adaylar" })).toBeVisible();
   await expect(nearMiss).toContainText("impulse · bar 0–3 · N=1 · 2 ihlal");
+  // P14.2: pivots and merged variants in the summary, partial-result note when truncated.
+  await expect(nearMiss).toContainText("pivotlar 0-1-2-3 · 2 varyant");
+  await expect(page.getByTestId("near-miss-truncated")).toBeVisible();
   await expect(nearMiss).toContainText("R-IMP-3");
   await expect(nearMiss).toContainText("4. bacak");
   await expect(nearMiss).toContainText("R-FRC-3");

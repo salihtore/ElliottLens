@@ -131,6 +131,8 @@ class NearMissOut(BaseModel):
     violation_count: int
     violations: list[NearMissViolationOut]
     legs: list[NearMissLegOut]
+    # P14.2: candidates of the same structure + bar range merged into this best one.
+    variant_count: int = 1
 
 
 class AnalysisDiagnostics(BaseModel):
@@ -165,6 +167,8 @@ class AnalyzeResponse(BaseModel):
     verified_substructures: list[dict[str, Any]]
     # P13.2: only when no valid count exists; best 3 rejected candidates with all violations.
     near_misses: list[NearMissOut] = []
+    # P14.2: True when the near-miss time budget ran out (partial near-miss result).
+    near_misses_truncated: bool = False
     candles: list[CandleIn]
     diagnostics: AnalysisDiagnostics
 

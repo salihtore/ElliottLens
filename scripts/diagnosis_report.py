@@ -8,6 +8,8 @@ Sections (real XRP 5m CSV: ``--csv``, ``ELLIOTTLENS_XRP_CSV`` or ``data/xrpusdt_
     1. P14.1 recursive near-miss of every leg rejected by R-FRC-3 in the N=15 near misses
        (recent, and starting at the global top), scale by scale (R-FRC-4, R-PIV-6), plus a control leg ending at the leg's
        extreme pivot when its endpoint kinds contradict its direction.
+    2. P14.2 N=15 recent near misses with the P13 search bound (24) and the new one (40),
+       variants merged, time budget and truncated flag.
 Output is UTF-8 Markdown. ``--no-timings`` drops wall-clock values (deterministic output).
 """
 
@@ -27,11 +29,14 @@ from elliottlens.api.service import RECENT_SCALE_MULTIPLIERS
 from elliottlens.data.loader import load_csv
 from elliottlens.data.schema import OHLCVSeries
 from elliottlens.parser.near_miss import (
+    MAX_NEAR_MISS_PIVOTS,
+    NEAR_MISS_TIME_BUDGET_S,
     LegDiagnosis,
     LegScaleStatus,
     NearMiss,
     diagnose_leg,
     find_near_misses,
+    search_near_misses,
 )
 from elliottlens.pivots import Pivot, extract_multiscale_pivots
 from elliottlens.pivots.multiscale import fine_verification_scales
@@ -44,7 +49,11 @@ LEG_DIAGNOSIS_N = 15
 
 SECTION_HEADINGS: tuple[str, ...] = (
     "## 1) P14.1 Doğrulanamayan bacak teşhisi",
+    "## 2) P14.2 Near-miss: tekilleştirme, arama sınırı 24 → 40, süre bütçesi",
 )
+# Legs reported in docs/gates/P13.md (N=15, scale 30, 5th leg of the best near misses).
+P13_GATE_LEGS: tuple[tuple[int, int, int, str], ...] = ((30, 682, 876, "5"), (30, 385, 876, "5"))
+P13_NEAR_MISS_PIVOTS = 24
 
 _STATUS_TEXT: dict[LegScaleStatus, str] = {
     LegScaleStatus.SEARCHED: "alt sayım adayları denendi",
@@ -173,8 +182,6 @@ def leg_diagnosis_section(series: OHLCVSeries, *, timings: bool) -> list[str]:
          f"Kök bacağın kalan derinliği max_depth − 1 = {MAX_DEPTH - 1}."),
         "",
     ]
-    if not recent and not from_top:
-        return [*lines, "(near-miss adayı yok)", ""]
     for title, items in (
         ("Recent near-miss adayları (API ile aynı, en iyi 3)", recent),
         (f"Global tepeden (bar {top_bar}) başlayan near-miss adayları (en iyi 3)", from_top),
@@ -191,7 +198,20 @@ def leg_diagnosis_section(series: OHLCVSeries, *, timings: bool) -> list[str]:
                 f"(ölçek {item.scale}) — doğrulanamayan: {bad or 'yok'}"
             )
         lines += [""] if items else ["(aday yok)", ""]
-    legs = _rejected_legs((*from_top, *recent))
+    pinned = [
+        (scale, start, end, label)
+        for scale, start, end, label in P13_GATE_LEGS
+        if n == LEG_DIAGNOSIS_N
+        and scale in levels
+        and {start, end} <= {p.index for p in levels[scale]}
+    ]
+    if pinned:
+        lines += [
+            ("P13 kapı raporundaki 5. bacaklar (ölçek 30, near-miss arama sınırı 24 iken) ayrıca "
+            "incelenir."),
+            "",
+        ]
+    legs = list(dict.fromkeys([*pinned, *_rejected_legs((*from_top, *recent))]))
     if not legs:
         return [*lines, "(R-FRC-3 ile elenen bacak yok)", ""]
     for scale, start, end, label in legs:
@@ -220,6 +240,47 @@ def leg_diagnosis_section(series: OHLCVSeries, *, timings: bool) -> list[str]:
     return lines
 
 
+def near_miss_section(series: OHLCVSeries, *, timings: bool) -> list[str]:
+    """Section 2 (P14.2): N=15 recent near misses with the P13 and the P14.2 search bound."""
+    n = LEG_DIAGNOSIS_N
+    scales, levels = levels_for(series, n)
+    lines = [
+        SECTION_HEADINGS[1],
+        "",
+        ("Aynı yapı + bar aralığına sahip adaylar (iç pivot varyantları) tek adayda birleştirilir; "
+         "en az ihlalli olan kalır, `varyant` birleşen aday sayısıdır. Süre bütçesi "
+         f"{NEAR_MISS_TIME_BUDGET_S:g} sn; aşılırsa kısmi sonuç ve `truncated: true` döner."),
+        "",
+        "| arama sınırı | truncated | # | yapı | ölçek | pivotlar | varyant | ihlaller |"
+        + (" süre |" if timings else ""),
+        "|---|---|---|---|---|---|---|---|" + ("---|" if timings else ""),
+    ]
+    for bound in (P13_NEAR_MISS_PIVOTS, MAX_NEAR_MISS_PIVOTS):
+        started = time.perf_counter()
+        result = search_near_misses(
+            levels, max_depth=MAX_DEPTH, count_scales=scales, max_range_pivots=bound
+        )
+        seconds = time.perf_counter() - started
+        if not result.candidates:
+            lines.append(
+                f"| {bound} | {'evet' if result.truncated else 'hayır'} | — | (aday yok) | | | | |"
+                + (f" {seconds:.1f} sn |" if timings else "")
+            )
+        for i, item in enumerate(result.candidates, start=1):
+            violations = "; ".join(
+                f"{v.rule_id.value} @ {v.leg if v.leg is not None else 'tüm yapı'}"
+                for v in item.violations
+            )
+            lines.append(
+                f"| {bound} | {'evet' if result.truncated else 'hayır'} | {i} | "
+                f"{item.structure.value} | {item.scale} | "
+                f"{'-'.join(str(b) for b in item.pivot_indices)} | {item.variant_count} | "
+                f"{violations} |" + (f" {seconds:.1f} sn |" if timings else "")
+            )
+    lines.append("")
+    return lines
+
+
 def build_report(csv_path: Path | None, *, timings: bool = True) -> str:
     """Return the full Markdown report (or a note when no CSV is available)."""
     lines = ["# P14 Teşhis raporu", ""]
@@ -233,6 +294,7 @@ def build_report(csv_path: Path | None, *, timings: bool = True) -> str:
         "",
     ]
     lines += leg_diagnosis_section(series, timings=timings)
+    lines += near_miss_section(series, timings=timings)
     return "\n".join(lines)
 
 

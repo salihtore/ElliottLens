@@ -60,3 +60,11 @@ def test_real_xrp_leg_section_diagnoses_the_n15_fifth_legs() -> None:
     assert "uç türleri yönle uyumlu: hayır (H→H, aşağı)" in section
     # Control: the same legs ending at the leg's extreme pivot (846 L).
     assert "### Kontrol: 682→846 (ölçek 30)" in section
+
+
+def test_real_xrp_near_miss_section_compares_bounds() -> None:
+    if not REAL_CSV.is_file():
+        pytest.skip("Real XRP 5m CSV not found (data/ is git-ignored).")
+    section = "\n".join(dr.near_miss_section(dr.load_csv(REAL_CSV), timings=False))
+    assert "| 24 | hayır | 1 |" in section
+    assert "| 40 | hayır | 1 |" in section

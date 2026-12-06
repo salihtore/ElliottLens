@@ -8,15 +8,17 @@ N=15 near-miss adaylarında (recent ve global tepeden başlayan) R-FRC-3 ile ele
 
 Recent near-miss adayları (API ile aynı, en iyi 3):
 
-1. leading_diagonal 41-70-234-326-385-876 (ölçek 30) — doğrulanamayan: 5 (385→876)
-2. leading_diagonal 41-70-234-326-447-876 (ölçek 30) — doğrulanamayan: 5 (447→876)
-3. leading_diagonal 41-70-234-418-447-876 (ölçek 30) — doğrulanamayan: 5 (447→876)
+1. flat 41-70-99-967 (ölçek 15) — doğrulanamayan: C (99→967)
+2. impulse 99-360-385-572-682-967 (ölçek 15) — doğrulanamayan: 5 (682→967)
+3. leading_diagonal 99-360-385-572-682-967 (ölçek 15) — doğrulanamayan: 5 (682→967)
 
 Global tepeden (bar 99) başlayan near-miss adayları (en iyi 3):
 
-1. leading_diagonal 99-326-385-572-682-876 (ölçek 30) — doğrulanamayan: 5 (682→876)
-2. leading_diagonal 99-326-447-572-682-876 (ölçek 30) — doğrulanamayan: 5 (682→876)
-3. ending_diagonal 99-326-385-572-682-876 (ölçek 30) — doğrulanamayan: 5 (682→876)
+1. impulse 99-360-385-572-682-967 (ölçek 15) — doğrulanamayan: 5 (682→967)
+2. leading_diagonal 99-360-385-572-682-967 (ölçek 15) — doğrulanamayan: 5 (682→967)
+3. zigzag 99-360-385-967 (ölçek 15) — doğrulanamayan: C (385→967)
+
+P13 kapı raporundaki 5. bacaklar (ölçek 30, near-miss arama sınırı 24 iken) ayrıca incelenir.
 
 ### Bacak 682→876 (ölçek 30)
 
@@ -27,7 +29,7 @@ Global tepeden (bar 99) başlayan near-miss adayları (en iyi 3):
 | 30 | 2 | evet | alt sayım adayları denendi | hayır |
 | 15 | 6 | hayır | alt sayım adayları denendi | hayır |
 | 7 | 20 | hayır | alt sayım adayları denendi | hayır |
-| 3 | 28 | hayır | arama sınırı (MAX_NEAR_MISS_PIVOTS) aşıldı, taranmadı | hayır |
+| 3 | 28 | hayır | alt sayım adayları denendi | hayır |
 
 Ölçek 30, en iyi 0 alt sayım adayı:
 
@@ -48,6 +50,14 @@ Global tepeden (bar 99) başlayan near-miss adayları (en iyi 3):
 | 1 | ending_diagonal | 682-717-757-777-793-876 | 1 | R-FRC-3 @ 5 |
 | 2 | zigzag | 682-748-757-876 | 1 | R-FRC-3 @ C |
 | 3 | leading_diagonal | 682-717-757-777-793-876 | 2 | R-FRC-3 @ 5; R-DIA-3 @ tüm yapı |
+
+Ölçek 3, en iyi 3 alt sayım adayı:
+
+| # | yapı | pivotlar | ihlal | ihlaller (kural @ alt bacak) |
+|---|---|---|---|---|
+| 1 | ending_diagonal | 682-717-751-765-780-876 | 1 | R-FRC-3 @ 5 |
+| 2 | zigzag | 682-748-757-876 | 1 | R-FRC-3 @ C |
+| 3 | impulse | 682-748-757-765-780-876 | 2 | R-FRC-3 @ 3; R-FRC-3 @ 5 |
 
 ### Kontrol: 682→846 (ölçek 30)
 
@@ -119,7 +129,7 @@ Global tepeden (bar 99) başlayan near-miss adayları (en iyi 3):
 |---|---|---|---|---|
 | 30 | 7 | evet | alt sayım adayları denendi | hayır |
 | 15 | 13 | hayır | alt sayım adayları denendi | evet |
-| 7 | 37 | hayır | arama sınırı (MAX_NEAR_MISS_PIVOTS) aşıldı, taranmadı | hayır |
+| 7 | 37 | hayır | alt sayım adayları denendi | hayır |
 | 3 | 59 | hayır | arama sınırı (MAX_NEAR_MISS_PIVOTS) aşıldı, taranmadı | hayır |
 
 Ölçek 30, en iyi 3 alt sayım adayı:
@@ -138,58 +148,149 @@ Global tepeden (bar 99) başlayan near-miss adayları (en iyi 3):
 | 2 | zigzag | 385-572-682-846 | 0 | — |
 | 3 | leading_diagonal | 385-516-619-658-727-846 | 1 | R-DIA-3 @ tüm yapı |
 
-### Bacak 447→876 (ölçek 30)
+Ölçek 7, en iyi 3 alt sayım adayı:
+
+| # | yapı | pivotlar | ihlal | ihlaller (kural @ alt bacak) |
+|---|---|---|---|---|
+| 1 | impulse | 385-441-474-777-793-846 | 1 | R-FRC-3 @ 3 |
+| 2 | ending_diagonal | 385-418-447-501-528-846 | 1 | R-FRC-3 @ 5 |
+| 3 | ending_diagonal | 385-418-447-786-817-846 | 1 | R-FRC-3 @ 3 |
+
+### Bacak 682→967 (ölçek 15)
 
 - yön: aşağı; uç türleri yönle uyumlu: hayır (H→H, aşağı); kalan derinlik: 1
 
 | ölçek | alt bacak | ayrıştırıcı bu ölçeği kullanır | durum | doğrulandı |
 |---|---|---|---|---|
-| 30 | 6 | evet | alt sayım adayları denendi | hayır |
-| 15 | 12 | hayır | alt sayım adayları denendi | hayır |
-| 7 | 36 | hayır | arama sınırı (MAX_NEAR_MISS_PIVOTS) aşıldı, taranmadı | hayır |
-| 3 | 56 | hayır | arama sınırı (MAX_NEAR_MISS_PIVOTS) aşıldı, taranmadı | hayır |
-
-Ölçek 30, en iyi 3 alt sayım adayı:
-
-| # | yapı | pivotlar | ihlal | ihlaller (kural @ alt bacak) |
-|---|---|---|---|---|
-| 1 | zigzag | 447-572-682-876 | 2 | R-FRC-3 @ C; R-ZZ-1 @ A |
-| 2 | flat | 447-572-682-876 | 2 | R-FRC-3 @ C; R-FLT-2 @ B |
-| 3 | wxy | 447-572-682-876 | 2 | R-FRC-3 @ Y; R-WXY-2 @ W |
+| 15 | 8 | evet | alt sayım adayları denendi | hayır |
+| 7 | 28 | hayır | alt sayım adayları denendi | hayır |
+| 3 | — | hayır | R-PIV-6: aynı mumda tepe+dip, bu ölçekte doğrulanmaz | hayır |
 
 Ölçek 15, en iyi 3 alt sayım adayı:
 
 | # | yapı | pivotlar | ihlal | ihlaller (kural @ alt bacak) |
 |---|---|---|---|---|
-| 1 | ending_diagonal | 447-572-682-717-793-876 | 1 | R-FRC-3 @ 5 |
-| 2 | zigzag | 447-516-619-876 | 1 | R-FRC-3 @ C |
-| 3 | zigzag | 447-658-727-876 | 1 | R-FRC-3 @ C |
+| 1 | zigzag | 682-717-793-967 | 2 | R-FRC-3 @ C; R-ZZ-1 @ A |
+| 2 | zigzag | 682-786-876-967 | 2 | R-FRC-3 @ C; R-ZZ-1 @ A |
+| 3 | zigzag | 682-846-876-967 | 2 | R-FRC-3 @ B; R-FRC-3 @ C |
 
-### Kontrol: 447→846 (ölçek 30)
+Ölçek 7, en iyi 3 alt sayım adayı:
+
+| # | yapı | pivotlar | ihlal | ihlaller (kural @ alt bacak) |
+|---|---|---|---|---|
+| 1 | zigzag | 682-748-757-967 | 1 | R-FRC-3 @ C |
+| 2 | impulse | 682-689-727-786-817-967 | 2 | R-FRC-3 @ 1; R-FRC-3 @ 5 |
+| 3 | impulse | 682-748-757-816-839-967 | 2 | R-FRC-3 @ 3; R-FRC-3 @ 5 |
+
+### Kontrol: 682→960 (ölçek 15)
 
 - yön: aşağı; uç türleri yönle uyumlu: evet (H→L, aşağı); kalan derinlik: 1
 
 | ölçek | alt bacak | ayrıştırıcı bu ölçeği kullanır | durum | doğrulandı |
 |---|---|---|---|---|
-| 30 | 5 | evet | alt sayım adayları denendi | hayır |
-| 15 | 11 | hayır | alt sayım adayları denendi | hayır |
-| 7 | 31 | hayır | arama sınırı (MAX_NEAR_MISS_PIVOTS) aşıldı, taranmadı | hayır |
-| 3 | 51 | hayır | arama sınırı (MAX_NEAR_MISS_PIVOTS) aşıldı, taranmadı | hayır |
-
-Ölçek 30, en iyi 3 alt sayım adayı:
-
-| # | yapı | pivotlar | ihlal | ihlaller (kural @ alt bacak) |
-|---|---|---|---|---|
-| 1 | ending_diagonal | 447-572-619-658-682-846 | 1 | R-DIA-1 @ 3 |
-| 2 | zigzag | 447-572-682-846 | 1 | R-ZZ-1 @ A |
-| 3 | flat | 447-572-682-846 | 1 | R-FLT-2 @ B |
+| 15 | 7 | evet | alt sayım adayları denendi | hayır |
+| 7 | 27 | hayır | alt sayım adayları denendi | hayır |
+| 3 | — | hayır | R-PIV-6: aynı mumda tepe+dip, bu ölçekte doğrulanmaz | hayır |
 
 Ölçek 15, en iyi 3 alt sayım adayı:
 
 | # | yapı | pivotlar | ihlal | ihlaller (kural @ alt bacak) |
 |---|---|---|---|---|
-| 1 | impulse | 447-516-619-717-793-846 | 1 | R-IMP-4 @ 3 |
-| 2 | ending_diagonal | 447-516-619-658-727-846 | 1 | R-DIA-2 @ 1 |
-| 3 | zigzag | 447-516-619-846 | 1 | R-FRC-3 @ C |
+| 1 | zigzag | 682-717-727-960 | 2 | R-FRC-3 @ B; R-ZZ-1 @ A |
+| 2 | zigzag | 682-717-793-960 | 2 | R-ZZ-1 @ A; R-ZZ-1 @ C |
+| 3 | zigzag | 682-786-876-960 | 2 | R-FRC-3 @ C; R-ZZ-1 @ A |
 
-Süre: 1.1 sn
+Ölçek 7, en iyi 3 alt sayım adayı:
+
+| # | yapı | pivotlar | ihlal | ihlaller (kural @ alt bacak) |
+|---|---|---|---|---|
+| 1 | zigzag | 682-748-757-960 | 1 | R-FRC-3 @ C |
+| 2 | impulse | 682-689-727-786-817-960 | 2 | R-FRC-3 @ 1; R-FRC-3 @ 5 |
+| 3 | impulse | 682-748-757-816-839-960 | 2 | R-FRC-3 @ 3; R-FRC-3 @ 5 |
+
+### Bacak 385→967 (ölçek 15)
+
+- yön: aşağı; uç türleri yönle uyumlu: hayır (H→H, aşağı); kalan derinlik: 1
+
+| ölçek | alt bacak | ayrıştırıcı bu ölçeği kullanır | durum | doğrulandı |
+|---|---|---|---|---|
+| 15 | 16 | evet | alt sayım adayları denendi | hayır |
+| 7 | 50 | hayır | arama sınırı (MAX_NEAR_MISS_PIVOTS) aşıldı, taranmadı | hayır |
+| 3 | — | hayır | R-PIV-6: aynı mumda tepe+dip, bu ölçekte doğrulanmaz | hayır |
+
+Ölçek 15, en iyi 3 alt sayım adayı:
+
+| # | yapı | pivotlar | ihlal | ihlaller (kural @ alt bacak) |
+|---|---|---|---|---|
+| 1 | ending_diagonal | 385-418-447-572-682-967 | 1 | R-FRC-3 @ 5 |
+| 2 | ending_diagonal | 385-516-619-658-727-967 | 1 | R-FRC-3 @ 5 |
+| 3 | zigzag | 385-572-682-967 | 1 | R-FRC-3 @ C |
+
+### Kontrol: 385→960 (ölçek 15)
+
+- yön: aşağı; uç türleri yönle uyumlu: evet (H→L, aşağı); kalan derinlik: 1
+
+| ölçek | alt bacak | ayrıştırıcı bu ölçeği kullanır | durum | doğrulandı |
+|---|---|---|---|---|
+| 15 | 15 | evet | alt sayım adayları denendi | hayır |
+| 7 | 49 | hayır | arama sınırı (MAX_NEAR_MISS_PIVOTS) aşıldı, taranmadı | hayır |
+| 3 | — | hayır | R-PIV-6: aynı mumda tepe+dip, bu ölçekte doğrulanmaz | hayır |
+
+Ölçek 15, en iyi 3 alt sayım adayı:
+
+| # | yapı | pivotlar | ihlal | ihlaller (kural @ alt bacak) |
+|---|---|---|---|---|
+| 1 | ending_diagonal | 385-418-447-572-682-960 | 1 | R-FRC-3 @ 5 |
+| 2 | ending_diagonal | 385-418-447-572-793-960 | 1 | R-FRC-3 @ 4 |
+| 3 | ending_diagonal | 385-418-447-717-793-960 | 1 | R-FRC-3 @ 3 |
+
+### Bacak 99→967 (ölçek 15)
+
+- yön: aşağı; uç türleri yönle uyumlu: hayır (H→H, aşağı); kalan derinlik: 1
+
+| ölçek | alt bacak | ayrıştırıcı bu ölçeği kullanır | durum | doğrulandı |
+|---|---|---|---|---|
+| 15 | 30 | evet | alt sayım adayları denendi | hayır |
+| 7 | 74 | hayır | arama sınırı (MAX_NEAR_MISS_PIVOTS) aşıldı, taranmadı | hayır |
+| 3 | — | hayır | R-PIV-6: aynı mumda tepe+dip, bu ölçekte doğrulanmaz | hayır |
+
+Ölçek 15, en iyi 3 alt sayım adayı:
+
+| # | yapı | pivotlar | ihlal | ihlaller (kural @ alt bacak) |
+|---|---|---|---|---|
+| 1 | impulse | 99-326-385-572-682-967 | 2 | R-FRC-3 @ 1; R-FRC-3 @ 5 |
+| 2 | impulse | 99-360-385-572-682-967 | 2 | R-FRC-3 @ 1; R-FRC-3 @ 5 |
+| 3 | impulse | 99-360-447-516-619-967 | 2 | R-FRC-3 @ 1; R-FRC-3 @ 5 |
+
+### Kontrol: 99→960 (ölçek 15)
+
+- yön: aşağı; uç türleri yönle uyumlu: evet (H→L, aşağı); kalan derinlik: 1
+
+| ölçek | alt bacak | ayrıştırıcı bu ölçeği kullanır | durum | doğrulandı |
+|---|---|---|---|---|
+| 15 | 29 | evet | alt sayım adayları denendi | hayır |
+| 7 | 73 | hayır | arama sınırı (MAX_NEAR_MISS_PIVOTS) aşıldı, taranmadı | hayır |
+| 3 | — | hayır | R-PIV-6: aynı mumda tepe+dip, bu ölçekte doğrulanmaz | hayır |
+
+Ölçek 15, en iyi 3 alt sayım adayı:
+
+| # | yapı | pivotlar | ihlal | ihlaller (kural @ alt bacak) |
+|---|---|---|---|---|
+| 1 | ending_diagonal | 99-123-170-717-793-960 | 1 | R-FRC-3 @ 3 |
+| 2 | ending_diagonal | 99-161-194-717-793-960 | 1 | R-FRC-3 @ 3 |
+| 3 | zigzag | 99-658-727-960 | 1 | R-FRC-3 @ A |
+
+Süre: 5.7 sn
+
+## 2) P14.2 Near-miss: tekilleştirme, arama sınırı 24 → 40, süre bütçesi
+
+Aynı yapı + bar aralığına sahip adaylar (iç pivot varyantları) tek adayda birleştirilir; en az ihlalli olan kalır, `varyant` birleşen aday sayısıdır. Süre bütçesi 15 sn; aşılırsa kısmi sonuç ve `truncated: true` döner.
+
+| arama sınırı | truncated | # | yapı | ölçek | pivotlar | varyant | ihlaller | süre |
+|---|---|---|---|---|---|---|---|---|
+| 24 | hayır | 1 | leading_diagonal | 30 | 41-70-234-326-385-876 | 43 | R-FRC-3 @ 5 | 0.8 sn |
+| 24 | hayır | 2 | ending_diagonal | 30 | 41-70-234-326-385-876 | 43 | R-FRC-3 @ 5 | 0.8 sn |
+| 24 | hayır | 3 | flat | 30 | 41-70-99-876 | 11 | R-FRC-3 @ C | 0.8 sn |
+| 40 | hayır | 1 | flat | 15 | 41-70-99-967 | 65 | R-FRC-3 @ C | 3.6 sn |
+| 40 | hayır | 2 | impulse | 15 | 99-360-385-572-682-967 | 990 | R-FRC-3 @ 5 | 3.6 sn |
+| 40 | hayır | 3 | leading_diagonal | 15 | 99-360-385-572-682-967 | 990 | R-FRC-3 @ 5 | 3.6 sn |

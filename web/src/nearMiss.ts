@@ -8,7 +8,17 @@ export function violationLocation(violation: NearMissViolationDto): string {
   return /^\d+$/.test(violation.leg) ? `${violation.leg}. bacak` : `${violation.leg} bacağı`;
 }
 
-/** One-line summary of a near miss: structure, bar range, violation count. */
+/** One-line summary of a near miss: structure, bar range, violations, pivots, variants. */
 export function nearMissSummary(item: NearMissDto): string {
-  return `${item.structure} · bar ${item.start_bar}–${item.end_bar} · N=${item.scale} · ${item.violation_count} ihlal`;
+  const parts = [
+    item.structure,
+    `bar ${item.start_bar}–${item.end_bar}`,
+    `N=${item.scale}`,
+    `${item.violation_count} ihlal`,
+    `pivotlar ${item.pivot_indices.join("-")}`,
+  ];
+  if ((item.variant_count ?? 1) > 1) {
+    parts.push(`${item.variant_count} varyant`);
+  }
+  return parts.join(" · ");
 }
