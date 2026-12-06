@@ -370,7 +370,8 @@ def _in_progress_wave(
     """R-DEC-5 tail from the count's end to the last candle, without a synthetic pivot.
 
     ``None`` when the count ends at the last candle. The tail is never labeled or verified;
-    its direction is the opposite of the count's last move.
+    its direction is its net price move (count-end pivot price -> last close); an unchanged
+    price reads as the swing after the end, i.e. against the count's last move.
     """
     start_bar = count.end_pivot_index
     pivot = pivots_by_index.get(start_bar)
@@ -379,7 +380,13 @@ def _in_progress_wave(
     return InProgressWaveOut(
         start_bar=start_bar,
         end_bar=last_bar,
-        direction="down" if pivot.kind == "H" else "up",
+        direction=(
+            "up"
+            if current_price > pivot.price
+            else "down"
+            if current_price < pivot.price
+            else ("down" if pivot.kind == "H" else "up")
+        ),
         start_price=pivot.price,
         current_price=current_price,
     )

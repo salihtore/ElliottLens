@@ -71,7 +71,7 @@ class InProgressWaveOut(BaseModel):
     """R-DEC-5 ``in_progress`` tail: the swing after the count's end, up to the last candle.
 
     Not labeled, not verified and not a count node; drawn dashed without a label.
-    ``direction`` is the tail's direction (opposite of the count's last move).
+    ``direction`` is the tail's net price move (count-end price -> last close).
     """
 
     start_bar: int

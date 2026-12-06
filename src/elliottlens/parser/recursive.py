@@ -319,6 +319,9 @@ def _sanitize_ties(pivots: Sequence[Pivot], keep: frozenset[int]) -> tuple[Pivot
     return tuple(chosen)
 
 
+# R-FRC-4 descent (P15.3) is always on; ``False`` only reproduces the pre-P15.3 parser for the
+# impact report (which legs and counts exist only thanks to the descent).
+FINER_SCALE_DESCENT: bool = True
 # P15.4 search pruning (not a rule) of kind-mismatched legs; ``False`` only reproduces the
 # unpruned search for the before/after equality proof.
 KIND_MISMATCH_PRUNING: bool = True
@@ -591,7 +594,12 @@ class RecursiveParser:
             remaining_depth=remaining_depth,
             position=position,
         )
-        if not result and end_pos - start_pos > ATOMIC_LEG_COUNT and self._finer is not None:
+        if (
+            not result
+            and FINER_SCALE_DESCENT
+            and end_pos - start_pos > ATOMIC_LEG_COUNT
+            and self._finer is not None
+        ):
             result = self._verify_on_finer(
                 pivots[start_pos], pivots[end_pos], remaining_depth, position
             )
@@ -859,6 +867,8 @@ class RecursiveParser:
                 "R-PIV-6: Leg starts or ends at a bar that is both a high and a low pivot on "
                 "the verifying scale (intra-bar order unknown, unverified there)",
             )
+            if not FINER_SCALE_DESCENT:
+                return ()
             return finer._verify_on_finer(start, end, remaining_depth, position)
         a = self._finer_pos.get(start.index)
         b = self._finer_pos.get(end.index)
@@ -874,6 +884,8 @@ class RecursiveParser:
                 "R-PIV-6: Leg spans a bar that is both a high and a low pivot on the verifying "
                 "scale (intra-bar order unknown, unverified there)",
             )
+            if not FINER_SCALE_DESCENT:
+                return ()
             return finer._verify_on_finer(start, end, remaining_depth, position)
         return finer._leg_span(
             self._finer_pivots,
@@ -1182,6 +1194,7 @@ __all__ = [
     "BASE_UNVERIFIED_LABEL",
     "DEFAULT_MAX_COUNTS_PER_SPAN",
     "DEFAULT_MAX_DEPTH",
+    "FINER_SCALE_DESCENT",
     "KIND_MISMATCH_PRUNING",
     "RECENT_END_OFFSETS",
     "ParseStats",

@@ -23,7 +23,10 @@ import json
 import os
 import sys
 import time
-from collections.abc import Sequence
+from collections import Counter
+from collections.abc import Iterator, Sequence
+from contextlib import AbstractContextManager, contextmanager
+from dataclasses import replace
 from pathlib import Path
 from typing import NamedTuple
 
@@ -34,7 +37,7 @@ from elliottlens.api.models import AnalyzeRequest, CandleIn
 from elliottlens.api.service import RECENT_SCALE_MULTIPLIERS, run_analysis
 from elliottlens.data.loader import load_csv
 from elliottlens.data.schema import OHLCVSeries
-from elliottlens.parser import WaveNode, analyze_pivots
+from elliottlens.parser import WaveNode, analyze_pivots, recursive
 from elliottlens.parser.decision import ParseOutcome
 from elliottlens.parser.near_miss import (
     MAX_NEAR_MISS_PIVOTS,
@@ -54,6 +57,9 @@ from elliottlens.quality import verification_summary
 from elliottlens.scoring import rank_counts
 from elliottlens.scoring.ranking import RankedCount, RankingOutcome
 from elliottlens.validators.types import WavePosition
+
+sys.path.insert(0, str(ROOT / "scripts"))
+import run_summary
 
 DEFAULT_OUT = ROOT / "docs" / "quality" / "P14_diagnosis_report.md"
 CSV_CANDIDATES = (ROOT / "data" / "xrpusdt_5m.csv",)
@@ -620,6 +626,374 @@ def tie_geometry_section(series: OHLCVSeries) -> list[str]:
     return lines
 
 
+# --- P15.7: impact report ------------------------------------------------------------------
+
+P15_DEFAULT_OUT = ROOT / "docs" / "quality" / "P15_report.md"
+P15_BASELINE = ROOT / "docs" / "quality" / "P15_baseline.json"
+P15_NS: tuple[int, ...] = (10, 15, 20)
+P15_TOP_N15 = 3
+P15_SECTION_HEADINGS: tuple[str, ...] = (
+    "## 1) Önce/sonra (P14 → P15): sayım sayısı, #1, `in_progress`",
+    "## 2) N=15 sonucu",
+    "## 3) P15.3 alt ölçeğe iniş: yeni doğrulanan bacaklar (aşırı gevşeme kontrolü)",
+    "## 4) P15.2 R-DEC-5 bitişi: son / bir önceki pivotta biten sayımlar",
+    "## 5) P15.4 arama budaması: geçerli sayım kümeleri budamalı / budamasız",
+    "## 6) P15.6 Eşit sayımlar ve diyagonal geometrisi (N=10 #1–#4)",
+    "## 7) Çalışma süreleri",
+)
+
+
+@contextmanager
+def _parser_flag(name: str, enabled: bool) -> Iterator[None]:
+    previous = getattr(recursive, name)
+    setattr(recursive, name, enabled)
+    try:
+        yield
+    finally:
+        setattr(recursive, name, previous)
+
+
+def finer_scale_descent(enabled: bool) -> AbstractContextManager[None]:
+    """Temporarily switch the R-FRC-4 descent (P15.3) for before/after comparisons."""
+    return _parser_flag("FINER_SCALE_DESCENT", enabled)
+
+
+def kind_mismatch_pruning(enabled: bool) -> AbstractContextManager[None]:
+    """Temporarily switch the P15.4 search pruning for the equality proof."""
+    return _parser_flag("KIND_MISMATCH_PRUNING", enabled)
+
+
+def _timed_ranking(series: OHLCVSeries, n: int) -> tuple[RankingOutcome, float]:
+    started = time.perf_counter()
+    ranking = rank_all_counts(series, n)
+    return ranking, time.perf_counter() - started
+
+
+def _count_key(node: WaveNode) -> str:
+    return json.dumps(wave_node_to_dict(node), sort_keys=True)
+
+
+def _bars_text(bars: Sequence[int]) -> str:
+    return "-".join(str(b) for b in bars)
+
+
+def _top_text(top: dict[str, object] | None) -> str:
+    if top is None:
+        return "—"
+    return f"{top['structure']} {_bars_text(top['pivots'])}"  # type: ignore[arg-type]
+
+
+def _tail_text(tail: dict[str, object] | None) -> str:
+    if tail is None:
+        return "—"
+    return f"{tail['start_bar']}→{tail['end_bar']} {tail['direction']}"
+
+
+def before_after_section(
+    runs: Sequence[dict[str, object]], baseline: Sequence[dict[str, object]] | None
+) -> list[str]:
+    """Section 1: P14 baseline (docs/quality/P15_baseline.json) vs the current code."""
+    before = {str(r["n"]): r for r in baseline} if baseline is not None else {}
+    lines = [
+        P15_SECTION_HEADINGS[0],
+        "",
+        ("Önce = P14 kodu (bc5f3e8), `scripts/run_summary.py` ile ayrı bir git worktree'de "
+        "üretildi (`docs/quality/P15_baseline.json`). Sonra = bu kod. Recent mod, max_depth=2, "
+        "top_k=10. Kapsam = sayım başlangıcı → bitişi (bar, R-DEC-6)."),
+        "",
+    ]
+    if baseline is None:
+        lines += ["(önce verisi yok)", ""]
+    lines += [
+        ("| N | ölçek | sayım (önce → sonra) | #1 önce | #1 sonra | kapsam önce → sonra "
+        "| puan önce → sonra | `in_progress` önce → sonra |"),
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for run in runs:
+        key = str(run["n"])
+        old = before.get(key)
+        old_top = old["top"] if old else None  # type: ignore[index]
+        new_top = run["top"]
+
+        def _field(top: object, name: str) -> str:
+            return "—" if top is None else str(top[name])  # type: ignore[index]
+
+        label = "Oto" if key == "auto" else key
+        lines.append(
+            f"| {label} | {run['pivot_scale']} | "
+            f"{old['total_valid_counts'] if old else '—'} → {run['total_valid_counts']} | "  # type: ignore[index]
+            f"{_top_text(old_top)} | {_top_text(new_top)} | "  # type: ignore[arg-type]
+            f"{_field(old_top, 'coverage')} → {_field(new_top, 'coverage')} | "
+            f"{_field(old_top, 'score')} → {_field(new_top, 'score')} | "
+            f"{_tail_text(old_top['in_progress'] if old_top else None)} → "  # type: ignore[index]
+            f"{_tail_text(new_top['in_progress'] if new_top else None)} |"  # type: ignore[index]
+        )
+    lines += [
+        "",
+        ("`in_progress` yönü kuyruğun net fiyat hareketidir (sayım sonu fiyatı → son kapanış). "
+        "Önce sütununda kuyruk yalnızca sayım son pivotta bitip daha ince bir ölçekte sonraki "
+        "pivot yoksa veriliyordu."),
+        "",
+    ]
+    return lines
+
+
+def _end_kind(node: WaveNode, last_bars: frozenset[int]) -> str:
+    return "son pivot" if node.end_pivot_index in last_bars else "bir önceki pivot"
+
+
+def n15_section(series: OHLCVSeries, ranking: RankingOutcome) -> list[str]:
+    """Section 2: does N=15 have counts now; if not, the blocking legs (P14.1 format)."""
+    lines = [P15_SECTION_HEADINGS[1], ""]
+    if not ranking.ranked_counts:
+        lines += ["N=15'te hâlâ geçerli sayım yok. Engelleyen bacaklar (P14.1 biçimi):", ""]
+        lines += leg_diagnosis_section(series, timings=False)[1:]
+        return lines
+    scales, levels = levels_for(series, LEG_DIAGNOSIS_N)
+    last_bars = frozenset(levels[s][-1].index for s in scales if levels[s])
+    lines += [
+        (f"N=15 recent: **{ranking.total_valid_counts} geçerli sayım** (P14'te 0). İlk "
+        f"{P15_TOP_N15}:"),
+        "",
+        "| sıra | yapı | pivotlar | kapsam | puan | bitiş | tie_group |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for item in ranking.ranked_counts[:P15_TOP_N15]:
+        node = item.count
+        lines.append(
+            f"| {item.rank} | {node.structure.value} | {_bars_text(node.pivot_indices)} | "
+            f"{node.end_pivot_index - node.start_pivot_index} | {item.confidence:.4f} | "
+            f"{_end_kind(node, last_bars)} | "
+            f"{item.tie_group if item.tie_group is not None else '—'} |"
+        )
+    lines.append("")
+    return lines
+
+
+def _first_non_atomic_scale(
+    levels: dict[int, tuple[Pivot, ...]], scale: int, start: int, end: int
+) -> int | None:
+    """First scale from ``scale`` downwards where the leg has an interior pivot (R-FRC-4)."""
+    for s in sorted((x for x in levels if x <= scale), reverse=True):
+        bars = {p.index for p in levels[s]}
+        if start not in bars or end not in bars:
+            return None
+        if any(start < b < end for b in bars):
+            return s
+    return None
+
+
+def descended_legs(
+    ranking: RankingOutcome, levels: dict[int, tuple[Pivot, ...]]
+) -> dict[tuple[int, int, int, str], int]:
+    """Verified legs whose ``verified_scale`` is finer than their first non-atomic scale.
+
+    Key: (start bar, end bar, verified_scale, structure) -> first non-atomic scale. These
+    legs are verified only thanks to the P15.3 descent (R-FRC-4).
+    """
+    found: dict[tuple[int, int, int, str], int] = {}
+    for item in ranking.ranked_counts:
+        stack = [item.count]
+        while stack:
+            node = stack.pop()
+            stack.extend(node.children)
+            scale = node.verification_scale
+            if scale is None:
+                continue
+            for child in node.children:
+                if child.verified_scale is None:
+                    continue
+                first = _first_non_atomic_scale(
+                    levels, scale, child.start_pivot_index, child.end_pivot_index
+                )
+                if first is not None and child.verified_scale < first:
+                    key = (
+                        child.start_pivot_index,
+                        child.end_pivot_index,
+                        child.verified_scale,
+                        child.structure.value,
+                    )
+                    found[key] = first
+    return found
+
+
+def _root_keys(ranking: RankingOutcome) -> set[tuple[str, tuple[int, ...]]]:
+    return {(rc.count.structure.value, rc.count.pivot_indices) for rc in ranking.ranked_counts}
+
+
+def descent_section(
+    series: OHLCVSeries,
+    on: dict[int, RankingOutcome],
+    off: dict[int, RankingOutcome],
+) -> list[str]:
+    """Section 3: legs and counts that exist only thanks to the P15.3 descent."""
+    lines = [
+        P15_SECTION_HEADINGS[2],
+        "",
+        ("İnişli (P15.3) ve inişsiz (P15.2 + P15.4, `FINER_SCALE_DESCENT=False`) ayrıştırıcı "
+        "karşılaştırması. \"İnişle doğrulanan bacak\": `verified_scale`'i, bacağın atomik "
+        "olmadığı ilk ölçekten daha ince olan bacak (o ölçekte doğrulanamadı ya da R-PIV-6 "
+        "engeli vardı). Anahtar: (başlangıç, bitiş, verified_scale, yapı), tüm geçerli sayım "
+        "ağaçlarında tekil."),
+        "",
+        ("| N | sayım inişsiz → inişli | yalnızca inişle var olan kök | inişle doğrulanan bacak "
+        "| verified_scale dağılımı | ilk ölçek → verified_scale | #1 ağacında |"),
+        "|---|---|---|---|---|---|---|",
+    ]
+    for n in P15_NS:
+        _, levels = levels_for(series, n)
+        legs = descended_legs(on[n], levels)
+        by_scale = Counter(key[2] for key in legs)
+        drops = Counter(f"{first}→{key[2]}" for key, first in legs.items())
+        top_legs = (
+            len(descended_legs(replace(on[n], ranked_counts=on[n].ranked_counts[:1]), levels))
+            if on[n].ranked_counts
+            else 0
+        )
+        only_on = _root_keys(on[n]) - _root_keys(off[n])
+        lines.append(
+            f"| {n} | {off[n].total_valid_counts} → {on[n].total_valid_counts} | {len(only_on)} | "
+            f"{len(legs)} | "
+            f"{', '.join(f'{s}: {c}' for s, c in sorted(by_scale.items(), reverse=True)) or '—'} | "
+            f"{', '.join(f'{d}: {c}' for d, c in sorted(drops.items())) or '—'} | {top_legs} |"
+        )
+    lines.append("")
+    for n in P15_NS:
+        before_top = off[n].ranked_counts[0].count if off[n].ranked_counts else None
+        after_top = on[n].ranked_counts[0].count if on[n].ranked_counts else None
+        same = (
+            before_top is not None
+            and after_top is not None
+            and (before_top.structure, before_top.pivot_indices)
+            == (after_top.structure, after_top.pivot_indices)
+        )
+        lines.append(
+            f"- N={n} #1 inişsiz: "
+            f"{'—' if before_top is None else before_top.structure.value + ' ' + _bars_text(before_top.pivot_indices)}"
+            f"; inişli: "
+            f"{'—' if after_top is None else after_top.structure.value + ' ' + _bars_text(after_top.pivot_indices)}"
+            f" → {'değişmedi' if same else 'değişti'}."
+        )
+    lines.append("")
+    return lines
+
+
+def recent_end_section(series: OHLCVSeries, on: dict[int, RankingOutcome]) -> list[str]:
+    """Section 4: how many valid counts end at the last vs the previous pivot (R-DEC-5)."""
+    lines = [
+        P15_SECTION_HEADINGS[3],
+        "",
+        "| N | son pivotta biten | bir önceki pivotta biten | toplam |",
+        "|---|---|---|---|",
+    ]
+    for n in P15_NS:
+        scales, levels = levels_for(series, n)
+        last_bars = frozenset(levels[s][-1].index for s in scales if levels[s])
+        at_last = sum(rc.count.end_pivot_index in last_bars for rc in on[n].ranked_counts)
+        total = len(on[n].ranked_counts)
+        lines.append(f"| {n} | {at_last} | {total - at_last} | {total} |")
+    lines.append("")
+    return lines
+
+
+def pruning_section(
+    on: dict[int, RankingOutcome], unpruned: dict[int, RankingOutcome]
+) -> list[str]:
+    """Section 5: P15.4 proof, every valid count identical with and without the pruning."""
+    lines = [
+        P15_SECTION_HEADINGS[4],
+        "",
+        ("Tüm geçerli recent sayımları (`rank_all_counts`, P15.2 ve P15.3 uygulanmış), ağaç "
+        "JSON'u ve sırasıyla karşılaştırıldı. Test: "
+        "`tests/test_kind_mismatch_pruning.py::test_real_xrp_valid_count_sets_equal_with_and_without_pruning`."),
+        "",
+        "| N | birebir aynı | sayım budamasız | sayım budamalı |",
+        "|---|---|---|---|",
+    ]
+    for n in P15_NS:
+        a = [_count_key(rc.count) for rc in unpruned[n].ranked_counts]
+        b = [_count_key(rc.count) for rc in on[n].ranked_counts]
+        lines.append(f"| {n} | {'evet' if a == b else 'HAYIR'} | {len(a)} | {len(b)} |")
+    lines.append("")
+    return lines
+
+
+def timing_section(
+    runs: Sequence[dict[str, object]],
+    baseline: Sequence[dict[str, object]] | None,
+    seconds: dict[str, dict[int, float]],
+) -> list[str]:
+    """Section 7: wall-clock seconds (machine-dependent; omitted with --no-timings)."""
+    before = {str(r["n"]): r for r in baseline} if baseline is not None else {}
+    lines = [
+        P15_SECTION_HEADINGS[6],
+        "",
+        ("| N | /analyze önce (P14) | /analyze sonra | tüm sayımlar inişsiz | inişli "
+        "| budamasız | budamalı |"),
+        "|---|---|---|---|---|---|---|",
+    ]
+    for run in runs:
+        key = str(run["n"])
+        n = run["n"]
+        old = before.get(key)
+
+        def _sec(kind: str, n: object = n) -> str:
+            value = seconds[kind].get(n) if isinstance(n, int) else None  # type: ignore[arg-type]
+            return "—" if value is None else f"{value:.1f} sn"
+
+        lines.append(
+            f"| {'Oto' if key == 'auto' else key} | "
+            f"{(str(old['seconds']) + ' sn') if old else '—'} | {run['seconds']} sn | "
+            f"{_sec('off')} | {_sec('on')} | {_sec('unpruned')} | {_sec('on')} |"
+        )
+    lines.append("")
+    return lines
+
+
+def build_p15_report(
+    csv_path: Path | None, *, baseline: Path | None = P15_BASELINE, timings: bool = True
+) -> str:
+    """Return the P15 impact report (Markdown), or a note when no CSV is available."""
+    lines = ["# P15 Etki raporu", ""]
+    if csv_path is None:
+        lines += ["Gerçek XRP CSV bulunamadı (`data/xrpusdt_5m.csv` veya ELLIOTTLENS_XRP_CSV).", ""]
+        return "\n".join(lines)
+    series = load_csv(csv_path)
+    lines += [
+        (f"Veri: `{csv_path.name}`, {len(series)} mum. Üretim: "
+         "`.venv312/Scripts/python.exe scripts/diagnosis_report.py --p15`."),
+        "",
+    ]
+    base = (
+        json.loads(baseline.read_text(encoding="utf-8"))
+        if baseline is not None and baseline.is_file()
+        else None
+    )
+    runs = [run_summary.summarize(series, n) for n in run_summary.SUMMARY_NS]
+    seconds: dict[str, dict[int, float]] = {"on": {}, "off": {}, "unpruned": {}}
+    on: dict[int, RankingOutcome] = {}
+    off: dict[int, RankingOutcome] = {}
+    unpruned: dict[int, RankingOutcome] = {}
+    for n in P15_NS:
+        on[n], seconds["on"][n] = _timed_ranking(series, n)
+        with finer_scale_descent(False):
+            off[n], seconds["off"][n] = _timed_ranking(series, n)
+        with kind_mismatch_pruning(False):
+            unpruned[n], seconds["unpruned"][n] = _timed_ranking(series, n)
+    lines += before_after_section(runs, base)
+    lines += n15_section(series, on[LEG_DIAGNOSIS_N] if LEG_DIAGNOSIS_N in on
+                         else rank_all_counts(series, LEG_DIAGNOSIS_N))
+    lines += descent_section(series, on, off)
+    lines += recent_end_section(series, on)
+    lines += pruning_section(on, unpruned)
+    lines += [P15_SECTION_HEADINGS[5], ""] + tie_geometry_section(series)
+    if timings:
+        lines += timing_section(runs, base, seconds)
+    else:
+        lines += [P15_SECTION_HEADINGS[6], "", "(--no-timings: süreler atlandı)", ""]
+    return "\n".join(lines)
+
+
 def build_report(csv_path: Path | None, *, timings: bool = True) -> str:
     """Return the full Markdown report (or a note when no CSV is available)."""
     lines = ["# P14 Teşhis raporu", ""]
@@ -645,9 +1019,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--csv", default=None)
     parser.add_argument("--out", default=str(DEFAULT_OUT))
     parser.add_argument("--no-timings", action="store_true")
+    parser.add_argument("--p15", action="store_true", help="P15 impact report (P15.7)")
     args = parser.parse_args(argv)
-    report = build_report(_find_csv(args.csv), timings=not args.no_timings)
-    out = Path(args.out)
+    if args.p15:
+        report = build_p15_report(_find_csv(args.csv), timings=not args.no_timings)
+        out = Path(args.out) if args.out != str(DEFAULT_OUT) else P15_DEFAULT_OUT
+    else:
+        report = build_report(_find_csv(args.csv), timings=not args.no_timings)
+        out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(report, encoding="utf-8")
     sys.stdout.buffer.write(f"wrote {out}\n".encode())

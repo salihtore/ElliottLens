@@ -189,10 +189,24 @@ def test_api_in_progress_tail_has_start_end_bar_and_direction() -> None:
         assert tail["end_bar"] == last_bar
         assert tail["rule_id"] == "R-DEC-5"
         assert "label" not in tail
-        children = rc["tree"]["children"]
-        prices = {p["index"]: p["price"] for p in (*body["pivots"], *body["verification_pivots"])}
-        last_up = prices[children[-1]["end_pivot_index"]] > prices[children[-1]["start_pivot_index"]]
-        assert tail["direction"] == ("down" if last_up else "up")
+        # The tail's net move: count-end price -> last close (P15.7 fix; the old expectation
+        # "opposite of the last move" mislabels a tail that runs past the count end).
+        assert tail["current_price"] == body["candles"][-1]["close"]
+        assert tail["direction"] == ("up" if tail["current_price"] > tail["start_price"] else "down")
+
+
+def test_tail_direction_is_the_net_price_move_even_past_the_count_end() -> None:
+    from elliottlens.api.service import _in_progress_wave
+
+    pivots = _impulse_then_tail()
+    count = WaveNode(StructureKind.ZIGZAG, 0, "root", pivots[0].index, pivots[-2].index,
+                     (pivots[0].index, pivots[-2].index), ())
+    by_bar = {p.index: p for p in pivots}
+    top = pivots[-2]  # H 165: the count's last move is up
+    higher = _in_progress_wave(count, top.price + 5.0, pivots[-1].index + 3, by_bar)
+    lower = _in_progress_wave(count, top.price - 5.0, pivots[-1].index + 3, by_bar)
+    assert higher is not None and higher.direction == "up"
+    assert lower is not None and lower.direction == "down"
 
 
 def test_api_tail_is_reported_even_when_later_pivots_exist() -> None:
