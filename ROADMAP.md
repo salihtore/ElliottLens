@@ -72,9 +72,29 @@ Sorun: gerçek (uzun) OHLCV verisinde grafikte dalga etiketi görünmüyor. Olas
 - [x] P10.3 Devam eden son dalga: son bacak tamamlanmamış olabilir; kurallar yalnızca tamamlanmış kısımda uygulanır, son dalga "devam ediyor" işaretlenir (R-DEC-5) — kabul: sonu yarım itki/zigzag örnekleri için testler.
 - [x] P10.4 Kısmi gösterim: tam sayım yoksa yalnızca kesin doğrulanmış alt yapılar etiketlenir, gerisi etiketsiz bırakılır — kabul: geçersiz veya doğrulanmamış hiçbir etiket çizilmez (test eder).
 - [x] P10.5 Web: sayım boş değilken etiketler grafikte render edilir, boşsa teşhis paneli görünür; uçtan uca test — kabul: kullanıcının XRP 5 dk verisinde dalga etiketleri görünür.
-- [ ] P10.6 Altın regresyon: `tests/golden/` içindeki elle doğrulanmış XRP (C) 5 dk sayımı, `recent` modda çıktılar arasında bulunur — kabul: test geçer; bulunamazsa teşhis nedenini raporlar.
+- [x] P10.6 Altın regresyon ertelendi: kullanıcı mevcut onaylı etiketlerin güvenilir olmadığını belirtti; `tests/golden/` içine referans sayım eklenmedi. Yeniden ele almak için insan tarafından doğrulanmış XRP (C) 5 dk sayımı gerekir.
 Kabul testi (insan): kendi XRP 5 dk verini yükle, grafikte etiketleri ve (yoksa) teşhis panelini gör.
 
+
+## Faz 11 — Analiz kalitesi (kapsam ve hiyerarşi)
+Sorun: recent modu en kısa geçerli alt aralığı seçiyor; sayım amatör görünüyor. Kurallar: R-DEC-6, R-DEC-7, R-PIV-4. Geçersiz veya doğrulanmamış sayım yine çizilmez.
+
+- [ ] P11.1 Sıralama: önce kapsam (en geniş geçerli yapı), sonra puan; kısa alt aralıklar alternatif (R-DEC-6) — kabul: gerçek XRP 5 dk'da #1 sayım en geniş geçerli olandır, test eder.
+- [ ] P11.2 Hiyerarşik sayım: seçilen sayımın her bacağı için doğrulanmış alt derece sayımı üretilir; doğrulanamayan bacak etiketsiz (R-DEC-7, R-FRC-3) — kabul: ağaçta derinlik ≥ 2 düğüm var; doğrulanmamış etiket çizilmez (test).
+- [ ] P11.3 Anlamlılık filtresi ve otomatik ölçek seçimi (R-PIV-4; yalnızca TODO(user) onaylandıysa) — kabul: 5 dk XRP'de gürültü pivotu azalır, pivot sayısı makul aralıkta.
+- [ ] P11.4 Kalite raporu: tests/golden/ içindeki elle doğrulanmış sayımlar ile otomatik #1 sayımın pivot uyum oranı — kabul: rapor üretilir ve CI'da regresyon olarak izlenir. Kabul testi (insan): kendi XRP 5 dk verinde #1 sayımın büyük düşüşü kapsayıp kapsamadığına bak.
+## Faz 12 — Profesyonel arayüz
+
+Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başlamadan önce dosyayı tamamen oku.
+
+- [x] P12.1 Tasarım sistemi (renk/tipografi/boşluk token'ları) ve uygulama kabuğu (üst bar, ana grafik, sağ panel, durum çubuğu) — kabul: 1440x900 ekran görüntüsü şartnameyle uyumlu, konsol hatası yok.
+- [x] P12.2 Grafik üstü etiket stili: derece rozetleri, derece başına çizgi kalınlığı/renk, derece aç-kapa — kabul: şartnamedeki etiket kuralları uygulanmış.
+- [x] P12.3 Sağ panel: sayım listesi (kapsam, puan), seçili sayımın ağaç görünümü, kural uyum listesi (kural kimlikleriyle), geçersizleşme seviyesi — kabul: panel gerçek veriyle dolu.
+- [x] P12.4 Etiketleme akışı: tek satırlık eylem çubuğu (Onayla/Reddet/Düzelt), neden çipleri, klavye kısayolları — kabul: kısayollar karar kaydeder.
+- [x] P12.5 Boş/yükleniyor/hata/teşhis durumları; rehber metni "?" arkasına — kabul: her durum için ekran görüntüsü.
+- [x] P12.6 Responsive, erişilebilirlik ve görsel regresyon (Playwright ekran görüntüleri) — kabul: CI'da ekran görüntüsü testi geçer. Kabul testi (insan): uygulamayı aç ve şartnamedeki "kabul kontrol listesi"ni tek tek işaretle.
+
+Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 12, 9, 8.
 ## Faz 9 — Yayın
 - [ ] P9.1 Tüm altın testler CI'da regresyon olarak çalışır — kabul: CI yeşil.
 - [ ] P9.2 Dockerfile — kabul: container ayağa kalkar.

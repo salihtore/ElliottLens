@@ -1,0 +1,46 @@
+"""Run scripts/next_task.py against the real ROADMAP.md to catch format drift."""
+
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+_spec = importlib.util.spec_from_file_location("next_task", ROOT / "scripts" / "next_task.py")
+assert _spec is not None and _spec.loader is not None
+nt = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(nt)
+
+ROADMAP = (ROOT / "ROADMAP.md").read_text(encoding="utf-8")
+
+
+def _phases() -> dict[str, list[tuple[bool, str, str]]]:
+    return dict(nt.parse_roadmap(ROADMAP))
+
+
+def _approvals_before(phase_id: str) -> str:
+    """APPROVED lines for every phase that precedes ``phase_id`` in ROADMAP order."""
+    lines: list[str] = []
+    for pid, _ in nt.parse_roadmap(ROADMAP):
+        if pid == phase_id:
+            break
+        lines.append(f"APPROVED: {pid}")
+    return "\n".join(lines) + "\n"
+
+
+def test_roadmap_phase_11_and_12_tasks_are_parseable() -> None:
+    phases = _phases()
+    assert [tid for _, tid, _ in phases["P11"]] == ["P11.1", "P11.2", "P11.3", "P11.4"]
+    assert [tid for _, tid, _ in phases["P12"]] == [f"P12.{i}" for i in range(1, 7)]
+
+
+def test_roadmap_phase_order_is_preserved() -> None:
+    order = [pid for pid, _ in nt.parse_roadmap(ROADMAP)]
+    assert order == ["P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P10", "P11", "P12", "P9", "P8"]
+
+
+def test_after_p10_approval_next_task_is_p11_1() -> None:
+    out, code = nt.decide(ROADMAP, _approvals_before("P11"))
+    assert code == 0
+    assert out.startswith("TASK P11.1 ")
