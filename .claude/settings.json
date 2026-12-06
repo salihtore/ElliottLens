@@ -1,0 +1,46 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(.venv312/Scripts/python.exe scripts/verify.py)",
+      "Bash(.venv312/Scripts/python.exe scripts/next_task.py)",
+      "Bash(.venv312/Scripts/python.exe -m pytest *)",
+      "Bash(.venv312/Scripts/python.exe -m ruff check *)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git show *)",
+      "Bash(git branch --show-current)"
+    ],
+    "deny": [
+      "Edit(**/docs/elliott_rules.md)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR/.venv312/Scripts/python.exe\" \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_edits.py\"",
+            "timeout": 15,
+            "onFailure": "block",
+            "statusMessage": "Checking protected files..."
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR/.venv312/Scripts/python.exe\" \"$CLAUDE_PROJECT_DIR/.claude/hooks/pre_commit_verify.py\"",
+            "timeout": 300,
+            "onFailure": "block",
+            "statusMessage": "Running scripts/verify.py before commit..."
+          }
+        ]
+      }
+    ]
+  }
+}
