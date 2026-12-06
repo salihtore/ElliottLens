@@ -65,13 +65,20 @@ def decide(roadmap: str, progress: str) -> tuple[str, int]:
     return "DONE", 0
 
 
+def write_utf8(text: str) -> None:
+    """Write ``text`` + newline to stdout as UTF-8, independent of the console code page."""
+    sys.stdout.flush()
+    sys.stdout.buffer.write((text + "\n").encode("utf-8"))
+    sys.stdout.buffer.flush()
+
+
 def main() -> int:
     root = Path(__file__).resolve().parent.parent
     out, code = decide(
         (root / "ROADMAP.md").read_text(encoding="utf-8"),
         (root / "PROGRESS.md").read_text(encoding="utf-8"),
     )
-    print(out)
+    write_utf8(out)
     return code
 
 
