@@ -90,9 +90,9 @@ def analyze_pivots(
     mode: Literal["recent", "full"] = "full",
     max_depth: int = DEFAULT_MAX_DEPTH,
     max_counts_per_span: int = DEFAULT_MAX_COUNTS_PER_SPAN,
-    allow_atomic_leaves: bool = True,
     position: WavePosition | None = None,
     truncated_start: bool = False,
+    sub_scales: Sequence[Sequence[Pivot]] = (),
 ) -> ParseOutcome:
     """Run the full rule-based Elliott Wave decision procedure over ``pivots``.
 
@@ -109,9 +109,10 @@ def analyze_pivots(
         pivots: Source immutable pivot sequence.
         max_depth: Maximum recursive parsing depth.
         max_counts_per_span: Upper bound on retained counts per structure per span.
-        allow_atomic_leaves: Whether atomic 1-leg spans without sub-pivots may act as leaves.
         position: Optional parent ``WavePosition`` constraint.
         truncated_start: Set True when leading market history is cut off (R-DEC-4).
+        sub_scales: Finer pivot scales (next finer first) that verify legs which are atomic on
+            ``pivots`` (R-FRC-4). Without them, atomic legs stay base degree and unverified.
 
     Returns:
         An immutable ``ParseOutcome``.
@@ -123,7 +124,7 @@ def analyze_pivots(
     parser = RecursiveParser(
         max_depth=max_depth,
         max_counts_per_span=max_counts_per_span,
-        allow_atomic_leaves=allow_atomic_leaves,
+        sub_scales=sub_scales,
     )
 
     unique_counts: dict[tuple[object, ...], WaveNode] = {}

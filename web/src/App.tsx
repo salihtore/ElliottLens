@@ -608,12 +608,19 @@ function WaveTreeNode({
           <span>{node.structure}</span>
           <small>{node.start_pivot_index}–{node.end_pivot_index}</small>
         </summary>
-        {node.children.length > 0 && (
+        {node.children.some((child) => child.verified) && (
           <ul>
-            {node.children.map((child, index) => (
-              <WaveTreeNode key={`${child.label}-${index}`} node={child} onFocus={onFocus} />
-            ))}
+            {node.children.map((child, index) =>
+              child.verified ? (
+                <WaveTreeNode key={`${child.label}-${index}`} node={child} onFocus={onFocus} />
+              ) : null,
+            )}
           </ul>
+        )}
+        {node.children.some((child) => !child.verified) && (
+          <small className="wave-tree-unverified" title="R-FRC-4: iç pivotu olmayan taban derece">
+            {node.children.filter((child) => !child.verified).length} alt bacak doğrulanmamış (etiketsiz)
+          </small>
         )}
       </details>
     </li>

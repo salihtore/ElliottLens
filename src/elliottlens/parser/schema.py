@@ -11,7 +11,7 @@ from elliottlens.parser.recursive import WaveNode
 from elliottlens.rules import RuleId
 from elliottlens.validators.types import StructureKind
 
-SCHEMA_VERSION: str = "1.0"
+SCHEMA_VERSION: str = "1.1"  # 1.1: verified + verification_scale (R-FRC-4)
 VALID_STATUSES: frozenset[str] = frozenset({"counted", "corrective_or_uncertain"})
 VALID_RULE_IDS: frozenset[str] = frozenset(r.value for r in RuleId)
 VALID_STRUCTURES: frozenset[str] = frozenset(s.value for s in StructureKind)
@@ -33,6 +33,8 @@ REQUIRED_NODE_KEYS: tuple[str, ...] = (
     "pivot_indices",
     "rules_used",
     "tentative",
+    "verified",
+    "verification_scale",
     "children",
 )
 
@@ -77,6 +79,8 @@ COUNT_TREE_JSON_SCHEMA: dict[str, Any] = {
                     "items": {"type": "string", "enum": sorted(VALID_RULE_IDS)},
                 },
                 "tentative": {"type": "boolean"},
+                "verified": {"type": "boolean"},
+                "verification_scale": {"type": ["integer", "null"], "minimum": 1},
                 "children": {
                     "type": "array",
                     "items": {"$ref": "#/$defs/WaveNode"},
@@ -98,6 +102,8 @@ def wave_node_to_dict(node: WaveNode) -> dict[str, Any]:
         "pivot_indices": list(node.pivot_indices),
         "rules_used": [rule.value for rule in node.rules_used],
         "tentative": node.tentative,
+        "verified": node.verified,
+        "verification_scale": node.verification_scale,
         "children": [wave_node_to_dict(child) for child in node.children],
     }
 
@@ -167,6 +173,12 @@ def _validate_wave_node_dict(data: Any, path: str) -> None:
     if not isinstance(data["tentative"], bool):
         raise TypeError(f"{path}.tentative must be a boolean")
 
+    if not isinstance(data["verified"], bool):
+        raise TypeError(f"{path}.verified must be a boolean")
+    scale = data["verification_scale"]
+    if scale is not None and (not _is_non_negative_int(scale) or scale < 1):
+        raise ValueError(f"{path}.verification_scale must be a positive integer or null")
+
     children = data["children"]
     if not isinstance(children, list):
         raise TypeError(f"{path}.children must be a list")
@@ -223,6 +235,10 @@ def wave_node_from_dict(data: Mapping[str, Any]) -> WaveNode:
         rules_used=tuple(RuleId(r) for r in data["rules_used"]),
         children=tuple(wave_node_from_dict(c) for c in data["children"]),
         tentative=bool(data["tentative"]),
+        verified=bool(data["verified"]),
+        verification_scale=(
+            int(data["verification_scale"]) if data["verification_scale"] is not None else None
+        ),
     )
 
 

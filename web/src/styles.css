@@ -843,3 +843,10 @@ textarea:focus-visible {
     white-space: normal;
   }
 }
+
+.wave-tree-unverified {
+  display: block;
+  margin: 2px 0 4px 22px;
+  color: #6b7280;
+  font-size: 11px;
+}

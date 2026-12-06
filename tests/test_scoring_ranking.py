@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from fractal_fixtures import fractal_prices
 
 from elliottlens.parser import analyze_pivots
 from elliottlens.pivots import Pivot
@@ -35,10 +36,11 @@ def _pivots_from_prices(prices: tuple[float, ...]) -> tuple[Pivot, ...]:
 
 def test_rank_counts_returns_at_most_top_3_deterministically() -> None:
     """Repeated calls produce identical top-3 ordering with descending confidence."""
-    # Textbook impulse yields >= 3 valid interpretations (impulse, leading/ending diag, etc. or
-    # across 8 pivots where multiple valid counts exist).
-    pivots = _pivots_from_prices((100.0, 120.0, 107.64, 140.0, 127.64, 147.64, 136.0, 158.0))
-    outcome = analyze_pivots(pivots, max_depth=1)
+    # Internally structured (3-5-3-5-5) sequence with > 3 valid impulse/diagonal readings.
+    pivots = _pivots_from_prices(
+        fractal_prices((100.0, 120.0, 107.64, 140.0, 127.64, 147.64), "35355")
+    )
+    outcome = analyze_pivots(pivots, max_depth=2)
     assert len(outcome.counts) > 3
 
     first = rank_counts(outcome, pivots)
@@ -60,7 +62,9 @@ def test_rank_counts_returns_at_most_top_3_deterministically() -> None:
 def test_invalidation_levels_match_wave_rules() -> None:
     """Every ranked count provides an exact wick invalidation level with RuleId."""
     # Bullish impulse: W1 start = 100.0 (R-IMP-1)
-    imp_pivots = _pivots_from_prices((100.0, 120.0, 107.64, 140.0, 127.64, 147.64))
+    imp_pivots = _pivots_from_prices(
+        fractal_prices((100.0, 120.0, 107.64, 140.0, 127.64, 147.64), "53535")
+    )
     imp_outcome = analyze_pivots(imp_pivots, max_depth=1)
     imp_ranked = rank_counts(imp_outcome, imp_pivots)
 
@@ -72,7 +76,7 @@ def test_invalidation_levels_match_wave_rules() -> None:
     assert imp_rc.invalidation.rule_id is RuleId.R_IMP_1
 
     # Bearish expanded flat: A = 100 -> 80 (len 20), max B retracement = 138% -> 107.6 (R-FLT-3)
-    flat_pivots = _pivots_from_prices((100.0, 80.0, 106.0, 72.0))
+    flat_pivots = _pivots_from_prices(fractal_prices((100.0, 80.0, 106.0, 72.0), "335"))
     flat_outcome = analyze_pivots(flat_pivots, max_depth=1)
     flat_node = next(
         n for n in flat_outcome.counts if n.structure is StructureKind.FLAT

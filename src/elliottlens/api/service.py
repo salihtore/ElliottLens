@@ -102,14 +102,16 @@ def run_analysis(
         progress_callback(len(series), len(series), "mumları_tarama")
         progress_callback(len(series), len(series), "dalga_sayımı")
 
+    # R-FRC-4: legs that are atomic on one scale are verified with the next finer scales.
     outcomes = [
         analyze_pivots(
             hierarchy.at_scale(scale),
             mode=request.analysis_mode,
             max_depth=request.max_depth,
             truncated_start=request.truncated_start,
+            sub_scales=tuple(hierarchy.at_scale(finer) for finer in reversed(scales[:position])),
         )
-        for scale in scales
+        for position, scale in enumerate(scales)
     ]
     pivots = hierarchy.highest_scale_pivots()
     outcome = _combine_outcomes(outcomes)

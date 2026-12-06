@@ -1,12 +1,22 @@
-"""Top-down recursive Elliott Wave parser with memoization (P4.2)."""
+"""Top-down recursive Elliott Wave parser with memoization (P4.2) and fractal verification (P11.6).
+
+Fractal verification (R-FRC-1..4):
+    - A leg with no interior pivot at the lowest available scale is *base degree, unverified*
+      (``verified=False``, label ``BASE_UNVERIFIED_LABEL``). It is never an IMPULSE/ZIGZAG leaf.
+    - A leg whose interior (on the same or the next finer pivot scale) shows 3 sub-legs is
+      corrective (R-FRC-2, R-FRC-4); 5 sub-legs are verified as a 5-wave only when the motive
+      price rules (R-IMP-1..3 or the diagonal rules) hold for them (R-FRC-4).
+    - Every candidate node must pass ``check_wave_fractal`` or it is discarded (R-FRC-1..3).
+    - A returned count only labels verified legs: every child of a root count is verified
+      (R-FRC-3, R-FRC-4, R-DEC-7). Unverifiable spans yield no count (R-DEC-2).
+"""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from itertools import product
+from itertools import pairwise, product
 
-from elliottlens.parser.candidates import generate_leg_groupings
 from elliottlens.pivots.types import Pivot
 from elliottlens.rules import RuleId
 from elliottlens.validators.diagonal import (
@@ -17,6 +27,7 @@ from elliottlens.validators.diagonal import (
 )
 from elliottlens.validators.flat import APPLIED_RULES as FLAT_RULES
 from elliottlens.validators.flat import is_flat
+from elliottlens.validators.fractal import check_wave_fractal
 from elliottlens.validators.impulse import APPLIED_RULES as IMPULSE_RULES
 from elliottlens.validators.impulse import is_impulse
 from elliottlens.validators.triangle import APPLIED_RULES as TRIANGLE_RULES
@@ -32,6 +43,31 @@ DEFAULT_MAX_COUNTS_PER_SPAN: int = 32
 FIVE_LEG_COUNT: int = 5
 THREE_LEG_COUNT: int = 3
 FOUR_PIVOT_COUNT: int = THREE_LEG_COUNT + 1
+ATOMIC_LEG_COUNT: int = 1
+
+# R-FRC-4: label of a base-degree leg (no interior pivots at the lowest scale); never drawn.
+BASE_UNVERIFIED_LABEL: str = "base_unverified"
+BASE_LEAF_RULES: tuple[RuleId, ...] = (RuleId.R_FRC_3, RuleId.R_FRC_4)
+# R-FRC-2 + R-FRC-4: 3 sub-legs on the verifying scale -> corrective.
+GEOMETRIC_THREE_RULES: tuple[RuleId, ...] = (RuleId.R_FRC_2, RuleId.R_FRC_4)
+# R-FRC-4: 5 sub-legs verified as a 5-wave; only price rules apply at base degree.
+GEOMETRIC_IMPULSE_RULES: tuple[RuleId, ...] = (
+    RuleId.R_MEAS_1,
+    RuleId.R_IMP_1,
+    RuleId.R_IMP_2,
+    RuleId.R_IMP_3,
+    RuleId.R_FRC_4,
+)
+GEOMETRIC_DIAGONAL_RULES: tuple[RuleId, ...] = (*DIAGONAL_RULES, RuleId.R_FRC_4)
+# Hypothetical sub-structures used to evaluate *price-only* geometry of 5 base-degree legs.
+_PRICE_ONLY_IMPULSE_LEGS: tuple[StructureKind, ...] = (
+    StructureKind.IMPULSE,
+    StructureKind.CORRECTIVE,
+    StructureKind.IMPULSE,
+    StructureKind.CORRECTIVE,
+    StructureKind.IMPULSE,
+)
+_PRICE_ONLY_DIAGONAL_LEGS: tuple[StructureKind, ...] = (StructureKind.CORRECTIVE,) * 5
 
 IMPULSE_LABELS: tuple[str, ...] = ("1", "2", "3", "4", "5")
 IMPULSE_POSITIONS: tuple[WavePosition, ...] = (
@@ -85,6 +121,10 @@ class WaveNode:
         rules_used: Canonical ``RuleId`` tuple validated for this node.
         children: Parsed child ``WaveNode`` tuple (empty for atomic leaves).
         tentative: True when marked "olası" due to truncated leading data (R-DEC-4).
+        verified: False only for base-degree legs without interior pivots (R-FRC-4); such
+            legs are never labeled or drawn as waves (R-DEC-7).
+        verification_scale: Pivot scale ``N`` whose pivots verified this node's internal
+            structure (the scale of its children's boundary pivots); ``None`` when unverified.
     """
 
     structure: StructureKind
@@ -96,6 +136,8 @@ class WaveNode:
     rules_used: tuple[RuleId, ...]
     children: tuple[WaveNode, ...] = ()
     tentative: bool = False
+    verified: bool = True
+    verification_scale: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -150,27 +192,74 @@ def _node_sort_key(node: WaveNode) -> tuple[object, ...]:
     )
 
 
-def _node_to_leg(
-    node: WaveNode,
-    start_pivot: Pivot,
-    end_pivot: Pivot,
-    pivots_by_bar: dict[int, Pivot],
-) -> Leg:
-    sub_legs = tuple(
-        Leg(
-            start=pivots_by_bar[child.start_pivot_index],
-            end=pivots_by_bar[child.end_pivot_index],
-            structure=child.structure,
-        )
-        for child in node.children
-    )
+def _node_to_full_leg(node: WaveNode, pivots_by_bar: dict[int, Pivot]) -> Leg:
+    """Convert ``node`` into a ``Leg`` carrying its complete sub-leg tree (R-FRC-1)."""
+    sub_legs = tuple(_node_to_full_leg(child, pivots_by_bar) for child in node.children)
     return Leg(
-        start=start_pivot,
-        end=end_pivot,
+        start=pivots_by_bar[node.start_pivot_index],
+        end=pivots_by_bar[node.end_pivot_index],
         structure=node.structure,
         subwaves=sub_legs,
         geometric_three=(node.structure is StructureKind.CORRECTIVE and not sub_legs),
     )
+
+
+def wave_node_to_wave(
+    node: WaveNode,
+    pivots_by_bar: dict[int, Pivot],
+    *,
+    position: WavePosition | None = None,
+) -> Wave:
+    """Convert a ``WaveNode`` with children into a ``Wave`` whose legs keep full sub-leg trees.
+
+    Used to run ``check_wave_fractal`` (R-FRC-1..4) over a parsed count tree.
+
+    Raises:
+        ValueError: If ``node`` has no children (an atomic leg is not a wave).
+    """
+    if not node.children:
+        raise ValueError("wave_node_to_wave requires a node with children")
+    legs = tuple(_node_to_full_leg(child, pivots_by_bar) for child in node.children)
+    return Wave(legs=legs, structure=node.structure, position=position)
+
+
+def labels_verified(node: WaveNode) -> bool:
+    """True when ``node`` has children and every child label is verified (R-FRC-3, R-FRC-4)."""
+    return bool(node.children) and all(child.verified for child in node.children)
+
+
+def _base_leaf(start: Pivot, end: Pivot) -> WaveNode:
+    """Base-degree leg without interior pivots: unverified and unlabeled (R-FRC-4)."""
+    return WaveNode(
+        structure=StructureKind.UNKNOWN,
+        degree=0,
+        label=BASE_UNVERIFIED_LABEL,
+        start_pivot_index=start.index,
+        end_pivot_index=end.index,
+        pivot_indices=(start.index, end.index),
+        rules_used=BASE_LEAF_RULES,
+        verified=False,
+        verification_scale=None,
+    )
+
+
+def _sanitize_ties(pivots: Sequence[Pivot], keep: frozenset[int]) -> tuple[Pivot, ...]:
+    """Collapse consecutive same-kind tie runs (R-PIV-2) of a verifying scale.
+
+    The member referenced by the coarser scale (``keep``) wins, otherwise the first one,
+    so that the finer sequence strictly alternates (deterministic, pivots unchanged; R-DEC-3).
+    """
+    runs: list[list[Pivot]] = []
+    for pivot in pivots:
+        if runs and runs[-1][0].kind == pivot.kind:
+            runs[-1].append(pivot)
+        else:
+            runs.append([pivot])
+    chosen: list[Pivot] = []
+    for run in runs:
+        kept = [p for p in run if p.index in keep]
+        chosen.append(kept[0] if kept else run[0])
+    return tuple(chosen)
 
 
 class RecursiveParser:
@@ -181,15 +270,27 @@ class RecursiveParser:
         *,
         max_depth: int = DEFAULT_MAX_DEPTH,
         max_counts_per_span: int = DEFAULT_MAX_COUNTS_PER_SPAN,
-        allow_atomic_leaves: bool = True,
+        sub_scales: Sequence[Sequence[Pivot]] = (),
     ) -> None:
+        """Create a parser.
+
+        Args:
+            max_depth: Maximum recursive parsing depth (>= 1).
+            max_counts_per_span: Upper bound on retained counts per structure per span.
+            sub_scales: Finer pivot scales used to verify atomic legs (R-FRC-4), ordered from
+                the next finer scale down to the finest one.
+        """
         if max_depth < 1:
             raise ValueError(f"max_depth must be >= 1, got {max_depth}")
         if max_counts_per_span < 1:
             raise ValueError(f"max_counts_per_span must be >= 1, got {max_counts_per_span}")
         self.max_depth = max_depth
         self.max_counts_per_span = max_counts_per_span
-        self.allow_atomic_leaves = allow_atomic_leaves
+        self._raw_sub_scales: tuple[tuple[Pivot, ...], ...] = tuple(tuple(s) for s in sub_scales)
+        self._finer: RecursiveParser | None = None
+        self._finer_pivots: tuple[Pivot, ...] = ()
+        self._finer_pos: dict[int, int] = {}
+        self._all_by_bar: dict[int, Pivot] = {}
         self._cache_hits = 0
         self._cache_misses = 0
         self._attempted_groupings = 0
@@ -200,19 +301,79 @@ class RecursiveParser:
 
     @property
     def stats(self) -> ParseStats:
-        """Return memoization statistics from the most recent ``parse`` call."""
+        """Return memoization statistics from the most recent parse (finer scales included)."""
+        hits, misses, entries, attempted = self._own_counters()
+        rejections: dict[RuleId, tuple[int, str]] = {}
+        parser: RecursiveParser | None = self
+        while parser is not None:
+            for rule_id, (count, message) in parser._rejections_by_rule.items():
+                prev_count, prev_message = rejections.get(rule_id, (0, message))
+                rejections[rule_id] = (prev_count + count, prev_message)
+            parser = parser._finer
         return ParseStats(
-            cache_hits=self._cache_hits,
-            cache_misses=self._cache_misses,
-            memo_entries=len(self._memo),
-            attempted_groupings=self._attempted_groupings,
+            cache_hits=hits,
+            cache_misses=misses,
+            memo_entries=entries,
+            attempted_groupings=attempted,
             rejected_by_rule=tuple(
                 RuleRejectionStat(rule_id, count, message)
                 for rule_id, (count, message) in sorted(
-                    self._rejections_by_rule.items(), key=lambda item: item[0].value
+                    rejections.items(), key=lambda item: item[0].value
                 )
             ),
         )
+
+    def _own_counters(self) -> tuple[int, int, int, int]:
+        hits, misses, entries, attempted = (
+            self._cache_hits,
+            self._cache_misses,
+            len(self._memo),
+            self._attempted_groupings,
+        )
+        if self._finer is not None:
+            f_hits, f_misses, f_entries, f_attempted = self._finer._own_counters()
+            hits, misses = hits + f_hits, misses + f_misses
+            entries, attempted = entries + f_entries, attempted + f_attempted
+        return hits, misses, entries, attempted
+
+    def _reset(self, pivots: tuple[Pivot, ...]) -> None:
+        """Clear memo/statistics and (re)build the finer-scale verification chain (R-FRC-4)."""
+        self._memo.clear()
+        self._cache_hits = 0
+        self._cache_misses = 0
+        self._attempted_groupings = 0
+        self._rejections_by_rule.clear()
+        if self._raw_sub_scales:
+            keep = frozenset(p.index for p in pivots)
+            finer_pivots = _sanitize_ties(self._raw_sub_scales[0], keep)
+            self._finer = RecursiveParser(
+                max_depth=self.max_depth,
+                max_counts_per_span=self.max_counts_per_span,
+                sub_scales=self._raw_sub_scales[1:],
+            )
+            self._finer._reset(finer_pivots)
+            self._finer_pivots = finer_pivots
+            self._finer_pos = {p.index: i for i, p in enumerate(finer_pivots)}
+            self._all_by_bar = {**self._finer._all_by_bar}
+        else:
+            self._finer = None
+            self._finer_pivots = ()
+            self._finer_pos = {}
+            self._all_by_bar = {}
+        self._all_by_bar.update({p.index: p for p in pivots})
+
+    def _verified_roots(self, raw: tuple[WaveNode, ...]) -> tuple[WaveNode, ...]:
+        """Keep only counts whose labeled legs are all verified (R-FRC-3, R-FRC-4, R-DEC-7)."""
+        kept: list[WaveNode] = []
+        for node in raw:
+            if labels_verified(node):
+                kept.append(_redegree(node, degree=0, label="root"))
+            else:
+                self._record(
+                    RuleId.R_FRC_4,
+                    "Count rejected: its legs are base degree without verified internal pivots",
+                )
+        return tuple(kept)
 
     def parse(
         self,
@@ -221,26 +382,20 @@ class RecursiveParser:
         position: WavePosition | None = None,
     ) -> tuple[WaveNode, ...]:
         """Parse ``pivots`` top-down into all valid deterministic ``WaveNode`` trees."""
-        self._memo.clear()
-        self._cache_hits = 0
-        self._cache_misses = 0
-        self._attempted_groupings = 0
-        self._rejections_by_rule.clear()
-
-        if len(pivots) < 2:
+        pivot_tuple = tuple(pivots)
+        self._reset(pivot_tuple)
+        if len(pivot_tuple) < 2:
             return ()
 
-        pivot_tuple = tuple(pivots)
-        pivots_by_bar = {p.index: p for p in pivot_tuple}
         raw = self._parse_span(
             pivot_tuple,
-            pivots_by_bar,
+            self._all_by_bar,
             start_pos=0,
             end_pos=len(pivot_tuple) - 1,
             remaining_depth=self.max_depth,
             position=position,
         )
-        return tuple(_redegree(node, degree=0, label="root") for node in raw)
+        return self._verified_roots(raw)
 
     def parse_recent(
         self,
@@ -249,38 +404,33 @@ class RecursiveParser:
         position: WavePosition | None = None,
     ) -> tuple[WaveNode, ...]:
         """Return counts for the shortest valid suffix ending at the last pivot."""
-        self._memo.clear()
-        self._cache_hits = 0
-        self._cache_misses = 0
-        self._attempted_groupings = 0
-        self._rejections_by_rule.clear()
-
-        if len(pivots) < FOUR_PIVOT_COUNT:
+        pivot_tuple = tuple(pivots)
+        self._reset(pivot_tuple)
+        if len(pivot_tuple) < FOUR_PIVOT_COUNT:
             return ()
 
-        pivot_tuple = tuple(pivots)
-        pivots_by_bar = {pivot.index: pivot for pivot in pivot_tuple}
         end_pos = len(pivot_tuple) - 1
         for start_pos in range(end_pos - THREE_LEG_COUNT, -1, -1):
             raw = self._parse_span(
                 pivot_tuple,
-                pivots_by_bar,
+                self._all_by_bar,
                 start_pos=start_pos,
                 end_pos=end_pos,
                 remaining_depth=self.max_depth,
                 position=position,
             )
-            if raw:
-                return tuple(_redegree(node, degree=0, label="root") for node in raw)
+            verified = self._verified_roots(raw)
+            if verified:
+                return verified
         return ()
 
     @property
     def verified_substructures(self) -> tuple[WaveNode, ...]:
-        """Return validated multi-leg patterns discovered inside attempted spans."""
+        """Return validated multi-leg patterns (all labels verified) found inside attempted spans."""
         unique: dict[tuple[object, ...], WaveNode] = {}
         for nodes in self._memo.values():
             for node in nodes:
-                if len(node.pivot_indices) < FOUR_PIVOT_COUNT:
+                if len(node.pivot_indices) < FOUR_PIVOT_COUNT or not labels_verified(node):
                     continue
                 unique.setdefault(_node_sort_key(node), _redegree(node, 0, "partial"))
         return tuple(
@@ -311,95 +461,71 @@ class RecursiveParser:
 
         self._cache_misses += 1
         span_len = end_pos - start_pos
-        start_p = pivots[start_pos]
-        end_p = pivots[end_pos]
 
-        # Base case: atomic 1-leg span (no interior pivots available).
-        if span_len == 1:
-            if not self.allow_atomic_leaves:
-                result: tuple[WaveNode, ...] = ()
-            else:
-                result = (
-                    WaveNode(
-                        structure=StructureKind.IMPULSE,
-                        degree=0,
-                        label="leaf",
-                        start_pivot_index=start_p.index,
-                        end_pivot_index=end_p.index,
-                        pivot_indices=(start_p.index, end_p.index),
-                        rules_used=(RuleId.R_MEAS_1,),
-                    ),
-                    WaveNode(
-                        structure=StructureKind.ZIGZAG,
-                        degree=0,
-                        label="leaf",
-                        start_pivot_index=start_p.index,
-                        end_pivot_index=end_p.index,
-                        pivot_indices=(start_p.index, end_p.index),
-                        rules_used=(RuleId.R_MEAS_1,),
-                    ),
-                )
+        # Atomic leg on this scale: only a finer scale can verify it (R-FRC-4). Without one it
+        # is base degree, unverified, and can never fill a labeled wave slot (R-FRC-3).
+        if span_len == ATOMIC_LEG_COUNT:
+            result = self._verify_atomic_leg(
+                pivots[start_pos], pivots[end_pos], remaining_depth, position
+            )
             self._memo[key] = result
             return result
 
-        # Depth exhausted with interior pivots remaining:
-        # R-FRC-2: geometric 3-leg span may only be treated as corrective; never 5-wave motive.
-        if remaining_depth == 0:
-            if span_len == THREE_LEG_COUNT:
-                result = (
-                    WaveNode(
-                        structure=StructureKind.CORRECTIVE,
-                        degree=0,
-                        label="leaf",
-                        start_pivot_index=start_p.index,
-                        end_pivot_index=end_p.index,
-                        pivot_indices=(start_p.index, end_p.index),
-                        rules_used=(RuleId.R_FRC_2,),
-                    ),
-                )
-            else:
-                result = ()
-            self._memo[key] = result
-            return result
-
-        sub_slice = pivots[start_pos : end_pos + 1]
         collected: list[WaveNode] = []
+        if span_len in (THREE_LEG_COUNT, FIVE_LEG_COUNT):
+            collected.extend(
+                self._geometric_nodes(pivots[start_pos : end_pos + 1], position=position)
+            )
 
-        # 5-leg patterns: IMPULSE, LEADING_DIAGONAL, ENDING_DIAGONAL, TRIANGLE, triple WXY
-        if span_len >= FIVE_LEG_COUNT:
-            for grouping in generate_leg_groupings(sub_slice, leg_count=FIVE_LEG_COUNT):
-                self._attempted_groupings += 1
-                abs_spans = tuple((start_pos + a, start_pos + b) for a, b in grouping.spans)
-                collected.extend(
-                    self._evaluate_five_leg(
-                        pivots,
-                        pivots_by_bar,
-                        abs_spans,
-                        grouping.pivots,
-                        remaining_depth=remaining_depth,
-                        position=position,
+        if remaining_depth > 0:
+            # 5-leg patterns: IMPULSE, LEADING_DIAGONAL, ENDING_DIAGONAL, TRIANGLE, triple WXY
+            if span_len >= FIVE_LEG_COUNT:
+                for boundaries, child_opts in self._viable_groupings(
+                    pivots,
+                    pivots_by_bar,
+                    start_pos=start_pos,
+                    end_pos=end_pos,
+                    positions=IMPULSE_POSITIONS,
+                    remaining_depth=remaining_depth,
+                ):
+                    collected.extend(
+                        self._evaluate_five_leg(
+                            pivots_by_bar,
+                            child_opts,
+                            tuple(pivots[i] for i in boundaries),
+                            position=position,
+                        )
                     )
-                )
 
-        # 3-leg patterns: ZIGZAG, FLAT, double WXY
-        if span_len >= THREE_LEG_COUNT:
-            for grouping in generate_leg_groupings(sub_slice, leg_count=THREE_LEG_COUNT):
-                self._attempted_groupings += 1
-                abs_spans = tuple((start_pos + a, start_pos + b) for a, b in grouping.spans)
-                collected.extend(
-                    self._evaluate_three_leg(
-                        pivots,
-                        pivots_by_bar,
-                        abs_spans,
-                        grouping.pivots,
-                        remaining_depth=remaining_depth,
+            # 3-leg patterns: ZIGZAG, FLAT, double WXY
+            if span_len >= THREE_LEG_COUNT:
+                for boundaries, child_opts in self._viable_groupings(
+                    pivots,
+                    pivots_by_bar,
+                    start_pos=start_pos,
+                    end_pos=end_pos,
+                    positions=ABC_POSITIONS,
+                    remaining_depth=remaining_depth,
+                ):
+                    collected.extend(
+                        self._evaluate_three_leg(
+                            pivots_by_bar,
+                            child_opts,
+                            tuple(pivots[i] for i in boundaries),
+                        )
                     )
-                )
+
+        # R-FRC-1..4: every candidate must be fractally consistent, otherwise it is discarded.
+        consistent = [
+            node
+            for node in collected
+            if self._is_valid(check_wave_fractal(wave_node_to_wave(node, pivots_by_bar)))
+        ]
 
         # Deduplicate and sort deterministically, capping per StructureKind so no pattern
         # type (e.g. IMPULSE) is starved by alphabetically earlier types (e.g. ENDING_DIAGONAL).
         unique_by_key: dict[tuple[object, ...], WaveNode] = {}
-        for node in collected:
+        for node in consistent:
             sort_key = _node_sort_key(node)
             if sort_key not in unique_by_key:
                 unique_by_key[sort_key] = node
@@ -417,53 +543,185 @@ class RecursiveParser:
         self._memo[key] = ordered
         return ordered
 
-    def _is_valid(self, result: Result) -> bool:
-        """Record each validation failure while preserving the validator result."""
-        if result.valid:
-            return True
-        for violation in result.violations:
-            count, _ = self._rejections_by_rule.get(violation.rule_id, (0, violation.message))
-            self._rejections_by_rule[violation.rule_id] = (count + 1, violation.message)
-        return False
-
-    def _evaluate_five_leg(
+    def _viable_groupings(
         self,
         pivots: tuple[Pivot, ...],
         pivots_by_bar: dict[int, Pivot],
-        abs_spans: tuple[tuple[int, int], ...],
-        boundary_pivots: tuple[Pivot, ...],
         *,
+        start_pos: int,
+        end_pos: int,
+        positions: tuple[WavePosition, ...],
         remaining_depth: int,
-        position: WavePosition | None,
-    ) -> list[WaveNode]:
-        # Resolve child candidates for each of the 5 spans once.
-        child_options: list[tuple[WaveNode, ...]] = []
-        for idx, (a, b) in enumerate(abs_spans):
+    ) -> list[tuple[tuple[int, ...], list[tuple[WaveNode, ...]]]]:
+        """Leg groupings of ``start_pos..end_pos`` whose every leg has a verified parse.
+
+        Same boundaries and order as ``generate_leg_groupings`` (alternating, non-zero legs,
+        lexicographic), but a boundary is only extended when the leg it closes parses
+        (memoized), so dead groupings are never enumerated. Child options keep one
+        representative per structure to avoid combinatorial blow-up.
+        """
+        leg_count = len(positions)
+        found: list[tuple[tuple[int, ...], list[tuple[WaveNode, ...]]]] = []
+        chosen: list[int] = [start_pos]
+        options: list[tuple[WaveNode, ...]] = []
+
+        def _child(a: int, b: int, slot: int) -> tuple[WaveNode, ...]:
             opts = self._parse_span(
                 pivots,
                 pivots_by_bar,
                 start_pos=a,
                 end_pos=b,
                 remaining_depth=remaining_depth - 1,
-                position=IMPULSE_POSITIONS[idx],
+                position=positions[slot],
             )
-            if not opts:
-                return []
-            # Keep one representative per distinct child structure to avoid combinatorial blowup.
             by_struct: dict[StructureKind, WaveNode] = {}
             for opt in opts:
-                if opt.structure not in by_struct:
-                    by_struct[opt.structure] = opt
-            child_options.append(tuple(by_struct.values()))
+                by_struct.setdefault(opt.structure, opt)
+            return tuple(by_struct.values())
 
+        def _direction(a: int, b: int) -> int:
+            if pivots[b].price > pivots[a].price:
+                return 1
+            if pivots[b].price < pivots[a].price:
+                return -1
+            return 0
+
+        def _backtrack(prev: int, prev_dir: int, slot: int) -> None:
+            last = slot == leg_count - 1
+            candidates = (end_pos,) if last else range(prev + 1, end_pos - (leg_count - slot) + 2)
+            for nxt in candidates:
+                if nxt <= prev:
+                    continue
+                direction = _direction(prev, nxt)
+                if direction == 0 or (prev_dir != 0 and direction == prev_dir):
+                    continue
+                self._attempted_groupings += int(last)
+                child = _child(prev, nxt, slot)
+                if not child:
+                    continue
+                chosen.append(nxt)
+                options.append(child)
+                if last:
+                    found.append((tuple(chosen), list(options)))
+                else:
+                    _backtrack(nxt, direction, slot + 1)
+                chosen.pop()
+                options.pop()
+
+        _backtrack(start_pos, 0, 0)
+        return found
+
+    def _verify_atomic_leg(
+        self,
+        start: Pivot,
+        end: Pivot,
+        remaining_depth: int,
+        position: WavePosition | None,
+    ) -> tuple[WaveNode, ...]:
+        """Verify an atomic leg with the next finer scale's interior pivots (R-FRC-4)."""
+        finer = self._finer
+        a = self._finer_pos.get(start.index)
+        b = self._finer_pos.get(end.index)
+        if finer is None or a is None or b is None or b - a < THREE_LEG_COUNT:
+            self._record(
+                RuleId.R_FRC_4,
+                "Leg has no interior pivots on the lowest scale (base degree, unverified)",
+            )
+            return ()
+        return finer._parse_span(
+            self._finer_pivots,
+            finer._all_by_bar,
+            start_pos=a,
+            end_pos=b,
+            remaining_depth=remaining_depth,
+            position=position,
+        )
+
+    def _geometric_nodes(
+        self,
+        span: tuple[Pivot, ...],
+        *,
+        position: WavePosition | None,
+    ) -> list[WaveNode]:
+        """Classify a 3- or 5-leg span of base-degree legs (R-FRC-2, R-FRC-4).
+
+        3 sub-legs -> corrective. 5 sub-legs -> verified 5-wave (impulse or diagonal) only when
+        the motive *price* rules hold; internal-structure rules (R-IMP-4, R-DIA-2/3/4) cannot be
+        checked on base-degree legs, so they are evaluated against a hypothetical 5-3-5-3-5
+        (or 3-3-3-3-3) labeling. Sub-legs stay unverified and unlabeled (R-DEC-7).
+        """
+        first_up = span[1].price > span[0].price
+        net_up = span[-1].price > span[0].price
+        if span[-1].price == span[0].price or first_up != net_up:
+            self._record(
+                RuleId.R_FRC_1,
+                "Sub-legs do not form a leg in the direction of their first sub-leg",
+            )
+            return []
+
+        leaves = tuple(_base_leaf(a, b) for a, b in pairwise(span))
+        scale = span[0].scale
+        bars = tuple(p.index for p in span)
+
+        def _node(structure: StructureKind, rules: tuple[RuleId, ...]) -> WaveNode:
+            return WaveNode(
+                structure=structure,
+                degree=0,
+                label=structure.value,
+                start_pivot_index=bars[0],
+                end_pivot_index=bars[-1],
+                pivot_indices=bars,
+                rules_used=rules,
+                children=leaves,
+                verified=True,
+                verification_scale=scale,
+            )
+
+        if len(leaves) == THREE_LEG_COUNT:
+            return [_node(StructureKind.CORRECTIVE, GEOMETRIC_THREE_RULES)]
+
+        def _wave(kinds: tuple[StructureKind, ...]) -> Wave:
+            legs = tuple(
+                Leg(start=a, end=b, structure=kind)
+                for (a, b), kind in zip(pairwise(span), kinds, strict=True)
+            )
+            return Wave(legs=legs, position=position)
+
+        found: list[WaveNode] = []
+        if self._is_valid(is_impulse(_wave(_PRICE_ONLY_IMPULSE_LEGS))):
+            found.append(_node(StructureKind.IMPULSE, GEOMETRIC_IMPULSE_RULES))
+        diagonal_wave = _wave(_PRICE_ONLY_DIAGONAL_LEGS)
+        if self._is_valid(is_diagonal(diagonal_wave, kind="leading")):
+            found.append(_node(StructureKind.LEADING_DIAGONAL, GEOMETRIC_DIAGONAL_RULES))
+        if self._is_valid(is_diagonal(diagonal_wave, kind="ending")):
+            found.append(_node(StructureKind.ENDING_DIAGONAL, GEOMETRIC_DIAGONAL_RULES))
+        return found
+
+    def _record(self, rule_id: RuleId, message: str) -> None:
+        count, first_message = self._rejections_by_rule.get(rule_id, (0, message))
+        self._rejections_by_rule[rule_id] = (count + 1, first_message)
+
+    def _is_valid(self, result: Result) -> bool:
+        """Record each validation failure while preserving the validator result."""
+        if result.valid:
+            return True
+        for violation in result.violations:
+            self._record(violation.rule_id, violation.message)
+        return False
+
+    def _evaluate_five_leg(
+        self,
+        pivots_by_bar: dict[int, Pivot],
+        child_options: list[tuple[WaveNode, ...]],
+        boundary_pivots: tuple[Pivot, ...],
+        *,
+        position: WavePosition | None,
+    ) -> list[WaveNode]:
         boundary_bars = tuple(p.index for p in boundary_pivots)
         found: list[WaveNode] = []
 
         for combo in product(*child_options):
-            legs = tuple(
-                _node_to_leg(combo[i], boundary_pivots[i], boundary_pivots[i + 1], pivots_by_bar)
-                for i in range(FIVE_LEG_COUNT)
-            )
+            legs = tuple(_node_to_full_leg(combo[i], pivots_by_bar) for i in range(FIVE_LEG_COUNT))
             wave = Wave(legs=legs, position=position)
 
             if self._is_valid(is_impulse(wave)):
@@ -481,6 +739,7 @@ class RecursiveParser:
                         pivot_indices=boundary_bars,
                         rules_used=IMPULSE_RULES,
                         children=children,
+                        verification_scale=boundary_pivots[0].scale,
                     )
                 )
 
@@ -499,6 +758,7 @@ class RecursiveParser:
                         pivot_indices=boundary_bars,
                         rules_used=DIAGONAL_RULES,
                         children=children,
+                        verification_scale=boundary_pivots[0].scale,
                     )
                 )
 
@@ -517,6 +777,7 @@ class RecursiveParser:
                         pivot_indices=boundary_bars,
                         rules_used=DIAGONAL_RULES,
                         children=children,
+                        verification_scale=boundary_pivots[0].scale,
                     )
                 )
 
@@ -535,6 +796,7 @@ class RecursiveParser:
                         pivot_indices=boundary_bars,
                         rules_used=TRIANGLE_RULES,
                         children=children,
+                        verification_scale=boundary_pivots[0].scale,
                     )
                 )
 
@@ -553,6 +815,7 @@ class RecursiveParser:
                         pivot_indices=boundary_bars,
                         rules_used=WXY_RULES,
                         children=children,
+                        verification_scale=boundary_pivots[0].scale,
                     )
                 )
 
@@ -560,38 +823,16 @@ class RecursiveParser:
 
     def _evaluate_three_leg(
         self,
-        pivots: tuple[Pivot, ...],
         pivots_by_bar: dict[int, Pivot],
-        abs_spans: tuple[tuple[int, int], ...],
+        child_options: list[tuple[WaveNode, ...]],
         boundary_pivots: tuple[Pivot, ...],
-        *,
-        remaining_depth: int,
     ) -> list[WaveNode]:
-        child_options: list[tuple[WaveNode, ...]] = []
-        for idx, (a, b) in enumerate(abs_spans):
-            opts = self._parse_span(
-                pivots,
-                pivots_by_bar,
-                start_pos=a,
-                end_pos=b,
-                remaining_depth=remaining_depth - 1,
-                position=ABC_POSITIONS[idx],
-            )
-            if not opts:
-                return []
-            by_struct: dict[StructureKind, WaveNode] = {}
-            for opt in opts:
-                if opt.structure not in by_struct:
-                    by_struct[opt.structure] = opt
-            child_options.append(tuple(by_struct.values()))
-
         boundary_bars = tuple(p.index for p in boundary_pivots)
         found: list[WaveNode] = []
 
         for combo in product(*child_options):
             legs = tuple(
-                _node_to_leg(combo[i], boundary_pivots[i], boundary_pivots[i + 1], pivots_by_bar)
-                for i in range(THREE_LEG_COUNT)
+                _node_to_full_leg(combo[i], pivots_by_bar) for i in range(THREE_LEG_COUNT)
             )
             wave = Wave(legs=legs)
 
@@ -610,6 +851,7 @@ class RecursiveParser:
                         pivot_indices=boundary_bars,
                         rules_used=ZIGZAG_RULES,
                         children=children,
+                        verification_scale=boundary_pivots[0].scale,
                     )
                 )
 
@@ -628,6 +870,7 @@ class RecursiveParser:
                         pivot_indices=boundary_bars,
                         rules_used=FLAT_RULES,
                         children=children,
+                        verification_scale=boundary_pivots[0].scale,
                     )
                 )
 
@@ -646,6 +889,7 @@ class RecursiveParser:
                         pivot_indices=boundary_bars,
                         rules_used=WXY_RULES,
                         children=children,
+                        verification_scale=boundary_pivots[0].scale,
                     )
                 )
 
@@ -657,24 +901,27 @@ def parse_pivots(
     *,
     max_depth: int = DEFAULT_MAX_DEPTH,
     max_counts_per_span: int = DEFAULT_MAX_COUNTS_PER_SPAN,
-    allow_atomic_leaves: bool = True,
     position: WavePosition | None = None,
+    sub_scales: Sequence[Sequence[Pivot]] = (),
 ) -> tuple[WaveNode, ...]:
     """Parse a pivot sequence top-down into valid Elliott Wave count trees (deterministic)."""
     parser = RecursiveParser(
         max_depth=max_depth,
         max_counts_per_span=max_counts_per_span,
-        allow_atomic_leaves=allow_atomic_leaves,
+        sub_scales=sub_scales,
     )
     return parser.parse(pivots, position=position)
 
 
 __all__ = [
+    "BASE_UNVERIFIED_LABEL",
     "DEFAULT_MAX_COUNTS_PER_SPAN",
     "DEFAULT_MAX_DEPTH",
     "ParseStats",
     "RecursiveParser",
     "RuleRejectionStat",
     "WaveNode",
+    "labels_verified",
     "parse_pivots",
+    "wave_node_to_wave",
 ]

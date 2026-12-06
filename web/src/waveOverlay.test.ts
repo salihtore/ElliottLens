@@ -3,7 +3,7 @@ import test from "node:test";
 import type { CandleDto, PivotDto, RankedCountDto, WaveNodeDto } from "./types.ts";
 import { selectRankedCount } from "./countSelection.ts";
 import { buildInvalidationLine, isoToUnixSeconds } from "./waveOverlay.ts";
-import { buildWaveOverlay, colorForDegree, DEGREE_COLORS } from "./waveOverlay.ts";
+import { buildWaveOverlay, colorForDegree, DEGREE_COLORS, UNVERIFIED_COLOR } from "./waveOverlay.ts";
 import { REJECTION_REASONS } from "./reviewReasons.ts";
 
 function makeCandlesAndPivots(): { candles: CandleDto[]; pivots: PivotDto[] } {
@@ -47,6 +47,8 @@ test("buildWaveOverlay maps the terminal degree palette and degree-zero wave lab
     pivot_indices: [0, 5, 10, 15, 20, 25],
     rules_used: ["R-IMP-1"],
     tentative: false,
+    verified: true,
+    verification_scale: 4,
     children: [
       {
         degree: 1,
@@ -57,6 +59,8 @@ test("buildWaveOverlay maps the terminal degree palette and degree-zero wave lab
         pivot_indices: [0, 5],
         rules_used: ["R-MEAS-1"],
         tentative: false,
+        verified: true,
+        verification_scale: 4,
         children: [],
       },
       {
@@ -68,6 +72,8 @@ test("buildWaveOverlay maps the terminal degree palette and degree-zero wave lab
         pivot_indices: [5, 10],
         rules_used: ["R-MEAS-1"],
         tentative: false,
+        verified: true,
+        verification_scale: 4,
         children: [],
       },
       {
@@ -79,6 +85,8 @@ test("buildWaveOverlay maps the terminal degree palette and degree-zero wave lab
         pivot_indices: [10, 15],
         rules_used: ["R-MEAS-1"],
         tentative: false,
+        verified: true,
+        verification_scale: 4,
         children: [],
       },
       {
@@ -90,6 +98,8 @@ test("buildWaveOverlay maps the terminal degree palette and degree-zero wave lab
         pivot_indices: [15, 20],
         rules_used: ["R-MEAS-1"],
         tentative: false,
+        verified: true,
+        verification_scale: 4,
         children: [],
       },
       {
@@ -101,6 +111,8 @@ test("buildWaveOverlay maps the terminal degree palette and degree-zero wave lab
         pivot_indices: [20, 25],
         rules_used: ["R-MEAS-1"],
         tentative: false,
+        verified: true,
+        verification_scale: 4,
         children: [],
       },
     ],
@@ -135,6 +147,61 @@ test("buildWaveOverlay maps the terminal degree palette and degree-zero wave lab
     { time: isoToUnixSeconds(candles[25].timestamp), value: 130 },
   ]);
   assert.equal(ongoing.markers.at(-1)?.text, "?");
+});
+
+test("buildWaveOverlay draws unverified base-degree sub-legs gray and unlabeled", () => {
+  const { candles, pivots } = makeCandlesAndPivots();
+  const leaf = (start: number, end: number): WaveNodeDto => ({
+    degree: 2,
+    label: "base_unverified",
+    structure: "unknown",
+    start_pivot_index: start,
+    end_pivot_index: end,
+    pivot_indices: [start, end],
+    rules_used: ["R-FRC-3", "R-FRC-4"],
+    tentative: false,
+    verified: false,
+    verification_scale: null,
+    children: [],
+  });
+  const wave = (label: string, start: number, end: number, structure: string): WaveNodeDto => ({
+    degree: 1,
+    label,
+    structure,
+    start_pivot_index: start,
+    end_pivot_index: end,
+    pivot_indices: [start, end],
+    rules_used: ["R-FRC-4"],
+    tentative: false,
+    verified: true,
+    verification_scale: 4,
+    children: [],
+  });
+  const root: WaveNodeDto = {
+    degree: 0,
+    label: "root",
+    structure: "zigzag",
+    start_pivot_index: 0,
+    end_pivot_index: 25,
+    pivot_indices: [0, 15, 20, 25],
+    rules_used: ["R-ZZ-1"],
+    tentative: false,
+    verified: true,
+    verification_scale: 4,
+    children: [
+      { ...wave("A", 0, 15, "impulse"), children: [leaf(0, 5), leaf(5, 10), leaf(10, 15)] },
+      wave("B", 15, 20, "corrective"),
+      wave("C", 20, 25, "impulse"),
+    ],
+  };
+
+  const { polylines, markers } = buildWaveOverlay(root, pivots, candles);
+  const gray = polylines.filter((line) => line.unverified);
+  assert.equal(gray.length, 1);
+  assert.equal(gray[0].color, UNVERIFIED_COLOR);
+  assert.equal(gray[0].points.length, 4);
+  assert.deepEqual(markers.map((m) => m.text), ["(A)", "(B)", "(C)"]);
+  assert.ok(markers.every((m) => !m.text.includes("base_unverified")));
 });
 
 test("selectRankedCount switches to a selected rank and falls back to the first count", () => {

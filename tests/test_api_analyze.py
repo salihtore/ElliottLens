@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 from fastapi.testclient import TestClient
+from fractal_fixtures import fractal_prices
 
 from elliottlens.api import create_app
 from elliottlens.data import generate_synthetic_ohlcv
@@ -26,21 +27,17 @@ def _candles_payload(waypoints: list[tuple[int, float]]) -> list[dict[str, objec
     ]
 
 
+def _fractal_waypoints() -> list[tuple[int, float]]:
+    """5-3-5-3-5 impulse waypoints (R-FRC-4: every wave has interior pivots) plus a tail."""
+    prices = fractal_prices((100.0, 120.0, 110.0, 150.0, 130.0, 165.0), "53535")
+    body = [(8 + 6 * i, price) for i, price in enumerate(prices)]
+    return [(0, 104.0), *body, (body[-1][0] + 8, 158.0)]
+
+
 def test_post_analyze_returns_ranked_impulse_count_json() -> None:
     """POST /analyze accepts OHLCV candles and returns deterministic ranked count JSON."""
     client = TestClient(create_app())
-    candles = _candles_payload(
-        [
-            (0, 115.0),
-            (6, 100.0),
-            (16, 120.0),
-            (26, 107.64),
-            (38, 140.0),
-            (48, 127.64),
-            (60, 147.64),
-            (70, 130.0),
-        ]
-    )
+    candles = _candles_payload(_fractal_waypoints())
 
     resp = client.post(
         "/analyze",
@@ -48,7 +45,7 @@ def test_post_analyze_returns_ranked_impulse_count_json() -> None:
             "symbol": "XRPUSDT",
             "timeframe": "5m",
             "pivot_scale": 4,
-            "max_depth": 1,
+            "max_depth": 2,
             "top_k": 3,
             "candles": candles,
         },
@@ -64,9 +61,9 @@ def test_post_analyze_returns_ranked_impulse_count_json() -> None:
     assert body["fallback_label"] is None
     assert body["total_valid_counts"] >= 1
     assert 1 <= len(body["ranked_counts"]) <= 3
-    assert len(body["pivots"]) == 6
+    assert len(body["pivots"]) == 22
     diagnostics = body["diagnostics"]
-    assert diagnostics["pivot_counts_by_scale"]["4"] == 6
+    assert diagnostics["pivot_counts_by_scale"] == {"4": 22, "8": 10, "16": 4}
     assert set(diagnostics["pivot_counts_by_scale"]) == {"4", "8", "16"}
     assert diagnostics["attempted_groupings"] > 0
     assert isinstance(diagnostics["rejected_by_rule"], list)
@@ -83,6 +80,8 @@ def test_post_analyze_returns_ranked_impulse_count_json() -> None:
     assert top["tree"]["degree"] == 0
     assert top["tree"]["label"] == "root"
     assert len(top["tree"]["children"]) in {3, 5}
+    assert top["tree"]["verified"] is True
+    assert all(child["verified"] for child in top["tree"]["children"])
     assert top["in_progress"] == {
         "label": "?",
         "start_index": top["tree"]["end_pivot_index"],
@@ -128,10 +127,14 @@ def test_post_analyze_returns_valid_substructures_without_labeling_the_tail(
     monkeypatch,
 ) -> None:
     """P10.4: a validated internal pattern is returned when the latest suffix has no count."""
-    prices = (100.0, 97.5, 130.0, 120.2, 112.9, 157.1)
-    timestamps = [datetime(2025, 1, 1, tzinfo=UTC) + timedelta(minutes=5 * i) for i in range(26)]
+    # 5-3-5 zigzag down, then two atomic (base-degree, unverified) legs.
+    prices = fractal_prices((157.0, 138.0, 148.0, 128.0), "535") + (150.0, 140.0)
+    timestamps = [
+        datetime(2025, 1, 1, tzinfo=UTC) + timedelta(minutes=5 * i)
+        for i in range(5 * len(prices) + 1)
+    ]
     pivots = tuple(
-        Pivot(i * 5, timestamps[i * 5], price, "L" if i % 2 == 0 else "H", 1)
+        Pivot(i * 5, timestamps[i * 5], price, "H" if i % 2 == 0 else "L", 1)
         for i, price in enumerate(prices)
     )
     hierarchy = PivotHierarchy(
@@ -167,6 +170,7 @@ def test_post_analyze_returns_valid_substructures_without_labeling_the_tail(
     assert all(
         node["end_pivot_index"] < len(body["candles"]) - 1
         and len(node["pivot_indices"]) >= 4
+        and all(child["verified"] for child in node["children"])
         for node in body["verified_substructures"]
     )
 

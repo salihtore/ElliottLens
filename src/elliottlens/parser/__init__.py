@@ -11,13 +11,16 @@ from elliottlens.parser.candidates import (
 )
 from elliottlens.parser.decision import CountStatus, ParseOutcome, analyze_pivots
 from elliottlens.parser.recursive import (
+    BASE_UNVERIFIED_LABEL,
     DEFAULT_MAX_COUNTS_PER_SPAN,
     DEFAULT_MAX_DEPTH,
     ParseStats,
     RecursiveParser,
     RuleRejectionStat,
     WaveNode,
+    labels_verified,
     parse_pivots,
+    wave_node_to_wave,
 )
 from elliottlens.parser.schema import (
     COUNT_TREE_JSON_SCHEMA,
@@ -32,6 +35,7 @@ from elliottlens.parser.schema import (
 )
 
 __all__ = [
+    "BASE_UNVERIFIED_LABEL",
     "COUNT_TREE_JSON_SCHEMA",
     "DEFAULT_LEG_COUNTS",
     "DEFAULT_MAX_COUNTS_PER_SPAN",
@@ -47,6 +51,7 @@ __all__ = [
     "analyze_pivots",
     "generate_candidate_groupings",
     "generate_leg_groupings",
+    "labels_verified",
     "outcome_from_dict",
     "outcome_from_json",
     "outcome_to_dict",
@@ -56,4 +61,5 @@ __all__ = [
     "validate_count_tree_dict",
     "wave_node_from_dict",
     "wave_node_to_dict",
+    "wave_node_to_wave",
 ]

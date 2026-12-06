@@ -13,6 +13,10 @@ export const DEGREE_COLORS: readonly string[] = [
 
 export const DEGREE_LINE_WIDTHS: readonly number[] = [3, 2, 2, 1, 1];
 
+/** Base-degree, unverified sub-legs (R-FRC-4, R-DEC-7): thin gray line, no wave labels. */
+export const UNVERIFIED_COLOR = "#6B7280";
+export const UNVERIFIED_LINE_WIDTH = 1;
+
 export interface LinePoint {
   time: number;
   value: number;
@@ -24,6 +28,7 @@ export interface DegreePolyline {
   lineWidth: number;
   points: LinePoint[];
   dashed?: boolean;
+  unverified?: boolean;
 }
 
 export interface WaveMarkerItem {
@@ -66,6 +71,7 @@ export function isoToUnixSeconds(iso: string): number {
 /**
  * Extract degree-grouped polylines and pivot labels from a WaveNode count tree.
  * Child wave boundaries (degree >= 1) carry wave labels ("1".."5", "A".."E", "W".."Z").
+ * Unverified (base-degree) children are drawn gray and never labeled (R-FRC-4, R-DEC-7).
  */
 export function buildWaveOverlay(
   root: WaveNodeDto,
@@ -103,7 +109,8 @@ export function buildWaveOverlay(
     if (node.children.length > 0) {
       // Connect child wave boundaries at the child degree level (e.g. root's 1..5 at degree 1).
       const lineDegree = node.degree;
-      const lineColor = colorForDegree(lineDegree);
+      const unverified = node.children.some((child) => !child.verified);
+      const lineColor = unverified ? UNVERIFIED_COLOR : colorForDegree(lineDegree);
       const boundaryIndices: number[] = [
         node.children[0].start_pivot_index,
         ...node.children.map((c) => c.end_pivot_index),
@@ -121,12 +128,16 @@ export function buildWaveOverlay(
         polylines.push({
           degree: lineDegree,
           color: lineColor,
-          lineWidth: lineWidthForDegree(lineDegree),
+          lineWidth: unverified ? UNVERIFIED_LINE_WIDTH : lineWidthForDegree(lineDegree),
           points,
+          ...(unverified ? { unverified: true } : {}),
         });
       }
 
       for (const child of node.children) {
+        if (!child.verified) {
+          continue;
+        }
         const endPivot = pivotByIndex.get(child.end_pivot_index);
         const t = timeForBar(child.end_pivot_index);
         if (t !== null) {

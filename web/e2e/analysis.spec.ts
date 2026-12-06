@@ -28,6 +28,8 @@ const wave = (label: string, start: number, end: number) => ({
   pivot_indices: [start, end],
   rules_used: ["R-MEAS-1"],
   tentative: false,
+  verified: true,
+  verification_scale: 1,
   children: [],
 });
 
@@ -41,6 +43,8 @@ function analysisResult(withCount: boolean, withAlternative = false) {
     pivot_indices: [0, 1, 2, 3],
     rules_used: ["R-ZZ-1", "R-ZZ-2"],
     tentative: false,
+    verified: true,
+    verification_scale: 1,
     children: [wave("A", 0, 1), wave("B", 1, 2), wave("C", 2, 3)],
   };
   return {

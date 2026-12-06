@@ -28,6 +28,10 @@ export interface WaveNodeDto {
   pivot_indices: number[];
   rules_used: string[];
   tentative: boolean;
+  /** False for base-degree legs without interior pivots (R-FRC-4): never labeled. */
+  verified: boolean;
+  /** Pivot scale N whose pivots verified this node's internal structure. */
+  verification_scale: number | null;
   children: WaveNodeDto[];
 }
 
