@@ -166,8 +166,31 @@ def test_base_scale_is_unfiltered_and_upper_scales_are_filtered_subsets() -> Non
 
 
 def test_auto_scale_constants_match_rule_r_piv_5() -> None:
-    assert AUTO_SCALE_CANDIDATES == (5, 10, 15, 20, 25, 30)
+    # R-PIV-5: candidates are every integer from 5 to 30 (inclusive).
+    assert AUTO_SCALE_CANDIDATES == tuple(range(5, 31))
     assert (TARGET_PIVOTS_PER_1000_MIN, TARGET_PIVOTS_PER_1000_MAX) == (20, 60)
+
+
+def test_select_pivot_scale_fallback_is_nearest_density_then_smaller_n() -> None:
+    """R-PIV-5: no candidate in 20-60/1000 -> nearest density wins; ties -> smaller N."""
+    # Monotonic rise: no candidate N reaches 20 pivots per 1000 candles, so the fallback
+    # applies; the expected N is recomputed from the rule text.
+    series = OHLCVSeries(
+        candles=tuple(_candle(i, 100.0 + i * 0.01, 101.0 + i * 0.01) for i in range(300))
+    )
+    densities = {
+        n: pivots_per_1000_candles(len(extract_pivots(series, n)), len(series))
+        for n in AUTO_SCALE_CANDIDATES
+    }
+    assert not any(
+        TARGET_PIVOTS_PER_1000_MIN <= d <= TARGET_PIVOTS_PER_1000_MAX for d in densities.values()
+    )
+
+    def distance(d: float) -> float:
+        return max(TARGET_PIVOTS_PER_1000_MIN - d, d - TARGET_PIVOTS_PER_1000_MAX, 0.0)
+
+    expected = min(AUTO_SCALE_CANDIDATES, key=lambda n: (distance(densities[n]), n))
+    assert select_pivot_scale(series) == expected
 
 
 def test_density_is_normalized_per_1000_candles() -> None:

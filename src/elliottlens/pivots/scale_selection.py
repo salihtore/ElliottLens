@@ -10,8 +10,11 @@ from elliottlens.rules import RuleId
 
 APPLIED_RULES: tuple[RuleId, ...] = (RuleId.R_PIV_5,)
 
-# R-PIV-5: N candidates within 5-30 and the target base-scale density per 1000 candles.
-AUTO_SCALE_CANDIDATES: tuple[int, ...] = (5, 10, 15, 20, 25, 30)
+# R-PIV-5: N candidates are every integer within 5-30 and the target base-scale density
+# per 1000 candles.
+AUTO_SCALE_MIN_N: int = 5
+AUTO_SCALE_MAX_N: int = 30
+AUTO_SCALE_CANDIDATES: tuple[int, ...] = tuple(range(AUTO_SCALE_MIN_N, AUTO_SCALE_MAX_N + 1))
 TARGET_PIVOTS_PER_1000_MIN: int = 20
 TARGET_PIVOTS_PER_1000_MAX: int = 60
 DENSITY_CANDLE_UNIT: int = 1000
@@ -42,9 +45,8 @@ def select_pivot_scale(
     measured on the alternating, tie-preserving pivots of ``extract_pivots``. Only used
     when the user gave no ``N``.
 
-    If no candidate lands in the target range (not covered by ``R-PIV-5``), the candidate
-    with the smallest distance to the range is returned, ties broken by the smaller ``N``;
-    this deterministic fallback is reported as an open question in the gate report.
+    If no candidate lands in the target range, the candidate whose density is nearest to
+    the range is returned, ties broken by the smaller ``N`` (``R-PIV-5``).
 
     Args:
         series: Source OHLCV series.
@@ -71,6 +73,8 @@ def select_pivot_scale(
 __all__ = [
     "APPLIED_RULES",
     "AUTO_SCALE_CANDIDATES",
+    "AUTO_SCALE_MAX_N",
+    "AUTO_SCALE_MIN_N",
     "DENSITY_CANDLE_UNIT",
     "TARGET_PIVOTS_PER_1000_MAX",
     "TARGET_PIVOTS_PER_1000_MIN",
