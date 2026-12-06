@@ -76,3 +76,25 @@ def test_real_xrp_verified_ratio_section_has_before_after_rows() -> None:
     section = "\n".join(dr.verified_ratio_section(dr.load_csv(REAL_CSV)))
     assert "| 10 | 1 |" in section
     assert "| 15 | — |" in section  # N=15 still has no valid count
+
+
+def test_real_xrp_full_ranking_matches_the_api_top_10() -> None:
+    if not REAL_CSV.is_file():
+        pytest.skip("Real XRP 5m CSV not found (data/ is git-ignored).")
+    series = dr.load_csv(REAL_CSV)
+    ranking = dr.rank_all_counts(series, 10)
+    api = dr.run_analysis(dr._request(series, 10))
+    assert ranking.total_valid_counts == api.total_valid_counts == len(ranking.ranked_counts)
+    for mine, theirs in zip(ranking.ranked_counts, api.ranked_counts, strict=False):
+        assert mine.count.structure.value == theirs.tree["structure"]
+        assert list(mine.count.pivot_indices) == theirs.tree["pivot_indices"]
+        assert mine.confidence == pytest.approx(theirs.confidence)
+
+
+def test_real_xrp_ranking_section_explains_top_five() -> None:
+    if not REAL_CSV.is_file():
+        pytest.skip("Real XRP 5m CSV not found (data/ is git-ignored).")
+    section = "\n".join(dr.ranking_section(dr.load_csv(REAL_CSV)))
+    assert "### İlk 5 sayım" in section
+    assert "### #1 neden #1?" in section
+    assert "| 5 |" in section

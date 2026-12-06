@@ -11,12 +11,15 @@ Sections (real XRP 5m CSV: ``--csv``, ``ELLIOTTLENS_XRP_CSV`` or ``data/xrpusdt_
     2. P14.2 N=15 recent near misses with the P13 search bound (24) and the new one (40),
        variants merged, time budget and truncated flag.
     3. P14.3 verified_ratio before (all legs) / after (attempted legs) for N=10 and N=15.
+    4. P14.4 every N=10 recent count grouped by root range + structure; top 5 compared;
+       why #1 is #1 (validity, coverage, score, deterministic tie-break).
 Output is UTF-8 Markdown. ``--no-timings`` drops wall-clock values (deterministic output).
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 import time
@@ -30,6 +33,8 @@ from elliottlens.api.models import AnalyzeRequest, CandleIn
 from elliottlens.api.service import RECENT_SCALE_MULTIPLIERS, run_analysis
 from elliottlens.data.loader import load_csv
 from elliottlens.data.schema import OHLCVSeries
+from elliottlens.parser import WaveNode, analyze_pivots
+from elliottlens.parser.decision import ParseOutcome
 from elliottlens.parser.near_miss import (
     MAX_NEAR_MISS_PIVOTS,
     NEAR_MISS_TIME_BUDGET_S,
@@ -40,10 +45,12 @@ from elliottlens.parser.near_miss import (
     find_near_misses,
     search_near_misses,
 )
-from elliottlens.parser.schema import wave_node_from_dict
+from elliottlens.parser.schema import wave_node_from_dict, wave_node_to_dict
 from elliottlens.pivots import Pivot, extract_multiscale_pivots
 from elliottlens.pivots.multiscale import fine_verification_scales
 from elliottlens.quality import verification_summary
+from elliottlens.scoring import rank_counts
+from elliottlens.scoring.ranking import RankedCount, RankingOutcome
 from elliottlens.validators.types import WavePosition
 
 DEFAULT_OUT = ROOT / "docs" / "quality" / "P14_diagnosis_report.md"
@@ -55,7 +62,10 @@ SECTION_HEADINGS: tuple[str, ...] = (
     "## 1) P14.1 Doğrulanamayan bacak teşhisi",
     "## 2) P14.2 Near-miss: tekilleştirme, arama sınırı 24 → 40, süre bütçesi",
     "## 3) P14.3 verified_ratio: bütçe dışı yapraklar paydadan çıktı",
+    "## 4) P14.4 Sıralama incelemesi (N=10 recent)",
 )
+RANKING_N = 10
+TOP_REVIEW = 5
 RATIO_SCALES: tuple[int, ...] = (10, 15)
 TOP_K = 10
 # Legs reported in docs/gates/P13.md (N=15, scale 30, 5th leg of the best near misses).
@@ -358,6 +368,157 @@ def verified_ratio_section(series: OHLCVSeries) -> list[str]:
     return lines
 
 
+def rank_all_counts(series: OHLCVSeries, n: int) -> RankingOutcome:
+    """Every valid recent count ranked exactly like the API (before deepening, R-DEC-5/6)."""
+    scales, levels = levels_for(series, n)
+    fine = sorted(s for s in levels if s < n)
+    counts: dict[str, WaveNode] = {}
+    for position, scale in enumerate(scales):
+        outcome = analyze_pivots(
+            levels[scale],
+            mode="recent",
+            max_depth=MAX_DEPTH,
+            sub_scales=(
+                *(levels[s] for s in reversed(scales[:position])),
+                *(levels[s] for s in reversed(fine)),
+            ),
+        )
+        for count in outcome.counts:
+            counts.setdefault(json.dumps(wave_node_to_dict(count), sort_keys=True), count)
+    if not counts:
+        return rank_counts(
+            ParseOutcome("corrective_or_uncertain", (), "düzeltici/belirsiz", False), ()
+        )
+    hierarchy = extract_multiscale_pivots(series, scales, significance_filter=True)
+    return rank_counts(
+        ParseOutcome("counted", tuple(counts.values()), None, False),
+        hierarchy.highest_scale_pivots(),
+        top_k=len(counts),
+        candles=series.candles,
+    )
+
+
+def _children_text(node: WaveNode) -> str:
+    return ", ".join(f"{c.label}: {c.structure.value}" for c in node.children)
+
+
+def _difference(item: RankedCount, top: RankedCount) -> str:
+    if item.rank == top.rank:
+        return "—"
+    a, b = item.count, top.count
+    parts: list[str] = []
+    if a.structure is not b.structure:
+        parts.append(f"kök yapı {a.structure.value} (≠ {b.structure.value})")
+    if a.pivot_indices != b.pivot_indices:
+        if len(a.pivot_indices) == len(b.pivot_indices):
+            moved = [f"{y}→{x}" for x, y in zip(a.pivot_indices, b.pivot_indices) if x != y]
+            parts.append("pivot " + ", ".join(moved))
+        else:
+            parts.append(f"pivotlar {'-'.join(map(str, a.pivot_indices))}")
+    if [c.structure for c in a.children] != [c.structure for c in b.children] and len(
+        a.children
+    ) == len(b.children):
+        changed = [
+            f"{x.label}: {y.structure.value}→{x.structure.value}"
+            for x, y in zip(a.children, b.children)
+            if x.structure is not y.structure
+        ]
+        parts.append("alt yapı " + ", ".join(changed))
+    delta = item.score_breakdown.total - top.score_breakdown.total
+    parts.append("puan aynı" if abs(delta) < 1e-12 else f"puan {delta:+.4f}")
+    return "; ".join(parts)
+
+
+def ranking_section(series: OHLCVSeries) -> list[str]:
+    """Section 4 (P14.4): group every N=10 recent count, compare the top 5, explain #1."""
+    ranking = rank_all_counts(series, RANKING_N)
+    ranked = ranking.ranked_counts
+    lines = [
+        SECTION_HEADINGS[3],
+        "",
+        ("Sıralama anahtarı (R-DEC-5, R-DEC-6, P5.5): 1) son fiyatla geçersizleşmemiş olan önce, "
+         "2) kapsam (bar) büyük olan önce, 3) puan (toplam, sonra Fibonacci, alternasyon, süre), "
+         "4) eşitlikte deterministik yapı anahtarı (kök yapı önceliği, pivotlar, alt yapılar). "
+         "Tüm sayımlar ihlalsizdir: geçersiz aday sayım listesine hiç girmez (R-DEC-2)."),
+        "",
+    ]
+    if not ranked:
+        return [*lines, "(geçerli sayım yok)", ""]
+    groups: dict[tuple[int, int, str], list[RankedCount]] = {}
+    for item in ranked:
+        c = item.count
+        groups.setdefault((c.start_pivot_index, c.end_pivot_index, c.structure.value), []).append(
+            item
+        )
+    lines += [
+        f"Toplam {len(ranked)} sayım, kök aralığı + yapıya göre {len(groups)} grup.",
+        "",
+        ("| grup | kök aralığı | yapı | sayım | en iyi sıra | kapsam (bar) | en iyi puan "
+        "| R-DEC-5 geçersiz |"),
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for i, ((start, end, structure), items) in enumerate(groups.items(), start=1):
+        best = items[0]
+        lines.append(
+            f"| {i} | {start}–{end} | {structure} | {len(items)} | {best.rank} | {end - start} "
+            f"| {best.score_breakdown.total:.4f} | "
+            f"{sum(item.invalidated_by_price for item in items)} |"
+        )
+    top = ranked[0]
+    lines += [
+        "",
+        "### İlk 5 sayım",
+        "",
+        ("| sıra | yapı | pivotlar | kapsam | geçersiz | puan | fib | alt | süre | alt yapılar "
+        "| #1'den farkı |"),
+        "|---|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for item in ranked[:TOP_REVIEW]:
+        b = item.score_breakdown
+        c = item.count
+        lines.append(
+            f"| {item.rank} | {c.structure.value} | {'-'.join(map(str, c.pivot_indices))} | "
+            f"{c.end_pivot_index - c.start_pivot_index} | "
+            f"{'evet' if item.invalidated_by_price else 'hayır'} | {b.total:.4f} | "
+            f"{b.fibonacci:.4f} | {b.alternation:.4f} | {b.time_ratio:.4f} | "
+            f"{_children_text(c)} | {_difference(item, top)} |"
+        )
+    top_cov = top.count.end_pivot_index - top.count.start_pivot_index
+    same_cov = [r for r in ranked if r.count.end_pivot_index - r.count.start_pivot_index == top_cov]
+    tied = [
+        r
+        for r in same_cov
+        if r.invalidated_by_price == top.invalidated_by_price
+        and abs(r.score_breakdown.total - top.score_breakdown.total) < 1e-12
+        and abs(r.score_breakdown.fibonacci - top.score_breakdown.fibonacci) < 1e-12
+        and abs(r.score_breakdown.alternation - top.score_breakdown.alternation) < 1e-12
+        and abs(r.score_breakdown.time_ratio - top.score_breakdown.time_ratio) < 1e-12
+    ]
+    best_score = max(ranked, key=lambda r: r.score_breakdown.total)
+    invalidated = sum(r.invalidated_by_price for r in ranked)
+    lines += [
+        "",
+        "### #1 neden #1?",
+        "",
+        (f"- İhlalsizlik: {len(ranked)} sayımın tümü geçerli; son fiyatla geçersizleşen "
+         f"(R-DEC-5) {invalidated} sayım var, #1 "
+         f"{'geçersizleşmiş' if top.invalidated_by_price else 'geçersizleşmemiş'}."),
+        (f"- Kapsam (R-DEC-6): #1 {top.count.start_pivot_index}–{top.count.end_pivot_index} "
+         f"= {top_cov} bar, en geniş kapsam. Aynı kapsamda {len(same_cov)} sayım var."),
+        (f"- Puan: bu {len(same_cov)} sayım içinde #1'in puanı {top.score_breakdown.total:.4f}; "
+         f"tüm puan bileşenleri #1 ile birebir aynı olan {len(tied)} sayım var "
+         f"(sıra {', '.join(str(r.rank) for r in tied)}). Bunların arasındaki sıra yönergelerden "
+         "değil, deterministik yapı anahtarından gelir."),
+        (f"- Karşılaştırma: tüm listedeki en yüksek puan {best_score.score_breakdown.total:.4f} "
+         f"(sıra {best_score.rank}, {best_score.count.structure.value} "
+         f"{best_score.count.start_pivot_index}–{best_score.count.end_pivot_index}, "
+         f"{best_score.count.end_pivot_index - best_score.count.start_pivot_index} bar); kapsam "
+         "puandan önce geldiği için daha aşağıda."),
+        "",
+    ]
+    return lines
+
+
 def build_report(csv_path: Path | None, *, timings: bool = True) -> str:
     """Return the full Markdown report (or a note when no CSV is available)."""
     lines = ["# P14 Teşhis raporu", ""]
@@ -373,6 +534,7 @@ def build_report(csv_path: Path | None, *, timings: bool = True) -> str:
     lines += leg_diagnosis_section(series, timings=timings)
     lines += near_miss_section(series, timings=timings)
     lines += verified_ratio_section(series)
+    lines += ranking_section(series)
     return "\n".join(lines)
 
 

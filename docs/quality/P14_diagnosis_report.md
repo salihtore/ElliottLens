@@ -280,7 +280,7 @@ P13 kapı raporundaki 5. bacaklar (ölçek 30, near-miss arama sınırı 24 iken
 | 2 | ending_diagonal | 99-161-194-717-793-960 | 1 | R-FRC-3 @ 3 |
 | 3 | zigzag | 99-658-727-960 | 1 | R-FRC-3 @ A |
 
-Süre: 5.9 sn
+Süre: 5.7 sn
 
 ## 2) P14.2 Near-miss: tekilleştirme, arama sınırı 24 → 40, süre bütçesi
 
@@ -288,12 +288,12 @@ Aynı yapı + bar aralığına sahip adaylar (iç pivot varyantları) tek adayda
 
 | arama sınırı | truncated | # | yapı | ölçek | pivotlar | varyant | ihlaller | süre |
 |---|---|---|---|---|---|---|---|---|
-| 24 | hayır | 1 | leading_diagonal | 30 | 41-70-234-326-385-876 | 43 | R-FRC-3 @ 5 | 0.8 sn |
-| 24 | hayır | 2 | ending_diagonal | 30 | 41-70-234-326-385-876 | 43 | R-FRC-3 @ 5 | 0.8 sn |
-| 24 | hayır | 3 | flat | 30 | 41-70-99-876 | 11 | R-FRC-3 @ C | 0.8 sn |
-| 40 | hayır | 1 | flat | 15 | 41-70-99-967 | 65 | R-FRC-3 @ C | 3.5 sn |
-| 40 | hayır | 2 | impulse | 15 | 99-360-385-572-682-967 | 990 | R-FRC-3 @ 5 | 3.5 sn |
-| 40 | hayır | 3 | leading_diagonal | 15 | 99-360-385-572-682-967 | 990 | R-FRC-3 @ 5 | 3.5 sn |
+| 24 | hayır | 1 | leading_diagonal | 30 | 41-70-234-326-385-876 | 43 | R-FRC-3 @ 5 | 0.9 sn |
+| 24 | hayır | 2 | ending_diagonal | 30 | 41-70-234-326-385-876 | 43 | R-FRC-3 @ 5 | 0.9 sn |
+| 24 | hayır | 3 | flat | 30 | 41-70-99-876 | 11 | R-FRC-3 @ C | 0.9 sn |
+| 40 | hayır | 1 | flat | 15 | 41-70-99-967 | 65 | R-FRC-3 @ C | 3.6 sn |
+| 40 | hayır | 2 | impulse | 15 | 99-360-385-572-682-967 | 990 | R-FRC-3 @ 5 | 3.6 sn |
+| 40 | hayır | 3 | leading_diagonal | 15 | 99-360-385-572-682-967 | 990 | R-FRC-3 @ 5 | 3.6 sn |
 
 ## 3) P14.3 verified_ratio: bütçe dışı yapraklar paydadan çıktı
 
@@ -304,3 +304,50 @@ Aynı yapı + bar aralığına sahip adaylar (iç pivot varyantları) tek adayda
 | 10 | 1 | impulse 99–960 | 15/56 = 0.27 | 26 | 15 | 15/30 = 0.50 | d1: 5/5, 0; d2: 10/21, 8; d3: 0/30, 18 |
 | 10 | ilk 10 ort. | — | 0.27 | 25.4 | — | 0.49 | — |
 | 15 | — | sayım yok | — | — | — | — | — |
+
+## 4) P14.4 Sıralama incelemesi (N=10 recent)
+
+Sıralama anahtarı (R-DEC-5, R-DEC-6, P5.5): 1) son fiyatla geçersizleşmemiş olan önce, 2) kapsam (bar) büyük olan önce, 3) puan (toplam, sonra Fibonacci, alternasyon, süre), 4) eşitlikte deterministik yapı anahtarı (kök yapı önceliği, pivotlar, alt yapılar). Tüm sayımlar ihlalsizdir: geçersiz aday sayım listesine hiç girmez (R-DEC-2).
+
+Toplam 127 sayım, kök aralığı + yapıya göre 21 grup.
+
+| grup | kök aralığı | yapı | sayım | en iyi sıra | kapsam (bar) | en iyi puan | R-DEC-5 geçersiz |
+|---|---|---|---|---|---|---|---|
+| 1 | 99–960 | impulse | 12 | 1 | 861 | 0.5890 | 0 |
+| 2 | 99–960 | leading_diagonal | 12 | 3 | 861 | 0.5890 | 0 |
+| 3 | 234–960 | zigzag | 4 | 25 | 726 | 0.7990 | 0 |
+| 4 | 234–960 | leading_diagonal | 14 | 29 | 726 | 0.6208 | 0 |
+| 5 | 234–960 | ending_diagonal | 2 | 30 | 726 | 0.6208 | 0 |
+| 6 | 234–960 | impulse | 12 | 33 | 726 | 0.5131 | 0 |
+| 7 | 280–960 | zigzag | 6 | 57 | 680 | 0.8210 | 0 |
+| 8 | 280–960 | leading_diagonal | 10 | 63 | 680 | 0.5903 | 0 |
+| 9 | 280–960 | ending_diagonal | 10 | 64 | 680 | 0.5903 | 0 |
+| 10 | 340–960 | zigzag | 10 | 83 | 620 | 0.8215 | 0 |
+| 11 | 340–960 | leading_diagonal | 4 | 91 | 620 | 0.5449 | 0 |
+| 12 | 340–960 | ending_diagonal | 4 | 92 | 620 | 0.5449 | 0 |
+| 13 | 385–960 | zigzag | 6 | 101 | 575 | 0.8212 | 0 |
+| 14 | 386–960 | zigzag | 6 | 107 | 574 | 0.8206 | 0 |
+| 15 | 447–960 | zigzag | 3 | 113 | 513 | 0.8213 | 0 |
+| 16 | 528–960 | zigzag | 1 | 116 | 432 | 0.7486 | 0 |
+| 17 | 528–960 | flat | 1 | 117 | 432 | 0.5445 | 0 |
+| 18 | 619–960 | leading_diagonal | 2 | 118 | 341 | 0.7229 | 0 |
+| 19 | 619–960 | ending_diagonal | 2 | 119 | 341 | 0.7229 | 0 |
+| 20 | 682–960 | leading_diagonal | 3 | 122 | 278 | 0.6955 | 0 |
+| 21 | 682–960 | ending_diagonal | 3 | 123 | 278 | 0.6955 | 0 |
+
+### İlk 5 sayım
+
+| sıra | yapı | pivotlar | kapsam | geçersiz | puan | fib | alt | süre | alt yapılar | #1'den farkı |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | impulse | 99-360-386-572-619-960 | 861 | hayır | 0.5890 | 0.6526 | 0.2619 | 0.9207 | 1: leading_diagonal, 2: corrective, 3: impulse, 4: corrective, 5: ending_diagonal | — |
+| 2 | impulse | 99-360-386-572-619-960 | 861 | hayır | 0.5890 | 0.6526 | 0.2619 | 0.9207 | 1: ending_diagonal, 2: corrective, 3: impulse, 4: corrective, 5: ending_diagonal | alt yapı 1: leading_diagonal→ending_diagonal; puan aynı |
+| 3 | leading_diagonal | 99-360-386-572-619-960 | 861 | hayır | 0.5890 | 0.6526 | 0.2619 | 0.9207 | 1: leading_diagonal, 2: corrective, 3: impulse, 4: corrective, 5: ending_diagonal | kök yapı leading_diagonal (≠ impulse); puan aynı |
+| 4 | leading_diagonal | 99-360-386-572-619-960 | 861 | hayır | 0.5890 | 0.6526 | 0.2619 | 0.9207 | 1: ending_diagonal, 2: corrective, 3: impulse, 4: corrective, 5: ending_diagonal | kök yapı leading_diagonal (≠ impulse); alt yapı 1: leading_diagonal→ending_diagonal; puan aynı |
+| 5 | impulse | 99-360-385-572-619-960 | 861 | hayır | 0.5861 | 0.6526 | 0.2619 | 0.9062 | 1: leading_diagonal, 2: corrective, 3: impulse, 4: corrective, 5: ending_diagonal | pivot 386→385; puan -0.0029 |
+
+### #1 neden #1?
+
+- İhlalsizlik: 127 sayımın tümü geçerli; son fiyatla geçersizleşen (R-DEC-5) 0 sayım var, #1 geçersizleşmemiş.
+- Kapsam (R-DEC-6): #1 99–960 = 861 bar, en geniş kapsam. Aynı kapsamda 24 sayım var.
+- Puan: bu 24 sayım içinde #1'in puanı 0.5890; tüm puan bileşenleri #1 ile birebir aynı olan 4 sayım var (sıra 1, 2, 3, 4). Bunların arasındaki sıra yönergelerden değil, deterministik yapı anahtarından gelir.
+- Karşılaştırma: tüm listedeki en yüksek puan 0.8215 (sıra 83, zigzag 340–960, 620 bar); kapsam puandan önce geldiği için daha aşağıda.
