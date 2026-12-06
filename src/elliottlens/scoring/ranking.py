@@ -10,6 +10,7 @@ from elliottlens.parser.decision import CountStatus, ParseOutcome, coverage
 from elliottlens.parser.invalidation import (
     InvalidationLevel,
     compute_invalidation_level,
+    end_exceeded_after,
     invalidated_by_price,
 )
 from elliottlens.parser.recursive import WaveNode, _node_sort_key
@@ -33,6 +34,9 @@ class RankedCount:
     # P15.6: counts with the same pivots and every score component equal share this id (the
     # rank of the group's first member); ``None`` without an equal partner. Never merged.
     tie_group: int | None = None
+    # R-DEC-5 geçici bitiş: later price passed the end pivot in the count's direction; the
+    # last wave is open. Valid, not an invalidation, not in the ranking (R-DEC-6).
+    end_provisional: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,6 +160,8 @@ def rank_counts(
             invalidation=compute_invalidation_level(node, pivots_by_bar),
             invalidated_by_price=invalidated,
             tie_group=tie_groups[idx - 1],
+            end_provisional=candles is not None
+            and end_exceeded_after(node, pivots_by_bar, candles),
         )
         for idx, (node, breakdown, invalidated) in enumerate(ordered[:top_k], start=1)
     )

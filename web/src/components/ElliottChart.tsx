@@ -17,6 +17,8 @@ export interface ElliottChartProps {
   activeTree: WaveNodeDto | null;
   invalidationPrice: number | null;
   inProgress: InProgressWaveDto | null;
+  /** R-DEC-5 geçici bitiş (P16.3): the last root-degree label is drawn with "?". */
+  endProvisional?: boolean;
   visibleDegrees: readonly boolean[];
   waveLabelsVisible: boolean;
   focusRange: [number, number] | null;
@@ -36,6 +38,7 @@ export function ElliottChart({
   activeTree,
   invalidationPrice,
   inProgress,
+  endProvisional = false,
   visibleDegrees,
   waveLabelsVisible,
   focusRange,
@@ -94,7 +97,7 @@ export function ElliottChart({
       });
     }
 
-    const overlay = activeTree ? buildWaveOverlay(activeTree, pivots, candles, inProgress) : { polylines: [], markers: [] };
+    const overlay = activeTree ? buildWaveOverlay(activeTree, pivots, candles, inProgress, endProvisional) : { polylines: [], markers: [] };
     const visibleLines = overlay.polylines.filter((line) => visibleDegrees[line.degree] ?? true);
     const visibleMarkers = waveLabelsVisible
       ? overlay.markers.filter((marker) => visibleDegrees[marker.degree] ?? true)
@@ -176,7 +179,7 @@ export function ElliottChart({
       resizeObserver.disconnect();
       chart.remove();
     };
-  }, [candles, pivots, activeTree, invalidationPrice, inProgress, visibleDegrees, waveLabelsVisible, focusRange]);
+  }, [candles, pivots, activeTree, invalidationPrice, inProgress, endProvisional, visibleDegrees, waveLabelsVisible, focusRange]);
 
   return (
     <div ref={plotRef} className="chart-plot" data-testid="elliott-chart" data-marker-count="0">

@@ -31,6 +31,7 @@ SECTION_HEADINGS: tuple[str, ...] = (
     "## 1) G-DIA-1 ağırlığı",
     "## 2) P16.2 sıralama: N=10, 15, 20 ilk 10 sayım önce/sonra",
     "## 3) N=10 #1–#4 `tie_group` bölünmesi",
+    "## 4) P16.3 `end_provisional` (R-DEC-5 geçici bitiş): N=10, 15, 20 #1",
 )
 
 Entry = Mapping[str, Any]
@@ -106,6 +107,32 @@ def tie_split_table(before: Sequence[Entry], after: Sequence[Entry], *, top: int
     return lines
 
 
+def provisional_table(after: Sequence[Mapping[str, Any]]) -> list[str]:
+    """``end_provisional`` of each run's #1 count with its ``in_progress`` tail."""
+    lines = [
+        "| N | #1 yapı | pivotlar | bitiş | kuyruk (bitiş → son mum, yön) | `end_provisional` |",
+        "|---|---|---|---|---|---|",
+    ]
+    for run in after:
+        top10 = run.get("top10") or []
+        if not top10:
+            lines.append(f"| {run['n']} | sayım yok | — | — | — | — |")
+            continue
+        first = top10[0]
+        tail = (run.get("top") or {}).get("in_progress")
+        tail_text = (
+            f"{tail['start_bar']} → {tail['end_bar']}, {tail['direction']}" if tail else "—"
+        )
+        end_bar = str(first["pivots"]).split("-")[-1]
+        flag = first.get("end_provisional")
+        flag_text = "—" if flag is None else ("true" if flag else "false")
+        lines.append(
+            f"| {run['n']} | {first['structure']} | {first['pivots']} | {end_bar} | "
+            f"{tail_text} | {flag_text} |"
+        )
+    return lines
+
+
 def weight_section() -> list[str]:
     """G-DIA-1 weight: raw value in config/scoring.yaml and normalized share."""
     raw = load_scoring_config().weights
@@ -170,6 +197,16 @@ def render(
     b10, a10 = _run(before, 10), _run(after, 10)
     if b10 is not None and a10 is not None:
         out += [*tie_split_table(b10["top10"], a10["top10"], top=TIE_REVIEW), ""]
+    out += [
+        SECTION_HEADINGS[3],
+        "",
+        ("Bitiş pivotundan sonra fiyat sayım yönünde bitişi aştıysa (aşağı sayımda daha düşük "
+        "low, yukarı sayımda daha yüksek high; eşitlik aşma değil) son dalga açıktır. Sayım "
+        "geçerli kalır, geçersizleşme değildir, sıralamayı etkilemez."),
+        "",
+        *provisional_table([r for n in REPORT_NS if (r := _run(after, n)) is not None]),
+        "",
+    ]
     return "\n".join(out).rstrip() + "\n"
 
 

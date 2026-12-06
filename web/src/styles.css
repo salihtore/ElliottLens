@@ -496,6 +496,23 @@ textarea:focus-visible {
   font-size: 10px;
 }
 
+/* R-DEC-5 geçici bitiş (P16.3): last wave open; the count stays valid. */
+.provisional-badge {
+  color: var(--warning);
+  border: 1px solid var(--warning);
+  border-radius: var(--radius);
+  padding: 0 var(--space-1);
+  font-size: 10px;
+}
+
+.provisional-note {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0 var(--space-2);
+  color: var(--warning);
+  font-size: 11px;
+}
+
 .wave-tree-scale {
   color: var(--text-dim);
 }

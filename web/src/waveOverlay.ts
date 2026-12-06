@@ -85,11 +85,22 @@ export function overlayPivots(
   return [...pivots, ...verificationPivots.filter((p) => !countBars.has(p.index))];
 }
 
+/**
+ * R-DEC-5 geçici bitiş (P16.3): short note shown with the dashed tail when price after the
+ * count end passed the end pivot in the count's direction. Null for a closed count.
+ */
+export function endProvisionalNote(endProvisional: boolean): string | null {
+  return endProvisional
+    ? "Son dalga açık (R-DEC-5): bitişten sonra fiyat bitiş pivotunu sayım yönünde aştı. Sayım geçerli; kesikli kuyruk etiketsiz."
+    : null;
+}
+
 export function buildWaveOverlay(
   root: WaveNodeDto,
   pivots: readonly PivotDto[],
   candles: readonly CandleDto[],
   inProgress: InProgressWaveDto | null = null,
+  endProvisional = false,
 ): { polylines: DegreePolyline[]; markers: WaveMarkerItem[] } {
   const pivotByIndex = new Map<number, PivotDto>();
   for (const pivot of pivots) {
@@ -154,7 +165,10 @@ export function buildWaveOverlay(
         const t = timeForBar(child.end_pivot_index);
         if (t !== null) {
           const isHigh = endPivot ? endPivot.kind === "H" : true;
-          const labelSuffix = child.tentative ? "?" : "";
+          // R-DEC-5 geçici bitiş: the count's last label (root degree) is shown with "?".
+          const openLast =
+            endProvisional && node === root && child === node.children[node.children.length - 1];
+          const labelSuffix = child.tentative || openLast ? "?" : "";
           markers.push({
             time: t,
             position: isHigh ? "aboveBar" : "belowBar",

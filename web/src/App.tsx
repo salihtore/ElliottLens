@@ -5,7 +5,7 @@ import { nearMissSummary, violationLocation } from "./nearMiss";
 import { REJECTION_REASONS } from "./reviewReasons";
 import { parseCsvCandles } from "./sampleData";
 import type { AnalysisJobDto, AnalyzeResponseDto, CandleDto, ReviewDecision } from "./types";
-import { colorForDegree, DEGREE_COLORS, overlayPivots } from "./waveOverlay";
+import { colorForDegree, DEGREE_COLORS, endProvisionalNote, overlayPivots } from "./waveOverlay";
 
 const RULE_SUMMARIES_TR: Record<string, string> = {
   "R-IMP-1": "2. dalga, 1. dalganın başlangıcını aşamaz.",
@@ -316,6 +316,7 @@ export function App() {
             activeTree={activeCount?.tree ?? analysis?.verified_substructures[0] ?? null}
             invalidationPrice={activeCount?.invalidation.price ?? null}
             inProgress={activeCount?.in_progress ?? null}
+            endProvisional={activeCount?.end_provisional ?? false}
             visibleDegrees={visibleDegrees}
             waveLabelsVisible={waveLabelsVisible}
             focusRange={focusRange}
@@ -325,6 +326,11 @@ export function App() {
               <p>Tarih, açılış, yüksek, düşük ve kapanış sütunları olan bir OHLCV CSV seç.</p>
               <button type="button" onClick={() => fileInputRef.current?.click()}>CSV dosyası seç</button>
             </div>
+          )}
+          {activeCount && endProvisionalNote(activeCount.end_provisional ?? false) && (
+            <p className="provisional-note" role="note" data-testid="provisional-note">
+              {endProvisionalNote(true)}
+            </p>
           )}
           {candles.length > 0 && <div className="legend-row" aria-label="Dalga dereceleri">
             {DEGREE_COLORS.map((color, deg) => (
@@ -367,6 +373,15 @@ export function App() {
                             title="R-DEC-5: son fiyat geçersizleşme seviyesini aştı"
                           >
                             Geçersiz (R-DEC-5)
+                          </span>
+                        )}
+                        {count.end_provisional && (
+                          <span
+                            className="provisional-badge"
+                            data-testid={`provisional-badge-${count.rank}`}
+                            title="R-DEC-5: bitiş pivotu sonradan sayım yönünde aşıldı; son dalga açık (sayım geçerli)"
+                          >
+                            Açık ?
                           </span>
                         )}
                         {count.tie_group != null && (

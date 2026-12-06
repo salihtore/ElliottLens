@@ -100,6 +100,20 @@ def test_tie_split_lists_where_each_old_member_went() -> None:
     assert "| 1 | 1 | impulse | leading_diagonal | 1 | 1 |" in text
 
 
+def test_provisional_table_reports_the_first_count_of_each_run() -> None:
+    runs = [
+        {
+            "n": 10,
+            "top": {"in_progress": {"start_bar": 960, "end_bar": 999, "direction": "down"}},
+            "top10": [_entry(1, "impulse", "leading_diagonal", 1, end_provisional=True)],
+        },
+        {"n": 15, "top": None, "top10": []},
+    ]
+    text = "\n".join(pr.provisional_table(runs))
+    assert "| 10 | impulse | 99-360-386-572-619-960 | 960 | 960 → 999, down | true |" in text
+    assert "| 15 | sayım yok |" in text
+
+
 def test_weight_section_states_raw_and_normalized_weight() -> None:
     text = "\n".join(pr.weight_section())
     assert "G-DIA-1" in text
@@ -111,7 +125,7 @@ def test_render_is_deterministic_without_timings() -> None:
     a = pr.render(BEFORE, AFTER, timings=False)
     b = pr.render(BEFORE, AFTER, timings=False)
     assert a == b
-    for heading in pr.SECTION_HEADINGS[:3]:
+    for heading in pr.SECTION_HEADINGS:
         assert heading in a
     assert " sn" not in a  # wall-clock seconds only with timings=True
     assert " sn" in pr.render(BEFORE, AFTER, timings=True)

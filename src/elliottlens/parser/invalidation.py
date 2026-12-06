@@ -142,9 +142,29 @@ def invalidated_by_price(
     return False
 
 
+def end_exceeded_after(
+    node: WaveNode,
+    pivots_by_bar: Mapping[int, Pivot],
+    candles: Sequence[Candle],
+) -> bool:
+    """R-DEC-5 geçici bitiş: price after the count's end passed its end pivot in its direction.
+
+    ``candles[i]`` is bar ``i``. Down count (end below start): a later low below the end
+    pivot; up count: a later high above it. Wicks, no tolerance; equality does not exceed
+    (R-MEAS-1). The count stays valid: this is not an invalidation (``end_provisional``).
+    """
+    end = pivots_by_bar[node.end_pivot_index].price
+    up = end > pivots_by_bar[node.start_pivot_index].price
+    for candle in candles[node.end_pivot_index + 1 :]:
+        if (up and candle.high > end) or (not up and candle.low < end):
+            return True
+    return False
+
+
 __all__ = [
     "InvalidationLevel",
     "compute_invalidation_level",
+    "end_exceeded_after",
     "invalidated_by_price",
     "invalidation_breached_by_own_legs",
 ]

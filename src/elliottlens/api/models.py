@@ -12,6 +12,10 @@ from elliottlens.parser.decision import CountStatus
 from elliottlens.pivots.types import PivotKind
 from elliottlens.scoring.ranking import DEFAULT_TOP_K
 
+# /analyze response schema. 1.0: implicit (no field, OpenAPI "0.0.1"); 1.1 (P16.2/P16.3):
+# ``score_breakdown.diagonal_overlap`` (G-DIA-1), ``ranked_counts[].end_provisional`` (R-DEC-5).
+API_SCHEMA_VERSION: str = "1.1"
+
 
 class CandleIn(BaseModel):
     """Single OHLCV candle bar input."""
@@ -103,6 +107,9 @@ class RankedCountOut(BaseModel):
     # P15.6: shared by counts with the same pivots and every score component equal (rank of
     # the group's first member); null without an equal partner. Counts are never merged.
     tie_group: int | None = None
+    # R-DEC-5 geçici bitiş (P16.3): price after the end passed the end pivot in the count's
+    # direction; the last wave is open ("5?", "C?"). Valid, not an invalidation, no rank effect.
+    end_provisional: bool = False
 
 
 class RuleRejectionDiagnostic(BaseModel):
@@ -160,6 +167,9 @@ class AnalysisDiagnostics(BaseModel):
 class AnalyzeResponse(BaseModel):
     """Complete analysis response returned by ``POST /analyze`` and ``GET /counts/{id}``."""
 
+    # Response schema version (also the OpenAPI version). Stored responses written before it
+    # existed read as the current version's defaults.
+    api_schema_version: str = API_SCHEMA_VERSION
     count_id: str
     symbol: str | None
     timeframe: str | None
@@ -218,6 +228,7 @@ class ReviewDecisionResponse(BaseModel):
 
 
 __all__ = [
+    "API_SCHEMA_VERSION",
     "AnalysisDiagnostics",
     "AnalyzeRequest",
     "AnalyzeResponse",

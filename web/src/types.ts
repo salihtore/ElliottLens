@@ -42,6 +42,8 @@ export interface ScoreBreakdownDto {
   fibonacci: number;
   alternation: number;
   time_ratio: number;
+  /** G-DIA-1 (P16.2): share of the tree's diagonals whose wave 4 enters wave 1. */
+  diagonal_overlap?: number;
 }
 
 export interface InvalidationDto {
@@ -61,6 +63,8 @@ export interface RankedCountDto {
   invalidated_by_price?: boolean;
   /** P15.6: shared id of counts with equal pivots and scores (rank of the first member). */
   tie_group?: number | null;
+  /** R-DEC-5 geçici bitiş (P16.3): end pivot passed later in the count's direction; last wave open. */
+  end_provisional?: boolean;
 }
 
 /** R-DEC-5 in_progress tail after the count end: dashed, unlabeled, never verified. */

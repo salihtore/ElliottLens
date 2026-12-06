@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { CandleDto, PivotDto, RankedCountDto, WaveNodeDto } from "./types.ts";
 import { selectRankedCount } from "./countSelection.ts";
-import { buildInvalidationLine, isoToUnixSeconds } from "./waveOverlay.ts";
+import { buildInvalidationLine, endProvisionalNote, isoToUnixSeconds } from "./waveOverlay.ts";
 import { buildWaveOverlay, colorForDegree, DEGREE_COLORS, UNVERIFIED_COLOR } from "./waveOverlay.ts";
 import { overlayPivots } from "./waveOverlay.ts";
 import { nearMissSummary, violationLocation } from "./nearMiss.ts";
@@ -152,6 +152,63 @@ test("buildWaveOverlay maps the terminal degree palette and degree-zero wave lab
   ]);
   assert.equal(ongoing.markers.length, markers.length);
   assert.ok(ongoing.markers.every((m) => m.text !== "?"));
+
+  // R-DEC-5 geçici bitiş (P16.3): the count's last label carries "?"; the tail stays unlabeled.
+  const provisional = buildWaveOverlay(root, pivots, candles, {
+    start_bar: 20,
+    end_bar: 25,
+    direction: "up",
+    start_price: 128,
+    current_price: 130,
+    rule_id: "R-DEC-5",
+  }, true);
+  assert.deepEqual(
+    provisional.markers.map((m) => m.text),
+    ["(1)", "(2)", "(3)", "(4)", "(5)?"],
+  );
+  assert.equal(provisional.polylines.length, 2);
+  assert.equal(provisional.markers.length, markers.length);
+});
+
+test("endProvisionalNote explains the open last wave only for provisional counts (P16.3)", () => {
+  assert.equal(endProvisionalNote(false), null);
+  const note = endProvisionalNote(true);
+  assert.ok(note !== null && note.includes("R-DEC-5"));
+  assert.ok(note !== null && note.includes("geçerli"));
+});
+
+test("a nested wave ending at the count end does not get a second question mark (P16.3)", () => {
+  const { candles, pivots } = makeCandlesAndPivots();
+  const leaf = (label: string, start: number, end: number): WaveNodeDto => ({
+    degree: 2,
+    label,
+    structure: "impulse",
+    start_pivot_index: start,
+    end_pivot_index: end,
+    pivot_indices: [start, end],
+    rules_used: ["R-MEAS-1"],
+    tentative: false,
+    verified: true,
+    verification_scale: 4,
+    children: [],
+  });
+  const c: WaveNodeDto = {
+    ...leaf("C", 10, 25),
+    degree: 1,
+    structure: "impulse",
+    children: [leaf("i", 10, 15), leaf("ii", 15, 20), leaf("iii", 20, 25)],
+  };
+  const root: WaveNodeDto = {
+    ...leaf("root", 0, 25),
+    degree: 0,
+    structure: "zigzag",
+    pivot_indices: [0, 5, 10, 25],
+    children: [{ ...leaf("A", 0, 5), degree: 1 }, { ...leaf("B", 5, 10), degree: 1 }, c],
+  };
+  const texts = buildWaveOverlay(root, pivots, candles, null, true).markers.map((m) => m.text);
+  assert.ok(texts.includes("(C)?"));
+  assert.ok(texts.includes("iii"));
+  assert.equal(texts.filter((t) => t.endsWith("?")).length, 1);
 });
 
 test("buildWaveOverlay draws unverified base-degree sub-legs gray and unlabeled", () => {

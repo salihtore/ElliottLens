@@ -122,7 +122,7 @@ Sorun: P15.6 — örtüşmesiz yapı aynı pivotlarda impulse ve diyagonal olara
 
 - [x] P16.1 Kural metinleri: G-DIA-1 (diyagonalde, öncü ve bitiş, 4. dalga 1. dalganın fiyat alanına girmiyorsa yönerge puanı düşer; kama şartı yok) ve R-DEC-5/6 eki (bitiş pivotundan sonra fiyat sayım yönünde bitiş pivotunu aşmışsa son dalga açık: sayım geçerli, geçersizleşme değil, `end_provisional: true`, arayüzde son etiket "?" ile, sıralamayı etkilemez) + bağlayan testler — kabul: koruma kaldır → ekle → metin testleri → geri koy; `.claude/settings.json` ve `guard_edits.py` sha256 eşit.
 - [x] P16.2 G-DIA-1 uygulaması: ağırlık G-ALT/G-FIB/G-TIME ölçeğinde, ağaçtaki her diyagonal düğüme diğer yönergeler gibi uygulanır — kabul: test; N=10, 15, 20 ilk 10 sayımın önce/sonra sırası ve N=10 #1–#4 `tie_group` bölünmesi raporda.
-- [ ] P16.3 `end_provisional`: API (şema sürümü artar), arayüz (son etiket "?" + kuyrukta kısa açıklama), testler — kabul: test + E2E; N=10/15/20 #1 değeri raporda.
+- [x] P16.3 `end_provisional`: API (şema sürümü artar), arayüz (son etiket "?" + kuyrukta kısa açıklama), testler — kabul: test + E2E; N=10/15/20 #1 değeri raporda.
 - [ ] P16.4 verify süresi < 120 sn, hiçbir test atlanmadan/gevşetilmeden: önce `pytest --durations=25`, sonra session-scope pivot/analiz önbelleği, gerekirse pytest-xdist — kabul: önce/sonra süre tablosu.
 - [ ] P16.5 Faz 12'nin kalanı: P12.5/P12.6 Playwright ekran görüntüleri CI'da (CI Python 3.12), P12.7 arayüzde "Oto N"; README'deki eski Antigravity bölümü güncel Claude Code akışıyla değiştirilir — kabul: CI iş akışı + testler; README güncel.
 Kabul testi (insan): `docs/gates/P16.md`'yi oku.

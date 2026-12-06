@@ -11,6 +11,7 @@ from fastapi import FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 
 from elliottlens.api.models import (
+    API_SCHEMA_VERSION,
     AnalyzeRequest,
     AnalyzeResponse,
     HealthResponse,
@@ -50,7 +51,7 @@ def create_app(
 
     application = FastAPI(
         title="ElliottLens API",
-        version="0.0.1",
+        version=API_SCHEMA_VERSION,
         description="Rule-based Elliott Wave analysis service",
     )
     application.add_middleware(

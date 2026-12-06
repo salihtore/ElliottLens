@@ -32,7 +32,7 @@ Ağırlık G-TIME-1 ile aynı (en küçük mevcut ağırlık). Örtüşmesiz tek
 | 9 | impulse | 99-360-386-572-682-960 | leading_diagonal | 0,5339 | 0,50 | 9 | 9 | 0,5407 | 9 |
 | 10 | impulse | 99-360-386-572-682-960 | ending_diagonal | 0,5339 | 0,50 | 9 | 10 | 0,5407 | 9 |
 
-Süre: önce 4.9 sn, sonra 4.8 sn.
+Süre: önce 4.9 sn, sonra 4.4 sn.
 
 ### N=15
 
@@ -49,7 +49,7 @@ Süre: önce 4.9 sn, sonra 4.8 sn.
 | 9 | leading_diagonal | 280-360-385-418-447-960 | corrective | 0,6374 | 1,00 | 9 | 9 | 0,5648 | 9 |
 | 10 | ending_diagonal | 280-360-385-418-447-960 | corrective | 0,6374 | 1,00 | 9 | 10 | 0,5648 | 9 |
 
-Süre: önce 1.7 sn, sonra 1.7 sn.
+Süre: önce 1.7 sn, sonra 1.6 sn.
 
 ### N=20
 
@@ -76,3 +76,13 @@ Süre: önce 1.1 sn, sonra 1.1 sn.
 | 2 | 1 | impulse | ending_diagonal | 2 | 1 |
 | 3 | 1 | leading_diagonal | leading_diagonal | 5 | 5 |
 | 4 | 1 | leading_diagonal | ending_diagonal | 6 | 5 |
+
+## 4) P16.3 `end_provisional` (R-DEC-5 geçici bitiş): N=10, 15, 20 #1
+
+Bitiş pivotundan sonra fiyat sayım yönünde bitişi aştıysa (aşağı sayımda daha düşük low, yukarı sayımda daha yüksek high; eşitlik aşma değil) son dalga açıktır. Sayım geçerli kalır, geçersizleşme değildir, sıralamayı etkilemez.
+
+| N | #1 yapı | pivotlar | bitiş | kuyruk (bitiş → son mum, yön) | `end_provisional` |
+|---|---|---|---|---|---|
+| 10 | impulse | 99-360-386-572-619-960 | 960 | 960 → 999, down | true |
+| 15 | flat | 41-181-234-846 | 846 | 846 → 999, down | true |
+| 20 | impulse | 99-360-386-572-682-960 | 960 | 960 → 999, down | true |

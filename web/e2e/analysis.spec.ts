@@ -38,6 +38,7 @@ function analysisResult(
   withAlternative = false,
   invalidatedAlternative = false,
   tiedAlternative = false,
+  provisional = false,
 ) {
   const root = {
     degree: 0,
@@ -73,6 +74,7 @@ function analysisResult(
             tree: root,
             in_progress: null,
             tie_group: tiedAlternative ? 1 : null,
+            end_provisional: provisional,
           },
           ...(withAlternative
             ? [{
@@ -119,6 +121,7 @@ async function mockAnalysisJob(
   withAlternative = false,
   invalidatedAlternative = false,
   tiedAlternative = false,
+  provisional = false,
 ) {
   await page.route("**/analysis-jobs", async (route) => {
     await route.fulfill({ status: 202, json: { job_id: "e2e-job" } });
@@ -132,7 +135,7 @@ async function mockAnalysisJob(
         processed_candles: candles.length,
         total_candles: candles.length,
         progress_percent: 100,
-        result: analysisResult(withCount, withAlternative, invalidatedAlternative, tiedAlternative),
+        result: analysisResult(withCount, withAlternative, invalidatedAlternative, tiedAlternative, provisional),
         error: null,
       },
     });
@@ -407,4 +410,23 @@ test("draws no tie badge for counts without an equal partner (P15.6)", async ({ 
   await expect(page.getByTestId("count-option-2")).toBeVisible();
   await expect(page.getByTestId("tie-badge-1")).toHaveCount(0);
   await expect(page.getByTestId("tie-badge-2")).toHaveCount(0);
+});
+
+test("shows the open last wave with a question mark and a short note (R-DEC-5, P16.3)", async ({ page }) => {
+  await mockAnalysisJob(page, true, true, false, false, true);
+  await page.goto("/");
+  await loadFixtureCsv(page);
+
+  const chart = page.getByTestId("elliott-chart");
+  await expect(chart).toHaveAttribute("data-marker-count", "3");
+  await expect(chart.locator(".wave-marker[data-label=\"(C)?\"]")).toHaveCount(1);
+  await expect(chart.locator(".wave-marker[data-label=\"(A)?\"]")).toHaveCount(0);
+  await expect(page.getByTestId("provisional-badge-1")).toContainText("Açık");
+  await expect(page.getByTestId("provisional-badge-2")).toHaveCount(0);
+  await expect(page.getByTestId("provisional-note")).toContainText("R-DEC-5");
+  await expect(page.getByTestId("provisional-note")).toContainText("geçerli");
+
+  await page.getByTestId("count-option-2").click();
+  await expect(page.getByTestId("provisional-note")).toHaveCount(0);
+  await expect(chart.locator(".wave-marker[data-label=\"(C)\"]")).toHaveCount(1);
 });
