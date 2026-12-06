@@ -89,6 +89,8 @@ export interface AnalyzeResponseDto {
   near_misses?: NearMissDto[];
   /** P14.2: true when the near-miss time budget ran out (partial result). */
   near_misses_truncated?: boolean;
+  /** P15.5: "step_budget" (deterministic) or "clock_ceiling" (safety ceiling). */
+  near_misses_truncated_reason?: "step_budget" | "clock_ceiling" | null;
   candles: CandleDto[];
   diagnostics: AnalysisDiagnosticsDto;
 }

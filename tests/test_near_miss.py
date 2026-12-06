@@ -11,7 +11,6 @@ from elliottlens.parser.near_miss import (
     _FAMILIES,
     MAX_NEAR_MISS_PIVOTS,
     MAX_NEAR_MISSES,
-    NEAR_MISS_TIME_BUDGET_S,
     NearMiss,
     _ScaleSearch,
     find_near_misses,
@@ -139,7 +138,8 @@ def test_analyze_returns_no_near_misses_when_counts_exist() -> None:
 
 def test_search_constants_p14_2() -> None:
     assert MAX_NEAR_MISS_PIVOTS == 40
-    assert NEAR_MISS_TIME_BUDGET_S == 15.0
+    # P15.5: the 15 s wall-clock budget became a deterministic step budget plus a clock
+    # safety ceiling (tests/test_search_determinism.py).
 
 
 def test_inner_pivot_variants_are_merged_into_one_candidate() -> None:
@@ -164,10 +164,10 @@ def test_inner_pivot_variants_are_merged_into_one_candidate() -> None:
     assert impulse.violation_count <= majors_variant.violation_count
 
 
-def test_time_budget_returns_partial_result_with_truncated_flag() -> None:
+def test_clock_ceiling_returns_partial_result_with_truncated_flag() -> None:
     kinds = "53535"
     pivots = pivots_from_prices(fractal_prices((100.0, 120.0, 95.0, 140.0, 118.0, 160.0), kinds))
-    full = search_near_misses({5: pivots}, max_depth=2, limit=None, time_budget_s=None)
+    full = search_near_misses({5: pivots}, max_depth=2, limit=None, clock_ceiling_s=None)
     assert not full.truncated
     assert full.candidates == find_near_misses({5: pivots}, max_depth=2, limit=None)
 
@@ -176,10 +176,11 @@ def test_time_budget_returns_partial_result_with_truncated_flag() -> None:
         {5: pivots},
         max_depth=2,
         limit=None,
-        time_budget_s=2.0,
+        clock_ceiling_s=2.0,
         clock=lambda: float(next(ticks)),
     )
     assert partial.truncated
+    assert partial.truncated_reason == "clock_ceiling"
     assert len(partial.candidates) < len(full.candidates)
     # Partial results are still ranked and each one is a real candidate of the full search.
     full_keys = {(c.structure, c.start_bar, c.end_bar) for c in full.candidates}

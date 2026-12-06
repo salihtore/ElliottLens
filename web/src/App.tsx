@@ -441,7 +441,10 @@ export function App() {
               </p>
               {analysis.near_misses_truncated && (
                 <p data-testid="near-miss-truncated">
-                  Arama süre bütçesi doldu; liste kısmi sonuçtur (en geniş aralıklar önce tarandı).
+                  {analysis.near_misses_truncated_reason === "clock_ceiling"
+                    ? "Arama saat güvenlik tavanına ulaştı"
+                    : "Arama adım bütçesi doldu"}
+                  ; liste kısmi sonuçtur (en geniş aralıklar önce tarandı).
                 </p>
               )}
               <ol>

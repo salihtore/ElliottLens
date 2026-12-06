@@ -28,7 +28,7 @@ from elliottlens.data.schema import Candle, OHLCVSeries
 from elliottlens.data.validation import validate_ohlcv
 from elliottlens.parser.decision import FALLBACK_LABEL, ParseOutcome, analyze_pivots
 from elliottlens.parser.hierarchy import deepen_count
-from elliottlens.parser.near_miss import NearMiss, search_near_misses
+from elliottlens.parser.near_miss import NearMiss, TruncatedReason, search_near_misses
 from elliottlens.parser.recursive import (
     RuleRejectionStat,
     WaveNode,
@@ -182,6 +182,7 @@ def run_analysis(
     # P13.2 (R-DEC-2): no valid count -> explain the best rejected candidates (all violations).
     near_misses: tuple[NearMiss, ...] = ()
     near_misses_truncated = False
+    near_misses_truncated_reason: TruncatedReason | None = None
     if not ranking.ranked_counts:
         search = search_near_misses(
             pivots_by_scale,
@@ -194,6 +195,7 @@ def run_analysis(
             ),
         )
         near_misses, near_misses_truncated = search.candidates, search.truncated
+        near_misses_truncated_reason = search.truncated_reason
     verification_pivots = _verification_pivots(
         (
             *(item.count for item in ranking.ranked_counts),
@@ -263,6 +265,7 @@ def run_analysis(
         ],
         near_misses=[_near_miss_out(item) for item in near_misses],
         near_misses_truncated=near_misses_truncated,
+        near_misses_truncated_reason=near_misses_truncated_reason,
         candles=[
             CandleIn(
                 timestamp=c.timestamp,

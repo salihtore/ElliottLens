@@ -78,9 +78,14 @@ MAX_NEAR_MISSES: int = 3
 # a coarser count scale covers them with fewer pivots (P14.2: 24 -> 40).
 MAX_NEAR_MISS_PIVOTS: int = 40
 MIN_RANGE_PIVOTS: int = 4
-# Wall-clock budget of one near-miss search in seconds (P14.2; search bound, not a rule).
-# When exceeded the candidates found so far are returned with ``truncated=True``.
-NEAR_MISS_TIME_BUDGET_S: float = 15.0
+# P15.5 (search bound, not a rule): deterministic step budget of one near-miss search, in
+# evaluated candidates. When exceeded the candidates found so far are returned with
+# ``truncated=True`` (reason ``"step_budget"``), identically on every machine. Real XRP 5m
+# needs at most ~54k steps (N=5 recent).
+NEAR_MISS_STEP_BUDGET: int = 250_000
+# Wall-clock safety ceiling in seconds; only a guard against pathological inputs. When hit,
+# the result is ``truncated`` with reason ``"clock_ceiling"`` (machine-dependent).
+NEAR_MISS_CLOCK_CEILING_S: float = 60.0
 # Clock reads are amortized over this many evaluated candidates.
 _BUDGET_CHECK_EVERY: int = 64
 
@@ -367,16 +372,24 @@ class NearMissSearch:
 
     Attributes:
         candidates: Ranked candidates (fewest violations, widest, coarsest scale first).
-        truncated: True when the time budget ran out before every range was searched; the
+        truncated: True when a budget ran out before every range was searched; the
             candidates are then the best of the ranges searched so far.
+        truncated_reason: ``"step_budget"`` (deterministic), ``"clock_ceiling"`` (safety
+            ceiling, machine-dependent) or ``None`` when the search completed.
     """
 
     candidates: tuple[NearMiss, ...]
     truncated: bool
+    truncated_reason: TruncatedReason | None = None
+
+
+TruncatedReason = Literal["step_budget", "clock_ceiling"]
 
 
 class _BudgetExceeded(Exception):
-    pass
+    def __init__(self, reason: TruncatedReason) -> None:
+        super().__init__(reason)
+        self.reason: TruncatedReason = reason
 
 
 def search_near_misses(
@@ -386,7 +399,8 @@ def search_near_misses(
     count_scales: Sequence[int] | None = None,
     start_bars: Sequence[int] | None = None,
     limit: int | None = MAX_NEAR_MISSES,
-    time_budget_s: float | None = NEAR_MISS_TIME_BUDGET_S,
+    step_budget: int | None = NEAR_MISS_STEP_BUDGET,
+    clock_ceiling_s: float | None = NEAR_MISS_CLOCK_CEILING_S,
     clock: Callable[[], float] = time.perf_counter,
     max_range_pivots: int = MAX_NEAR_MISS_PIVOTS,
 ) -> NearMissSearch:
@@ -405,8 +419,10 @@ def search_near_misses(
         start_bars: Only ranges starting at these bars (default: every start). On each scale
             only ranges of ``MIN_RANGE_PIVOTS..MAX_NEAR_MISS_PIVOTS`` pivots are searched.
         limit: Number of candidates returned (``None`` = all).
-        time_budget_s: Wall-clock budget in seconds (``None`` = unbounded).
-        clock: Monotonic clock in seconds (injectable for deterministic tests).
+        step_budget: Most candidates evaluated (deterministic; ``None`` = unbounded, P15.5).
+        clock_ceiling_s: Wall-clock safety ceiling in seconds (``None`` = none). Under it the
+            output never depends on machine speed.
+        clock: Monotonic clock in seconds (injectable for tests).
         max_range_pivots: Largest range searched on one scale (search bound).
 
     Returns:
@@ -416,13 +432,14 @@ def search_near_misses(
     evaluated = 0
 
     def _check_budget() -> None:
-        if time_budget_s is not None and clock() - started > time_budget_s:
-            raise _BudgetExceeded
+        if clock_ceiling_s is not None and clock() - started > clock_ceiling_s:
+            raise _BudgetExceeded("clock_ceiling")
 
     scales = sorted(pivots_by_scale)
     best: dict[tuple[StructureKind, int, int], NearMiss] = {}
     variants: dict[tuple[StructureKind, int, int], set[tuple[int, ...]]] = {}
     truncated = False
+    truncated_reason: TruncatedReason | None = None
     try:
         for scale in sorted(count_scales if count_scales is not None else scales, reverse=True):
             _check_budget()
@@ -449,6 +466,8 @@ def search_near_misses(
             for start in starts:
                 for item in search.candidates(start, end):
                     evaluated += 1
+                    if step_budget is not None and evaluated > step_budget:
+                        raise _BudgetExceeded("step_budget")
                     if evaluated % _BUDGET_CHECK_EVERY == 0:
                         _check_budget()
                     if not item.violations:
@@ -457,12 +476,15 @@ def search_near_misses(
                     variants.setdefault(key, set()).add(item.pivot_indices)
                     if key not in best or _sort_key(item) < _sort_key(best[key]):
                         best[key] = item
-    except _BudgetExceeded:
+    except _BudgetExceeded as exceeded:
         truncated = True
+        truncated_reason = exceeded.reason
     merged = [replace(item, variant_count=len(variants[key])) for key, item in best.items()]
     ranked = sorted(merged, key=_sort_key)
     return NearMissSearch(
-        candidates=tuple(ranked if limit is None else ranked[:limit]), truncated=truncated
+        candidates=tuple(ranked if limit is None else ranked[:limit]),
+        truncated=truncated,
+        truncated_reason=truncated_reason,
     )
 
 
@@ -481,7 +503,8 @@ def find_near_misses(
         count_scales=count_scales,
         start_bars=start_bars,
         limit=limit,
-        time_budget_s=None,
+        step_budget=None,
+        clock_ceiling_s=None,
     ).candidates
 
 
@@ -784,7 +807,8 @@ __all__ = [
     "MAX_NEAR_MISSES",
     "MAX_NEAR_MISS_PIVOTS",
     "MIN_RANGE_PIVOTS",
-    "NEAR_MISS_TIME_BUDGET_S",
+    "NEAR_MISS_CLOCK_CEILING_S",
+    "NEAR_MISS_STEP_BUDGET",
     "LegDiagnosis",
     "LegScaleDiagnosis",
     "LegScaleStatus",
@@ -792,6 +816,7 @@ __all__ = [
     "NearMissLeg",
     "NearMissSearch",
     "NearMissViolation",
+    "TruncatedReason",
     "diagnose_leg",
     "find_near_misses",
     "search_near_misses",

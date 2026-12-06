@@ -37,7 +37,8 @@ from elliottlens.parser import WaveNode, analyze_pivots
 from elliottlens.parser.decision import ParseOutcome
 from elliottlens.parser.near_miss import (
     MAX_NEAR_MISS_PIVOTS,
-    NEAR_MISS_TIME_BUDGET_S,
+    NEAR_MISS_CLOCK_CEILING_S,
+    NEAR_MISS_STEP_BUDGET,
     LegDiagnosis,
     LegScaleStatus,
     NearMiss,
@@ -265,8 +266,9 @@ def near_miss_section(series: OHLCVSeries, *, timings: bool) -> list[str]:
         SECTION_HEADINGS[1],
         "",
         ("Aynı yapı + bar aralığına sahip adaylar (iç pivot varyantları) tek adayda birleştirilir; "
-         "en az ihlalli olan kalır, `varyant` birleşen aday sayısıdır. Süre bütçesi "
-         f"{NEAR_MISS_TIME_BUDGET_S:g} sn; aşılırsa kısmi sonuç ve `truncated: true` döner."),
+         "en az ihlalli olan kalır, `varyant` birleşen aday sayısıdır. Adım bütçesi "
+         f"{NEAR_MISS_STEP_BUDGET} aday (deterministik, P15.5), saat güvenlik tavanı "
+         f"{NEAR_MISS_CLOCK_CEILING_S:g} sn; aşılırsa kısmi sonuç ve `truncated: true` döner."),
         "",
         "| arama sınırı | truncated | # | yapı | ölçek | pivotlar | varyant | ihlaller |"
         + (" süre |" if timings else ""),

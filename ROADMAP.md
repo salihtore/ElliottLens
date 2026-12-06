@@ -112,7 +112,7 @@ Sorun: P14 teşhisi — recent sayımları son pivotta bitmek zorunda (uç tür�
 - [x] P15.2 R-DEC-5/6 uygulaması: API yanıtında `in_progress` (start_bar, end_bar, direction); arayüzde kuyruk kesikli ve etiketsiz — kabul: test; değişmezler 1–5 korunur.
 - [x] P15.3 R-FRC-4 alt ölçeğe iniş: ayrıştırıcı, near-miss ve diagnose_leg aynı mantık; `verified_scale` ağaçta ve API'de — kabul: test.
 - [x] P15.4 Arama iyileştirmesi (kural değil): uç türü yönle uyumsuz bacak üreten aday pivot dizileri üretimde ve near-miss'te elenir — kabul: N=10, 15, 20 için önce/sonra geçerli sayım kümeleri birebir aynı (P15.2–P15.3 uygulanmış); fixture testleri. Fark çıkarsa geri al ve raporla.
-- [ ] P15.5 Determinizm: near-miss ve arama bütçesi adım/düğüm bütçesi; saat yalnızca güvenlik tavanı (aşılırsa `truncated`) — kabul: aynı girdi her makinede aynı çıktı (test).
+- [x] P15.5 Determinizm: near-miss ve arama bütçesi adım/düğüm bütçesi; saat yalnızca güvenlik tavanı (aşılırsa `truncated`) — kabul: aynı girdi her makinede aynı çıktı (test).
 - [ ] P15.6 Eşit sayımlar: pivotları ve tüm puan bileşenleri aynı sayımlara ortak `tie_group` (API ve arayüz), birleştirme yok; N=10 #1–#4 için 4→1 örtüşme ve 1-3/2-4 trend çizgisi ölçümü, R-DIA alıntısı — kabul: test + rapor; kural değişikliği yok.
 - [ ] P15.7 Etki raporu: `scripts/diagnosis_report.py` → `docs/quality/P15_report.md` (N=10/15/20/Oto önce/sonra, N=15 sonucu, P15.3 yeni doğrulanan bacaklar ve `verified_scale`, süreler; N=15'te sayım varsa `docs/gates/screenshots/P15_xrp_N15_recent_rank1.png`) — kabul: rapor.
 Kabul testi (insan): `docs/quality/P15_report.md` ve `docs/gates/P15.md`'yi oku.

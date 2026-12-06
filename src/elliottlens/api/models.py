@@ -174,8 +174,10 @@ class AnalyzeResponse(BaseModel):
     verified_substructures: list[dict[str, Any]]
     # P13.2: only when no valid count exists; best 3 rejected candidates with all violations.
     near_misses: list[NearMissOut] = []
-    # P14.2: True when the near-miss time budget ran out (partial near-miss result).
+    # P14.2/P15.5: True when a near-miss budget ran out (partial near-miss result).
     near_misses_truncated: bool = False
+    # P15.5: "step_budget" (deterministic) or "clock_ceiling" (safety ceiling); None if complete.
+    near_misses_truncated_reason: Literal["step_budget", "clock_ceiling"] | None = None
     candles: list[CandleIn]
     diagnostics: AnalysisDiagnostics
 
