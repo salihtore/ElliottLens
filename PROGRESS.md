@@ -15,23 +15,30 @@ APPROVED: P6
 APPROVED: P7
 
 ## Güncel görev
-P10.6 sırada (Faz 10: XRP altın regresyon).
+Faz 10 kapısı bekleniyor (P10.6 kullanıcı kararıyla ertelendi; kullanıcı önceliğiyle Faz 12 arayüz işleri tamamlandı).
 
 ## Engeller
 - [x] Faz 8 koşulu karşılanmıyor (0 etiket). Cevap: Faz 8 ertelendi; ROADMAP.md'de en sona alındı. Önce Faz 10 ve Faz 9 yapılacak, etiketler birikince Faz 8'e dönülecek.
+- [x] P10.6 altın sayımı ertelendi. Kullanıcı, üç onaylı etiketin de kötü olduğunu belirtti; hiçbiri `tests/golden/` için referans alınmayacak. Faz 10 kapısına geçildi.
 
 ## Kural soruları
 - [x] R-DEC-4 kapsamı: Cevap: ayrı kimlik kullanılsın. R-DEC-4 başlangıç kesikliği için kalır; devam eden son dalga R-DEC-5'tir.
 - [x] R-DEC-5 uygulaması: Cevap: Son onaylı pivot başlangıç kabul edilir; son mum yeni pivot sayılmaz, yalnızca devam eden dalganın çizim ucu olur. Tamamlanmış önceki bacaklar doğrulanır; son dalga `in_progress` işaretlenir.
 - [x] Analiz aralığı: Cevap: her ikisi. Varsayılan `recent` (son mumda biten kayan alt aralıklar, tüm ölçekler), `full` seçenek olarak kalsın. Son dalga tamamlanmamış olabilir; devam eden dalga desteklensin (Faz 10). Geçersiz veya doğrulanmamış sayım yine çizilmez.
 - [x] R-MEAS-1: Eşitlik durumu — tam eşitlik ihlal sayılmaz, yalnızca aşma ihlaldir (varsayılan) onaylı mı?
+  - 2026-12-06: kullanıcı tüm öneri kararlarını onayladı (belge güncellendi)
 - [x] R-DIA-2: Genişleyen (expanding) bitiş diyagonali kabul edilsin mi, yoksa yalnızca yakınsayan (daralan) kama mı geçerli olsun?
+  - 2026-12-06: kullanıcı tüm öneri kararlarını onayladı (belge güncellendi)
 - [x] R-DIA-6: Diyagonalde 2. dalga 1. dalganın başlangıcını geçemez — onaylı mı?
+  - 2026-12-06: kullanıcı tüm öneri kararlarını onayladı (belge güncellendi)
 - [x] R-ZZ-3: Zigzag'da kısalmış (truncated) C dalgasına izin verilsin mi, yoksa C her zaman A'nın sonunu geçmek zorunda mı? iç sayımlara bak uygunsa kabul
 - [x] R-FLT-2: Düzenli flat için B dalgasının A'yı geri alma alt eşiği %80 (0.80) onaylı mı? yüzde 80 onaylı
 - [x] R-FLT-3: Genişleyen/koşan flat için B dalgasının üst sınırı (öneri %138 / 1.38) onaylı mı, yoksa üst sınır olmasın mı?
+  - 2026-12-06: kullanıcı tüm öneri kararlarını onayladı (belge güncellendi)
 
 ## Günlük
+(2026-12-06 | P10.6 | Kullanıcı kararıyla güvenilir insan onaylı XRP (C) altın etiket bulunmadığından altın regresyon ertelendi; Faz 10 kapısı bekleniyor | docs)
+(2026-12-06 | P12.1–P12.6 | Kullanıcı önceliğiyle profesyonel arayüz şartnamesi tamamlandı; masaüstü/mobil görsel regresyonlar eklendi | feat(P12))
 (tarih | görev | özet | commit)
 - 2026-12-05 | P0.1 | `src/elliottlens` paketi, `pyproject.toml` dev bağımlılıkları ve paket testi eklendi; ruff + pytest yeşil | feat(P0.1)
 - 2026-12-05 | P0.2 | `.github/workflows/ci.yml` eklendi (`make verify` + Python 3.12) ve test edildi | feat(P0.2)
