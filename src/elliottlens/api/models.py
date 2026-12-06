@@ -31,7 +31,8 @@ class AnalyzeRequest(BaseModel):
     symbol: str | None = None
     timeframe: str | None = None
     analysis_mode: Literal["recent", "full"] = "recent"
-    pivot_scale: int = Field(default=10, ge=1)
+    # R-PIV-5: ``None`` -> the base scale N is selected automatically.
+    pivot_scale: int | None = Field(default=None, ge=1)
     max_depth: int = Field(default=2, ge=1, le=4)
     top_k: int = Field(default=DEFAULT_TOP_K, ge=1, le=10)
     truncated_start: bool = False
@@ -114,6 +115,8 @@ class AnalyzeResponse(BaseModel):
     timeframe: str | None
     analysis_mode: Literal["recent", "full"]
     pivot_scale: int
+    # R-PIV-5: True when ``pivot_scale`` was selected automatically (user gave no N).
+    pivot_scale_auto: bool = False
     status: CountStatus
     fallback_label: str | None
     tentative: bool

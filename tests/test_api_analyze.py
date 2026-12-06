@@ -143,7 +143,7 @@ def test_post_analyze_returns_valid_substructures_without_labeling_the_tail(
     )
     monkeypatch.setattr(
         "elliottlens.api.service.extract_multiscale_pivots",
-        lambda _series, _scales: hierarchy,
+        lambda _series, _scales, **_kwargs: hierarchy,
     )
     client = TestClient(create_app())
     candles = [

@@ -28,6 +28,7 @@ from elliottlens.parser.hierarchy import deepen_count
 from elliottlens.parser.recursive import RuleRejectionStat, WaveNode
 from elliottlens.parser.schema import wave_node_to_dict
 from elliottlens.pivots.multiscale import extract_multiscale_pivots
+from elliottlens.pivots.scale_selection import select_pivot_scale
 from elliottlens.pivots.types import Pivot
 from elliottlens.rules import RuleId
 from elliottlens.scoring.ranking import rank_counts
@@ -92,8 +93,14 @@ def run_analysis(
         check_gaps=request.check_gaps,
     )
 
-    scales = tuple(request.pivot_scale * multiplier for multiplier in RECENT_SCALE_MULTIPLIERS)
-    hierarchy = extract_multiscale_pivots(series, scales)
+    # R-PIV-5: automatic base scale only when the user gave no N.
+    pivot_scale_auto = request.pivot_scale is None
+    base_scale = (
+        select_pivot_scale(series) if request.pivot_scale is None else request.pivot_scale
+    )
+    scales = tuple(base_scale * multiplier for multiplier in RECENT_SCALE_MULTIPLIERS)
+    # R-PIV-4: higher degrees (2N, 4N) drop swings smaller than 2 x ATR(14); base N is raw.
+    hierarchy = extract_multiscale_pivots(series, scales, significance_filter=True)
     pivots_by_index = {
         pivot.index: pivot
         for scale in scales
@@ -136,7 +143,8 @@ def run_analysis(
         symbol=request.symbol,
         timeframe=request.timeframe,
         analysis_mode=request.analysis_mode,
-        pivot_scale=request.pivot_scale,
+        pivot_scale=base_scale,
+        pivot_scale_auto=pivot_scale_auto,
         status=ranking.status,
         fallback_label=ranking.fallback_label,
         tentative=ranking.tentative,
