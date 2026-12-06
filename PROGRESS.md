@@ -13,7 +13,7 @@ APPROVED: P4
 APPROVED: P5
 APPROVED: P6
 APPROVED: P7
-
+APPROVED: P10
 ## Güncel görev
 P11.5–P11.7 tamamlandı (kural sözleşmesi, fraktal doğrulama, WXY kısıtları). Sırada P11.1; ancak önce Faz 10 kapısı insan onayı bekliyor ve aşağıdaki iki açık kural sorusu cevaplanmalı.
 
@@ -35,8 +35,12 @@ P11.5–P11.7 tamamlandı (kural sözleşmesi, fraktal doğrulama, WXY kısıtla
 - [x] R-FLT-2: Düzenli flat için B dalgasının A'yı geri alma alt eşiği %80 (0.80) onaylı mı? yüzde 80 onaylı
 - [x] R-FLT-3: Genişleyen/koşan flat için B dalgasının üst sınırı (öneri %138 / 1.38) onaylı mı, yoksa üst sınır olmasın mı?
   - 2026-12-06: kullanıcı tüm öneri kararlarını onayladı (belge güncellendi)
-- [ ] R-TRI-2 / R-WXY-2 çelişkisi: R-WXY-2 W, Y, Z için üçgene izin veriyor; R-TRI-2 üçgeni yalnızca 4, B, X konumunda kabul ediyor. Kod şimdilik kısıtlayıcı olanı uyguluyor (Y/Z konumunda üçgen reddedilir). Y/Z (son düzeltme) üçgen olabilsin mi?
-- [ ] R-WXY-3 eşitlik: metin "X, W'yi %100'den az geri alır" diyor; R-MEAS-1 ise tam eşitliği ihlal saymıyor. Kod şimdilik R-MEAS-1'i uyguluyor (X tam W başlangıcına eşitse geçerli). Doğru mu?
+- [x] R-TRI-2 / R-WXY-2 çelişkisi: R-WXY-2 W, Y, Z için üçgene izin veriyor; R-TRI-2 üçgeni yalnızca 4, B, X konumunda kabul ediyor. Kod şimdilik kısıtlayıcı olanı uyguluyor (Y/Z konumunda üçgen reddedilir). Y/Z (son düzeltme) üçgen olabilsin mi?
+  - 2026-12-06 Cevap: üçgen kombinasyonun son bileşeni (Y/Z) olabilir, W olamaz (belge ve kod güncellendi).
+- [x] R-WXY-3 eşitlik: metin "X, W'yi %100'den az geri alır" diyor; R-MEAS-1 ise tam eşitliği ihlal saymıyor. Kod şimdilik R-MEAS-1'i uyguluyor (X tam W başlangıcına eşitse geçerli). Doğru mu?
+  - 2026-12-06 Cevap: eşitlik geçerli (R-MEAS-1); belgeye eklendi.
+- [x] Belgede olup kodda olmayan kurallar (R-ZZ-3 kısalmış c puan düşürme, R-DEC-5 son fiyatla geçersizleşme uyarısı)?
+  - 2026-12-06 Cevap: P11.8 ve P11.9 görevleri oldu.
 
 ## Günlük
 (2026-12-06 | P10.6 | Kullanıcı kararıyla güvenilir insan onaylı XRP (C) altın etiket bulunmadığından altın regresyon ertelendi; Faz 10 kapısı bekleniyor | docs)

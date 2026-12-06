@@ -72,7 +72,7 @@ Sorun: gerçek (uzun) OHLCV verisinde grafikte dalga etiketi görünmüyor. Olas
 - [x] P10.3 Devam eden son dalga: son bacak tamamlanmamış olabilir; kurallar yalnızca tamamlanmış kısımda uygulanır, son dalga "devam ediyor" işaretlenir (R-DEC-5) — kabul: sonu yarım itki/zigzag örnekleri için testler.
 - [x] P10.4 Kısmi gösterim: tam sayım yoksa yalnızca kesin doğrulanmış alt yapılar etiketlenir, gerisi etiketsiz bırakılır — kabul: geçersiz veya doğrulanmamış hiçbir etiket çizilmez (test eder).
 - [x] P10.5 Web: sayım boş değilken etiketler grafikte render edilir, boşsa teşhis paneli görünür; uçtan uca test — kabul: kullanıcının XRP 5 dk verisinde dalga etiketleri görünür.
-- [x] P10.6 Altın regresyon ertelendi: kullanıcı mevcut onaylı etiketlerin güvenilir olmadığını belirtti; `tests/golden/` içine referans sayım eklenmedi. Yeniden ele almak için insan tarafından doğrulanmış XRP (C) 5 dk sayımı gerekir.
+- [x] P10.6 Altın regresyon ertelendi: kullanıcı mevcut onaylı etiketlerin güvenilir olmadığını belirtti; `tests/golden/` içine referans sayım eklenmedi. Yeniden ele almak için insan tarafından doğrulanmış XRP (C) 5 dk sayımı gerekir. (P11.4'e devredildi)
 Kabul testi (insan): kendi XRP 5 dk verini yükle, grafikte etiketleri ve (yoksa) teşhis panelini gör.
 
 
@@ -82,6 +82,8 @@ Sorun: recent modu en kısa geçerli alt aralığı seçiyor; sayım amatör gö
 - [x] P11.5 Kural belgesi sözleşmesi: belgedeki tüm R-/G- kimlikleri kodda var, kodda olan her kural belgede var — kabul: test_rules_contract temiz checkout'ta yeşil.
 - [x] P11.6 Fraktal doğrulamayı ayrıştırıcıya bağla (R-FRC-1..4) — kabul: "Uçtan uca değişmezler" 1, 2, 5.
 - [x] P11.7 WXY ve ilgili kısıtlar (R-WXY-3/4, R-TRI-1/2, R-FLT-2) — kabul: değişmezler 3, 4.
+- [ ] P11.8 Kısalmış c (R-ZZ-3) puan düşürme — kabul: kısalmış c'li zigzag puanı, eşdeğer tam zigzagdan düşük (test).
+- [ ] P11.9 R-DEC-5 uyarısı: son fiyat geçersizleşme seviyesini aştıysa yanıtta `invalidated_by_price: true`, sıralamada o sayım sona, arayüzde uyarı rozeti — kabul: test + E2E.
 - [ ] P11.1 Sıralama: önce kapsam (en geniş geçerli yapı), sonra puan; kısa alt aralıklar alternatif (R-DEC-6) — kabul: gerçek XRP 5 dk'da #1 sayım en geniş geçerli olandır, test eder.
 - [ ] P11.2 Hiyerarşik sayım: seçilen sayımın her bacağı için doğrulanmış alt derece sayımı üretilir; doğrulanamayan bacak etiketsiz (R-DEC-7, R-FRC-3) — kabul: ağaçta derinlik ≥ 2 düğüm var; doğrulanmamış etiket çizilmez (test).
 - [ ] P11.3 Anlamlılık filtresi ve otomatik ölçek seçimi (R-PIV-4; yalnızca TODO(user) onaylandıysa) — kabul: 5 dk XRP'de gürültü pivotu azalır, pivot sayısı makul aralıkta.
@@ -94,8 +96,8 @@ Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başla
 - [x] P12.2 Grafik üstü etiket stili: derece rozetleri, derece başına çizgi kalınlığı/renk, derece aç-kapa — kabul: şartnamedeki etiket kuralları uygulanmış.
 - [x] P12.3 Sağ panel: sayım listesi (kapsam, puan), seçili sayımın ağaç görünümü, kural uyum listesi (kural kimlikleriyle), geçersizleşme seviyesi — kabul: panel gerçek veriyle dolu.
 - [x] P12.4 Etiketleme akışı: tek satırlık eylem çubuğu (Onayla/Reddet/Düzelt), neden çipleri, klavye kısayolları — kabul: kısayollar karar kaydeder.
-- [x] P12.5 Boş/yükleniyor/hata/teşhis durumları; rehber metni "?" arkasına — kabul: her durum için ekran görüntüsü.
-- [x] P12.6 Responsive, erişilebilirlik ve görsel regresyon (Playwright ekran görüntüleri) — kabul: CI'da ekran görüntüsü testi geçer. Kabul testi (insan): uygulamayı aç ve şartnamedeki "kabul kontrol listesi"ni tek tek işaretle.
+- [ ] P12.5 Boş/yükleniyor/hata/teşhis durumları; rehber metni "?" arkasına — kabul: her durum için ekran görüntüsü. (açık: durum ekran görüntüleri / CI'da Playwright)
+- [ ] P12.6 Responsive, erişilebilirlik ve görsel regresyon (Playwright ekran görüntüleri) — kabul: CI'da ekran görüntüsü testi geçer. (açık: durum ekran görüntüleri / CI'da Playwright) Kabul testi (insan): uygulamayı aç ve şartnamedeki "kabul kontrol listesi"ni tek tek işaretle.
 
 Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 12, 9, 8.
 ## Faz 9 — Yayın

@@ -31,11 +31,14 @@ def _approvals_before(phase_id: str) -> str:
 
 def test_roadmap_phase_11_and_12_tasks_are_parseable() -> None:
     phases = _phases()
-    # File order is work order: P11.5-P11.7 (rules contract, fractal, WXY) precede P11.1-P11.4.
+    # File order is work order: P11.5-P11.9 (rules contract, fractal, WXY, truncated c,
+    # R-DEC-5 warning) precede P11.1-P11.4.
     assert [tid for _, tid, _ in phases["P11"]] == [
         "P11.5",
         "P11.6",
         "P11.7",
+        "P11.8",
+        "P11.9",
         "P11.1",
         "P11.2",
         "P11.3",
