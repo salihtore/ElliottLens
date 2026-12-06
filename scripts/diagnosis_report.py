@@ -1,0 +1,255 @@
+#!/usr/bin/env python3
+"""P14 diagnosis report: why legs stay unverified, near misses, verified_ratio, ranking.
+
+Usage:
+    .venv312/Scripts/python.exe scripts/diagnosis_report.py [--csv PATH] [--out PATH]
+
+Sections (real XRP 5m CSV: ``--csv``, ``ELLIOTTLENS_XRP_CSV`` or ``data/xrpusdt_5m.csv``):
+    1. P14.1 recursive near-miss of every leg rejected by R-FRC-3 in the N=15 near misses
+       (recent, and starting at the global top), scale by scale (R-FRC-4, R-PIV-6), plus a control leg ending at the leg's
+       extreme pivot when its endpoint kinds contradict its direction.
+Output is UTF-8 Markdown. ``--no-timings`` drops wall-clock values (deterministic output).
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+import time
+from collections.abc import Sequence
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))
+
+from elliottlens.api.service import RECENT_SCALE_MULTIPLIERS
+from elliottlens.data.loader import load_csv
+from elliottlens.data.schema import OHLCVSeries
+from elliottlens.parser.near_miss import (
+    LegDiagnosis,
+    LegScaleStatus,
+    NearMiss,
+    diagnose_leg,
+    find_near_misses,
+)
+from elliottlens.pivots import Pivot, extract_multiscale_pivots
+from elliottlens.pivots.multiscale import fine_verification_scales
+from elliottlens.validators.types import WavePosition
+
+DEFAULT_OUT = ROOT / "docs" / "quality" / "P14_diagnosis_report.md"
+CSV_CANDIDATES = (ROOT / "data" / "xrpusdt_5m.csv",)
+MAX_DEPTH = 2
+LEG_DIAGNOSIS_N = 15
+
+SECTION_HEADINGS: tuple[str, ...] = (
+    "## 1) P14.1 Doğrulanamayan bacak teşhisi",
+)
+
+_STATUS_TEXT: dict[LegScaleStatus, str] = {
+    LegScaleStatus.SEARCHED: "alt sayım adayları denendi",
+    LegScaleStatus.ATOMIC: "atomik (iç pivot yok) → bir alt ölçeğe inilir",
+    LegScaleStatus.OUTSIDE_BAR: "R-PIV-6: aynı mumda tepe+dip, bu ölçekte doğrulanmaz",
+    LegScaleStatus.MISSING_ENDPOINT: "bacak uçlarından biri bu ölçekte pivot değil",
+    LegScaleStatus.DEPTH_BUDGET: "derinlik bütçesi bitti (max_depth), 3/5 alt bacak değil",
+    LegScaleStatus.SEARCH_BOUND: "arama sınırı (MAX_NEAR_MISS_PIVOTS) aşıldı, taranmadı",
+}
+
+
+def _find_csv(arg: str | None) -> Path | None:
+    env = os.environ.get("ELLIOTTLENS_XRP_CSV")
+    candidates = [Path(p) for p in (arg, env) if p] + list(CSV_CANDIDATES)
+    return next((p for p in candidates if p.is_file()), None)
+
+
+def levels_for(
+    series: OHLCVSeries, n: int
+) -> tuple[tuple[int, ...], dict[int, tuple[Pivot, ...]]]:
+    """Count scales (N, 2N, 4N; R-PIV-4 filter) and fine scales (R-FRC-4), as the API."""
+    scales = tuple(n * m for m in RECENT_SCALE_MULTIPLIERS)
+    hierarchy = extract_multiscale_pivots(series, scales, significance_filter=True)
+    levels = {s: hierarchy.at_scale(s) for s in scales}
+    fine_scales = fine_verification_scales(n)
+    fine = extract_multiscale_pivots(series, (*fine_scales, n))
+    levels.update({s: fine.at_scale(s) for s in fine_scales})
+    return scales, levels
+
+
+def _position(label: str) -> WavePosition | None:
+    base = label[0] if label.startswith("X") else label
+    try:
+        return WavePosition(base)
+    except ValueError:
+        return None
+
+
+def _rejected_legs(items: Sequence[NearMiss]) -> list[tuple[int, int, int, str]]:
+    """Distinct (scale, start, end, label) legs rejected by R-FRC-3, in near-miss order."""
+    seen: dict[tuple[int, int, int], str] = {}
+    for item in items:
+        for leg in item.legs:
+            if not leg.verified:
+                seen.setdefault((item.scale, leg.start_bar, leg.end_bar), leg.label)
+    return [(s, a, b, label) for (s, a, b), label in seen.items()]
+
+
+def _extreme_bar(pivots: Sequence[Pivot], diag: LegDiagnosis) -> int | None:
+    """Most extreme opposite-kind pivot inside a leg whose end kind contradicts its move."""
+    wanted = "L" if diag.direction == "down" else "H"
+    inside = [p for p in pivots if diag.start_bar < p.index < diag.end_bar and p.kind == wanted]
+    if not inside:
+        return None
+    pick = min if diag.direction == "down" else max
+    return pick(inside, key=lambda p: (p.price, p.index)).index
+
+
+def _diagnosis_lines(diag: LegDiagnosis, title: str) -> list[str]:
+    arrow = "aşağı" if diag.direction == "down" else "yukarı"
+    lines = [
+        f"### {title} (ölçek {diag.scale})",
+        "",
+        (f"- yön: {arrow}; uç türleri yönle uyumlu: "
+        f"{'evet' if diag.endpoints_match_direction else 'hayır'} "
+        f"({diag.start_kind}→{diag.end_kind}, {arrow}); kalan derinlik: {diag.remaining_depth}"),
+        "",
+        "| ölçek | alt bacak | ayrıştırıcı bu ölçeği kullanır | durum | doğrulandı |",
+        "|---|---|---|---|---|",
+    ]
+    for level in diag.levels:
+        lines.append(
+            f"| {level.scale} | {level.sub_leg_count if level.sub_leg_count is not None else '—'} "
+            f"| {'evet' if level.used_by_parser else 'hayır'} | {_STATUS_TEXT[level.status]} "
+            f"| {'evet' if level.verified else 'hayır'} |"
+        )
+    lines.append("")
+    for level in diag.levels:
+        if level.status is not LegScaleStatus.SEARCHED:
+            continue
+        lines.append(f"Ölçek {level.scale}, en iyi {len(level.candidates)} alt sayım adayı:")
+        lines.append("")
+        if not level.candidates:
+            lines += [
+                (f"(aday yok: {level.sub_leg_count} alt bacak ne 3/5'tir ne de 3/5 bacağa "
+                "gruplanabilir)"),
+                "",
+            ]
+            continue
+        lines += [
+            "| # | yapı | pivotlar | ihlal | ihlaller (kural @ alt bacak) |",
+            "|---|---|---|---|---|",
+        ]
+        for i, item in enumerate(level.candidates, start=1):
+            violations = "; ".join(
+                f"{v.rule_id.value} @ {v.leg if v.leg is not None else 'tüm yapı'}"
+                for v in item.violations
+            ) or "—"
+            lines.append(
+                f"| {i} | {item.structure.value} | "
+                f"{'-'.join(str(b) for b in item.pivot_indices)} | {item.violation_count} | "
+                f"{violations} |"
+            )
+        lines.append("")
+    return lines
+
+
+def leg_diagnosis_section(series: OHLCVSeries, *, timings: bool) -> list[str]:
+    """Section 1 (P14.1): unverified legs of the N=15 recent near misses, scale by scale."""
+    n = LEG_DIAGNOSIS_N
+    scales, levels = levels_for(series, n)
+    started = time.perf_counter()
+    recent = find_near_misses(levels, max_depth=MAX_DEPTH, count_scales=scales)
+    top_bar = max(range(len(series)), key=lambda i: (series[i].high, -i))
+    from_top = find_near_misses(
+        levels, max_depth=MAX_DEPTH, count_scales=scales, start_bars=(top_bar,)
+    )
+    lines = [
+        SECTION_HEADINGS[0],
+        "",
+        (f"N={n} near-miss adaylarında (recent ve global tepeden başlayan) R-FRC-3 ile elenen "
+         "her bacak, kendi "
+         "ölçeğinden en ince doğrulama ölçeğine kadar incelendi (R-FRC-4). Ayrıştırıcı bir "
+         "bacağı, bacağın atomik olmadığı ilk ölçekte doğrular; daha ince ölçekler yalnızca "
+         "açıklama içindir. Her ölçekte en iyi 3 alt sayım adayı tüm ihlalleriyle verilir. "
+         f"Kök bacağın kalan derinliği max_depth − 1 = {MAX_DEPTH - 1}."),
+        "",
+    ]
+    if not recent and not from_top:
+        return [*lines, "(near-miss adayı yok)", ""]
+    for title, items in (
+        ("Recent near-miss adayları (API ile aynı, en iyi 3)", recent),
+        (f"Global tepeden (bar {top_bar}) başlayan near-miss adayları (en iyi 3)", from_top),
+    ):
+        lines += [f"{title}:", ""]
+        for i, item in enumerate(items, start=1):
+            bad = ", ".join(
+                f"{leg.label} ({leg.start_bar}→{leg.end_bar})"
+                for leg in item.legs
+                if not leg.verified
+            )
+            lines.append(
+                f"{i}. {item.structure.value} {'-'.join(str(b) for b in item.pivot_indices)} "
+                f"(ölçek {item.scale}) — doğrulanamayan: {bad or 'yok'}"
+            )
+        lines += [""] if items else ["(aday yok)", ""]
+    legs = _rejected_legs((*from_top, *recent))
+    if not legs:
+        return [*lines, "(R-FRC-3 ile elenen bacak yok)", ""]
+    for scale, start, end, label in legs:
+        diag = diagnose_leg(
+            levels,
+            start_bar=start,
+            end_bar=end,
+            scale=scale,
+            remaining_depth=MAX_DEPTH - 1,
+            wave_position=_position(label),
+        )
+        lines += _diagnosis_lines(diag, f"Bacak {start}→{end}")
+        extreme = None if diag.endpoints_match_direction else _extreme_bar(levels[scale], diag)
+        if extreme is not None:
+            control = diagnose_leg(
+                levels,
+                start_bar=start,
+                end_bar=extreme,
+                scale=scale,
+                remaining_depth=MAX_DEPTH - 1,
+                wave_position=_position(label),
+            )
+            lines += _diagnosis_lines(control, f"Kontrol: {start}→{extreme}")
+    if timings:
+        lines += [f"Süre: {time.perf_counter() - started:.1f} sn", ""]
+    return lines
+
+
+def build_report(csv_path: Path | None, *, timings: bool = True) -> str:
+    """Return the full Markdown report (or a note when no CSV is available)."""
+    lines = ["# P14 Teşhis raporu", ""]
+    if csv_path is None:
+        lines += ["Gerçek XRP CSV bulunamadı (`data/xrpusdt_5m.csv` veya ELLIOTTLENS_XRP_CSV).", ""]
+        return "\n".join(lines)
+    series = load_csv(csv_path)
+    lines += [
+        (f"Veri: `{csv_path.name}`, {len(series)} mum. Üretim: "
+        "`.venv312/Scripts/python.exe scripts/diagnosis_report.py`."),
+        "",
+    ]
+    lines += leg_diagnosis_section(series, timings=timings)
+    return "\n".join(lines)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """CLI entry point."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--csv", default=None)
+    parser.add_argument("--out", default=str(DEFAULT_OUT))
+    parser.add_argument("--no-timings", action="store_true")
+    args = parser.parse_args(argv)
+    report = build_report(_find_csv(args.csv), timings=not args.no_timings)
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(report, encoding="utf-8")
+    sys.stdout.buffer.write(f"wrote {out}\n".encode())
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

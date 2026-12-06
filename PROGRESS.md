@@ -17,7 +17,7 @@ APPROVED: P10
 APPROVED: P11
 APPROVED: P13
 ## Güncel görev
-P14.1 Özyinelemeli near-miss (R-FRC-3, R-FRC-4).
+P14.2 Near-miss iyileştirme (tekilleştirme, pivotlar, 24→40, süre bütçesi).
 
 ## Engeller
 - [x] Faz 8 koşulu karşılanmıyor (0 etiket). Cevap: Faz 8 ertelendi; ROADMAP.md'de en sona alındı. Önce Faz 10 ve Faz 9 yapılacak, etiketler birikince Faz 8'e dönülecek.
@@ -114,3 +114,4 @@ P14.1 Özyinelemeli near-miss (R-FRC-3, R-FRC-4).
 - 2026-12-06 | P13.3 | `scripts/coverage_report.py` → `docs/quality/P13_coverage_report.md` (önce/sonra tablosu, global tepe bar 99 → son pivot, bar 99 near-miss, yeni #1 fraktal kanıtı, recent near-miss); test `tests/test_coverage_report.py` (sentetik CSV ile deterministik, gerçek XRP varsa fraktal kanıt). Bar 99: N=10'da yalnızca 20 ölçeğinde 24 geçerli sayım (#1 impulse 99–960); N=15'te hiçbir ölçekte sayım yok, en iyi adaylar 30 ölçeğinde leading/ending diagonal 99→876, tek ihlal 5. bacak (682→876) R-FRC-3 | feat(P13.3)
 - 2026-12-06 | rules | Kullanıcı kararları belgeye işlendi: R-FRC-4 (N/2, N/4 tam sayı bölmesi, aşağı yuvarlama, en az 2), yeni R-PIV-6 (aynı mumda tepe+dip: o ölçekte bu mumdan başlayan/biten bacak doğrulanmaz, pivotlar değişmez). `RuleId.R_PIV_6`; ince ölçekteki outside-bar retleri artık R-PIV-6 ile kaydediliyor (davranış aynı; bitiş noktası durumu önceden yanlışlıkla "iç pivot yok / R-FRC-4" etiketiyle kaydediliyordu). Mevcut davranışı bağlayan testler: `tests/test_rules_piv6_frc4_rounding.py` | docs(rules), chore
 - 2026-12-06 | roadmap | Faz 14 (doğrulanamayan bacak teşhisi, P14.1–P14.4) Faz 12'den önce eklendi | docs(roadmap)
+- 2026-12-06 | P14.1 | `diagnose_leg` (near_miss.py): bacağı kendi ölçeğinden en ince ölçeğe kadar inceler (alt bacak sayısı, ayrıştırıcının kullandığı ölçek, atomik/R-PIV-6/derinlik bütçesi/arama sınırı durumu, ölçek başına en iyi 3 alt sayım adayı + tüm ihlaller @ alt bacak, ayrıştırıcının geometrik 3/5 sınıflaması dahil); near-miss değerlendirmesi artık dalga konumunu doğrulayıcıya geçirebiliyor. `scripts/diagnosis_report.py` → `docs/quality/P14_diagnosis_report.md` §1. Gerçek XRP N=15: 682→876, 385→876, 447→876 aşağı yönlü ama H→H (bitiş 876 tepe, gerçek dip 846 içeride); 682→876 ölçek 30'da 2 alt bacak (aday yok), ince ölçeklerde her adayın son alt bacağı (…→876) yine R-FRC-3. Kontrol: 682→846 doğrulanıyor (ölçek 15, 5 alt bacak); 385→846 ölçek 30'da her aday tek fiyat ihlaliyle düşüyor, ölçek 15'te ihlalsiz (ayrıştırıcı atomik olmayan bacağı alt ölçekte denemiyor) | feat(P14.1)

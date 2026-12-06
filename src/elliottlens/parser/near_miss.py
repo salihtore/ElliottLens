@@ -20,14 +20,21 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from enum import StrEnum
 from itertools import pairwise
+from typing import Literal
 
 from elliottlens.parser.invalidation import invalidation_breached_by_own_legs
 from elliottlens.parser.recursive import (
+    _PRICE_ONLY_DIAGONAL_LEGS,
+    _PRICE_ONLY_IMPULSE_LEGS,
     ABC_LABELS,
     ABC_POSITIONS,
+    ATOMIC_LEG_COUNT,
+    FIVE_LEG_COUNT,
     IMPULSE_LABELS,
     IMPULSE_POSITIONS,
+    THREE_LEG_COUNT,
     TRIANGLE_LABELS,
     TRIANGLE_POSITIONS,
     WXY_3_LABELS,
@@ -152,6 +159,7 @@ _FAMILY_ORDER: dict[StructureKind, int] = {
     StructureKind.FLAT: 4,
     StructureKind.TRIANGLE: 5,
     StructureKind.WXY: 6,
+    StructureKind.CORRECTIVE: 7,  # geometric 3 sub-legs (leg diagnosis only, P14.1)
 }
 # Hypothetical structure of an unverified leg, so only its prices are judged.
 _HYPOTHETICAL: dict[str, StructureKind] = {
@@ -224,12 +232,19 @@ class _ScaleSearch:
         self.by_bar = self.parser.pivots_by_bar
         self.by_bar.update({p.index: p for p in pivots})
 
-    def candidates(self, start: int, end: int) -> Iterator[NearMiss]:
+    def candidates(
+        self, start: int, end: int, wave_position: WavePosition | None = None
+    ) -> Iterator[NearMiss]:
         for family in _FAMILIES:
             for bounds in _groupings(self.pivots, start, end, len(family.labels)):
-                yield self._evaluate(family, bounds)
+                yield self._evaluate(family, bounds, wave_position)
 
-    def _evaluate(self, family: _Family, bounds: tuple[int, ...]) -> NearMiss:
+    def _evaluate(
+        self,
+        family: _Family,
+        bounds: tuple[int, ...],
+        wave_position: WavePosition | None = None,
+    ) -> NearMiss:
         violations: list[NearMissViolation] = []
         children: list[WaveNode] = []
         legs: list[Leg] = []
@@ -267,7 +282,7 @@ class _ScaleSearch:
                 NearMissLeg(label, start.index, end.index, chosen is not None, structure)
             )
 
-        wave = Wave(legs=tuple(legs), position=None)
+        wave = Wave(legs=tuple(legs), position=wave_position)
         violations.extend(self._from_result(family.validate(wave), family.labels))
         bars = tuple(self.pivots[i].index for i in bounds)
         if all(leg.verified for leg in out_legs):
@@ -380,13 +395,307 @@ def find_near_misses(
     return tuple(ranked if limit is None else ranked[:limit])
 
 
+# --- P14.1: recursive near-miss of one leg rejected by R-FRC-3 ---------------------------------
+
+# Sub-count candidates shown per scale (P14.1: "her ince ölçekte en iyi 3 alt sayım adayı").
+MAX_LEG_DIAGNOSIS_CANDIDATES: int = 3
+
+
+class LegScaleStatus(StrEnum):
+    """What the verification of a leg can do on one scale (R-FRC-4, R-PIV-6)."""
+
+    SEARCHED = "searched"  # sub-count candidates were evaluated
+    ATOMIC = "atomic"  # no interior pivot here: verification descends to a finer scale
+    OUTSIDE_BAR = "outside_bar"  # R-PIV-6: span touches a bar that is both high and low
+    MISSING_ENDPOINT = "missing_endpoint"  # a leg endpoint is not a pivot of this scale
+    DEPTH_BUDGET = "depth_budget"  # no depth left and the span is not 3/5 sub-legs
+    SEARCH_BOUND = "search_bound"  # more than MAX_NEAR_MISS_PIVOTS pivots (search bound)
+
+
+@dataclass(frozen=True, slots=True)
+class LegScaleDiagnosis:
+    """The leg seen on one scale.
+
+    Attributes:
+        scale: Pivot scale.
+        sub_leg_count: Number of atomic sub-legs the leg spans here (``None`` if an endpoint
+            is missing on this scale).
+        status: See ``LegScaleStatus``.
+        used_by_parser: True for the scale the parser verifies the leg on (the first scale,
+            from the leg's own scale downwards, where the leg is not atomic, R-FRC-4).
+        verified: True when some candidate here has no violation.
+        candidates: Best sub-count candidates (fewest violations first), each with every
+            violated rule and the sub-leg it concerns.
+        rule_id: Rule behind a non-searched status (e.g. R-PIV-6), else ``None``.
+    """
+
+    scale: int
+    sub_leg_count: int | None
+    status: LegScaleStatus
+    used_by_parser: bool
+    verified: bool
+    candidates: tuple[NearMiss, ...]
+    rule_id: RuleId | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class LegDiagnosis:
+    """Why one leg can or cannot be verified, scale by scale (R-FRC-3, R-FRC-4).
+
+    Attributes:
+        start_bar: Bar of the leg's start pivot.
+        end_bar: Bar of the leg's end pivot.
+        scale: Scale the leg belongs to.
+        remaining_depth: Parser depth budget left for the leg.
+        direction: ``"up"`` or ``"down"`` (wick prices, R-MEAS-1).
+        start_kind: ``"H"``/``"L"`` of the start pivot on ``scale``.
+        end_kind: ``"H"``/``"L"`` of the end pivot on ``scale``.
+        endpoints_match_direction: True for L->H up legs and H->L down legs. A verified leg
+            always has matching endpoints: its last atomic sub-leg ends on its end pivot and
+            must move in the leg's direction (R-FRC-1, R-FRC-4).
+        levels: The leg on its own scale and on every finer scale, coarsest first.
+    """
+
+    start_bar: int
+    end_bar: int
+    scale: int
+    remaining_depth: int
+    direction: Literal["up", "down"]
+    start_kind: str
+    end_kind: str
+    endpoints_match_direction: bool
+    levels: tuple[LegScaleDiagnosis, ...]
+
+
+def _geometric_candidates(
+    span: tuple[Pivot, ...], scale: int, wave_position: WavePosition | None
+) -> list[NearMiss]:
+    """Mirror of the parser's classification of 3/5 base-degree sub-legs (R-FRC-2, R-FRC-4).
+
+    3 sub-legs -> corrective; 5 sub-legs -> impulse or diagonal judged on prices only. A span
+    whose net move opposes its first sub-leg is rejected (R-FRC-1).
+    """
+    bars = tuple(p.index for p in span)
+    leg_count = len(span) - 1
+
+    def _build(
+        structure: StructureKind,
+        labels: tuple[str, ...],
+        kinds: tuple[StructureKind, ...],
+        violations: list[NearMissViolation],
+    ) -> NearMiss:
+        return NearMiss(
+            structure=structure,
+            scale=scale,
+            start_bar=bars[0],
+            end_bar=bars[-1],
+            pivot_indices=bars,
+            legs=tuple(
+                NearMissLeg(label, a.index, b.index, False, kind)
+                for (a, b), label, kind in zip(pairwise(span), labels, kinds, strict=True)
+            ),
+            violations=tuple(violations),
+        )
+
+    first_up = span[1].price > span[0].price
+    net_up = span[-1].price > span[0].price
+    direction_ok = span[-1].price != span[0].price and first_up == net_up
+    frc_1 = NearMissViolation(
+        RuleId.R_FRC_1,
+        "R-FRC-1: alt bacaklar ilk alt bacağın yönünde bir bacak oluşturmuyor",
+        None,
+    )
+    if leg_count == THREE_LEG_COUNT:
+        kinds = (StructureKind.UNKNOWN,) * THREE_LEG_COUNT
+        return [
+            _build(StructureKind.CORRECTIVE, ABC_LABELS, kinds, [] if direction_ok else [frc_1])
+        ]
+
+    def _wave(kinds: tuple[StructureKind, ...]) -> Wave:
+        return Wave(
+            legs=tuple(
+                Leg(start=a, end=b, structure=kind)
+                for (a, b), kind in zip(pairwise(span), kinds, strict=True)
+            ),
+            position=wave_position,
+        )
+
+    found: list[NearMiss] = []
+    for structure, kinds, validate in (
+        (StructureKind.IMPULSE, _PRICE_ONLY_IMPULSE_LEGS, is_impulse),
+        (
+            StructureKind.LEADING_DIAGONAL,
+            _PRICE_ONLY_DIAGONAL_LEGS,
+            lambda w: is_diagonal(w, kind="leading"),
+        ),
+        (
+            StructureKind.ENDING_DIAGONAL,
+            _PRICE_ONLY_DIAGONAL_LEGS,
+            lambda w: is_diagonal(w, kind="ending"),
+        ),
+    ):
+        violations = [] if direction_ok else [frc_1]
+        violations.extend(
+            _ScaleSearch._from_result(validate(_wave(kinds)), IMPULSE_LABELS)
+        )
+        found.append(_build(structure, IMPULSE_LABELS, kinds, violations))
+    return found
+
+
+def _scale_level(
+    pivots_by_scale: Mapping[int, Sequence[Pivot]],
+    *,
+    scale: int,
+    start_bar: int,
+    end_bar: int,
+    remaining_depth: int,
+    wave_position: WavePosition | None,
+    used_by_parser: bool,
+    limit: int,
+) -> LegScaleDiagnosis:
+    raw = tuple(pivots_by_scale[scale])
+    outside = same_bar_high_low_bars(raw)
+
+    def _level(
+        status: LegScaleStatus,
+        count: int | None,
+        candidates: tuple[NearMiss, ...] = (),
+        rule_id: RuleId | None = None,
+    ) -> LegScaleDiagnosis:
+        return LegScaleDiagnosis(
+            scale=scale,
+            sub_leg_count=count,
+            status=status,
+            used_by_parser=used_by_parser,
+            verified=any(not c.violations for c in candidates),
+            candidates=candidates,
+            rule_id=rule_id,
+        )
+
+    bars = [p.index for p in raw]
+    if start_bar not in bars or end_bar not in bars:
+        return _level(LegScaleStatus.MISSING_ENDPOINT, None)
+    raw_span = tuple(p for p in raw if start_bar <= p.index <= end_bar)
+    # R-PIV-6: no verification on this scale through a bar with unknown intra-bar order.
+    if any(p.index in outside for p in raw_span):
+        return _level(LegScaleStatus.OUTSIDE_BAR, None, rule_id=RuleId.R_PIV_6)
+    pivots = _sanitize_ties(
+        tuple(p for p in raw if p.index not in outside), frozenset({start_bar, end_bar})
+    )
+    positions = {p.index: i for i, p in enumerate(pivots)}
+    start, end = positions[start_bar], positions[end_bar]
+    count = end - start
+    if count == ATOMIC_LEG_COUNT:
+        return _level(LegScaleStatus.ATOMIC, count)
+    if count + 1 > MAX_NEAR_MISS_PIVOTS:
+        return _level(LegScaleStatus.SEARCH_BOUND, count)
+    span = pivots[start : end + 1]
+    found: list[NearMiss] = []
+    if count in (THREE_LEG_COUNT, FIVE_LEG_COUNT):
+        found.extend(_geometric_candidates(span, scale, wave_position))
+    if remaining_depth > 0:
+        finer = tuple(
+            tuple(pivots_by_scale[s]) for s in sorted(pivots_by_scale, reverse=True) if s < scale
+        )
+        search = _ScaleSearch(scale, pivots, finer, remaining_depth)
+        found.extend(search.candidates(start, end, wave_position))
+    elif not found:
+        return _level(LegScaleStatus.DEPTH_BUDGET, count)
+    best: dict[tuple[StructureKind, tuple[int, ...]], NearMiss] = {}
+    for item in found:
+        key = (item.structure, item.pivot_indices)
+        if key not in best or _sort_key(item) < _sort_key(best[key]):
+            best[key] = item
+    ranked = sorted(best.values(), key=_sort_key)
+    return _level(LegScaleStatus.SEARCHED, count, tuple(ranked[:limit]))
+
+
+def diagnose_leg(
+    pivots_by_scale: Mapping[int, Sequence[Pivot]],
+    *,
+    start_bar: int,
+    end_bar: int,
+    scale: int,
+    remaining_depth: int,
+    wave_position: WavePosition | None = None,
+    limit: int = MAX_LEG_DIAGNOSIS_CANDIDATES,
+) -> LegDiagnosis:
+    """Explain, scale by scale, why the leg ``start_bar -> end_bar`` is (not) verified.
+
+    Mirrors the parser (R-FRC-4): on the leg's own scale and on each finer scale it reports
+    the number of sub-legs, whether verification would descend (atomic), stop (R-PIV-6
+    outside bar, missing endpoint, depth budget, search bound) or search sub-counts. Searched
+    scales list the best ``limit`` sub-count candidates with ALL their violations (rule +
+    sub-leg), including the parser's geometric 3/5 classification. Pure, deterministic and
+    explanatory only: nothing here changes counts, pivots or rules (R-DEC-2).
+
+    Args:
+        pivots_by_scale: Count scales and finer verifying scales together.
+        start_bar: Bar of the leg's start pivot on ``scale``.
+        end_bar: Bar of the leg's end pivot on ``scale``.
+        scale: Scale the leg belongs to.
+        remaining_depth: Parser depth budget left for this leg (a root's child has
+            ``max_depth - 1``).
+        wave_position: Position of the leg in its parent (e.g. wave 5), for position rules.
+        limit: Candidates kept per scale.
+
+    Returns:
+        The leg's diagnosis, coarsest scale first.
+    """
+    own = {p.index: p for p in pivots_by_scale[scale]}
+    start, end = own[start_bar], own[end_bar]
+    direction: Literal["up", "down"] = "up" if end.price > start.price else "down"
+    matches = (start.kind, end.kind) == (("L", "H") if direction == "up" else ("H", "L"))
+    levels: list[LegScaleDiagnosis] = []
+    parser_scale_found = False
+    for s in sorted((s for s in pivots_by_scale if s <= scale), reverse=True):
+        level = _scale_level(
+            pivots_by_scale,
+            scale=s,
+            start_bar=start_bar,
+            end_bar=end_bar,
+            remaining_depth=remaining_depth,
+            wave_position=wave_position,
+            used_by_parser=False,
+            limit=limit,
+        )
+        if not parser_scale_found and level.status is not LegScaleStatus.ATOMIC:
+            parser_scale_found = True
+            level = LegScaleDiagnosis(
+                scale=level.scale,
+                sub_leg_count=level.sub_leg_count,
+                status=level.status,
+                used_by_parser=True,
+                verified=level.verified,
+                candidates=level.candidates,
+                rule_id=level.rule_id,
+            )
+        levels.append(level)
+    return LegDiagnosis(
+        start_bar=start_bar,
+        end_bar=end_bar,
+        scale=scale,
+        remaining_depth=remaining_depth,
+        direction=direction,
+        start_kind=start.kind,
+        end_kind=end.kind,
+        endpoints_match_direction=matches,
+        levels=tuple(levels),
+    )
+
+
 __all__ = [
     "APPLIED_RULES",
+    "MAX_LEG_DIAGNOSIS_CANDIDATES",
     "MAX_NEAR_MISSES",
     "MAX_NEAR_MISS_PIVOTS",
     "MIN_RANGE_PIVOTS",
+    "LegDiagnosis",
+    "LegScaleDiagnosis",
+    "LegScaleStatus",
     "NearMiss",
     "NearMissLeg",
     "NearMissViolation",
+    "diagnose_leg",
     "find_near_misses",
 ]
