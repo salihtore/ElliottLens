@@ -369,6 +369,15 @@ export function App() {
                             Geçersiz (R-DEC-5)
                           </span>
                         )}
+                        {count.tie_group != null && (
+                          <span
+                            className="tie-badge"
+                            data-testid={`tie-badge-${count.rank}`}
+                            title="P15.6: aynı pivotlar ve tüm puan bileşenleri eşit (birleştirilmedi)"
+                          >
+                            Eşit · #{count.tie_group}
+                          </span>
+                        )}
                       </span>
                       <span className="count-option-meta">
                         {scope.toLocaleString("tr-TR")} mum · %{(count.confidence * 100).toFixed(1)}

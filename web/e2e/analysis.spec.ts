@@ -33,7 +33,12 @@ const wave = (label: string, start: number, end: number) => ({
   children: [],
 });
 
-function analysisResult(withCount: boolean, withAlternative = false, invalidatedAlternative = false) {
+function analysisResult(
+  withCount: boolean,
+  withAlternative = false,
+  invalidatedAlternative = false,
+  tiedAlternative = false,
+) {
   const root = {
     degree: 0,
     label: "root",
@@ -67,6 +72,7 @@ function analysisResult(withCount: boolean, withAlternative = false, invalidated
             invalidation: { price: 99, rule_id: "R-ZZ-2", reason: "Test invalidation" },
             tree: root,
             in_progress: null,
+            tie_group: tiedAlternative ? 1 : null,
           },
           ...(withAlternative
             ? [{
@@ -77,6 +83,7 @@ function analysisResult(withCount: boolean, withAlternative = false, invalidated
                 tree: { ...root, structure: "flat" },
                 in_progress: null,
                 invalidated_by_price: invalidatedAlternative,
+                tie_group: tiedAlternative ? 1 : null,
               }]
             : []),
         ]
@@ -106,7 +113,13 @@ function analysisResult(withCount: boolean, withAlternative = false, invalidated
   };
 }
 
-async function mockAnalysisJob(page: Page, withCount: boolean, withAlternative = false, invalidatedAlternative = false) {
+async function mockAnalysisJob(
+  page: Page,
+  withCount: boolean,
+  withAlternative = false,
+  invalidatedAlternative = false,
+  tiedAlternative = false,
+) {
   await page.route("**/analysis-jobs", async (route) => {
     await route.fulfill({ status: 202, json: { job_id: "e2e-job" } });
   });
@@ -119,7 +132,7 @@ async function mockAnalysisJob(page: Page, withCount: boolean, withAlternative =
         processed_candles: candles.length,
         total_candles: candles.length,
         progress_percent: 100,
-        result: analysisResult(withCount, withAlternative, invalidatedAlternative),
+        result: analysisResult(withCount, withAlternative, invalidatedAlternative, tiedAlternative),
         error: null,
       },
     });
@@ -374,4 +387,24 @@ test("marks a count invalidated by later price with a warning badge (R-DEC-5)", 
   await expect(page.getByTestId("invalidated-warning")).toHaveCount(0);
   await page.getByTestId("count-option-2").click();
   await expect(page.getByTestId("invalidated-warning")).toContainText("R-DEC-5");
+});
+
+test("marks counts with equal pivots and scores with a shared tie badge (P15.6)", async ({ page }) => {
+  await mockAnalysisJob(page, true, true, false, true);
+  await page.goto("/");
+  await loadFixtureCsv(page);
+
+  await expect(page.getByTestId("tie-badge-1")).toContainText("Eşit · #1");
+  await expect(page.getByTestId("tie-badge-2")).toContainText("Eşit · #1");
+  await expect(page.getByTestId("count-option-2")).toBeVisible();
+});
+
+test("draws no tie badge for counts without an equal partner (P15.6)", async ({ page }) => {
+  await mockAnalysisJob(page, true, true);
+  await page.goto("/");
+  await loadFixtureCsv(page);
+
+  await expect(page.getByTestId("count-option-2")).toBeVisible();
+  await expect(page.getByTestId("tie-badge-1")).toHaveCount(0);
+  await expect(page.getByTestId("tie-badge-2")).toHaveCount(0);
 });

@@ -25,6 +25,7 @@ import sys
 import time
 from collections.abc import Sequence
 from pathlib import Path
+from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
@@ -519,6 +520,103 @@ def ranking_section(series: OHLCVSeries) -> list[str]:
          "puandan önce geldiği için daha aşağıda."),
         "",
     ]
+    return lines
+
+
+# --- P15.6: tied counts, wave 4 / wave 1 overlap and 1-3 / 2-4 trend lines (measurement) ------
+
+RULES_DOC = ROOT / "docs" / "elliott_rules.md"
+TIE_REVIEW = 4
+TIE_RULE_IDS: tuple[str, ...] = ("R-IMP-3", "R-DIA-1", "R-DIA-2", "R-DIA-3")
+
+
+class FiveWaveGeometry(NamedTuple):
+    """Wave 4 vs wave 1 territory and the 1-3 / 2-4 trend lines of a 5-wave count.
+
+    ``overlap`` > 0 means wave 4's end enters wave 1's price territory by that much
+    (pivot wicks, R-MEAS-1); ``lines`` compares the gap of the two lines at the end of wave 1
+    and at the end of wave 5: ``"daralıyor"`` (converging), ``"genişliyor"`` (expanding) or
+    ``"paralel"``.
+    """
+
+    direction: str
+    wave4_enters_wave1: bool
+    overlap: float
+    slope_13: float
+    slope_24: float
+    gap_start: float
+    gap_end: float
+    lines: str
+
+
+def five_wave_geometry(bars: Sequence[int], prices: Sequence[float]) -> FiveWaveGeometry:
+    """Measure a 5-wave count from its six boundary bars and prices (no rule applied)."""
+    up = prices[5] > prices[0]
+    overlap = (prices[1] - prices[4]) if up else (prices[4] - prices[1])
+
+    def _line(i: int, j: int) -> tuple[float, float]:
+        slope = (prices[j] - prices[i]) / (bars[j] - bars[i])
+        return slope, prices[i] - slope * bars[i]
+
+    s13, c13 = _line(1, 3)
+    s24, c24 = _line(2, 4)
+    gap_start = abs((s13 * bars[1] + c13) - (s24 * bars[1] + c24))
+    gap_end = abs((s13 * bars[5] + c13) - (s24 * bars[5] + c24))
+    lines = (
+        "daralıyor" if gap_end < gap_start else "genişliyor" if gap_end > gap_start else "paralel"
+    )
+    return FiveWaveGeometry(
+        direction="up" if up else "down",
+        wave4_enters_wave1=overlap > 0,
+        overlap=overlap,
+        slope_13=s13,
+        slope_24=s24,
+        gap_start=gap_start,
+        gap_end=gap_end,
+        lines=lines,
+    )
+
+
+def rule_quotes(rule_ids: Sequence[str]) -> list[str]:
+    """Verbatim lines of ``rule_ids`` from docs/elliott_rules.md (quoted, never edited)."""
+    lines = RULES_DOC.read_text(encoding="utf-8").splitlines()
+    return [
+        f"> {line.removeprefix('- ')}"
+        for rule_id in rule_ids
+        for line in lines
+        if line.startswith(f"- **{rule_id}**")
+    ]
+
+
+def tie_geometry_section(series: OHLCVSeries) -> list[str]:
+    """P15.6: N=10 #1-#4 tie groups, wave 4 / wave 1 overlap and trend lines, R-DIA quote."""
+    ranking = rank_all_counts(series, RANKING_N)
+    _, levels = levels_for(series, RANKING_N)
+    by_bar: dict[int, Pivot] = {}
+    for scale in sorted(levels):
+        by_bar.update({p.index: p for p in levels[scale]})
+    lines = [
+        (
+            "| sıra | tie_group | yapı | pivotlar | 1. dalga alt yapısı | 4→1 alanı | örtüşme "
+            "| 1-3 eğim | 2-4 eğim | aralık (1. sonu → 5. sonu) | çizgiler |"
+        ),
+        "|---|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for item in ranking.ranked_counts[:TIE_REVIEW]:
+        node = item.count
+        bars = node.pivot_indices
+        if len(bars) != 6:
+            continue
+        g = five_wave_geometry(bars, [by_bar[b].price for b in bars])
+        lines.append(
+            f"| {item.rank} | {item.tie_group if item.tie_group is not None else '—'} | "
+            f"{node.structure.value} | {'-'.join(str(b) for b in bars)} | "
+            f"{node.children[0].structure.value} | "
+            f"{'giriyor' if g.wave4_enters_wave1 else 'hayır'} | {g.overlap:+.4f} | "
+            f"{g.slope_13:.3e} | {g.slope_24:.3e} | {g.gap_start:.4f} → {g.gap_end:.4f} | "
+            f"{g.lines} |"
+        )
+    lines += ["", "Kural belgesinden alıntı (değiştirilmedi):", "", *rule_quotes(TIE_RULE_IDS), ""]
     return lines
 
 

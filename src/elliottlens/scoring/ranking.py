@@ -30,6 +30,9 @@ class RankedCount:
     score_breakdown: ScoreBreakdown
     invalidation: InvalidationLevel
     invalidated_by_price: bool = False
+    # P15.6: counts with the same pivots and every score component equal share this id (the
+    # rank of the group's first member); ``None`` without an equal partner. Never merged.
+    tie_group: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,6 +62,30 @@ def _ranking_sort_key(
         -round(breakdown.time_ratio, 12),
         _node_sort_key(node),
     )
+
+
+def _tie_key(item: tuple[WaveNode, ScoreBreakdown, bool]) -> tuple[object, ...]:
+    node, breakdown, invalidated = item
+    return (
+        node.pivot_indices,
+        round(breakdown.total, 12),
+        round(breakdown.fibonacci, 12),
+        round(breakdown.alternation, 12),
+        round(breakdown.time_ratio, 12),
+        breakdown.truncated_c_count,
+        invalidated,
+    )
+
+
+def _tie_groups(ordered: Sequence[tuple[WaveNode, ScoreBreakdown, bool]]) -> list[int | None]:
+    """P15.6: per ranked item, the rank of the first item with equal pivots and scores."""
+    first_rank: dict[tuple[object, ...], int] = {}
+    sizes: dict[tuple[object, ...], int] = {}
+    keys = [_tie_key(item) for item in ordered]
+    for rank, key in enumerate(keys, start=1):
+        first_rank.setdefault(key, rank)
+        sizes[key] = sizes.get(key, 0) + 1
+    return [first_rank[key] if sizes[key] > 1 else None for key in keys]
 
 
 def rank_counts(
@@ -111,6 +138,7 @@ def rank_counts(
         for node in outcome.counts
     ]
     ordered = sorted(scored, key=lambda item: _ranking_sort_key(item, last_pivot_bars))
+    tie_groups = _tie_groups(ordered)
 
     top_items = tuple(
         RankedCount(
@@ -120,6 +148,7 @@ def rank_counts(
             score_breakdown=breakdown,
             invalidation=compute_invalidation_level(node, pivots_by_bar),
             invalidated_by_price=invalidated,
+            tie_group=tie_groups[idx - 1],
         )
         for idx, (node, breakdown, invalidated) in enumerate(ordered[:top_k], start=1)
     )

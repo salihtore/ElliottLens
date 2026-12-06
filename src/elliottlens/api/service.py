@@ -249,6 +249,7 @@ def run_analysis(
                 ),
                 tree=wave_node_to_dict(rc.count),
                 invalidated_by_price=rc.invalidated_by_price,
+                tie_group=rc.tie_group,
                 verified_ratio=summaries[rc.rank].ratio,
                 out_of_budget=summaries[rc.rank].out_of_budget_legs,
                 in_progress=_in_progress_wave(

@@ -59,6 +59,8 @@ export interface RankedCountDto {
   in_progress: InProgressWaveDto | null;
   /** R-DEC-5: later price already exceeded the invalidation level (ranked last). */
   invalidated_by_price?: boolean;
+  /** P15.6: shared id of counts with equal pivots and scores (rank of the first member). */
+  tie_group?: number | null;
 }
 
 /** R-DEC-5 in_progress tail after the count end: dashed, unlabeled, never verified. */

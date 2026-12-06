@@ -98,6 +98,9 @@ class RankedCountOut(BaseModel):
     # only, not in the score.
     verified_ratio: float = 0.0
     out_of_budget: int = 0
+    # P15.6: shared by counts with the same pivots and every score component equal (rank of
+    # the group's first member); null without an equal partner. Counts are never merged.
+    tie_group: int | None = None
 
 
 class RuleRejectionDiagnostic(BaseModel):
