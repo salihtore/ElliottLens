@@ -16,6 +16,7 @@ APPROVED: P7
 APPROVED: P10
 ## Güncel görev
 Faz 11 kapısı: insan onayı bekleniyor (docs/gates/P11.md).
+GATE: P11 insan onayı bekliyor
 
 ## Engeller
 - [x] Faz 8 koşulu karşılanmıyor (0 etiket). Cevap: Faz 8 ertelendi; ROADMAP.md'de en sona alındı. Önce Faz 10 ve Faz 9 yapılacak, etiketler birikince Faz 8'e dönülecek.
