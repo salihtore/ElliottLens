@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from elliottlens.parser.recursive import WaveNode
+from elliottlens.rules import GuidelineId
 from elliottlens.scoring.config import FibonacciTargetSpec
 from elliottlens.scoring.fibonacci import ratio_proximity
 from elliottlens.validators.types import MOTIVE_STRUCTURES, StructureKind
 
+APPLIED_GUIDELINES: tuple[GuidelineId, ...] = (GuidelineId.G_TIME_1,)
 NEUTRAL_TIME_SCORE: float = 0.5
 FIVE_WAVE_COUNT: int = 5
 THREE_WAVE_COUNT: int = 3
@@ -72,4 +74,5 @@ def score_time_ratio(node: WaveNode) -> float:
     return NEUTRAL_TIME_SCORE
 
 
-__all__ = ["NEUTRAL_TIME_SCORE", "score_time_ratio"]
+__all__ = [
+    "APPLIED_GUIDELINES","NEUTRAL_TIME_SCORE", "score_time_ratio"]

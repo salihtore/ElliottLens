@@ -1,4 +1,4 @@
-"""Rule identifier contract and violation type aligned with docs/elliott_rules.md."""
+"""Rule and guideline identifier contract and violation type aligned with docs/elliott_rules.md."""
 
 from __future__ import annotations
 
@@ -60,6 +60,15 @@ class RuleId(StrEnum):
     R_DEC_7 = "R-DEC-7"
 
 
+class GuidelineId(StrEnum):
+    """Scoring guideline identifiers (section 7 of docs/elliott_rules.md; never violations)."""
+
+    G_ALT_1 = "G-ALT-1"
+    G_FIB_1 = "G-FIB-1"
+    G_FIB_2 = "G-FIB-2"
+    G_TIME_1 = "G-TIME-1"
+
+
 @dataclass(frozen=True, slots=True)
 class Violation:
     """A single rule violation produced by a validator.
@@ -82,4 +91,4 @@ class Violation:
         return f"{self.rule_id}: {self.message}"
 
 
-__all__ = ["RuleId", "Violation"]
+__all__ = ["GuidelineId", "RuleId", "Violation"]
