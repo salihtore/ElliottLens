@@ -69,6 +69,7 @@ class GuidelineId(StrEnum):
     G_FIB_1 = "G-FIB-1"
     G_FIB_2 = "G-FIB-2"
     G_TIME_1 = "G-TIME-1"
+    G_DIA_1 = "G-DIA-1"
 
 
 @dataclass(frozen=True, slots=True)
