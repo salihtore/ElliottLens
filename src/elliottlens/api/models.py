@@ -101,6 +101,38 @@ class RuleRejectionDiagnostic(BaseModel):
     message: str
 
 
+class NearMissViolationOut(BaseModel):
+    """One violated rule of a near-miss candidate (P13.2)."""
+
+    rule_id: str
+    message: str
+    # Leg label the violation is about ("1".."5", "A".."E", "W"/"X"/"Y"...); None = whole pattern.
+    leg: str | None
+
+
+class NearMissLegOut(BaseModel):
+    """One leg of a near-miss candidate."""
+
+    label: str
+    start_bar: int
+    end_bar: int
+    verified: bool
+    structure: str
+
+
+class NearMissOut(BaseModel):
+    """Best rejected candidate with every rule it violates (R-DEC-2; never drawn as a count)."""
+
+    structure: str
+    scale: int
+    start_bar: int
+    end_bar: int
+    pivot_indices: list[int]
+    violation_count: int
+    violations: list[NearMissViolationOut]
+    legs: list[NearMissLegOut]
+
+
 class AnalysisDiagnostics(BaseModel):
     """Explain pivot extraction and candidate rejection for one analysis request."""
 
@@ -131,6 +163,8 @@ class AnalyzeResponse(BaseModel):
     verification_pivots: list[PivotOut] = []
     ranked_counts: list[RankedCountOut]
     verified_substructures: list[dict[str, Any]]
+    # P13.2: only when no valid count exists; best 3 rejected candidates with all violations.
+    near_misses: list[NearMissOut] = []
     candles: list[CandleIn]
     diagnostics: AnalysisDiagnostics
 

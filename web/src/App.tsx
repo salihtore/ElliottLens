@@ -1,6 +1,7 @@
 import { type ChangeEvent, type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ElliottChart } from "./components/ElliottChart";
 import { selectRankedCount } from "./countSelection";
+import { nearMissSummary, violationLocation } from "./nearMiss";
 import { REJECTION_REASONS } from "./reviewReasons";
 import { parseCsvCandles } from "./sampleData";
 import type { AnalysisJobDto, AnalyzeResponseDto, CandleDto, ReviewDecision } from "./types";
@@ -432,6 +433,33 @@ export function App() {
               .join(" · ")}.
             {" "}{analysis.diagnostics.attempted_groupings.toLocaleString("tr-TR")} aday gruplama denendi.
           </p>
+          {(analysis.near_misses ?? []).length > 0 && (
+            <div className="near-miss-panel" data-testid="near-miss-panel">
+              <h3>En yakın adaylar</h3>
+              <p>
+                Geçerli sayım değiller (R-DEC-2); grafikte çizilmezler. Her adayın ihlal ettiği tüm kurallar:
+              </p>
+              <ol>
+                {(analysis.near_misses ?? []).map((item) => (
+                  <li key={`${item.structure}-${item.pivot_indices.join("-")}`}>
+                    <strong>{nearMissSummary(item)}</strong>
+                    <ul>
+                      {item.violations.map((violation, index) => (
+                        <li key={`${violation.rule_id}-${violation.leg ?? "all"}-${index}`}>
+                          <strong>{violation.rule_id}</strong> ({violationLocation(violation)}):{" "}
+                          {RULE_SUMMARIES_TR[violation.rule_id] ?? violation.message}
+                          <details>
+                            <summary>Teknik ayrıntı</summary>
+                            {violation.message}
+                          </details>
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
           {analysis.verified_substructures.length > 0 && (
             <p>
               Tam sayım yok. Grafikte yalnızca {analysis.verified_substructures.length} doğrulanmış alt yapı gösteriliyor;

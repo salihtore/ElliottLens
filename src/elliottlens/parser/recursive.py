@@ -454,6 +454,38 @@ class RecursiveParser:
             found.extend(self._verified_roots(raw))
         return tuple(found)
 
+    def prepare(self, pivots: Sequence[Pivot]) -> None:
+        """Reset memo/statistics for ``pivots`` without parsing (used by diagnostics)."""
+        self._reset(tuple(pivots))
+
+    @property
+    def pivots_by_bar(self) -> dict[int, Pivot]:
+        """Pivots of the prepared scale and every finer verifying scale, keyed by bar."""
+        return dict(self._all_by_bar)
+
+    def leg_options(
+        self,
+        pivots: Sequence[Pivot],
+        *,
+        start_pos: int,
+        end_pos: int,
+        remaining_depth: int,
+        position: WavePosition | None,
+    ) -> tuple[WaveNode, ...]:
+        """Verified parses of one leg ``start_pos..end_pos`` of the prepared ``pivots``.
+
+        Same memoized search the parser uses for a child leg (R-FRC-1..4); empty when the
+        leg cannot be verified. Call ``prepare(pivots)`` first.
+        """
+        return self._parse_span(
+            tuple(pivots),
+            self._all_by_bar,
+            start_pos=start_pos,
+            end_pos=end_pos,
+            remaining_depth=remaining_depth,
+            position=position,
+        )
+
     @property
     def verified_substructures(self) -> tuple[WaveNode, ...]:
         """Return validated multi-leg patterns (all labels verified) found inside attempted spans."""

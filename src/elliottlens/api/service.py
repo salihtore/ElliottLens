@@ -16,6 +16,9 @@ from elliottlens.api.models import (
     CandleIn,
     InProgressWaveOut,
     InvalidationOut,
+    NearMissLegOut,
+    NearMissOut,
+    NearMissViolationOut,
     PivotOut,
     RankedCountOut,
     RuleRejectionDiagnostic,
@@ -25,6 +28,7 @@ from elliottlens.data.schema import Candle, OHLCVSeries
 from elliottlens.data.validation import validate_ohlcv
 from elliottlens.parser.decision import FALLBACK_LABEL, ParseOutcome, analyze_pivots
 from elliottlens.parser.hierarchy import deepen_count
+from elliottlens.parser.near_miss import NearMiss, find_near_misses
 from elliottlens.parser.recursive import (
     RuleRejectionStat,
     WaveNode,
@@ -165,6 +169,19 @@ def run_analysis(
         ),
     )
     # R-DEC-6 (coverage, then score) and R-DEC-5 ordering come from rank_counts.
+    # P13.2 (R-DEC-2): no valid count -> explain the best rejected candidates (all violations).
+    near_misses: tuple[NearMiss, ...] = ()
+    if not ranking.ranked_counts:
+        near_misses = find_near_misses(
+            pivots_by_scale,
+            max_depth=request.max_depth,
+            count_scales=scales,
+            start_bars=(
+                None
+                if request.analysis_mode == "recent"
+                else tuple(levels[0].index for levels in map(hierarchy.at_scale, scales) if levels)
+            ),
+        )
     verification_pivots = _verification_pivots(
         (
             *(item.count for item in ranking.ranked_counts),
@@ -230,6 +247,7 @@ def run_analysis(
         verified_substructures=[
             wave_node_to_dict(node) for node in outcome.partial_counts
         ],
+        near_misses=[_near_miss_out(item) for item in near_misses],
         candles=[
             CandleIn(
                 timestamp=c.timestamp,
@@ -256,6 +274,31 @@ def run_analysis(
             ],
             verification_scales=list(fine_scales),
         ),
+    )
+
+
+def _near_miss_out(item: NearMiss) -> NearMissOut:
+    return NearMissOut(
+        structure=item.structure.value,
+        scale=item.scale,
+        start_bar=item.start_bar,
+        end_bar=item.end_bar,
+        pivot_indices=list(item.pivot_indices),
+        violation_count=item.violation_count,
+        violations=[
+            NearMissViolationOut(rule_id=v.rule_id.value, message=v.message, leg=v.leg)
+            for v in item.violations
+        ],
+        legs=[
+            NearMissLegOut(
+                label=leg.label,
+                start_bar=leg.start_bar,
+                end_bar=leg.end_bar,
+                verified=leg.verified,
+                structure=leg.structure.value,
+            )
+            for leg in item.legs
+        ],
     )
 
 

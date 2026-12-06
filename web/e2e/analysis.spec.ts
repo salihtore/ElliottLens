@@ -82,6 +82,23 @@ function analysisResult(withCount: boolean, withAlternative = false, invalidated
         ]
       : [],
     verified_substructures: [],
+    near_misses: withCount
+      ? []
+      : [
+          {
+            structure: "impulse",
+            scale: 1,
+            start_bar: 0,
+            end_bar: 3,
+            pivot_indices: [0, 1, 2, 3],
+            violation_count: 2,
+            violations: [
+              { rule_id: "R-IMP-3", message: "Wave 4 end overlapped Wave 1 end", leg: "4" },
+              { rule_id: "R-FRC-3", message: "Bacak 3: iç yapısı doğrulanamadı", leg: "3" },
+            ],
+            legs: [],
+          },
+        ],
     candles,
     diagnostics: { pivot_counts_by_scale: { 1: 4 }, attempted_groupings: 1, rejected_by_rule: [] },
   };
@@ -154,6 +171,14 @@ test("shows diagnostics without wave markers when no count exists", async ({ pag
 
   await expect(page.getByRole("heading", { name: "Neden sayım bulunamadı?" })).toBeVisible();
   await expect(page.getByTestId("elliott-chart")).toHaveAttribute("data-marker-count", "0");
+  // P13.2: near misses with every violated rule and the leg it concerns.
+  const nearMiss = page.getByTestId("near-miss-panel");
+  await expect(nearMiss.getByRole("heading", { name: "En yakın adaylar" })).toBeVisible();
+  await expect(nearMiss).toContainText("impulse · bar 0–3 · N=1 · 2 ihlal");
+  await expect(nearMiss).toContainText("R-IMP-3");
+  await expect(nearMiss).toContainText("4. bacak");
+  await expect(nearMiss).toContainText("R-FRC-3");
+  await expect(nearMiss).toContainText("3. bacak");
 });
 
 test("shows a recoverable inline error when the analysis request fails", async ({ page }) => {

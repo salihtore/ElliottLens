@@ -5,6 +5,8 @@ import { selectRankedCount } from "./countSelection.ts";
 import { buildInvalidationLine, isoToUnixSeconds } from "./waveOverlay.ts";
 import { buildWaveOverlay, colorForDegree, DEGREE_COLORS, UNVERIFIED_COLOR } from "./waveOverlay.ts";
 import { overlayPivots } from "./waveOverlay.ts";
+import { nearMissSummary, violationLocation } from "./nearMiss.ts";
+import type { NearMissDto } from "./types.ts";
 import { REJECTION_REASONS } from "./reviewReasons.ts";
 
 function makeCandlesAndPivots(): { candles: CandleDto[]; pivots: PivotDto[] } {
@@ -257,6 +259,23 @@ test("overlayPivots adds fine verification pivots for lookup; count pivots win (
   const { polylines } = buildWaveOverlay(parent, merged, candles);
   // Bar 2 has no candle in the fixture: its point only resolves through the fine pivot.
   assert.deepEqual(polylines[0].points.map((p) => p.value), [100, 113, 120]);
+});
+
+test("near-miss helpers name the violated leg and summarize the candidate (P13.2)", () => {
+  assert.equal(violationLocation({ rule_id: "R-IMP-3", message: "m", leg: "4" }), "4. bacak");
+  assert.equal(violationLocation({ rule_id: "R-ZZ-2", message: "m", leg: "B" }), "B bacağı");
+  assert.equal(violationLocation({ rule_id: "R-TRI-1", message: "m", leg: null }), "tüm yapı");
+  const item: NearMissDto = {
+    structure: "impulse",
+    scale: 30,
+    start_bar: 99,
+    end_bar: 876,
+    pivot_indices: [99, 234, 326, 385, 447, 876],
+    violation_count: 1,
+    violations: [{ rule_id: "R-FRC-3", message: "m", leg: "5" }],
+    legs: [],
+  };
+  assert.equal(nearMissSummary(item), "impulse · bar 99–876 · N=30 · 1 ihlal");
 });
 
 test("rejection reasons are selected from the supported labels", () => {

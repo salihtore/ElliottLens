@@ -16,7 +16,7 @@ APPROVED: P7
 APPROVED: P10
 APPROVED: P11
 ## Güncel görev
-Faz 13 — P13.2 Near-miss teşhisi.
+Faz 13 — P13.3 Kapsam deneyi raporu.
 
 ## Engeller
 - [x] Faz 8 koşulu karşılanmıyor (0 etiket). Cevap: Faz 8 ertelendi; ROADMAP.md'de en sona alındı. Önce Faz 10 ve Faz 9 yapılacak, etiketler birikince Faz 8'e dönülecek.
@@ -109,3 +109,4 @@ Faz 13 — P13.2 Near-miss teşhisi.
 - 2026-12-06 | rules | Kullanıcı kararları belgeye işlendi: R-PIV-4 (ATR tanımsız ilk 13 bar korunur; kod zaten uyuyordu), R-PIV-5 (5–30 tüm tam sayılar, aralık dışında en yakın yoğunluk / eşitlikte küçük N; kod (5,10,…,30)'dan güncellendi, gerçek XRP otomatik N=10 değişmedi), R-FRC-4 (N/2, N/4, min 2 ince doğrulama ölçekleri). "Kural soruları"nda açık madde yoktu | docs(rules), fix(rules)
 - 2026-12-06 | roadmap | Faz 13 (doğrulama merdiveni + near-miss) Faz 12'den önce eklendi; P12.7 'Oto N' eklendi | docs(roadmap)
 - 2026-12-06 | P13.1 | R-FRC-4 ince doğrulama ölçekleri: `fine_verification_scales` (N//2, N//4, en az 2; N=10→{2,5}, N=15→{3,7}); ince seviyeler ayrı çıkarılır (filtresiz), sayım seviyeleri N/2N/4N ve pivotları birebir aynı kalır. Ayrıştırıcıda atomik bacak bir sonraki ince ölçekte de atomikse en alt ölçeğe kadar iner (önceden `b-a<3` ile kesiliyordu). Aynı mumda hem tepe hem dip pivotu olan barlar (N=2: 273/748/930, N=3: 930) o ölçekte doğrulama dışı (mum içi sıra bilinmez). API: `verification_pivots`, `diagnostics.verification_scales`; arayüz ağaç çiziminde ince pivotları yalnızca fiyat/zaman eşlemesi için kullanır. Gerçek XRP: N=10 sayım 9→127, #1 leading_diagonal 234–960 (vr 8/33=0,24; derinlik 5/5, 3/15, 0/13) → impulse 99–960 (vr 15/56=0,27; 5/5, 10/21, 0/30), süre 3,5→10,5 sn; N=15 sayım 0→0 (süre 0,7→2,0 sn). Tüm sıralı sayımlarda değişmezler 2/4/5 ve kök sınırlarının sayım pivotu olduğu test edildi | feat(P13.1)
+- 2026-12-06 | P13.2 | `elliottlens.parser.near_miss.find_near_misses`: sayım ölçeklerinde son pivotta biten aralıklar (≤24 pivot; full modda yalnız ilk pivottan başlayan), 9 desen ailesi; her aday için TÜM ihlaller toplanır (doğrulanamayan her bacak için tek R-FRC-3 + desen doğrulayıcısının tüm ihlalleri + tüm bacaklar doğrulanmışsa check_wave_fractal ve kendi geçersizleşme ihlali), bacak etiketiyle. Sıralama: ihlal sayısı → kapsam → ölçek → yapı. API `near_misses` (yalnızca sayım yokken, en iyi 3); arayüzde "Neden sayım bulunamadı?" içinde "En yakın adaylar" paneli (birim + Playwright E2E). Gerçek XRP N=15 recent: 3 aday leading_diagonal 41→876 (N=30), her biri tek ihlal R-FRC-3 (5. bacak); süre 2,8 sn | feat(P13.2)

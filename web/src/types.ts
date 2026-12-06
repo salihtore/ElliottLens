@@ -83,8 +83,36 @@ export interface AnalyzeResponseDto {
   verification_pivots?: PivotDto[];
   ranked_counts: RankedCountDto[];
   verified_substructures: WaveNodeDto[];
+  near_misses?: NearMissDto[];
   candles: CandleDto[];
   diagnostics: AnalysisDiagnosticsDto;
+}
+
+export interface NearMissViolationDto {
+  rule_id: string;
+  message: string;
+  /** Leg label ("1".."5", "A".."E", "W"...), null = whole pattern. */
+  leg: string | null;
+}
+
+export interface NearMissLegDto {
+  label: string;
+  start_bar: number;
+  end_bar: number;
+  verified: boolean;
+  structure: string;
+}
+
+/** P13.2: best rejected candidate with all its violations (only when no count exists). */
+export interface NearMissDto {
+  structure: string;
+  scale: number;
+  start_bar: number;
+  end_bar: number;
+  pivot_indices: number[];
+  violation_count: number;
+  violations: NearMissViolationDto[];
+  legs: NearMissLegDto[];
 }
 
 export interface RuleRejectionDiagnosticDto {
