@@ -31,7 +31,16 @@ def _approvals_before(phase_id: str) -> str:
 
 def test_roadmap_phase_11_and_12_tasks_are_parseable() -> None:
     phases = _phases()
-    assert [tid for _, tid, _ in phases["P11"]] == ["P11.1", "P11.2", "P11.3", "P11.4"]
+    # File order is work order: P11.5-P11.7 (rules contract, fractal, WXY) precede P11.1-P11.4.
+    assert [tid for _, tid, _ in phases["P11"]] == [
+        "P11.5",
+        "P11.6",
+        "P11.7",
+        "P11.1",
+        "P11.2",
+        "P11.3",
+        "P11.4",
+    ]
     assert [tid for _, tid, _ in phases["P12"]] == [f"P12.{i}" for i in range(1, 7)]
 
 
@@ -40,7 +49,7 @@ def test_roadmap_phase_order_is_preserved() -> None:
     assert order == ["P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P10", "P11", "P12", "P9", "P8"]
 
 
-def test_after_p10_approval_next_task_is_p11_1() -> None:
+def test_after_p10_approval_next_task_is_p11_5() -> None:
     out, code = nt.decide(ROADMAP, _approvals_before("P11"))
     assert code == 0
-    assert out.startswith("TASK P11.1 ")
+    assert out.startswith("TASK P11.5 ")
