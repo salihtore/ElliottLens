@@ -1,11 +1,16 @@
-"""Double/triple corrective combination validator implementing R-WXY-1..2."""
+"""Double/triple corrective combination validator implementing R-WXY-1..3 and R-MEAS-1."""
 
 from __future__ import annotations
 
 from elliottlens.rules import RuleId, Violation
 from elliottlens.validators.types import Result, StructureKind, Wave
 
-APPLIED_RULES: tuple[RuleId, ...] = (RuleId.R_WXY_1, RuleId.R_WXY_2)
+APPLIED_RULES: tuple[RuleId, ...] = (
+    RuleId.R_MEAS_1,
+    RuleId.R_WXY_1,
+    RuleId.R_WXY_2,
+    RuleId.R_WXY_3,
+)
 
 DOUBLE_COMBINATION_LEG_COUNT: int = 3
 TRIPLE_COMBINATION_LEG_COUNT: int = 5
@@ -32,6 +37,9 @@ def is_wxy(wave: Wave) -> Result:
           connector X wave is a corrective (3-wave) structure.
         - ``R-WXY-2``: W, Y (and Z for triple) must be simple corrections
           (zigzag, flat, or triangle).
+        - ``R-WXY-3``: No connector X moves beyond the start of W (X retraces W by less than
+          100%; exact equality is not a violation per ``R-MEAS-1``). W, Y (and Z) share
+          one direction.
 
     Args:
         wave: Candidate ``Wave`` to validate.
@@ -80,6 +88,29 @@ def is_wxy(wave: Wave) -> Result:
                         f"got {leg.structure.value}",
                     )
                 )
+
+    # R-WXY-3: price relation, not only labels.
+    w_leg = wave.legs[0]
+    w_up = w_leg.direction == "up"
+    w_start = w_leg.start.price
+    for idx, (label, leg) in enumerate(zip(labels, wave.legs, strict=True)):
+        if idx % 2 == 1:
+            beyond = leg.end.price < w_start if w_up else leg.end.price > w_start
+            if beyond:
+                violations.append(
+                    Violation(
+                        RuleId.R_WXY_3,
+                        f"Connector wave {label} end ({leg.end.price}) moved beyond "
+                        f"Wave W start ({w_start})",
+                    )
+                )
+        elif leg.direction != w_leg.direction:
+            violations.append(
+                Violation(
+                    RuleId.R_WXY_3,
+                    f"Wave {label} must move in Wave W's direction ({w_leg.direction})",
+                )
+            )
 
     return Result.from_violations(violations)
 

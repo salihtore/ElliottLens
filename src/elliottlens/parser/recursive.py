@@ -17,6 +17,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from itertools import pairwise, product
 
+from elliottlens.parser.invalidation import invalidation_breached_by_own_legs
 from elliottlens.pivots.types import Pivot
 from elliottlens.rules import RuleId
 from elliottlens.validators.diagonal import (
@@ -68,6 +69,13 @@ _PRICE_ONLY_IMPULSE_LEGS: tuple[StructureKind, ...] = (
     StructureKind.IMPULSE,
 )
 _PRICE_ONLY_DIAGONAL_LEGS: tuple[StructureKind, ...] = (StructureKind.CORRECTIVE,) * 5
+
+# Pattern families evaluated per child-position set: children receive the positions of
+# their parent type (R-TRI-2: e.g. X of a W-X-Y-X-Z may be a triangle, wave 2 may not).
+MOTIVE_FAMILY: str = "motive"
+TRIANGLE_FAMILY: str = "triangle"
+ABC_FAMILY: str = "abc"
+WXY_FAMILY: str = "wxy"
 
 IMPULSE_LABELS: tuple[str, ...] = ("1", "2", "3", "4", "5")
 IMPULSE_POSITIONS: tuple[WavePosition, ...] = (
@@ -478,48 +486,61 @@ class RecursiveParser:
             )
 
         if remaining_depth > 0:
-            # 5-leg patterns: IMPULSE, LEADING_DIAGONAL, ENDING_DIAGONAL, TRIANGLE, triple WXY
+            # 5-leg patterns: IMPULSE, LEADING_DIAGONAL, ENDING_DIAGONAL, TRIANGLE, triple WXY.
+            # Children get the positions of the parent type (R-TRI-2, R-DIA-5).
             if span_len >= FIVE_LEG_COUNT:
-                for boundaries, child_opts in self._viable_groupings(
-                    pivots,
-                    pivots_by_bar,
-                    start_pos=start_pos,
-                    end_pos=end_pos,
-                    positions=IMPULSE_POSITIONS,
-                    remaining_depth=remaining_depth,
+                for family, child_positions in (
+                    (MOTIVE_FAMILY, IMPULSE_POSITIONS),
+                    (TRIANGLE_FAMILY, TRIANGLE_POSITIONS),
+                    (WXY_FAMILY, WXY_5_POSITIONS),
                 ):
-                    collected.extend(
-                        self._evaluate_five_leg(
-                            pivots_by_bar,
-                            child_opts,
-                            tuple(pivots[i] for i in boundaries),
-                            position=position,
+                    for boundaries, child_opts in self._viable_groupings(
+                        pivots,
+                        pivots_by_bar,
+                        start_pos=start_pos,
+                        end_pos=end_pos,
+                        positions=child_positions,
+                        remaining_depth=remaining_depth,
+                    ):
+                        collected.extend(
+                            self._evaluate_five_leg(
+                                pivots_by_bar,
+                                child_opts,
+                                tuple(pivots[i] for i in boundaries),
+                                position=position,
+                                family=family,
+                            )
                         )
-                    )
 
-            # 3-leg patterns: ZIGZAG, FLAT, double WXY
+            # 3-leg patterns: ZIGZAG, FLAT (children A-B-C), double WXY (children W-X-Y)
             if span_len >= THREE_LEG_COUNT:
-                for boundaries, child_opts in self._viable_groupings(
-                    pivots,
-                    pivots_by_bar,
-                    start_pos=start_pos,
-                    end_pos=end_pos,
-                    positions=ABC_POSITIONS,
-                    remaining_depth=remaining_depth,
+                for family, child_positions in (
+                    (ABC_FAMILY, ABC_POSITIONS),
+                    (WXY_FAMILY, WXY_3_POSITIONS),
                 ):
-                    collected.extend(
-                        self._evaluate_three_leg(
-                            pivots_by_bar,
-                            child_opts,
-                            tuple(pivots[i] for i in boundaries),
+                    for boundaries, child_opts in self._viable_groupings(
+                        pivots,
+                        pivots_by_bar,
+                        start_pos=start_pos,
+                        end_pos=end_pos,
+                        positions=child_positions,
+                        remaining_depth=remaining_depth,
+                    ):
+                        collected.extend(
+                            self._evaluate_three_leg(
+                                pivots_by_bar,
+                                child_opts,
+                                tuple(pivots[i] for i in boundaries),
+                                family=family,
+                            )
                         )
-                    )
 
         # R-FRC-1..4: every candidate must be fractally consistent, otherwise it is discarded.
         consistent = [
             node
             for node in collected
             if self._is_valid(check_wave_fractal(wave_node_to_wave(node, pivots_by_bar)))
+            and self._holds_own_invalidation(node, pivots_by_bar)
         ]
 
         # Deduplicate and sort deterministically, capping per StructureKind so no pattern
@@ -697,6 +718,22 @@ class RecursiveParser:
             found.append(_node(StructureKind.ENDING_DIAGONAL, GEOMETRIC_DIAGONAL_RULES))
         return found
 
+    def _holds_own_invalidation(self, node: WaveNode, pivots_by_bar: dict[int, Pivot]) -> bool:
+        """Reject a node whose own legs already broke its invalidation level (P11.7).
+
+        E.g. an interior pivot of wave 2 below wave 1's start (R-IMP-1) or of X beyond W's
+        start (R-WXY-3/4); wick prices, equality allowed (R-MEAS-1).
+        """
+        level = invalidation_breached_by_own_legs(node, pivots_by_bar)
+        if level is None:
+            return True
+        self._record(
+            level.rule_id,
+            f"{node.structure.value} rejected: its own legs already broke the invalidation "
+            f"level {level.price}",
+        )
+        return False
+
     def _record(self, rule_id: RuleId, message: str) -> None:
         count, first_message = self._rejections_by_rule.get(rule_id, (0, message))
         self._rejections_by_rule[rule_id] = (count + 1, first_message)
@@ -716,6 +753,7 @@ class RecursiveParser:
         boundary_pivots: tuple[Pivot, ...],
         *,
         position: WavePosition | None,
+        family: str,
     ) -> list[WaveNode]:
         boundary_bars = tuple(p.index for p in boundary_pivots)
         found: list[WaveNode] = []
@@ -724,7 +762,7 @@ class RecursiveParser:
             legs = tuple(_node_to_full_leg(combo[i], pivots_by_bar) for i in range(FIVE_LEG_COUNT))
             wave = Wave(legs=legs, position=position)
 
-            if self._is_valid(is_impulse(wave)):
+            if family == MOTIVE_FAMILY and self._is_valid(is_impulse(wave)):
                 children = tuple(
                     _redegree(combo[i], degree=1, label=IMPULSE_LABELS[i])
                     for i in range(FIVE_LEG_COUNT)
@@ -743,7 +781,7 @@ class RecursiveParser:
                     )
                 )
 
-            if self._is_valid(is_diagonal(wave, kind="leading")):
+            if family == MOTIVE_FAMILY and self._is_valid(is_diagonal(wave, kind="leading")):
                 children = tuple(
                     _redegree(combo[i], degree=1, label=IMPULSE_LABELS[i])
                     for i in range(FIVE_LEG_COUNT)
@@ -762,7 +800,7 @@ class RecursiveParser:
                     )
                 )
 
-            if self._is_valid(is_diagonal(wave, kind="ending")):
+            if family == MOTIVE_FAMILY and self._is_valid(is_diagonal(wave, kind="ending")):
                 children = tuple(
                     _redegree(combo[i], degree=1, label=IMPULSE_LABELS[i])
                     for i in range(FIVE_LEG_COUNT)
@@ -781,7 +819,7 @@ class RecursiveParser:
                     )
                 )
 
-            if self._is_valid(is_triangle(wave, position=position)):
+            if family == TRIANGLE_FAMILY and self._is_valid(is_triangle(wave, position=position)):
                 children = tuple(
                     _redegree(combo[i], degree=1, label=TRIANGLE_LABELS[i])
                     for i in range(FIVE_LEG_COUNT)
@@ -800,7 +838,7 @@ class RecursiveParser:
                     )
                 )
 
-            if self._is_valid(is_wxy(wave)):
+            if family == WXY_FAMILY and self._is_valid(is_wxy(wave)):
                 children = tuple(
                     _redegree(combo[i], degree=1, label=WXY_5_LABELS[i])
                     for i in range(FIVE_LEG_COUNT)
@@ -826,6 +864,8 @@ class RecursiveParser:
         pivots_by_bar: dict[int, Pivot],
         child_options: list[tuple[WaveNode, ...]],
         boundary_pivots: tuple[Pivot, ...],
+        *,
+        family: str,
     ) -> list[WaveNode]:
         boundary_bars = tuple(p.index for p in boundary_pivots)
         found: list[WaveNode] = []
@@ -836,7 +876,7 @@ class RecursiveParser:
             )
             wave = Wave(legs=legs)
 
-            if self._is_valid(is_zigzag(wave)):
+            if family == ABC_FAMILY and self._is_valid(is_zigzag(wave)):
                 children = tuple(
                     _redegree(combo[i], degree=1, label=ABC_LABELS[i])
                     for i in range(THREE_LEG_COUNT)
@@ -855,7 +895,7 @@ class RecursiveParser:
                     )
                 )
 
-            if self._is_valid(is_flat(wave)):
+            if family == ABC_FAMILY and self._is_valid(is_flat(wave)):
                 children = tuple(
                     _redegree(combo[i], degree=1, label=ABC_LABELS[i])
                     for i in range(THREE_LEG_COUNT)
@@ -874,7 +914,7 @@ class RecursiveParser:
                     )
                 )
 
-            if self._is_valid(is_wxy(wave)):
+            if family == WXY_FAMILY and self._is_valid(is_wxy(wave)):
                 children = tuple(
                     _redegree(combo[i], degree=1, label=WXY_3_LABELS[i])
                     for i in range(THREE_LEG_COUNT)

@@ -2,28 +2,17 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from elliottlens.parser.decision import CountStatus, ParseOutcome
+from elliottlens.parser.invalidation import InvalidationLevel, compute_invalidation_level
 from elliottlens.parser.recursive import WaveNode, _node_sort_key
 from elliottlens.pivots.types import Pivot
-from elliottlens.rules import RuleId
 from elliottlens.scoring.composite import ScoreBreakdown, score_count
 from elliottlens.scoring.config import ScoringConfig, load_scoring_config
-from elliottlens.validators.flat import FLAT_MAX_B_RETRACEMENT
-from elliottlens.validators.types import StructureKind
 
 DEFAULT_TOP_K: int = 3
-
-
-@dataclass(frozen=True, slots=True)
-class InvalidationLevel:
-    """Exact price level whose breach invalidates a wave count per Elliott rules."""
-
-    price: float
-    rule_id: RuleId
-    reason: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,63 +35,6 @@ class RankingOutcome:
     total_valid_counts: int
     fallback_label: str | None
     tentative: bool
-
-
-def compute_invalidation_level(
-    node: WaveNode,
-    pivots_by_bar: Mapping[int, Pivot],
-) -> InvalidationLevel:
-    """Compute the canonical structural invalidation price for a parsed ``WaveNode``.
-
-    Uses exact wick prices (``R-MEAS-1``) and cites the governing ``RuleId``.
-    """
-    origin = pivots_by_bar[node.start_pivot_index].price
-
-    if node.structure is StructureKind.IMPULSE:
-        return InvalidationLevel(
-            price=origin,
-            rule_id=RuleId.R_IMP_1,
-            reason=f"Break beyond Wave 1 origin ({origin}) invalidates impulse count",
-        )
-
-    if node.structure in (StructureKind.LEADING_DIAGONAL, StructureKind.ENDING_DIAGONAL):
-        return InvalidationLevel(
-            price=origin,
-            rule_id=RuleId.R_DIA_6,
-            reason=f"Break beyond Wave 1 origin ({origin}) invalidates diagonal count",
-        )
-
-    if node.structure is StructureKind.ZIGZAG:
-        return InvalidationLevel(
-            price=origin,
-            rule_id=RuleId.R_ZZ_2,
-            reason=f"Wave B breaking beyond Wave A origin ({origin}) invalidates zigzag",
-        )
-
-    if node.structure is StructureKind.FLAT and node.children:
-        wa_end = pivots_by_bar[node.children[0].end_pivot_index].price
-        limit = origin + (FLAT_MAX_B_RETRACEMENT - 1.0) * (origin - wa_end)
-        return InvalidationLevel(
-            price=limit,
-            rule_id=RuleId.R_FLT_3,
-            reason=(
-                f"Break beyond {FLAT_MAX_B_RETRACEMENT * 100:.0f}% Wave A retracement "
-                f"({limit}) invalidates flat"
-            ),
-        )
-
-    if node.structure is StructureKind.TRIANGLE:
-        return InvalidationLevel(
-            price=origin,
-            rule_id=RuleId.R_TRI_1,
-            reason=f"Break beyond Wave A origin ({origin}) invalidates contracting triangle",
-        )
-
-    return InvalidationLevel(
-        price=origin,
-        rule_id=RuleId.R_WXY_1,
-        reason=f"Break beyond pattern origin ({origin}) invalidates combination",
-    )
 
 
 def _ranking_sort_key(

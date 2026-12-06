@@ -1,7 +1,8 @@
-"""Tests for double/triple corrective combination validator is_wxy (P3.7, R-WXY-1..2)."""
+"""Tests for double/triple corrective combination validator is_wxy (P3.7, R-WXY-1..3; P11.7)."""
 
 from __future__ import annotations
 
+import random
 from datetime import UTC, datetime, timedelta
 
 from elliottlens.pivots import Pivot
@@ -112,3 +113,51 @@ def test_r_wxy_2_w_y_z_must_be_simple_corrections() -> None:
     res_z = is_wxy(unknown_z)
     assert res_z.valid is False
     assert RuleId.R_WXY_2 in res_z.rule_ids
+
+
+ZZ3 = (StructureKind.ZIGZAG, StructureKind.ZIGZAG, StructureKind.ZIGZAG)
+
+
+def test_r_wxy_3_x_cannot_move_beyond_w_start() -> None:
+    """R-WXY-3: X retraces less than 100% of W; equality is not a violation (R-MEAS-1)."""
+    beyond = is_wxy(_make_wxy((100.0, 80.0, 101.0, 72.0), ZZ3))
+    assert beyond.valid is False
+    assert RuleId.R_WXY_3 in beyond.rule_ids
+
+    assert is_wxy(_make_wxy((100.0, 80.0, 100.0, 72.0), ZZ3)).valid is True
+    assert is_wxy(_make_wxy((100.0, 80.0, 99.0, 72.0), ZZ3)).valid is True
+
+
+def test_r_wxy_3_second_x_of_triple_cannot_move_beyond_w_start() -> None:
+    """R-WXY-3: every connector X of a triple combination stays inside W's start."""
+    structures = (
+        StructureKind.ZIGZAG,
+        StructureKind.ZIGZAG,
+        StructureKind.FLAT,
+        StructureKind.ZIGZAG,
+        StructureKind.ZIGZAG,
+    )
+    res = is_wxy(_make_wxy((100.0, 80.0, 92.0, 72.0, 104.0, 66.0), structures))
+    assert res.valid is False
+    assert RuleId.R_WXY_3 in res.rule_ids
+
+
+def test_invariant_3_wxy_depends_on_price_not_only_labels() -> None:
+    """Invariant 3: random 4-pivot sequences with valid labels are far from all valid WXY."""
+    impossible = is_wxy(_make_wxy((100.0, 101.0, 50.0, 51.0), ZZ3))
+    assert impossible.valid is False
+    assert RuleId.R_WXY_3 in impossible.rule_ids
+
+    rng = random.Random(611)
+    trials = 500
+    valid = 0
+    for _ in range(trials):
+        up = rng.random() < 0.5
+        prices = [100.0]
+        for leg in range(3):
+            step = rng.uniform(1.0, 50.0)
+            rising = up if leg % 2 == 0 else not up
+            prices.append(prices[-1] + (step if rising else -step))
+        valid += is_wxy(_make_wxy(tuple(prices), ZZ3)).valid
+    ratio = valid / trials
+    assert 0.0 < ratio < 0.75, ratio

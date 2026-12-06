@@ -28,7 +28,8 @@ def is_triangle(wave: Wave, *, position: WavePosition | None = None) -> Result:
         - ``R-MEAS-1``: Exact wick comparisons, zero tolerance; exact equality is not a violation.
         - ``R-TRI-1``: 3-3-3-3-3 (a-b-c-d-e) corrective legs with strictly converging
           A-C and B-D trendlines and Wave E contained within Wave C's boundary.
-        - ``R-TRI-2``: Triangle is only allowed in Wave 4, Wave B, or Wave X position.
+        - ``R-TRI-2``: Triangle is only allowed in Wave 4, Wave B, or Wave X position; a wave
+          whose position is unknown (e.g. an unanchored root) may not be a triangle.
 
     Args:
         wave: Candidate ``Wave`` to validate.
@@ -40,7 +41,15 @@ def is_triangle(wave: Wave, *, position: WavePosition | None = None) -> Result:
     violations: list[Violation] = []
 
     effective_pos = position if position is not None else wave.position
-    if effective_pos is not None and effective_pos not in ALLOWED_TRIANGLE_POSITIONS:
+    if effective_pos is None:
+        violations.append(
+            Violation(
+                RuleId.R_TRI_2,
+                "Triangle is not permitted where the wave position is unknown "
+                "(only Wave 4, B, or X)",
+            )
+        )
+    elif effective_pos not in ALLOWED_TRIANGLE_POSITIONS:
         violations.append(
             Violation(
                 RuleId.R_TRI_2,

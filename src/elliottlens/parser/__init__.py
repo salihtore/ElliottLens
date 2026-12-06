@@ -10,6 +10,11 @@ from elliottlens.parser.candidates import (
     resolve_tie_variants,
 )
 from elliottlens.parser.decision import CountStatus, ParseOutcome, analyze_pivots
+from elliottlens.parser.invalidation import (
+    InvalidationLevel,
+    compute_invalidation_level,
+    invalidation_breached_by_own_legs,
+)
 from elliottlens.parser.recursive import (
     BASE_UNVERIFIED_LABEL,
     DEFAULT_MAX_COUNTS_PER_SPAN,
@@ -42,6 +47,7 @@ __all__ = [
     "DEFAULT_MAX_DEPTH",
     "SCHEMA_VERSION",
     "CountStatus",
+    "InvalidationLevel",
     "LegGrouping",
     "ParseOutcome",
     "ParseStats",
@@ -49,8 +55,10 @@ __all__ = [
     "RuleRejectionStat",
     "WaveNode",
     "analyze_pivots",
+    "compute_invalidation_level",
     "generate_candidate_groupings",
     "generate_leg_groupings",
+    "invalidation_breached_by_own_legs",
     "labels_verified",
     "outcome_from_dict",
     "outcome_from_json",
