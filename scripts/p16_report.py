@@ -24,6 +24,8 @@ ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CSV = ROOT / "data" / "xrpusdt_5m.csv"
 DEFAULT_OUT = ROOT / "docs" / "quality" / "P16_report.md"
 DEFAULT_BASELINE = ROOT / "docs" / "quality" / "P16_baseline.json"
+# P16.4: measured verify/pytest wall times (filled by hand from the logged runs).
+DEFAULT_VERIFY_TIMINGS = ROOT / "docs" / "quality" / "P16_verify_timings.json"
 BASELINE_COMMIT = "e1ca3c6"
 REPORT_NS: tuple[int, ...] = (10, 15, 20)
 TIE_REVIEW = 4
@@ -32,6 +34,7 @@ SECTION_HEADINGS: tuple[str, ...] = (
     "## 2) P16.2 sıralama: N=10, 15, 20 ilk 10 sayım önce/sonra",
     "## 3) N=10 #1–#4 `tie_group` bölünmesi",
     "## 4) P16.3 `end_provisional` (R-DEC-5 geçici bitiş): N=10, 15, 20 #1",
+    "## 5) P16.4 verify süresi (önce/sonra)",
 )
 
 Entry = Mapping[str, Any]
@@ -133,6 +136,34 @@ def provisional_table(after: Sequence[Mapping[str, Any]]) -> list[str]:
     return lines
 
 
+def _secs(value: float | None, digits: int) -> str:
+    return "—" if value is None else _num(value, digits)
+
+
+def verify_timing_section(data: Mapping[str, Any]) -> list[str]:
+    """P16.4 before/after verify times, slowest tests (serial) and skipped tests."""
+    lines = [
+        (f"Makine: {data['machine']}. Hiçbir test atlanmadı veya gevşetilmedi; atlanan 2 test "
+        "P16.4 öncesinde de atlanıyordu (veri dosyası yok)."),
+        "",
+        "| düzen | komut | verify (sn) | pytest (sn) | geçen | atlanan |",
+        "|---|---|---|---|---|---|",
+    ]
+    for run in data["runs"]:
+        verify_s = "—" if run["verify_s"] is None else str(run["verify_s"])
+        lines.append(
+            f"| {run['setup']} | {run['command']} | {verify_s} | {_secs(run['pytest_s'], 1)} | "
+            f"{run['passed']} | {run['skipped']} |"
+        )
+    lines += ["", "En yavaş testler (seri; önce → yalnızca önbellek):", "",
+              "| test | önce (sn) | sonra (sn) |", "|---|---|---|"]
+    for row in data["slowest_serial"]:
+        after = _secs(row["after_s"], 2) if row["after_s"] is not None else row.get("note", "—")
+        lines.append(f"| {row['test']} | {_secs(row['before_s'], 2)} | {after} |")
+    lines += ["", "Atlanan testler:", "", *(f"- {s}" for s in data["skipped"])]
+    return lines
+
+
 def weight_section() -> list[str]:
     """G-DIA-1 weight: raw value in config/scoring.yaml and normalized share."""
     raw = load_scoring_config().weights
@@ -170,7 +201,11 @@ def _run(runs: Sequence[Mapping[str, Any]], n: int) -> Mapping[str, Any] | None:
 
 
 def render(
-    before: Sequence[Mapping[str, Any]], after: Sequence[Mapping[str, Any]], *, timings: bool
+    before: Sequence[Mapping[str, Any]],
+    after: Sequence[Mapping[str, Any]],
+    *,
+    timings: bool,
+    verify_timings: Mapping[str, Any] | None = None,
 ) -> str:
     """Markdown report from run summaries (deterministic when ``timings`` is False)."""
     out = [
@@ -207,6 +242,8 @@ def render(
         *provisional_table([r for n in REPORT_NS if (r := _run(after, n)) is not None]),
         "",
     ]
+    if verify_timings is not None:
+        out += [SECTION_HEADINGS[4], "", *verify_timing_section(verify_timings), ""]
     return "\n".join(out).rstrip() + "\n"
 
 
@@ -226,6 +263,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--csv", default=str(DEFAULT_CSV))
     parser.add_argument("--baseline", default=str(DEFAULT_BASELINE))
     parser.add_argument("--out", default=str(DEFAULT_OUT))
+    parser.add_argument("--verify-timings", default=str(DEFAULT_VERIFY_TIMINGS))
     parser.add_argument("--no-timings", action="store_true")
     args = parser.parse_args(argv)
     from elliottlens.data.loader import load_csv
@@ -234,7 +272,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     series = load_csv(Path(args.csv))
     before = json.loads(Path(args.baseline).read_text(encoding="utf-8"))
     after = [rs.summarize(series, n) for n in REPORT_NS]
-    Path(args.out).write_text(render(before, after, timings=not args.no_timings), "utf-8")
+    timings_path = Path(args.verify_timings)
+    verify_timings = (
+        json.loads(timings_path.read_text(encoding="utf-8")) if timings_path.is_file() else None
+    )
+    Path(args.out).write_text(
+        render(before, after, timings=not args.no_timings, verify_timings=verify_timings),
+        "utf-8",
+    )
     sys.stdout.buffer.write(f"wrote {args.out}\n".encode())
     return 0
 

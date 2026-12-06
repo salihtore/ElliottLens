@@ -2,21 +2,16 @@
 
 from __future__ import annotations
 
-import importlib.util
 from pathlib import Path
 
 import pytest
 from fractal_fixtures import fractal_prices
+from script_loader import load_script
 
 from elliottlens.data import generate_synthetic_ohlcv
 
 ROOT = Path(__file__).resolve().parent.parent
-_spec = importlib.util.spec_from_file_location(
-    "diagnosis_report", ROOT / "scripts" / "diagnosis_report.py"
-)
-assert _spec is not None and _spec.loader is not None
-dr = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(dr)
+dr = load_script("diagnosis_report")
 
 REAL_CSV = ROOT / "data" / "xrpusdt_5m.csv"
 BASELINE = ROOT / "docs" / "quality" / "P15_baseline.json"

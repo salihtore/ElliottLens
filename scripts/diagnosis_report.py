@@ -96,10 +96,32 @@ def _find_csv(arg: str | None) -> Path | None:
     return next((p for p in candidates if p.is_file()), None)
 
 
-def levels_for(
-    series: OHLCVSeries, n: int
-) -> tuple[tuple[int, ...], dict[int, tuple[Pivot, ...]]]:
-    """Count scales (N, 2N, 4N; R-PIV-4 filter) and fine scales (R-FRC-4), as the API."""
+Levels = tuple[tuple[int, ...], dict[int, tuple[Pivot, ...]]]
+# P16.4: memoized pure computations. The key holds the series, N and every parser switch
+# that changes the search, so a switched run is never served from the other setting.
+_LEVELS_CACHE: dict[tuple[OHLCVSeries, int], Levels] = {}
+_RANKING_CACHE: dict[tuple[OHLCVSeries, int, bool, bool], RankingOutcome] = {}
+
+
+def clear_caches() -> None:
+    """Drop the memoized levels and rankings (tests; long-running processes)."""
+    _LEVELS_CACHE.clear()
+    _RANKING_CACHE.clear()
+
+
+def levels_for(series: OHLCVSeries, n: int) -> Levels:
+    """Count scales (N, 2N, 4N; R-PIV-4 filter) and fine scales (R-FRC-4), as the API.
+
+    Memoized per (series, N); pivot extraction does not depend on parser switches. Callers
+    must not mutate the returned mapping.
+    """
+    key = (series, n)
+    if key not in _LEVELS_CACHE:
+        _LEVELS_CACHE[key] = _compute_levels(series, n)
+    return _LEVELS_CACHE[key]
+
+
+def _compute_levels(series: OHLCVSeries, n: int) -> Levels:
     scales = tuple(n * m for m in RECENT_SCALE_MULTIPLIERS)
     hierarchy = extract_multiscale_pivots(series, scales, significance_filter=True)
     levels = {s: hierarchy.at_scale(s) for s in scales}
@@ -378,7 +400,17 @@ def verified_ratio_section(series: OHLCVSeries) -> list[str]:
 
 
 def rank_all_counts(series: OHLCVSeries, n: int) -> RankingOutcome:
-    """Every valid recent count ranked exactly like the API (before deepening, R-DEC-5/6)."""
+    """Every valid recent count ranked exactly like the API (before deepening, R-DEC-5/6).
+
+    Memoized per (series, N, ``KIND_MISMATCH_PRUNING``, ``FINER_SCALE_DESCENT``).
+    """
+    key = (series, n, recursive.KIND_MISMATCH_PRUNING, recursive.FINER_SCALE_DESCENT)
+    if key not in _RANKING_CACHE:
+        _RANKING_CACHE[key] = _compute_ranking(series, n)
+    return _RANKING_CACHE[key]
+
+
+def _compute_ranking(series: OHLCVSeries, n: int) -> RankingOutcome:
     scales, levels = levels_for(series, n)
     fine = sorted(s for s in levels if s < n)
     counts: dict[str, WaveNode] = {}

@@ -37,7 +37,9 @@ def build_commands(python: str) -> list[list[str]]:
     """Return the ordered verification commands for interpreter ``python``."""
     return [
         [python, "-m", "ruff", "check", "."],
-        [python, "-m", "pytest", "-q"],
+        # P16.4: parallel (pytest-xdist); a test file stays on one worker so its tests share the
+        # session caches. Nothing is skipped or deselected.
+        [python, "-m", "pytest", "-q", "-n", "auto", "--dist", "loadfile"],
     ]
 
 

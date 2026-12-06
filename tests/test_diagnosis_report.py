@@ -2,21 +2,17 @@
 
 from __future__ import annotations
 
-import importlib.util
 from pathlib import Path
 
 import pytest
 from fractal_fixtures import fractal_prices
+from script_loader import load_script
 
 from elliottlens.data import generate_synthetic_ohlcv
+from elliottlens.data.schema import OHLCVSeries
 
 ROOT = Path(__file__).resolve().parent.parent
-_spec = importlib.util.spec_from_file_location(
-    "diagnosis_report", ROOT / "scripts" / "diagnosis_report.py"
-)
-assert _spec is not None and _spec.loader is not None
-dr = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(dr)
+dr = load_script("diagnosis_report")
 
 REAL_CSV = ROOT / "data" / "xrpusdt_5m.csv"
 
@@ -51,10 +47,8 @@ def test_main_writes_utf8_markdown(tmp_path: Path) -> None:
     assert out.read_text(encoding="utf-8").startswith("# P14 Teşhis raporu")
 
 
-def test_real_xrp_leg_section_diagnoses_the_n15_fifth_legs() -> None:
-    if not REAL_CSV.is_file():
-        pytest.skip("Real XRP 5m CSV not found (data/ is git-ignored).")
-    section = "\n".join(dr.leg_diagnosis_section(dr.load_csv(REAL_CSV), timings=False))
+def test_real_xrp_leg_section_diagnoses_the_n15_fifth_legs(real_xrp_series: OHLCVSeries) -> None:
+    section = "\n".join(dr.leg_diagnosis_section(real_xrp_series, timings=False))
     for leg in ("682→876", "385→876"):
         assert f"### Bacak {leg} (ölçek 30)" in section
     assert "uç türleri yönle uyumlu: hayır (H→H, aşağı)" in section
@@ -62,29 +56,23 @@ def test_real_xrp_leg_section_diagnoses_the_n15_fifth_legs() -> None:
     assert "### Kontrol: 682→846 (ölçek 30)" in section
 
 
-def test_real_xrp_near_miss_section_compares_bounds() -> None:
-    if not REAL_CSV.is_file():
-        pytest.skip("Real XRP 5m CSV not found (data/ is git-ignored).")
-    section = "\n".join(dr.near_miss_section(dr.load_csv(REAL_CSV), timings=False))
+def test_real_xrp_near_miss_section_compares_bounds(real_xrp_series: OHLCVSeries) -> None:
+    section = "\n".join(dr.near_miss_section(real_xrp_series, timings=False))
     # P15.4: every N=15 recent range ends at a top (967 H) with a down move (kind mismatch),
     # so no candidate is generated any more (P14.2 listed H->H candidates here).
     assert "| 24 | hayır | — | (aday yok) |" in section
     assert "| 40 | hayır | — | (aday yok) |" in section
 
 
-def test_real_xrp_verified_ratio_section_has_before_after_rows() -> None:
-    if not REAL_CSV.is_file():
-        pytest.skip("Real XRP 5m CSV not found (data/ is git-ignored).")
-    section = "\n".join(dr.verified_ratio_section(dr.load_csv(REAL_CSV)))
+def test_real_xrp_verified_ratio_section_has_before_after_rows(real_xrp_series: OHLCVSeries) -> None:
+    section = "\n".join(dr.verified_ratio_section(real_xrp_series))
     assert "| 10 | 1 |" in section
     # P15.2 (R-DEC-5 recent end at the previous pivot): N=15 now has a valid count.
     assert "| 15 | 1 |" in section
 
 
-def test_real_xrp_full_ranking_matches_the_api_top_10() -> None:
-    if not REAL_CSV.is_file():
-        pytest.skip("Real XRP 5m CSV not found (data/ is git-ignored).")
-    series = dr.load_csv(REAL_CSV)
+def test_real_xrp_full_ranking_matches_the_api_top_10(real_xrp_series: OHLCVSeries) -> None:
+    series = real_xrp_series
     ranking = dr.rank_all_counts(series, 10)
     api = dr.run_analysis(dr._request(series, 10))
     assert ranking.total_valid_counts == api.total_valid_counts == len(ranking.ranked_counts)
@@ -94,10 +82,8 @@ def test_real_xrp_full_ranking_matches_the_api_top_10() -> None:
         assert mine.confidence == pytest.approx(theirs.confidence)
 
 
-def test_real_xrp_ranking_section_explains_top_five() -> None:
-    if not REAL_CSV.is_file():
-        pytest.skip("Real XRP 5m CSV not found (data/ is git-ignored).")
-    section = "\n".join(dr.ranking_section(dr.load_csv(REAL_CSV)))
+def test_real_xrp_ranking_section_explains_top_five(real_xrp_series: OHLCVSeries) -> None:
+    section = "\n".join(dr.ranking_section(real_xrp_series))
     assert "### İlk 5 sayım" in section
     assert "### #1 neden #1?" in section
     assert "| 5 |" in section

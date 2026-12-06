@@ -5,18 +5,15 @@ Measurement only: no rule or guideline changes (docs/elliott_rules.md is quoted,
 
 from __future__ import annotations
 
-import importlib.util
 from pathlib import Path
 
 import pytest
+from script_loader import load_script
+
+from elliottlens.data.schema import OHLCVSeries
 
 ROOT = Path(__file__).resolve().parent.parent
-_spec = importlib.util.spec_from_file_location(
-    "diagnosis_report", ROOT / "scripts" / "diagnosis_report.py"
-)
-assert _spec is not None and _spec.loader is not None
-dr = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(dr)
+dr = load_script("diagnosis_report")
 
 REAL_CSV = ROOT / "data" / "xrpusdt_5m.csv"
 
@@ -44,10 +41,8 @@ def test_rules_quote_contains_r_dia_and_r_imp_3_lines() -> None:
     assert "**R-IMP-3**" in quote
 
 
-def test_real_xrp_n10_top_four_tie_geometry() -> None:
-    if not REAL_CSV.is_file():
-        pytest.skip("Real XRP 5m CSV not found (data/ is git-ignored).")
-    section = "\n".join(dr.tie_geometry_section(dr.load_csv(REAL_CSV)))
+def test_real_xrp_n10_top_four_tie_geometry(real_xrp_series: OHLCVSeries) -> None:
+    section = "\n".join(dr.tie_geometry_section(real_xrp_series))
     assert "99-360-386-572-619-960" in section
     assert "| 1 | 1 | impulse |" in section
     # P16.2 (G-DIA-1): the non-overlapping leading diagonal on the same pivots no longer ties

@@ -6,15 +6,13 @@ current code); the tests feed small hand-written summaries so they stay fast and
 
 from __future__ import annotations
 
-import importlib.util
 from pathlib import Path
 from typing import Any
 
+from script_loader import load_script
+
 ROOT = Path(__file__).resolve().parent.parent
-_spec = importlib.util.spec_from_file_location("p16_report", ROOT / "scripts" / "p16_report.py")
-assert _spec is not None and _spec.loader is not None
-pr = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(pr)
+pr = load_script("p16_report")
 
 PIV = "99-360-386-572-619-960"
 
@@ -58,6 +56,9 @@ AFTER = [
         "seconds": 5.1,
     }
 ]
+
+
+TIMINGS: dict[str, Any] = {"machine": "m", "runs": [], "slowest_serial": [], "skipped": []}
 
 
 def test_count_key_identifies_a_count_across_runs() -> None:
@@ -114,6 +115,29 @@ def test_provisional_table_reports_the_first_count_of_each_run() -> None:
     assert "| 15 | sayım yok |" in text
 
 
+def test_verify_timing_section_renders_runs_slowest_tests_and_skips() -> None:
+    data = {
+        "machine": "m",
+        "runs": [
+            {"setup": "Önce", "command": "c", "verify_s": 150, "pytest_s": 148.5,
+             "passed": 460, "skipped": 2},
+            {"setup": "Sonra", "command": "c", "verify_s": None, "pytest_s": 59.2,
+             "passed": 464, "skipped": 2},
+        ],
+        "slowest_serial": [
+            {"test": "t1", "before_s": 47.06, "after_s": 21.88},
+            {"test": "t2", "before_s": 5.59, "after_s": None, "note": "ilk 25 dışında"},
+        ],
+        "skipped": ["s1"],
+    }
+    text = "\n".join(pr.verify_timing_section(data))
+    assert "| Önce | c | 150 | 148,5 | 460 | 2 |" in text
+    assert "| Sonra | c | — | 59,2 | 464 | 2 |" in text
+    assert "| t1 | 47,06 | 21,88 |" in text
+    assert "| t2 | 5,59 | ilk 25 dışında |" in text
+    assert "- s1" in text
+
+
 def test_weight_section_states_raw_and_normalized_weight() -> None:
     text = "\n".join(pr.weight_section())
     assert "G-DIA-1" in text
@@ -122,10 +146,10 @@ def test_weight_section_states_raw_and_normalized_weight() -> None:
 
 
 def test_render_is_deterministic_without_timings() -> None:
-    a = pr.render(BEFORE, AFTER, timings=False)
-    b = pr.render(BEFORE, AFTER, timings=False)
+    a = pr.render(BEFORE, AFTER, timings=False, verify_timings=TIMINGS)
+    b = pr.render(BEFORE, AFTER, timings=False, verify_timings=TIMINGS)
     assert a == b
     for heading in pr.SECTION_HEADINGS:
         assert heading in a
     assert " sn" not in a  # wall-clock seconds only with timings=True
-    assert " sn" in pr.render(BEFORE, AFTER, timings=True)
+    assert " sn" in pr.render(BEFORE, AFTER, timings=True, verify_timings=TIMINGS)

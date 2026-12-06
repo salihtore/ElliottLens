@@ -15,6 +15,7 @@ from itertools import pairwise
 import pytest
 from fractal_fixtures import fractal_prices, pivots_from_prices
 
+from elliottlens.data.schema import OHLCVSeries
 from elliottlens.parser import RecursiveParser, analyze_pivots
 from elliottlens.parser.near_miss import find_near_misses
 from elliottlens.parser.recursive import (
@@ -133,46 +134,26 @@ def test_near_miss_candidates_have_no_kind_mismatched_leg() -> None:
 # --- real XRP: valid count sets with and without the pruning are identical -------------------
 
 
-def _real_csv():  # type: ignore[no-untyped-def]
-    import os
-    from pathlib import Path
-
-    env = os.environ.get("ELLIOTTLENS_XRP_CSV")
-    root = Path(__file__).resolve().parent.parent
-    for candidate in (Path(env) if env else None, root / "data" / "xrpusdt_5m.csv"):
-        if candidate is not None and candidate.is_file():
-            return candidate
-    return None
-
-
 @pytest.mark.parametrize("n", [10, 15, 20])
-def test_real_xrp_valid_count_sets_equal_with_and_without_pruning(monkeypatch, n: int) -> None:
-    import importlib.util
+def test_real_xrp_valid_count_sets_equal_with_and_without_pruning(
+    real_xrp_series: OHLCVSeries, n: int
+) -> None:
     import json
-    from pathlib import Path
 
-    from elliottlens.parser import recursive
+    from script_loader import load_script
+
     from elliottlens.parser.schema import wave_node_to_dict
 
-    csv = _real_csv()
-    if csv is None:
-        pytest.skip("Real XRP 5m CSV not found (data/ is git-ignored).")
-    root = Path(__file__).resolve().parent.parent
-    spec = importlib.util.spec_from_file_location(
-        "diagnosis_report", root / "scripts" / "diagnosis_report.py"
-    )
-    assert spec is not None and spec.loader is not None
-    dr = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(dr)
-    series = dr.load_csv(csv)
+    # P16.4: shared session instance; rankings are memoized per (series, N, switches).
+    dr = load_script("diagnosis_report")
 
     def counts() -> list[str]:
-        ranking = dr.rank_all_counts(series, n)
+        ranking = dr.rank_all_counts(real_xrp_series, n)
         return [json.dumps(wave_node_to_dict(rc.count), sort_keys=True)
                 for rc in ranking.ranked_counts]
 
     pruned = counts()
-    monkeypatch.setattr(recursive, "KIND_MISMATCH_PRUNING", False)
-    unpruned = counts()
+    with dr.kind_mismatch_pruning(False):
+        unpruned = counts()
     assert pruned == unpruned
     assert pruned

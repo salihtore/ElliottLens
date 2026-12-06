@@ -32,7 +32,7 @@ Ağırlık G-TIME-1 ile aynı (en küçük mevcut ağırlık). Örtüşmesiz tek
 | 9 | impulse | 99-360-386-572-682-960 | leading_diagonal | 0,5339 | 0,50 | 9 | 9 | 0,5407 | 9 |
 | 10 | impulse | 99-360-386-572-682-960 | ending_diagonal | 0,5339 | 0,50 | 9 | 10 | 0,5407 | 9 |
 
-Süre: önce 4.9 sn, sonra 4.4 sn.
+Süre: önce 4.9 sn, sonra 5.5 sn.
 
 ### N=15
 
@@ -49,7 +49,7 @@ Süre: önce 4.9 sn, sonra 4.4 sn.
 | 9 | leading_diagonal | 280-360-385-418-447-960 | corrective | 0,6374 | 1,00 | 9 | 9 | 0,5648 | 9 |
 | 10 | ending_diagonal | 280-360-385-418-447-960 | corrective | 0,6374 | 1,00 | 9 | 10 | 0,5648 | 9 |
 
-Süre: önce 1.7 sn, sonra 1.6 sn.
+Süre: önce 1.7 sn, sonra 1.9 sn.
 
 ### N=20
 
@@ -66,7 +66,7 @@ Süre: önce 1.7 sn, sonra 1.6 sn.
 | 9 | zigzag | 99-572-682-846 | leading_diagonal | 0,7628 | 1,00 | 9 | 9 | 0,7154 | 9 |
 | 10 | zigzag | 99-572-682-846 | leading_diagonal | 0,7628 | 1,00 | 9 | 10 | 0,7154 | 9 |
 
-Süre: önce 1.1 sn, sonra 1.1 sn.
+Süre: önce 1.1 sn, sonra 1.3 sn.
 
 ## 3) N=10 #1–#4 `tie_group` bölünmesi
 
@@ -86,3 +86,36 @@ Bitiş pivotundan sonra fiyat sayım yönünde bitişi aştıysa (aşağı sayı
 | 10 | impulse | 99-360-386-572-619-960 | 960 | 960 → 999, down | true |
 | 15 | flat | 41-181-234-846 | 846 | 846 → 999, down | true |
 | 20 | impulse | 99-360-386-572-682-960 | 960 | 960 → 999, down | true |
+
+## 5) P16.4 verify süresi (önce/sonra)
+
+Makine: geliştirici makinesi (Windows 11, 8 çekirdek), .venv312, Python 3.12. Hiçbir test atlanmadı veya gevşetilmedi; atlanan 2 test P16.4 öncesinde de atlanıyordu (veri dosyası yok).
+
+| düzen | komut | verify (sn) | pytest (sn) | geçen | atlanan |
+|---|---|---|---|---|---|
+| Önce: seri, önbelleksiz (886b924) | scripts/verify.py (pytest -q) | 150 | 148,5 | 460 | 2 |
+| Oturum önbelleği, seri | pytest -q | — | 109,3 | 464 | 2 |
+| Önbellek + xdist (-n auto, --dist load) | pytest -q -n auto | — | 66,1 | 464 | 2 |
+| Önbellek + xdist (-n auto, --dist loadfile) | pytest -q -n auto --dist loadfile | — | 59,2 | 464 | 2 |
+| Sonra: scripts/verify.py (ruff + pytest -n auto --dist loadfile), 1. ölçüm | scripts/verify.py | 69 | 68,7 | 466 | 2 |
+| Sonra: scripts/verify.py, 2. ölçüm | scripts/verify.py | 77 | 75,7 | 466 | 2 |
+
+En yavaş testler (seri; önce → yalnızca önbellek):
+
+| test | önce (sn) | sonra (sn) |
+|---|---|---|
+| test_p15_report.py::test_real_xrp_p15_report_content | 47,06 | 21,88 |
+| test_kind_mismatch_pruning.py::…[10] | 20,23 | 13,10 |
+| test_diagnosis_report.py::test_real_xrp_full_ranking_matches_the_api_top_10 | 11,17 | 10,19 |
+| test_diagnosis_report.py::test_real_xrp_verified_ratio_section_has_before_after_rows | 7,33 | 6,71 |
+| test_fine_verification.py::…invariants[10] | 6,43 | 5,97 |
+| test_kind_mismatch_pruning.py::…[15] | 5,69 | 5,54 |
+| test_diagnosis_report.py::test_real_xrp_ranking_section_explains_top_five | 5,59 | ilk 25 dışında (< 0,38 sn): sıralama önbellekten |
+| test_coverage_report.py::test_real_xrp_report_proves_new_top_count_is_fractal | 5,50 | 5,21 |
+| test_tie_geometry.py::test_real_xrp_n10_top_four_tie_geometry | 4,70 | 6,38 |
+| test_kind_mismatch_pruning.py::…[20] | 3,71 | 3,04 |
+
+Atlanan testler:
+
+- test_fractal_verification.py:239 — data/xrp_c_5m.csv yok (önceden de atlanıyordu; veri dosyası yok)
+- test_golden_xrp_pivots.py:163 — data/xrp_c_5m.csv yok (önceden de atlanıyordu; veri dosyası yok)

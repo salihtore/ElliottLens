@@ -16,8 +16,20 @@ _spec.loader.exec_module(verify)
 def test_commands_run_ruff_then_pytest_with_given_interpreter() -> None:
     assert verify.build_commands("py") == [
         ["py", "-m", "ruff", "check", "."],
-        ["py", "-m", "pytest", "-q"],
+        # P16.4: every test runs, in parallel (pytest-xdist); a file stays on one worker so its
+        # tests share the session caches (real XRP series, memoized report rankings).
+        ["py", "-m", "pytest", "-q", "-n", "auto", "--dist", "loadfile"],
     ]
+
+
+def test_xdist_is_a_dev_dependency() -> None:
+    pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert '"pytest-xdist>=3.6"' in pyproject
+
+
+def test_makefile_test_target_matches_verify() -> None:
+    makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+    assert "python -m pytest -q -n auto --dist loadfile" in makefile
 
 
 def test_python_312_is_accepted() -> None:
