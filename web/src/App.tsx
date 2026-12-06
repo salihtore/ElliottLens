@@ -1,10 +1,10 @@
-import { type ChangeEvent, useEffect, useState } from "react";
+import { type ChangeEvent, type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
 import { ElliottChart } from "./components/ElliottChart";
 import { selectRankedCount } from "./countSelection";
 import { REJECTION_REASONS } from "./reviewReasons";
-import { buildSampleImpulseCandles, parseCsvCandles } from "./sampleData";
+import { parseCsvCandles } from "./sampleData";
 import type { AnalysisJobDto, AnalyzeResponseDto, CandleDto, ReviewDecision } from "./types";
-import { DEGREE_COLORS } from "./waveOverlay";
+import { colorForDegree, DEGREE_COLORS } from "./waveOverlay";
 
 const RULE_SUMMARIES_TR: Record<string, string> = {
   "R-IMP-1": "2. dalga, 1. dalganın başlangıcını aşamaz.",
@@ -33,16 +33,21 @@ const RULE_SUMMARIES_TR: Record<string, string> = {
 };
 
 export function App() {
-  const [candles, setCandles] = useState<CandleDto[]>(() => buildSampleImpulseCandles());
+  const [candles, setCandles] = useState<CandleDto[]>([]);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [symbol, setSymbol] = useState("XRPUSDT");
   const [timeframe, setTimeframe] = useState("5m");
   const [pivotScale, setPivotScale] = useState(15);
   const [analysisMode, setAnalysisMode] = useState<"recent" | "full">("recent");
   const [analysis, setAnalysis] = useState<AnalyzeResponseDto | null>(null);
   const [selectedRank, setSelectedRank] = useState<number | null>(1);
+  const [focusRange, setFocusRange] = useState<[number, number] | null>(null);
+  const [visibleDegrees, setVisibleDegrees] = useState<boolean[]>(() => DEGREE_COLORS.map(() => true));
+  const [waveLabelsVisible, setWaveLabelsVisible] = useState(true);
   const [reviewReason, setReviewReason] = useState("");
   const [rejectionReason, setRejectionReason] = useState<string>(REJECTION_REASONS[0].value);
   const [pendingDecision, setPendingDecision] = useState<ReviewDecision | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [reviewMessage, setReviewMessage] = useState<string | null>(null);
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [savingDecision, setSavingDecision] = useState(false);
@@ -69,7 +74,7 @@ export function App() {
       });
       if (!resp.ok) {
         const errBody = await resp.json().catch(() => ({}));
-        throw new Error(errBody?.detail?.message ?? `HTTP ${resp.status}`);
+        throw new Error(errBody?.detail?.message ?? errBody?.detail ?? `HTTP ${resp.status}`);
       }
       const { job_id: jobId }: { job_id: string } = await resp.json();
       while (true) {
@@ -91,10 +96,6 @@ export function App() {
     }
   };
 
-  useEffect(() => {
-    void runAnalyze(candles, pivotScale);
-  }, []);
-
   const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) {
@@ -111,8 +112,9 @@ export function App() {
   };
 
   const activeCount = selectRankedCount(analysis?.ranked_counts ?? [], selectedRank);
+  const activeRuleIds = activeCount ? collectRuleIds(activeCount.tree) : [];
 
-  const saveDecision = async (decision: ReviewDecision) => {
+  const saveDecision = useCallback(async (decision: ReviewDecision) => {
     if (!analysis || !activeCount) {
       return;
     }
@@ -140,29 +142,63 @@ export function App() {
     } finally {
       setSavingDecision(false);
     }
-  };
+  }, [analysis, activeCount, rejectionReason, reviewReason]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target;
+      if (target instanceof HTMLElement && (target.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(target.tagName))) return;
+
+      if (event.key === "Escape" && helpOpen) {
+        setHelpOpen(false);
+        return;
+      }
+      if (event.key === "?" || (event.shiftKey && event.key === "/")) {
+        event.preventDefault();
+        setHelpOpen(true);
+        return;
+      }
+      if (!analysis || !activeCount) return;
+
+      const key = event.key.toLowerCase();
+      if (key === "a") {
+        event.preventDefault();
+        void saveDecision("approve");
+      } else if (key === "r") {
+        event.preventDefault();
+        setPendingDecision("reject");
+      } else if (key === "e") {
+        event.preventDefault();
+        void saveDecision("correct");
+      } else if (event.key === "Enter" && pendingDecision === "reject") {
+        event.preventDefault();
+        void saveDecision("reject");
+      } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        const counts = analysis.ranked_counts;
+        const currentIndex = counts.findIndex((count) => count.rank === activeCount.rank);
+        const direction = event.key === "ArrowRight" ? 1 : -1;
+        const nextIndex = Math.max(0, Math.min(counts.length - 1, currentIndex + direction));
+        if (counts[nextIndex]) {
+          event.preventDefault();
+          setSelectedRank(counts[nextIndex].rank);
+          setReviewMessage(null);
+          setReviewError(null);
+        }
+      } else if (/^[1-5]$/.test(event.key)) {
+        const degree = Number(event.key) - 1;
+        setVisibleDegrees((current) => current.map((visible, index) => index === degree ? !visible : visible));
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [analysis, activeCount, helpOpen, pendingDecision, saveDecision]);
 
   return (
     <main className="app-shell">
       <header className="app-header">
         <h1>ElliottLens</h1>
-        <span>Kural tabanlı Elliott dalga sayımı</span>
+        <span className="header-caption">Dalga analizi</span>
       </header>
-
-      <section className="workflow-guide" aria-labelledby="workflow-title">
-        <h2 id="workflow-title">Sayım nasıl etiketlenir?</h2>
-        <p>
-          Başlangıçta örnek grafik açılır. Kendi grafiğin için CSV ile kendi verini yükle ve Analiz Et'e bas.
-        </p>
-        <ol>
-          <li>Birden fazla sayım varsa Alternatif Sayım listesinden birini seç.</li>
-          <li>Grafikte seçili alternatif gösterilir. Dalga çizgilerini ve etiketleri incele.</li>
-          <li>Karar ver: Onayla kabul eder, Reddet neden etiketi ister, Düzelt değişiklik gerektiğini kaydeder.</li>
-        </ol>
-        <p className="workflow-note">
-          Her karar seçili sayım için kaydedilir. Reddet'te önce neden seç, sonra Reddet ve kaydet'e bas.
-        </p>
-      </section>
 
       <section className="controls-bar">
         <label>
@@ -181,9 +217,6 @@ export function App() {
             value={pivotScale}
             onChange={(e) => setPivotScale(Math.max(1, Number(e.target.value) || 1))}
           />
-          <small className="pivot-help">
-            N büyüdükçe daha az pivot çıkar. Güncel mod N, 2N, 4N ölçeklerini tarar.
-          </small>
         </label>
         <label>
           Analiz Aralığı
@@ -197,30 +230,13 @@ export function App() {
         </label>
         <label>
           CSV Yükle
-          <input type="file" accept=".csv" onChange={(e) => void handleFileChange(e)} />
+          <input ref={fileInputRef} type="file" accept=".csv" aria-label="CSV dosyası yükle" onChange={(e) => void handleFileChange(e)} />
         </label>
-        {analysis && analysis.ranked_counts.length > 1 && (
-          <label>
-            Alternatif Sayım
-            <select
-              aria-label="Alternatif sayım"
-              value={activeCount?.rank ?? ""}
-              onChange={(event) => {
-                setSelectedRank(Number(event.target.value));
-                setReviewMessage(null);
-                setReviewError(null);
-              }}
-            >
-              {analysis.ranked_counts.map((count) => (
-                <option key={count.rank} value={count.rank}>
-                  #{count.rank} · {count.tree.structure} · {(count.confidence * 100).toFixed(1)}%
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <button type="button" disabled={loading} onClick={() => void runAnalyze(candles, pivotScale)}>
+        <button type="button" disabled={loading || candles.length === 0} onClick={() => void runAnalyze(candles, pivotScale)}>
           {loading ? "Analiz ediliyor..." : "Analiz Et"}
+        </button>
+        <button type="button" className="help-button" aria-label="Yardım" title="Kısayollar ve kullanım bilgisi" onClick={() => setHelpOpen(true)}>
+          ?
         </button>
       </section>
 
@@ -248,24 +264,147 @@ export function App() {
         </section>
       )}
 
-      {error && <div className="status-banner status-error">{error}</div>}
-
-      {analysis && (
-        <div className="status-banner">
-          Durum: <strong>{analysis.status === "counted" ? "Sayıldı" : analysis.fallback_label}</strong>
-          {" | "}Geçerli sayım: <strong>{analysis.total_valid_counts}</strong>
-          {" | "}Aralık: <strong>{analysis.analysis_mode === "recent" ? "Güncel yapı" : "Tüm veri"}</strong>
-          {" | "}Tespit edilen pivot: <strong>{analysis.pivots.length}</strong>
-          {activeCount && (
-            <>
-              {" | "}Yapı: <strong>{activeCount.tree.structure}</strong>
-              {" | "}Güven: <strong>{(activeCount.confidence * 100).toFixed(1)}%</strong>
-            </>
-          )}
+      {error && (
+        <div className="status-banner status-error" role="alert" data-testid="analysis-error">
+          <span>{error}</span>
+          <button
+            type="button"
+            className="retry-button"
+            onClick={() => candles.length > 0 ? void runAnalyze(candles, pivotScale) : fileInputRef.current?.click()}
+          >
+            {candles.length > 0 ? "Yeniden dene" : "CSV'yi yeniden seç"}
+          </button>
         </div>
       )}
 
-      {analysis && !activeCount && (
+      <section className="app-workspace" data-testid="app-workspace">
+        <section className="chart-card" data-testid="app-chart" aria-label="Fiyat grafiği">
+          {candles.length > 0 && <div className="degree-toolbar" aria-label="Grafik görünümü">
+            {DEGREE_COLORS.map((color, degree) => (
+              <label key={degree} className="degree-toggle" style={{ "--degree-color": color } as CSSProperties}>
+                <input
+                  type="checkbox"
+                  aria-label={`D${degree} görünürlüğü`}
+                  checked={visibleDegrees[degree] ?? true}
+                  onChange={(event) =>
+                    setVisibleDegrees((current) => current.map((visible, index) => index === degree ? event.target.checked : visible))
+                  }
+                />
+                <span>D{degree}</span>
+              </label>
+            ))}
+            <span className="toolbar-divider" />
+            <label className="degree-toggle labels-toggle">
+              <input
+                type="checkbox"
+                aria-label="Dalga etiketlerini göster"
+                checked={waveLabelsVisible}
+                onChange={(event) => setWaveLabelsVisible(event.target.checked)}
+              />
+              <span>Etiketler</span>
+            </label>
+          </div>}
+          {candles.length > 0 ? <ElliottChart
+            candles={analysis?.candles ?? candles}
+            pivots={analysis?.pivots ?? []}
+            activeTree={activeCount?.tree ?? analysis?.verified_substructures[0] ?? null}
+            invalidationPrice={activeCount?.invalidation.price ?? null}
+            inProgress={activeCount?.in_progress ?? null}
+            visibleDegrees={visibleDegrees}
+            waveLabelsVisible={waveLabelsVisible}
+            focusRange={focusRange}
+          /> : (
+            <div className="empty-chart-state">
+              <h2>CSV dosyası yükleyerek başla</h2>
+              <p>Tarih, açılış, yüksek, düşük ve kapanış sütunları olan bir OHLCV CSV seç.</p>
+              <button type="button" onClick={() => fileInputRef.current?.click()}>CSV dosyası seç</button>
+            </div>
+          )}
+          {candles.length > 0 && <div className="legend-row" aria-label="Dalga dereceleri">
+            {DEGREE_COLORS.map((color, deg) => (
+              <span key={color} className="legend-badge">
+                <span className="legend-swatch" style={{ backgroundColor: color }} />
+                Derece {deg}
+              </span>
+            ))}
+          </div>}
+        </section>
+
+        <aside className="analysis-side-panel" data-testid="app-side-panel" aria-label="Analiz ayrıntıları">
+          {analysis && analysis.ranked_counts.length > 0 && (
+            <section className="count-list-panel" aria-labelledby="count-list-title">
+              <h2 id="count-list-title">Sayımlar</h2>
+              <div className="count-list">
+                {analysis.ranked_counts.map((count) => {
+                  const selected = activeCount?.rank === count.rank;
+                  const scope = Math.abs(count.tree.end_pivot_index - count.tree.start_pivot_index) + 1;
+                  return (
+                    <button
+                      type="button"
+                      key={count.rank}
+                      className={`count-option${selected ? " is-selected" : ""}`}
+                      aria-pressed={selected}
+                      data-testid={`count-option-${count.rank}`}
+                      onClick={() => {
+                        setSelectedRank(count.rank);
+                        setReviewMessage(null);
+                        setReviewError(null);
+                      }}
+                    >
+                      <span className="count-option-heading">
+                        <strong>#{count.rank} · {count.tree.structure}</strong>
+                        {count.rank === 1 && <span className="recommended-badge">Önerilen</span>}
+                      </span>
+                      <span className="count-option-meta">
+                        {scope.toLocaleString("tr-TR")} mum · %{(count.confidence * 100).toFixed(1)}
+                      </span>
+                      <span className="confidence-track">
+                        <span style={{ width: `${Math.max(0, Math.min(100, count.confidence * 100))}%` }} />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {analysis && activeCount && (
+            <section className="tree-panel" aria-labelledby="tree-title">
+              <h2 id="tree-title">Seçili sayım ağacı</h2>
+              <ul className="wave-tree">
+                <WaveTreeNode node={activeCount.tree} onFocus={setFocusRange} />
+              </ul>
+            </section>
+          )}
+
+          {analysis && activeCount && (
+            <section className="rule-panel" aria-labelledby="rule-title">
+              <h2 id="rule-title">Kural uyumu</h2>
+              {activeRuleIds.length ? (
+                <ul className="rule-list">
+                  {activeRuleIds.map((ruleId) => (
+                    <li key={ruleId}>
+                      <details>
+                        <summary><span aria-hidden="true">✓</span> {ruleId}</summary>
+                        <p>{RULE_SUMMARIES_TR[ruleId] ?? "Bu kural seçili sayımın doğrulamasında kullanıldı."}</p>
+                      </details>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="muted-copy">Bu sayım için kural kimliği bildirilmedi.</p>}
+            </section>
+          )}
+
+          {analysis && activeCount && (
+            <section className="invalidation-panel" aria-labelledby="invalidation-title">
+              <h2 id="invalidation-title">Geçersizleşme</h2>
+              <strong>{activeCount.invalidation.price.toLocaleString("tr-TR")}</strong>
+              <p>{activeCount.invalidation.reason}</p>
+              <small>{activeCount.invalidation.rule_id} aşılırsa sayım geçersiz.</small>
+            </section>
+          )}
+
+          {analysis && !activeCount && (
         <section className="diagnostics-panel" aria-labelledby="diagnostics-title">
           <h2 id="diagnostics-title">Neden sayım bulunamadı?</h2>
           <p>
@@ -315,9 +454,6 @@ export function App() {
             Sayım #{activeCount.rank}: <strong>{activeCount.tree.structure}</strong>
             {" · "}Güven: {(activeCount.confidence * 100).toFixed(1)}%
           </p>
-          <p className="review-help">
-            Onayla: sayım uygun. Reddet: sayım uygun değil. Düzelt: sayımda değişiklik gerekiyor.
-          </p>
           {pendingDecision !== "reject" && (
             <label className="review-reason">
               İnceleme nedeni
@@ -355,7 +491,7 @@ export function App() {
               disabled={savingDecision}
               onClick={() => void saveDecision("approve")}
             >
-              Onayla
+              <span aria-hidden="true">✓</span> Onayla
             </button>
             {pendingDecision === "reject" && (
               <button
@@ -364,7 +500,7 @@ export function App() {
                 disabled={savingDecision}
                 onClick={() => void saveDecision("reject")}
               >
-                {savingDecision ? "Kaydediliyor..." : "Reddet ve kaydet"}
+                {savingDecision ? "Kaydediliyor..." : <><span aria-hidden="true">×</span> Reddet ve kaydet</>}
               </button>
             )}
             {pendingDecision === "reject" ? (
@@ -386,7 +522,7 @@ export function App() {
                   setPendingDecision("reject");
                 }}
               >
-                Reddet
+                <span aria-hidden="true">×</span> Reddet
               </button>
             )}
             <button
@@ -395,32 +531,92 @@ export function App() {
               disabled={savingDecision}
               onClick={() => void saveDecision("correct")}
             >
-              Düzelt
+              <span aria-hidden="true">✎</span> Düzelt
             </button>
           </div>
           {reviewError && <div className="review-feedback review-error">{reviewError}</div>}
           {reviewMessage && <div className="review-feedback">{reviewMessage}</div>}
         </section>
       )}
-
-      <section className="chart-card">
-        <ElliottChart
-          candles={analysis?.candles ?? candles}
-          pivots={analysis?.pivots ?? []}
-          activeTree={activeCount?.tree ?? analysis?.verified_substructures[0] ?? null}
-          invalidationPrice={activeCount?.invalidation.price ?? null}
-          inProgress={activeCount?.in_progress ?? null}
-        />
-        <div className="legend-row">
-          {DEGREE_COLORS.map((color, deg) => (
-            <span key={color} className="legend-badge">
-              <span className="legend-swatch" style={{ backgroundColor: color }} />
-              Derece {deg}
-            </span>
-          ))}
-        </div>
+          {!analysis && loading && <div className="panel-skeleton" aria-label="Analiz yükleniyor" />}
+          {!analysis && !loading && <p className="empty-state">CSV yüklendiğinde analiz ayrıntıları burada görünür.</p>}
+        </aside>
       </section>
+
+      <footer className="status-bar" data-testid="status-bar" aria-live="polite">
+        <span>{analysis ? `${analysis.total_valid_counts} sayım` : "Sayım bekleniyor"}</span>
+        <span>{analysis ? `${analysis.pivots.length} pivot` : "— pivot"}</span>
+        <span>{analysis ? (analysis.analysis_mode === "recent" ? "Güncel yapı" : "Tüm veri") : analysisMode}</span>
+        <span>N {pivotScale}</span>
+        <span className="status-diagnostic">
+          {error ?? (analysis ? (analysis.status === "counted" ? "Sayıldı" : analysis.fallback_label) : loading ? "Analiz ediliyor" : "Hazır")}
+        </span>
+        {activeCount && <span>{activeCount.tree.structure} · %{(activeCount.confidence * 100).toFixed(1)}</span>}
+      </footer>
+
+      {helpOpen && (
+        <div className="help-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setHelpOpen(false)}>
+          <section className="help-dialog" role="dialog" aria-modal="true" aria-labelledby="help-title">
+            <div className="help-dialog-heading">
+              <h2 id="help-title">Klavye kısayolları</h2>
+              <button type="button" aria-label="Yardımı kapat" onClick={() => setHelpOpen(false)}>×</button>
+            </div>
+            <dl className="shortcut-list">
+              <div><dt>A</dt><dd>Seçili sayımı onayla</dd></div>
+              <div><dt>R</dt><dd>Ret nedenini aç; Enter ile kaydet</dd></div>
+              <div><dt>E</dt><dd>Düzeltme gerektiğini kaydet</dd></div>
+              <div><dt>← / →</dt><dd>Alternatif sayımı değiştir</dd></div>
+              <div><dt>1–5</dt><dd>D0–D4 derecelerini açıp kapat</dd></div>
+              <div><dt>?</dt><dd>Bu yardım penceresini aç</dd></div>
+              <div><dt>Esc</dt><dd>Pencereyi kapat</dd></div>
+            </dl>
+            <p>Metin alanındayken kısayollar devre dışıdır.</p>
+          </section>
+        </div>
+      )}
     </main>
+  );
+}
+
+function collectRuleIds(node: AnalyzeResponseDto["ranked_counts"][number]["tree"]): string[] {
+  const ids = new Set<string>();
+  const visit = (wave: typeof node) => {
+    wave.rules_used.forEach((ruleId) => ids.add(ruleId));
+    wave.children.forEach(visit);
+  };
+  visit(node);
+  return [...ids].sort();
+}
+
+function WaveTreeNode({
+  node,
+  onFocus,
+}: {
+  node: AnalyzeResponseDto["ranked_counts"][number]["tree"];
+  onFocus: (range: [number, number]) => void;
+}) {
+  return (
+    <li>
+      <details open>
+        <summary
+          className="wave-tree-node"
+          onClick={() => onFocus([node.start_pivot_index, node.end_pivot_index])}
+          aria-label={`${node.label}, ${node.structure}, ${node.start_pivot_index} ile ${node.end_pivot_index} mumları`}
+        >
+          <span className="tree-degree-dot" style={{ backgroundColor: colorForDegree(node.degree) }} />
+          <strong>{node.label}</strong>
+          <span>{node.structure}</span>
+          <small>{node.start_pivot_index}–{node.end_pivot_index}</small>
+        </summary>
+        {node.children.length > 0 && (
+          <ul>
+            {node.children.map((child, index) => (
+              <WaveTreeNode key={`${child.label}-${index}`} node={child} onFocus={onFocus} />
+            ))}
+          </ul>
+        )}
+      </details>
+    </li>
   );
 }
 

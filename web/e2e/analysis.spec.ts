@@ -31,7 +31,7 @@ const wave = (label: string, start: number, end: number) => ({
   children: [],
 });
 
-function analysisResult(withCount: boolean) {
+function analysisResult(withCount: boolean, withAlternative = false) {
   const root = {
     degree: 0,
     label: "root",
@@ -64,6 +64,16 @@ function analysisResult(withCount: boolean) {
             tree: root,
             in_progress: null,
           },
+          ...(withAlternative
+            ? [{
+                rank: 2,
+                confidence: 0.65,
+                score_breakdown: { total: 0.65, fibonacci: 0.65, alternation: 0.65, time_ratio: 0.65 },
+                invalidation: { price: 98, rule_id: "R-ZZ-2", reason: "Alternative invalidation" },
+                tree: { ...root, structure: "flat" },
+                in_progress: null,
+              }]
+            : []),
         ]
       : [],
     verified_substructures: [],
@@ -72,7 +82,7 @@ function analysisResult(withCount: boolean) {
   };
 }
 
-async function mockAnalysisJob(page: Page, withCount: boolean) {
+async function mockAnalysisJob(page: Page, withCount: boolean, withAlternative = false) {
   await page.route("**/analysis-jobs", async (route) => {
     await route.fulfill({ status: 202, json: { job_id: "e2e-job" } });
   });
@@ -85,29 +95,196 @@ async function mockAnalysisJob(page: Page, withCount: boolean) {
         processed_candles: candles.length,
         total_candles: candles.length,
         progress_percent: 100,
-        result: analysisResult(withCount),
+        result: analysisResult(withCount, withAlternative),
         error: null,
       },
     });
   });
 }
 
+async function loadFixtureCsv(page: Page) {
+  const rows = [
+    "timestamp,open,high,low,close,volume",
+    ...candles.map((candle) => [candle.timestamp, candle.open, candle.high, candle.low, candle.close, candle.volume].join(",")),
+  ];
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "fixture.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(rows.join("\n")),
+  });
+}
+
+test("starts with an empty CSV prompt and does not analyze data before upload", async ({ page }) => {
+  let analysisRequests = 0;
+  await page.route("**/analysis-jobs", async (route) => {
+    analysisRequests += 1;
+    await route.fulfill({ status: 500, json: { detail: "Unexpected analysis request" } });
+  });
+  await page.goto("/");
+
+  await expect(page.getByRole("heading", { name: "CSV dosyası yükleyerek başla" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Analiz Et" })).toBeDisabled();
+  expect(analysisRequests).toBe(0);
+});
+
 test("renders validated wave labels when the API returns a count", async ({ page }) => {
   await mockAnalysisJob(page, true);
   await page.goto("/");
+  await loadFixtureCsv(page);
 
   const chart = page.getByTestId("elliott-chart");
   await expect(chart).toHaveAttribute("data-marker-count", "3");
   await expect(chart.locator("canvas").first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Seçili sayımı etiketle" })).toBeVisible();
+  await expect(page.getByTestId("count-option-1")).toContainText("Önerilen");
+  await expect(page.getByRole("heading", { name: "Seçili sayım ağacı" })).toBeVisible();
+  await expect(page.getByText("R-ZZ-1")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Geçersizleşme" })).toBeVisible();
 });
 
 test("shows diagnostics without wave markers when no count exists", async ({ page }) => {
   await mockAnalysisJob(page, false);
   await page.goto("/");
+  await loadFixtureCsv(page);
 
   await expect(page.getByRole("heading", { name: "Neden sayım bulunamadı?" })).toBeVisible();
   await expect(page.getByTestId("elliott-chart")).toHaveAttribute("data-marker-count", "0");
+});
+
+test("shows a recoverable inline error when the analysis request fails", async ({ page }) => {
+  let attempts = 0;
+  await page.route("**/analysis-jobs", async (route) => {
+    attempts += 1;
+    if (attempts === 1) {
+      await route.fulfill({ status: 503, json: { detail: "Test service unavailable" } });
+    } else {
+      await route.fulfill({ status: 202, json: { job_id: "retry-job" } });
+    }
+  });
+  await page.route("**/analysis-jobs/retry-job", async (route) => {
+    await route.fulfill({
+      json: {
+        job_id: "retry-job",
+        status: "completed",
+        phase: "completed",
+        processed_candles: candles.length,
+        total_candles: candles.length,
+        progress_percent: 100,
+        result: analysisResult(true),
+        error: null,
+      },
+    });
+  });
+  await page.goto("/");
+  await loadFixtureCsv(page);
+  await expect(page.getByTestId("analysis-error")).toContainText("Test service unavailable");
+  await page.getByRole("button", { name: "Yeniden dene" }).click();
+  await expect(page.getByTestId("analysis-error")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Seçili sayımı etiketle" })).toBeVisible();
+});
+
+test("shows the percentage progress and a panel skeleton while analysis is running", async ({ page }) => {
+  await page.route("**/analysis-jobs", async (route) => {
+    await route.fulfill({ status: 202, json: { job_id: "slow-job" } });
+  });
+  await page.route("**/analysis-jobs/slow-job", async (route) => {
+    await route.fulfill({
+      json: {
+        job_id: "slow-job",
+        status: "running",
+        phase: "mumları_tarama",
+        processed_candles: 50,
+        total_candles: 100,
+        progress_percent: 50,
+        result: null,
+        error: null,
+      },
+    });
+  });
+  await page.goto("/");
+  await loadFixtureCsv(page);
+  await expect(page.getByRole("progressbar", { name: "Analiz edilen veri yüzdesi" })).toHaveAttribute("value", "50");
+  await expect(page.getByLabel("Analiz yükleniyor")).toBeVisible();
+});
+
+test("keyboard A saves an approval decision", async ({ page }) => {
+  await mockAnalysisJob(page, true);
+  let savedDecision = "";
+  await page.route("**/counts/e2e-count/decision", async (route) => {
+    savedDecision = route.request().postDataJSON().decision;
+    await route.fulfill({
+      status: 201,
+      json: {
+        decision_id: 1,
+        count_id: "e2e-count",
+        decision: savedDecision,
+        reason: null,
+        created_at: new Date().toISOString(),
+      },
+    });
+  });
+  await page.goto("/");
+  await loadFixtureCsv(page);
+  await expect(page.getByRole("heading", { name: "Seçili sayımı etiketle" })).toBeVisible();
+  await page.keyboard.press("a");
+
+  await expect.poll(() => savedDecision).toBe("approve");
+  await expect(page.getByText("Karar kaydedildi.")).toBeVisible();
+});
+
+test("keyboard arrows switch alternatives and help opens with the question mark", async ({ page }) => {
+  await mockAnalysisJob(page, true, true);
+  await page.goto("/");
+  await loadFixtureCsv(page);
+  await expect(page.getByTestId("count-option-2")).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByTestId("count-option-2")).toHaveAttribute("aria-pressed", "true");
+  await page.getByTestId("count-option-1").click();
+  await expect(page.getByText("Sayım #1:", { exact: false })).toBeVisible();
+  await page.getByTestId("count-option-2").click();
+  await expect(page.getByText("Sayım #2:", { exact: false })).toBeVisible();
+  await page.keyboard.press("?");
+  await expect(page.getByRole("dialog", { name: "Klavye kısayolları" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("keyboard R opens the reason picker and Enter saves the rejection", async ({ page }) => {
+  await mockAnalysisJob(page, true);
+  let savedPayload: { decision: string; reason: string } | null = null;
+  await page.route("**/counts/e2e-count/decision", async (route) => {
+    savedPayload = route.request().postDataJSON();
+    await route.fulfill({
+      status: 201,
+      json: { decision_id: 2, count_id: "e2e-count", ...savedPayload, created_at: new Date().toISOString() },
+    });
+  });
+  await page.goto("/");
+  await loadFixtureCsv(page);
+  await expect(page.getByRole("heading", { name: "Seçili sayımı etiketle" })).toBeVisible();
+  await page.keyboard.press("r");
+  await expect(page.getByLabel("Ret nedeni")).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => savedPayload?.decision).toBe("reject");
+  await expect.poll(() => savedPayload?.reason).toBe("fractal_violation");
+});
+
+test("adapts the terminal to mobile and keeps the analysis panel below the chart", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockAnalysisJob(page, true);
+  await page.goto("/");
+  await loadFixtureCsv(page);
+
+  const chart = page.getByTestId("app-chart");
+  const panel = page.getByTestId("app-side-panel");
+  await expect(chart).toBeVisible();
+  await expect(panel).toBeVisible();
+  const chartBox = await chart.boundingBox();
+  const panelBox = await panel.boundingBox();
+  expect(chartBox?.height ?? 0).toBeGreaterThanOrEqual(844 * 0.55);
+  expect(panelBox?.y ?? 0).toBeGreaterThan((chartBox?.y ?? 0) + (chartBox?.height ?? 0) - 1);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await expect(page).toHaveScreenshot("mobile-terminal.png", { fullPage: true });
 });
 
 test("analyzes the supplied XRP 5m CSV and renders its wave labels", async ({ page }) => {
@@ -115,10 +292,38 @@ test("analyzes the supplied XRP 5m CSV and renders its wave labels", async ({ pa
   test.skip(!csvPath || !existsSync(csvPath), "Set ELLIOTTLENS_E2E_CSV to a local OHLCV CSV file.");
 
   await page.goto("/");
-  const chart = page.getByTestId("elliott-chart");
-  await expect(page.getByText("Tespit edilen pivot:", { exact: false })).toBeVisible({ timeout: 30_000 });
   await page.locator('input[type="file"]').setInputFiles(csvPath!);
 
-  await expect(page.getByText("Tespit edilen pivot: 37", { exact: false })).toBeVisible({ timeout: 30_000 });
+  const chart = page.getByTestId("elliott-chart");
+  await expect(page.getByTestId("status-bar")).toContainText("37 pivot", { timeout: 30_000 });
   await expect(chart).toHaveAttribute("data-marker-count", "4");
+});
+
+test("renders the professional terminal shell without page overflow at 1440x900", async ({ page }) => {
+  const consoleErrors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") consoleErrors.push(message.text());
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockAnalysisJob(page, true);
+  await page.goto("/");
+  await loadFixtureCsv(page);
+
+  await expect(page.getByTestId("app-workspace")).toBeVisible();
+  await expect(page.getByTestId("app-chart")).toBeVisible();
+  await expect(page.getByTestId("app-side-panel")).toBeVisible();
+  await expect(page.getByTestId("status-bar")).toBeVisible();
+  const chart = page.getByTestId("elliott-chart");
+  await expect(chart).toHaveAttribute("data-marker-count", "3");
+  await page.getByRole("checkbox", { name: "D0 görünürlüğü" }).uncheck();
+  await expect(chart).toHaveAttribute("data-marker-count", "0");
+  await page.getByRole("checkbox", { name: "D0 görünürlüğü" }).check();
+  await page.getByRole("checkbox", { name: "Dalga etiketlerini göster" }).uncheck();
+  await expect(chart).toHaveAttribute("data-marker-count", "0");
+  await page.getByRole("checkbox", { name: "Dalga etiketlerini göster" }).check();
+  const chartBox = await page.getByTestId("app-chart").boundingBox();
+  expect(chartBox?.height ?? 0).toBeGreaterThanOrEqual(630);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true);
+  await expect(page).toHaveScreenshot("terminal-shell.png", { fullPage: true });
+  expect(consoleErrors).toEqual([]);
 });

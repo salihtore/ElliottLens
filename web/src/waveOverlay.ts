@@ -4,14 +4,14 @@ import type { CandleDto, InProgressWaveDto, PivotDto, WaveNodeDto } from "./type
  * Distinct color palette indexed by Elliott Wave nesting degree (0 = primary/root).
  */
 export const DEGREE_COLORS: readonly string[] = [
-  "#38bdf8", // degree 0: cyan-blue
-  "#f59e0b", // degree 1: amber
-  "#a855f7", // degree 2: purple
-  "#10b981", // degree 3: emerald
-  "#f43f5e", // degree 4: rose
+  "#FFD54A", // degree 0: yellow
+  "#22D3EE", // degree 1: cyan
+  "#86EFAC", // degree 2: green
+  "#C4B5FD", // degree 3: violet
+  "#F9A8D4", // degree 4: pink
 ];
 
-export const DEGREE_LINE_WIDTHS: readonly number[] = [3, 2, 1, 1];
+export const DEGREE_LINE_WIDTHS: readonly number[] = [3, 2, 2, 1, 1];
 
 export interface LinePoint {
   time: number;
@@ -28,6 +28,7 @@ export interface DegreePolyline {
 
 export interface WaveMarkerItem {
   time: number;
+  price: number;
   position: "aboveBar" | "belowBar";
   color: string;
   shape: "circle";
@@ -136,7 +137,8 @@ export function buildWaveOverlay(
             position: isHigh ? "aboveBar" : "belowBar",
             color: lineColor,
             shape: "circle",
-            text: `${child.label}${labelSuffix}`,
+            text: `${lineDegree === 0 ? `(${child.label})` : child.label}${labelSuffix}`,
+            price: priceForBar(child.end_pivot_index) ?? 0,
             degree: lineDegree,
           });
         }
@@ -163,6 +165,7 @@ export function buildWaveOverlay(
       });
       markers.push({
         time: endTime,
+        price: inProgress.current_price,
         position: inProgress.current_price >= inProgress.start_price ? "aboveBar" : "belowBar",
         color: colorForDegree(0),
         shape: "circle",

@@ -60,8 +60,10 @@ def test_web_source_files_and_degree_colors_exist() -> None:
     assert '"/analysis-jobs": "http://127.0.0.1:8000"' in vite_config
     app_source = (WEB_DIR / "src" / "App.tsx").read_text(encoding="utf-8")
     assert "useState(15)" in app_source
-    assert "N büyüdükçe daha az pivot" in app_source
-    assert "Tespit edilen pivot:" in app_source
+    assert "görünürlüğü" in app_source
+    assert "Dalga etiketlerini göster" in app_source
+    assert "CSV dosyası yükleyerek başla" in app_source
+    assert "pivot`" in app_source
     assert "Neden sayım bulunamadı?" in app_source
     assert "rejected_by_rule" in app_source
     assert "RULE_SUMMARIES_TR" in app_source
@@ -81,12 +83,14 @@ def test_web_source_files_and_degree_colors_exist() -> None:
         assert proc.returncode == 0, f"web unit tests failed:\n{proc.stdout}\n{proc.stderr}"
 
 
-def test_labeling_panel_explains_the_review_workflow() -> None:
+def test_professional_interface_uses_shortcuts_instead_of_workflow_copy() -> None:
     app_source = (WEB_DIR / "src" / "App.tsx").read_text(encoding="utf-8")
 
-    assert "Sayım nasıl etiketlenir?" in app_source
-    assert "CSV ile kendi verini yükle" in app_source
-    assert "Grafikte seçili alternatif gösterilir" in app_source
+    assert "Sayım nasıl etiketlenir?" not in app_source
+    assert "CSV dosyası yükleyerek başla" in app_source
+    assert "Klavye kısayolları" in app_source
+    assert 'event.key === "ArrowLeft"' in app_source
+    assert "helpOpen" in app_source
     assert "Onayla" in app_source
     assert "Reddet" in app_source
     assert "Düzelt" in app_source

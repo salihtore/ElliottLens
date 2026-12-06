@@ -36,7 +36,7 @@ function makeCandlesAndPivots(): { candles: CandleDto[]; pivots: PivotDto[] } {
   return { candles, pivots };
 }
 
-test("buildWaveOverlay maps degree colors, polylines, and sorted wave markers", () => {
+test("buildWaveOverlay maps the terminal degree palette and degree-zero wave labels", () => {
   const { candles, pivots } = makeCandlesAndPivots();
   const root: WaveNodeDto = {
     degree: 0,
@@ -113,11 +113,12 @@ test("buildWaveOverlay maps degree colors, polylines, and sorted wave markers", 
   assert.equal(polylines[0].points.length, 6);
   assert.deepEqual(
     markers.map((m) => m.text),
-    ["1", "2", "3", "4", "5"],
+    ["(1)", "(2)", "(3)", "(4)", "(5)"],
   );
   assert.equal(markers[0].position, "aboveBar");
   assert.equal(markers[1].position, "belowBar");
-  assert.notEqual(colorForDegree(0), colorForDegree(1));
+  assert.deepEqual(DEGREE_COLORS, ["#FFD54A", "#22D3EE", "#86EFAC", "#C4B5FD", "#F9A8D4"]);
+  assert.equal(colorForDegree(1), "#22D3EE");
 
   const ongoing = buildWaveOverlay(root, pivots, candles, {
     label: "?",
