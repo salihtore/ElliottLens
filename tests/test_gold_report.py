@@ -66,3 +66,23 @@ def test_compare_table_shows_analysis_errors(report) -> None:
         "k", "zigzag", (1, 2, 3, 4), 10, 10, False, 0, None, None, None, "ValueError: x"
     )
     assert "analiz hatası: ValueError: x" in report.render_compare_table([row])
+
+
+def test_xrp_golden_window_search(report) -> None:
+    from test_golden_xrp_pivots import _build_reconstructed_series, _load_golden
+
+    n, entries = _load_golden()
+    series, _ = _build_reconstructed_series(n, entries)
+    assert report.golden_window_match(series) is True
+    from elliottlens.labels import load_label_file
+
+    other = load_label_file(FIXTURES / f"{STEM}.json").series
+    assert report.golden_window_match(other) is False
+
+
+def test_xrp_section_reports_missing_file(report, tmp_path) -> None:
+    text = report.render_xrp_section(tmp_path)
+    assert "data/xrp_c_5m.csv" in text
+    assert "yok" in text
+    assert "test_golden_xrp_real_ohlcv_when_provided_in_data_dir" in text
+    assert "test_invariant_5_real_xrp_has_no_zigzag_with_three_leg_impulses" in text

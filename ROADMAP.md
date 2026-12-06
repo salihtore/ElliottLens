@@ -135,7 +135,7 @@ Sorun: elle Elliott etiketleri crypto-chart projesinden `docs/contracts/label_fo
 - [x] P17.3 İnsan sayımını kurallarla denetle: her altın sayım ElliottLens ağacına çevrilip mevcut doğrulayıcılar ve fraktal denetimle (R-FRC-3/4) kontrol edilir. Çıktı: geçerli mi; değilse hangi kural, hangi bacak, hangi ölçek. Kural değiştirilmez — kabul: test + tablo.
 - [x] P17.4 Araçla karşılaştırma: her altın sayım için aynı CSV'de Oto N ve N=10/15/20 analizi. Metrikler: aynı kök yapı + tüm pivotlar birebir eşleşen sayımın sırası; ±2 bar toleransla eşleşen sayımın sırası; eşleşme yoksa en yakın sayım ve pivot farkları; eşleşen sayımın `tie_group` ve `end_provisional` değeri — kabul: test + tablo.
 - [x] P17.5 Regresyon: `tests/gold/baseline.json` her altın sayımın mevcut eşleşme sırasını tutar; sıra kötüleşirse test başarısız. Baseline yalnızca insan onayıyla güncellenir — kabul: test; PROGRESS notu.
-- [ ] P17.6 `data/xrp_c_5m.csv` isteyen ve atlanan iki test: dosya üretilebiliyorsa üret ve testleri çalıştır; üretilemiyorsa nedenini ve öneriyi raporla. Kendi başına silme yok — kabul: rapor.
+- [x] P17.6 `data/xrp_c_5m.csv` isteyen ve atlanan iki test: dosya üretilebiliyorsa üret ve testleri çalıştır; üretilemiyorsa nedenini ve öneriyi raporla. Kendi başına silme yok — kabul: rapor.
 - [ ] P17.7 Rapor: `docs/quality/P17_gold_report.md` (P17.3 ve P17.4 tabloları), betikle yeniden üretilebilir — kabul: rapor.
 Kabul testi (insan): `docs/gates/P17.md` ve `docs/quality/P17_gold_report.md`'yi oku.
 

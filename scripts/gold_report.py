@@ -13,6 +13,7 @@ only report.
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -20,6 +21,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
+from elliottlens.data.loader import load_csv
+from elliottlens.data.schema import OHLCVSeries
 from elliottlens.labels.audit import (
     AuditStatus,
     AuditViolation,
@@ -34,6 +37,7 @@ from elliottlens.labels.compare import (
     compare_gold_set,
 )
 from elliottlens.labels.goldset import discover_label_set
+from elliottlens.pivots import extract_pivots
 from elliottlens.pivots.multiscale import MIN_FINE_SCALE
 
 DEFAULT_DIR = ROOT / "data" / "labels"
@@ -236,6 +240,73 @@ def render_compare_table(rows: Sequence[Comparison]) -> str:
             nearest,
         ]
         lines.append("| " + " | ".join(_cell(c) for c in cells) + " |")
+    return "\n".join(lines)
+
+
+GOLDEN_XRP = ROOT / "tests" / "golden" / "xrp_c_5m_pixel_pivots_N25.json"
+XRP_SKIPPED_TESTS: tuple[str, ...] = (
+    "tests/test_golden_xrp_pivots.py::test_golden_xrp_real_ohlcv_when_provided_in_data_dir",
+    (
+        "tests/test_fractal_verification.py::"
+        "test_invariant_5_real_xrp_has_no_zigzag_with_three_leg_impulses"
+    ),
+)
+
+
+def golden_window_match(series: OHLCVSeries) -> bool:
+    """Whether the N=25 pivots of ``series`` contain the screenshot-pixel golden structure.
+
+    Same criterion as ``test_golden_xrp_real_ohlcv_when_provided_in_data_dir``: a contiguous
+    pivot window with the golden kinds and the golden relative price order. Slicing the
+    series cannot add N-bar extrema, so checking the whole series covers every sub-window.
+    """
+    payload = json.loads(GOLDEN_XRP.read_text(encoding="utf-8"))
+    n = int(payload["N"])
+    kinds = [str(item["type"]) for item in payload["pivots"]]
+    # Pixel y grows downward: a smaller y is a higher price.
+    heights = [-float(item["y"]) for item in payload["pivots"]]
+    pivots = extract_pivots(series, n=n)
+
+    def sign(a: float, b: float) -> int:
+        return (a > b) - (a < b)
+
+    for start in range(len(pivots) - len(kinds) + 1):
+        window = pivots[start : start + len(kinds)]
+        if [p.kind for p in window] != kinds:
+            continue
+        if all(
+            sign(window[i].price, window[j].price) == sign(heights[i], heights[j])
+            for i in range(len(kinds))
+            for j in range(i + 1, len(kinds))
+        ):
+            return True
+    return False
+
+
+def render_xrp_section(root: Path = ROOT) -> str:
+    """P17.6: can ``data/xrp_c_5m.csv`` be produced for the two skipped tests?"""
+    target = root / "data" / "xrp_c_5m.csv"
+    source = root / "data" / "xrpusdt_5m.csv"
+    lines = ["Atlanan testler:"]
+    lines.extend(f"- `{name}`" for name in XRP_SKIPPED_TESTS)
+    if target.is_file():
+        lines.append("")
+        lines.append("`data/xrp_c_5m.csv` mevcut; iki test atlanmadan çalışır.")
+        return "\n".join(lines)
+    lines.append("")
+    lines.append("`data/xrp_c_5m.csv` yok.")
+    if not source.is_file():
+        lines.append("`data/xrpusdt_5m.csv` de yok; üretilecek kaynak veri bulunmuyor.")
+        return "\n".join(lines)
+    series = load_csv(source)
+    first, last = series.candles[0].timestamp, series.candles[-1].timestamp
+    found = golden_window_match(series)
+    lines.append(
+        f"Elde tek XRP 5m verisi `data/xrpusdt_5m.csv`: {len(series)} mum, "
+        f"{first:%Y-%m-%d %H:%M} – {last:%Y-%m-%d %H:%M} UTC. N=25 pivotlarında ekran "
+        "görüntüsünden çıkarılan altın yapı (14 pivot, tür dizisi + göreli fiyat sırası): "
+        + ("**bulundu**." if found else "**bulunamadı** (hiçbir alt pencerede).")
+    )
     return "\n".join(lines)
 
 
