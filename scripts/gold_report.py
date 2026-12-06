@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Gold label set report (P17.3 rule audit).
+"""Gold label set report (P17.3 rule audit, P17.4 comparison with the tool).
 
     .venv312/Scripts/python.exe scripts/gold_report.py [--dir data/labels] [--out FILE]
 
 Each gold count (``scripts/import_labels.py``) is audited with the existing validators and the
 R-FRC-3/4 verification on its own candles (``elliottlens.labels.audit``; base scale N from
-R-PIV-5). Rules are not changed; the tables only report.
+R-PIV-5). Each gold count is then located in the tool's full ranking on the same CSV for
+Oto N and N = 10, 15, 20 (``elliottlens.labels.compare``). Rules are not changed; the tables
+only report.
 """
 
 from __future__ import annotations
@@ -24,6 +26,12 @@ from elliottlens.labels.audit import (
     CountAudit,
     LegAudit,
     audit_gold_set,
+)
+from elliottlens.labels.compare import (
+    BAR_TOLERANCE,
+    Comparison,
+    CountMatch,
+    compare_gold_set,
 )
 from elliottlens.labels.goldset import discover_label_set
 from elliottlens.pivots.multiscale import MIN_FINE_SCALE
@@ -171,6 +179,66 @@ def render_audit_section(audits: Sequence[CountAudit]) -> str:
     )
 
 
+def _diffs(diffs: Sequence[tuple[str, int]]) -> str:
+    return ", ".join(f"{label} {delta:+d}" for label, delta in diffs)
+
+
+def _match_cell(match: CountMatch | None) -> str:
+    return NONE if match is None else str(match.rank)
+
+
+def _flag(match: CountMatch | None, field: str) -> str:
+    if match is None:
+        return NONE
+    value = getattr(match, field)
+    if field == "end_provisional":
+        return "evet" if value else "hayır"
+    return NONE if value is None else str(value)
+
+
+def render_compare_table(rows: Sequence[Comparison]) -> str:
+    """P17.4: rank of the gold count in the tool's full ranking, per N."""
+    lines = [
+        (
+            f"| Altın sayım | N | Geçerli sayım | Birebir sıra | ±{BAR_TOLERANCE} bar sıra "
+            "| tie_group | end_provisional | En yakın (eşleşme yoksa) |"
+        ),
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for row in rows:
+        n = f"oto → {row.base_scale}" if row.base_scale_auto else str(row.base_scale)
+        matched = row.exact or row.tolerant
+        if row.error is not None:
+            nearest = f"analiz hatası: {row.error}"
+        elif matched is not None:
+            nearest = NONE
+        elif row.nearest is not None:
+            near = row.nearest
+            other = "" if near.same_structure else f" (yapı {near.structure})"
+            nearest = f"#{near.rank} {near.structure}{other}: {_diffs(near.bar_diffs)}"
+        elif row.nearest_rejected is not None:
+            rej = row.nearest_rejected
+            nearest = (
+                f"geçerli sayım yok; en yakın reddedilen aday {rej.structure} "
+                f"(ölçek {rej.scale}, bar {'-'.join(map(str, rej.bars))}): "
+                f"{_diffs(rej.bar_diffs)}; ihlaller {', '.join(rej.violations)}"
+            )
+        else:
+            nearest = "geçerli sayım ve aday yok"
+        cells = [
+            row.key,
+            n,
+            str(row.total_valid_counts),
+            _match_cell(row.exact),
+            _match_cell(row.tolerant),
+            _flag(matched, "tie_group"),
+            _flag(matched, "end_provisional"),
+            nearest,
+        ]
+        lines.append("| " + " | ".join(_cell(c) for c in cells) + " |")
+    return "\n".join(lines)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Print (or write) the gold report."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -178,7 +246,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args(argv)
     gold = discover_label_set(args.dir)
-    text = render_audit_section(audit_gold_set(gold)) + "\n"
+    text = (
+        render_audit_section(audit_gold_set(gold))
+        + "\n\n"
+        + render_compare_table(compare_gold_set(gold))
+        + "\n"
+    )
     if args.out is None:
         if hasattr(sys.stdout, "reconfigure"):
             sys.stdout.reconfigure(encoding="utf-8")  # Windows consoles default to cp125x

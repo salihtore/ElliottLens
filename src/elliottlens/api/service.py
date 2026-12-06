@@ -8,6 +8,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from typing import Literal
 
 from elliottlens.api.models import (
     AnalysisDiagnostics,
@@ -44,7 +45,7 @@ from elliottlens.pivots.scale_selection import select_pivot_scale
 from elliottlens.pivots.types import Pivot
 from elliottlens.quality.report import verification_summary
 from elliottlens.rules import RuleId
-from elliottlens.scoring.ranking import rank_counts
+from elliottlens.scoring.ranking import RankingOutcome, rank_counts
 
 RECENT_SCALE_MULTIPLIERS: tuple[int, ...] = (1, 2, 4)
 
@@ -98,6 +99,63 @@ def analysis_levels(
         fine_hierarchy = extract_multiscale_pivots(series, (*fine_scales, base_scale))
         fine_levels = {scale: fine_hierarchy.at_scale(scale) for scale in fine_scales}
     return AnalysisLevels(base_scale, scales, hierarchy, fine_scales, fine_levels)
+
+
+def rank_levels(
+    series: OHLCVSeries,
+    levels: AnalysisLevels,
+    *,
+    mode: Literal["recent", "full"],
+    max_depth: int,
+    truncated_start: bool = False,
+    top_k: int | None,
+) -> tuple[ParseOutcome, RankingOutcome]:
+    """Parse every count scale and rank the valid counts exactly as ``run_analysis``.
+
+    R-FRC-4: legs atomic on one scale are verified with the finer scales, down to the fine
+    verification scales; count levels stay N, 2N, 4N. R-DEC-6: equal coverage and score ->
+    the count ending at its scale's last pivot first (recent mode). Ranking is before the
+    R-DEC-7 deepening of the returned trees.
+
+    Args:
+        series: Validated candles.
+        levels: ``analysis_levels`` of the base scale.
+        mode: ``"recent"`` or ``"full"``.
+        max_depth: Parser depth budget.
+        truncated_start: R-DEC-4 tentative marking.
+        top_k: Counts kept; ``None`` keeps every valid count (P17.4 comparisons).
+
+    Returns:
+        The combined parse outcome and the ranking.
+    """
+    scales, hierarchy = levels.count_scales, levels.hierarchy
+    fine_descending = tuple(levels.fine_levels[s] for s in reversed(levels.fine_scales))
+    outcomes = [
+        analyze_pivots(
+            hierarchy.at_scale(scale),
+            mode=mode,
+            max_depth=max_depth,
+            truncated_start=truncated_start,
+            sub_scales=(
+                *(hierarchy.at_scale(finer) for finer in reversed(scales[:position])),
+                *fine_descending,
+            ),
+        )
+        for position, scale in enumerate(scales)
+    ]
+    outcome = _combine_outcomes(outcomes)
+    last_pivot_bars = frozenset(
+        level[-1].index for level in map(hierarchy.at_scale, scales) if level
+    )
+    ranking = rank_counts(
+        outcome,
+        hierarchy.highest_scale_pivots(),
+        top_k=max(len(outcome.counts), 1) if top_k is None else top_k,
+        candles=series.candles,
+        last_pivot_bars=last_pivot_bars if mode == "recent" else frozenset(),
+        sub_pivots=_all_scale_pivots(hierarchy, scales, levels.fine_levels),
+    )
+    return outcome, ranking
 
 
 def _ensure_utc(ts: datetime) -> datetime:
@@ -184,39 +242,18 @@ def run_analysis(
         for scale in scales
         for pivot in hierarchy.at_scale(scale)
     }
-    fine_descending = tuple(fine_levels[scale] for scale in reversed(fine_scales))
     if progress_callback is not None:
         progress_callback(len(series), len(series), "mumları_tarama")
         progress_callback(len(series), len(series), "dalga_sayımı")
 
-    # R-FRC-4: legs that are atomic on one scale are verified with the finer scales, down to
-    # the fine verification scales. Count levels stay N, 2N, 4N.
-    outcomes = [
-        analyze_pivots(
-            hierarchy.at_scale(scale),
-            mode=request.analysis_mode,
-            max_depth=request.max_depth,
-            truncated_start=request.truncated_start,
-            sub_scales=(
-                *(hierarchy.at_scale(finer) for finer in reversed(scales[:position])),
-                *fine_descending,
-            ),
-        )
-        for position, scale in enumerate(scales)
-    ]
     pivots = hierarchy.highest_scale_pivots()
-    outcome = _combine_outcomes(outcomes)
-    # R-DEC-6: equal coverage and score -> the count ending at its scale's last pivot first.
-    last_pivot_bars = frozenset(
-        levels[-1].index for levels in map(hierarchy.at_scale, scales) if levels
-    )
-    ranking = rank_counts(
-        outcome,
-        pivots,
+    outcome, ranking = rank_levels(
+        series,
+        levels,
+        mode=request.analysis_mode,
+        max_depth=request.max_depth,
+        truncated_start=request.truncated_start,
         top_k=request.top_k,
-        candles=candles,
-        last_pivot_bars=last_pivot_bars if request.analysis_mode == "recent" else frozenset(),
-        sub_pivots=_all_scale_pivots(hierarchy, scales, fine_levels),
     )
     # R-DEC-7 (P11.2): every leg of a returned count gets its verified lower-degree count.
     pivots_by_scale = {scale: hierarchy.at_scale(scale) for scale in scales}
@@ -498,4 +535,10 @@ def _combine_outcomes(outcomes: list[ParseOutcome]) -> ParseOutcome:
     )
 
 
-__all__ = ["RECENT_SCALE_MULTIPLIERS", "AnalysisLevels", "analysis_levels", "run_analysis"]
+__all__ = [
+    "RECENT_SCALE_MULTIPLIERS",
+    "AnalysisLevels",
+    "analysis_levels",
+    "rank_levels",
+    "run_analysis",
+]

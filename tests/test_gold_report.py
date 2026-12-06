@@ -43,3 +43,26 @@ def test_pivot_note_for_end_of_data(report) -> None:
     assert report.pivot_note(bar=91, scales=(), candle_count=93) == "yok (veri sonuna 1 mum)"
     assert report.pivot_note(bar=50, scales=(2, 3), candle_count=93) == "2, 3"
     assert report.pivot_note(bar=50, scales=(), candle_count=93) == "yok"
+
+
+def test_compare_table_rows_per_scale(report) -> None:
+    from elliottlens.labels.compare import compare_gold_set
+
+    rows = compare_gold_set(discover_label_set(FIXTURES))
+    table = report.render_compare_table(rows)
+    lines = table.splitlines()
+    assert lines[0].startswith("| Altın sayım | N |")
+    assert "±2 bar" in lines[0]
+    body = [line for line in lines[2:] if f"{STEM}#c1" in line]
+    assert len(body) == 4
+    assert "oto → " in body[0]
+    assert body[1].split("|")[2].strip() == "10"
+
+
+def test_compare_table_shows_analysis_errors(report) -> None:
+    from elliottlens.labels.compare import Comparison
+
+    row = Comparison(
+        "k", "zigzag", (1, 2, 3, 4), 10, 10, False, 0, None, None, None, "ValueError: x"
+    )
+    assert "analiz hatası: ValueError: x" in report.render_compare_table([row])

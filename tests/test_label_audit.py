@@ -2,69 +2,27 @@
 
 from __future__ import annotations
 
-import itertools
-from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from label_helpers import ZIGZAG_VERTICES, make_count, series_from_vertices
 
-from elliottlens.data.schema import Candle, OHLCVSeries
-from elliottlens.labels import LabelCount, LabelPivot, load_label_file
+from elliottlens.labels import LabelCount, load_label_file
 from elliottlens.labels.audit import AuditStatus, CountAudit, audit_count, audit_gold_set
 from elliottlens.labels.goldset import discover_label_set
 from elliottlens.rules import RuleId
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "labels"
 STEM = "SYNUSDT_1h_20260101T0000Z_20260102T0700Z"
-T0 = datetime(2026, 1, 1, tzinfo=UTC)
-HALF_RANGE = 0.5
-
-
-def _series(vertices: list[tuple[int, float]]) -> OHLCVSeries:
-    """Doji candles on a piecewise-linear mid path; high/low = mid +/- 0.5."""
-    mids: list[float] = []
-    for (b0, m0), (b1, m1) in itertools.pairwise(vertices):
-        mids.extend(m0 + (m1 - m0) * (b - b0) / (b1 - b0) for b in range(b0, b1))
-    mids.append(vertices[-1][1])
-    return OHLCVSeries(
-        candles=tuple(
-            Candle(T0 + timedelta(hours=i), m, m + HALF_RANGE, m - HALF_RANGE, m, 1.0)
-            for i, m in enumerate(mids)
-        )
-    )
-
-
-def _count(series: OHLCVSeries, structure: str, points: list[tuple[str, int, str]]) -> LabelCount:
-    pivots = tuple(
-        LabelPivot(
-            time=series.candles[bar].timestamp,
-            price=series.candles[bar].high if kind == "H" else series.candles[bar].low,
-            kind=kind,  # type: ignore[arg-type]
-            label=label,
-            bar=bar,
-        )
-        for label, bar, kind in points
-    )
-    return LabelCount("t1", structure, "", "mid", True, None, None, pivots, "")
 
 
 def _rule_legs(audit: CountAudit, rule: RuleId) -> set[str | None]:
     return {v.leg for v in audit.violations if v.rule_id is rule}
 
 
-# A zigzag whose A and C legs are 5 sub-legs and B is 3 sub-legs on fine scales.
-ZIGZAG_VERTICES = [
-    (0, 112), (10, 100),
-    (12, 104), (14, 102), (16, 108), (18, 106), (20, 110),
-    (22, 106), (24, 108), (26, 104),
-    (28, 108), (30, 106), (32, 112), (34, 110), (36, 114),
-    (46, 105),
-]  # fmt: skip
-
-
 def test_verified_zigzag_is_valid() -> None:
-    series = _series(ZIGZAG_VERTICES)
-    count = _count(
+    series = series_from_vertices(ZIGZAG_VERTICES)
+    count = make_count(
         series, "zigzag", [("0", 10, "L"), ("A", 20, "H"), ("B", 26, "L"), ("C", 36, "H")]
     )
     audit = audit_count(series, count, key="zz", base_scale=8)
@@ -95,10 +53,10 @@ def test_fixture_impulse_legs_without_internal_pivots_violate_frc3() -> None:
 
 def test_price_rule_violation_is_reported_with_leg() -> None:
     # Wave 4 (bar 21, low 103.5) enters wave 1 territory (top 106.5): R-IMP-3.
-    series = _series(
+    series = series_from_vertices(
         [(0, 110), (5, 100), (8, 106), (11, 102), (16, 115), (21, 104), (25, 118), (31, 110)]
     )
-    count = _count(
+    count = make_count(
         series,
         "impulse",
         [
@@ -117,8 +75,10 @@ def test_price_rule_violation_is_reported_with_leg() -> None:
 
 
 def test_pivot_not_on_any_scale_is_reported() -> None:
-    series = _series(ZIGZAG_VERTICES[:-1])  # data ends at C (bar 36): C is no confirmed pivot
-    count = _count(
+    series = series_from_vertices(
+        ZIGZAG_VERTICES[:-1]
+    )  # data ends at C (bar 36): C is no confirmed pivot
+    count = make_count(
         series, "zigzag", [("0", 10, "L"), ("A", 20, "H"), ("B", 26, "L"), ("C", 36, "H")]
     )
     audit = audit_count(series, count, key="zz", base_scale=8)
@@ -136,8 +96,8 @@ def test_pivot_not_on_any_scale_is_reported() -> None:
 
 
 def test_incomplete_count_skips_root_rules() -> None:
-    series = _series(ZIGZAG_VERTICES)
-    count = _count(series, "zigzag", [("0", 10, "L"), ("A", 20, "H"), ("B", 26, "L")])
+    series = series_from_vertices(ZIGZAG_VERTICES)
+    count = make_count(series, "zigzag", [("0", 10, "L"), ("A", 20, "H"), ("B", 26, "L")])
     audit = audit_count(series, count, key="zz", base_scale=8)
     assert audit.status is AuditStatus.INCOMPLETE
     assert audit.valid is None
