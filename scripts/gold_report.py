@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -36,7 +37,7 @@ from elliottlens.labels.compare import (
     CountMatch,
     compare_gold_set,
 )
-from elliottlens.labels.goldset import discover_label_set
+from elliottlens.labels.goldset import GoldSet, discover_label_set
 from elliottlens.pivots import extract_pivots
 from elliottlens.pivots.multiscale import MIN_FINE_SCALE
 
@@ -310,25 +311,131 @@ def render_xrp_section(root: Path = ROOT) -> str:
     return "\n".join(lines)
 
 
+def _display(path: Path) -> str:
+    try:
+        return path.resolve().relative_to(ROOT).as_posix()
+    except ValueError:
+        return path.name
+
+
+def render_gold_set_table(gold: GoldSet) -> str:
+    """Label files of the set (``scripts/import_labels.py``) and orphan CSVs."""
+    lines = [
+        "| JSON | CSV | Durum | Sembol | Aralık | Mum | Sayım |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for entry in gold.entries:
+        lf = entry.label_file
+        status = "geçerli" if entry.ok else "; ".join(str(i) for i in entry.issues)
+        cells = [
+            entry.json_path.name,
+            entry.csv_name or NONE,
+            status,
+            NONE if lf is None else lf.symbol,
+            NONE if lf is None else lf.interval,
+            NONE if lf is None else str(len(lf.series)),
+            NONE if lf is None else str(len(lf.counts)),
+        ]
+        lines.append("| " + " | ".join(_cell(c) for c in cells) + " |")
+    if gold.orphan_csvs:
+        names = ", ".join(f"`{p.name}`" for p in gold.orphan_csvs)
+        lines.append("")
+        lines.append(f"Hiçbir JSON'un göstermediği CSV (silinmedi): {names}.")
+    return "\n".join(lines)
+
+
+def render_summary(gold: GoldSet, audits: Sequence[CountAudit], rows: Sequence[Comparison]) -> str:
+    """Computed headline numbers of the report."""
+    valid_files = sum(entry.ok for entry in gold.entries)
+    statuses = Counter(STATUS_TEXT[a.status] for a in audits)
+    rules = Counter(
+        rule for a in audits for rule in dict.fromkeys(v.rule_id.value for v in a.violations)
+    )
+    errors = sorted({row.error for row in rows if row.error is not None})
+    lines = [
+        f"- Etiket dosyası: {len(gold.entries)} ({valid_files} geçerli); altın sayım: {len(audits)}.",
+        "- P17.3 sonuç: "
+        + (", ".join(f"{text} {n}" for text, n in sorted(statuses.items())) or NONE)
+        + ".",
+        "- P17.3 ihlal edilen kurallar (sayım adedi): "
+        + (", ".join(f"{rule} {n}" for rule, n in sorted(rules.items())) or "yok")
+        + ".",
+        (
+            f"- P17.4: {len(rows)} analiz (altın sayım × N); geçerli sayım bulunan "
+            f"{sum(r.total_valid_counts > 0 for r in rows)}; birebir eşleşme "
+            f"{sum(r.exact is not None for r in rows)}; ±{BAR_TOLERANCE} bar eşleşme "
+            f"{sum(r.tolerant is not None for r in rows)}; analiz hatası "
+            f"{sum(r.error is not None for r in rows)}."
+        ),
+    ]
+    lines.extend(f"  - Analiz hatası: `{error}`" for error in errors)
+    return "\n".join(lines)
+
+
+def render_report(directory: Path, root: Path = ROOT) -> str:
+    """The whole ``docs/quality/P17_gold_report.md`` for the gold set in ``directory``."""
+    gold = discover_label_set(directory)
+    audits = audit_gold_set(gold)
+    rows = compare_gold_set(gold)
+    parts = [
+        "# P17 — Altın etiket kümesi raporu",
+        (
+            "Üretim (yeniden üretilebilir, elle düzenlenmez):\n\n"
+            "```\n.venv312/Scripts/python.exe scripts/gold_report.py "
+            "--out docs/quality/P17_gold_report.md\n```\n\n"
+            f"Altın küme: `{_display(directory)}` (biçim: `docs/contracts/label_format.md`, "
+            "schema_version 1). Kural belgesi değiştirilmedi; tablolar yalnızca raporlar."
+        ),
+        "## Özet",
+        render_summary(gold, audits, rows),
+        "## Altın küme",
+        render_gold_set_table(gold),
+        "## P17.3 — İnsan sayımlarının kural denetimi",
+        (
+            "Her altın sayım kendi mumlarında, aracın gördüğü ölçeklerde (R-PIV-5 oto N; sayım "
+            "ölçekleri N, 2N, 4N ve R-FRC-4 doğrulama ölçekleri N/2, N/4) denetlenir. Sayım, tüm "
+            "pivotlarını taşıyan en kaba ölçekte mevcut doğrulayıcılarla ve fraktal denetimle "
+            "(her bacak için R-FRC-3, R-FRC-4 inişi; tüm bacaklar doğrulanırsa `check_wave_fractal`) "
+            "değerlendirilir. Bir el pivotu hiçbir ölçekte pivot değilse düzeltilmez (R-DEC-3); "
+            "sayım o zaman fiyat kurallarıyla ve bacak doğrulamasıyla raporlanır. 'Yalnız fiyat "
+            "kuralları' sütunu yapı doğrulayıcısını el pivotlarının fiyatlarıyla, alt yapıdan "
+            "bağımsız uygular."
+        ),
+        "### Özet tablo",
+        render_audit_table(audits),
+        "### Bacaklar (R-FRC-3/4)",
+        render_leg_table(audits),
+        "### El pivotlarının ölçeklerdeki karşılığı",
+        render_pivot_table(audits),
+        "## P17.4 — Araçla karşılaştırma",
+        (
+            "Analiz `/analyze` varsayılanıyla aynıdır (recent, derinlik 2) ama tüm geçerli sayımlar "
+            "sıralanır (`/analyze` en fazla 10 döndürür). Birebir: aynı kök yapı ve tüm pivot "
+            f"barları aynı. ±{BAR_TOLERANCE} bar: aynı kök yapı, aynı pivot adedi, her pivot en "
+            f"fazla {BAR_TOLERANCE} bar farklı. Sıra, eşleşen en iyi sayımın sırasıdır. Eşleşme "
+            "yoksa en yakın sayım ve bar farkları (araç − insan); hiç geçerli sayım yoksa en "
+            "yakın reddedilen aday (P13.2 yakın-ıska araması) ve tüm ihlalleri verilir."
+        ),
+        render_compare_table(rows),
+        "## P17.6 — `data/xrp_c_5m.csv`",
+        render_xrp_section(root),
+    ]
+    return "\n\n".join(parts) + "\n"
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Print (or write) the gold report."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dir", type=Path, default=DEFAULT_DIR)
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args(argv)
-    gold = discover_label_set(args.dir)
-    text = (
-        render_audit_section(audit_gold_set(gold))
-        + "\n\n"
-        + render_compare_table(compare_gold_set(gold))
-        + "\n"
-    )
+    text = render_report(args.dir)
     if args.out is None:
         if hasattr(sys.stdout, "reconfigure"):
             sys.stdout.reconfigure(encoding="utf-8")  # Windows consoles default to cp125x
         sys.stdout.write(text)
     else:
-        args.out.write_text(text, encoding="utf-8")
+        args.out.write_text(text, encoding="utf-8", newline="\n")
     return 0
 
 

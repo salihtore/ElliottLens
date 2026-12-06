@@ -106,32 +106,6 @@
           "error": null
         }
       },
-      "SOLUSDT_1m_20261206T1545Z_20261206T1952Z#c1": {
-        "10": {
-          "base_scale": 10,
-          "exact": null,
-          "tolerant": null,
-          "error": "ValueError: Leg must have non-zero price movement (both 61.45)"
-        },
-        "15": {
-          "base_scale": 15,
-          "exact": null,
-          "tolerant": null,
-          "error": null
-        },
-        "20": {
-          "base_scale": 20,
-          "exact": null,
-          "tolerant": null,
-          "error": null
-        },
-        "oto": {
-          "base_scale": 17,
-          "exact": null,
-          "tolerant": null,
-          "error": null
-        }
-      },
       "SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1": {
         "10": {
           "base_scale": 10,
