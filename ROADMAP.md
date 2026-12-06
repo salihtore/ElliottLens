@@ -96,6 +96,15 @@ Sorun: gerçek XRP'de bacakların çoğu taban derecede doğrulanamıyor (verifi
 - [x] P13.2 Near-miss teşhisi: bir aralık için geçerli sayım yoksa en az ihlalli en iyi 3 aday ve ihlal ettikleri kurallar (kural kimliği + hangi bacak) — kabul: `/analyze` yanıtında `near_misses` ve arayüzde sayım yokken gösterilen panel; test.
 - [x] P13.3 Kapsam deneyi raporu (docs/quality/P13_coverage_report.md): global tepe (bar 99) ve N=10/15 için, ince doğrulama sonrası geçerli sayım sayısı, #1 kapsamı, near-miss özetleri.
 
+## Faz 14 — Doğrulanamayan bacak teşhisi
+Sorun: gerçek XRP N=15'te en iyi adayların tek ihlali 5. bacağın (682→876, 385→876) R-FRC-3 ile doğrulanamaması; nedeni görünmüyor. Kurallar: R-FRC-3, R-FRC-4, R-PIV-6, R-DEC-2, R-DEC-6. Kural değiştirilmez; yalnızca teşhis ve raporlama.
+
+- [ ] P14.1 Özyinelemeli near-miss: R-FRC-3 ile elenen bacak için, her ince ölçekte en iyi 3 alt sayım adayı ve ihlalleri (kural + alt bacak) — kabul: N=15, 5. bacak (682→876 ve 385→876) için rapor; test.
+- [ ] P14.2 Near-miss iyileştirme: aynı yapı+aralık için tek aday (iç pivot varyantları birleştirilsin), özette pivotlar görünsün; MAX_NEAR_MISS_PIVOTS 24→40, toplam süre bütçesi (varsayılan 15 sn) aşılırsa kısmi sonuç ve `truncated: true` — kabul: test.
+- [ ] P14.3 verified_ratio tanımı: bütçe dışı (max_depth) yapraklar paydadan çıkar, ayrı alan `out_of_budget` olarak raporlanır; "doğrulanamadı" yalnızca doğrulama denenip başarısız olanlar — kabul: test; N=10/N=15 önce/sonra tablosu.
+- [ ] P14.4 Sıralama incelemesi: N=10 recent'teki 127 sayımı kök aralığı+yapıya göre grupla; ilk 5'in farkları, #1'in neden #1 olduğu (kapsam, ihlalsizlik, puan) rapora — kabul: rapor.
+Kabul testi (insan): `docs/quality/P14_diagnosis_report.md`'yi oku; N=15 5. bacak teşhisine ve sıralama gerekçesine bak.
+
 ## Faz 12 — Profesyonel arayüz
 
 Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başlamadan önce dosyayı tamamen oku.
@@ -108,7 +117,7 @@ Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başla
 - [ ] P12.6 Responsive, erişilebilirlik ve görsel regresyon (Playwright ekran görüntüleri) — kabul: CI'da ekran görüntüsü testi geçer. (açık: durum ekran görüntüleri / CI'da Playwright) Kabul testi (insan): uygulamayı aç ve şartnamedeki "kabul kontrol listesi"ni tek tek işaretle.
 - [ ] P12.7 Arayüze 'Oto N' seçeneği (R-PIV-5)
 
-Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 12, 9, 8.
+Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 12, 9, 8.
 ## Faz 9 — Yayın
 - [ ] P9.1 Tüm altın testler CI'da regresyon olarak çalışır — kabul: CI yeşil.
 - [ ] P9.2 Dockerfile — kabul: container ayağa kalkar.

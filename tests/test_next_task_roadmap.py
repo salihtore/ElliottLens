@@ -51,12 +51,27 @@ def test_roadmap_phase_13_tasks_are_parseable() -> None:
     assert [tid for _, tid, _ in _phases()["P13"]] == ["P13.1", "P13.2", "P13.3"]
 
 
+def test_roadmap_phase_14_tasks_are_parseable() -> None:
+    assert [tid for _, tid, _ in _phases()["P14"]] == ["P14.1", "P14.2", "P14.3", "P14.4"]
+
+
 def test_roadmap_phase_order_is_preserved() -> None:
-    # Faz 13 (doğrulama merdiveni) is worked before Faz 12.
+    # Faz 13 (doğrulama merdiveni) and Faz 14 (bacak teşhisi) are worked before Faz 12.
     order = [pid for pid, _ in nt.parse_roadmap(ROADMAP)]
     assert order == [
-        "P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P10", "P11", "P13", "P12", "P9", "P8",
+        "P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P10", "P11", "P13", "P14", "P12",
+        "P9", "P8",
     ]
+
+
+def test_after_p13_approval_next_step_is_in_p14() -> None:
+    out, code = nt.decide(ROADMAP, _approvals_before("P14"))
+    open_p14 = [tid for done, tid, _ in _phases()["P14"] if not done]
+    if open_p14:
+        assert code == 0
+        assert out.startswith(f"TASK {open_p14[0]} ")
+    else:
+        assert (out, code) == ("GATE P14", 2)
 
 
 def test_after_p11_approval_next_step_is_in_p13() -> None:
