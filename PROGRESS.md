@@ -20,7 +20,7 @@ APPROVED: P14
 APPROVED: P15
 APPROVED: P16
 ## Güncel görev
-
+GATE: P17 insan onayı bekliyor (rapor: `docs/gates/P17.md`)
 ## Engeller
 - [x] Faz 8 koşulu karşılanmıyor (0 etiket). Cevap: Faz 8 ertelendi; ROADMAP.md'de en sona alındı. Önce Faz 10 ve Faz 9 yapılacak, etiketler birikince Faz 8'e dönülecek.
 - [x] P10.6 altın sayımı ertelendi. Kullanıcı, üç onaylı etiketin de kötü olduğunu belirtti; hiçbiri `tests/golden/` için referans alınmayacak. Faz 10 kapısına geçildi.
