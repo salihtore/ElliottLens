@@ -30,6 +30,7 @@ from elliottlens.parser.schema import wave_node_to_dict
 from elliottlens.pivots.multiscale import extract_multiscale_pivots
 from elliottlens.pivots.scale_selection import select_pivot_scale
 from elliottlens.pivots.types import Pivot
+from elliottlens.quality.report import verified_ratio
 from elliottlens.rules import RuleId
 from elliottlens.scoring.ranking import rank_counts
 
@@ -75,8 +76,13 @@ def run_analysis(
     request: AnalyzeRequest,
     *,
     progress_callback: Callable[[int, int, str], None] | None = None,
+    significance_filter: bool = True,
 ) -> AnalyzeResponse:
-    """Validate OHLCV input, extract pivots, parse valid wave counts, and rank top-k."""
+    """Validate OHLCV input, extract pivots, parse valid wave counts, and rank top-k.
+
+    ``significance_filter`` (R-PIV-4) is on for every API call; ``False`` exists only so the
+    quality report can reproduce the pre-P11.3 pipeline for comparison.
+    """
     candles = tuple(
         Candle(
             timestamp=_ensure_utc(c.timestamp),
@@ -100,7 +106,9 @@ def run_analysis(
     )
     scales = tuple(base_scale * multiplier for multiplier in RECENT_SCALE_MULTIPLIERS)
     # R-PIV-4: higher degrees (2N, 4N) drop swings smaller than 2 x ATR(14); base N is raw.
-    hierarchy = extract_multiscale_pivots(series, scales, significance_filter=True)
+    hierarchy = extract_multiscale_pivots(
+        series, scales, significance_filter=significance_filter
+    )
     pivots_by_index = {
         pivot.index: pivot
         for scale in scales
@@ -177,6 +185,7 @@ def run_analysis(
                 ),
                 tree=wave_node_to_dict(rc.count),
                 invalidated_by_price=rc.invalidated_by_price,
+                verified_ratio=verified_ratio(rc.count),
                 in_progress=_in_progress_wave(
                     rc.count.end_pivot_index,
                     candles[-1].close,

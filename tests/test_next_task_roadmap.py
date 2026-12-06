@@ -54,11 +54,14 @@ def test_roadmap_phase_order_is_preserved() -> None:
 
 def test_after_p10_approval_next_task_is_first_open_p11_task_in_file_order() -> None:
     # File order is work order: P11.5-P11.7 precede P11.1-P11.4.
+    # Once every P11 task is done the same approvals must yield the P11 gate instead.
     open_p11 = [tid for done, tid, _ in _phases()["P11"] if not done]
     out, code = nt.decide(ROADMAP, _approvals_before("P11"))
-    assert code == 0
-    assert open_p11
-    assert out.startswith(f"TASK {open_p11[0]} ")
+    if open_p11:
+        assert code == 0
+        assert out.startswith(f"TASK {open_p11[0]} ")
+    else:
+        assert (out, code) == ("GATE P11", 2)
 
 
 def test_with_nothing_done_in_p11_the_first_task_is_p11_5() -> None:
