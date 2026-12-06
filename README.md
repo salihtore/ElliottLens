@@ -2,6 +2,22 @@
 
 Kural tabanlı Elliott dalga sayım aracı. Ajan talimatları: `AGENTS.md`. Plan: `ROADMAP.md`. Durum: `PROGRESS.md`.
 
+## Geliştirme ortamı (tek yorumlayıcı: Python 3.12, `.venv312`)
+Projenin tek yorumlayıcısı depo kökündeki `.venv312` sanal ortamıdır (Python 3.12). `.venv` (Python 3.14) gibi başka ortamlar kullanılmaz; `PATH`'teki `python` farklı bir sürüme çıkabileceği için komutları her zaman `.venv312` yorumlayıcısıyla çalıştır.
+
+```powershell
+py -3.12 -m venv .venv312
+.\.venv312\Scripts\python.exe -m pip install -e ".[dev]"
+```
+
+Doğrulama (`make verify` yerine; `make` gerekmez):
+
+```powershell
+.\.venv312\Scripts\python.exe scripts/verify.py
+```
+
+`scripts/verify.py` sırasıyla `ruff check .` ve `pytest -q` çalıştırır, ilk hatada durur ve Python 3.12 dışındaki bir yorumlayıcıyla çağrılırsa hata verir. Linux/macOS'ta yorumlayıcı yolu `.venv312/bin/python` olur.
+
 ## Antigravity ile otonom çalışma
 1. `docs/elliott_rules.md` içindeki `TODO(user)` maddelerini onayla/düzelt (ajan bu dosyayı değiştirmez).
 2. Repoyu Antigravity'de aç. Agent panelinde `/autopilot` yaz.
