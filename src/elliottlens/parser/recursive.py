@@ -45,6 +45,9 @@ FIVE_LEG_COUNT: int = 5
 THREE_LEG_COUNT: int = 3
 FOUR_PIVOT_COUNT: int = THREE_LEG_COUNT + 1
 ATOMIC_LEG_COUNT: int = 1
+# R-DEC-5: in recent mode a count may end at the last pivot (offset 0) or at the one before it
+# (offset 1); the swing after its end is the unlabeled ``in_progress`` tail.
+RECENT_END_OFFSETS: tuple[int, ...] = (0, 1)
 
 # R-FRC-4: label of a base-degree leg (no interior pivots at the lowest scale); never drawn.
 BASE_UNVERIFIED_LABEL: str = "base_unverified"
@@ -235,6 +238,20 @@ def wave_node_to_wave(
 def labels_verified(node: WaveNode) -> bool:
     """True when ``node`` has children and every child label is verified (R-FRC-3, R-FRC-4)."""
     return bool(node.children) and all(child.verified for child in node.children)
+
+
+def end_matches_last_move(node: WaveNode, pivots_by_bar: dict[int, Pivot]) -> bool:
+    """R-DEC-5: the end pivot's kind matches the count's last move (down -> L, up -> H).
+
+    The last move is the last child leg (start price -> end price, wicks, R-MEAS-1); a node
+    without children is its own last move. A flat last move matches no kind.
+    """
+    last = node.children[-1] if node.children else node
+    start_price = pivots_by_bar[last.start_pivot_index].price
+    end_pivot = pivots_by_bar[last.end_pivot_index]
+    if end_pivot.price == start_price:
+        return False
+    return end_pivot.kind == ("H" if end_pivot.price > start_price else "L")
 
 
 def _base_leaf(start: Pivot, end: Pivot) -> WaveNode:
@@ -431,27 +448,40 @@ class RecursiveParser:
         *,
         position: WavePosition | None = None,
     ) -> tuple[WaveNode, ...]:
-        """Return counts for every valid suffix ending at the last pivot (R-DEC-6).
+        """Return counts for every valid range ending at the last or previous pivot.
 
-        Wider suffixes come first; shorter valid sub-ranges stay as alternatives.
+        R-DEC-5: a count ends at the last pivot or at the one before it, and only when the end
+        pivot's kind matches its last move (down -> L, up -> H); the swing after its end is the
+        ``in_progress`` tail and never part of the tree. R-DEC-6: wider ranges come first;
+        shorter valid sub-ranges stay as alternatives.
         """
         pivot_tuple = tuple(pivots)
         self._reset(pivot_tuple)
         if len(pivot_tuple) < FOUR_PIVOT_COUNT:
             return ()
 
-        end_pos = len(pivot_tuple) - 1
+        last_pos = len(pivot_tuple) - 1
         found: list[WaveNode] = []
-        for start_pos in range(end_pos - THREE_LEG_COUNT + 1):
-            raw = self._parse_span(
-                pivot_tuple,
-                self._all_by_bar,
-                start_pos=start_pos,
-                end_pos=end_pos,
-                remaining_depth=self.max_depth,
-                position=position,
-            )
-            found.extend(self._verified_roots(raw))
+        for offset in RECENT_END_OFFSETS:
+            end_pos = last_pos - offset
+            for start_pos in range(end_pos - THREE_LEG_COUNT + 1):
+                raw = self._parse_span(
+                    pivot_tuple,
+                    self._all_by_bar,
+                    start_pos=start_pos,
+                    end_pos=end_pos,
+                    remaining_depth=self.max_depth,
+                    position=position,
+                )
+                for root in self._verified_roots(raw):
+                    if end_matches_last_move(root, self._all_by_bar):
+                        found.append(root)
+                    else:
+                        self._record(
+                            RuleId.R_DEC_5,
+                            "R-DEC-5: count end pivot kind does not match its last move "
+                            "(down must end at L, up at H)",
+                        )
         return tuple(found)
 
     def prepare(self, pivots: Sequence[Pivot]) -> None:
@@ -1036,10 +1066,12 @@ __all__ = [
     "BASE_UNVERIFIED_LABEL",
     "DEFAULT_MAX_COUNTS_PER_SPAN",
     "DEFAULT_MAX_DEPTH",
+    "RECENT_END_OFFSETS",
     "ParseStats",
     "RecursiveParser",
     "RuleRejectionStat",
     "WaveNode",
+    "end_matches_last_move",
     "labels_verified",
     "parse_pivots",
     "wave_node_to_wave",

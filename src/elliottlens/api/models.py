@@ -68,11 +68,15 @@ class InvalidationOut(BaseModel):
 
 
 class InProgressWaveOut(BaseModel):
-    """Unconfirmed price movement after the last validated pivot."""
+    """R-DEC-5 ``in_progress`` tail: the swing after the count's end, up to the last candle.
 
-    label: Literal["?"] = "?"
-    start_index: int
-    end_index: int
+    Not labeled, not verified and not a count node; drawn dashed without a label.
+    ``direction`` is the tail's direction (opposite of the count's last move).
+    """
+
+    start_bar: int
+    end_bar: int
+    direction: Literal["up", "down"]
     start_price: float
     current_price: float
     rule_id: Literal["R-DEC-5"] = "R-DEC-5"

@@ -61,7 +61,7 @@ def test_r_dec_1_returns_all_valid_counts_deterministically() -> None:
 
 
 def test_recent_mode_finds_latest_valid_suffix_when_full_series_has_no_count() -> None:
-    """Recent mode searches suffixes ending at the last pivot; full mode remains unchanged."""
+    """Recent mode searches ranges ending at the last (or, R-DEC-5, the previous) pivot."""
     prefix = (130.0, 95.0, 125.0)
     pivots = _pivots_from_prices(
         prefix + fractal_prices((100.0, 120.0, 110.0, 150.0, 130.0, 165.0), "53535")
@@ -75,7 +75,11 @@ def test_recent_mode_finds_latest_valid_suffix_when_full_series_has_no_count() -
     assert recent.status == "counted"
     assert recent.counts
     assert all(node.start_pivot_index >= pivots[3].index for node in recent.counts)
-    assert all(node.end_pivot_index == pivots[-1].index for node in recent.counts)
+    # R-DEC-5 (P15.2): the end is the last or the previous pivot, kind matching the last move.
+    assert all(
+        node.end_pivot_index in {pivots[-1].index, pivots[-2].index} for node in recent.counts
+    )
+    assert any(node.end_pivot_index == pivots[-1].index for node in recent.counts)
 
 
 def test_r_dec_3_resolves_tie_groups_without_mutating_pivots() -> None:

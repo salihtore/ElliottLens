@@ -82,10 +82,11 @@ def test_post_analyze_returns_ranked_impulse_count_json() -> None:
     assert len(top["tree"]["children"]) in {3, 5}
     assert top["tree"]["verified"] is True
     assert all(child["verified"] for child in top["tree"]["children"])
+    # R-DEC-5 (P15.2): the tail after the count end is unlabeled.
     assert top["in_progress"] == {
-        "label": "?",
-        "start_index": top["tree"]["end_pivot_index"],
-        "end_index": len(body["candles"]) - 1,
+        "start_bar": top["tree"]["end_pivot_index"],
+        "end_bar": len(body["candles"]) - 1,
+        "direction": "down",
         "start_price": next(
             pivot["price"]
             for pivot in body["pivots"]

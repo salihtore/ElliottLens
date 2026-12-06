@@ -59,10 +59,11 @@ export interface RankedCountDto {
   invalidated_by_price?: boolean;
 }
 
+/** R-DEC-5 in_progress tail after the count end: dashed, unlabeled, never verified. */
 export interface InProgressWaveDto {
-  label: "?";
-  start_index: number;
-  end_index: number;
+  start_bar: number;
+  end_bar: number;
+  direction: "up" | "down";
   start_price: number;
   current_price: number;
   rule_id: "R-DEC-5";

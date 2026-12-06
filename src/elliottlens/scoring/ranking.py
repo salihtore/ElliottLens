@@ -45,12 +45,15 @@ class RankingOutcome:
 
 def _ranking_sort_key(
     item: tuple[WaveNode, ScoreBreakdown, bool],
+    last_pivot_bars: frozenset[int] = frozenset(),
 ) -> tuple[object, ...]:
     node, breakdown, invalidated = item
     return (
         invalidated,  # R-DEC-5: counts already invalidated by later price go last.
         -coverage(node),  # R-DEC-6: widest valid structure first, then score.
         -round(breakdown.total, 12),
+        # R-DEC-6: equal coverage and score -> the count ending at the last pivot first.
+        node.end_pivot_index not in last_pivot_bars,
         -round(breakdown.fibonacci, 12),
         -round(breakdown.alternation, 12),
         -round(breakdown.time_ratio, 12),
@@ -65,6 +68,7 @@ def rank_counts(
     top_k: int = DEFAULT_TOP_K,
     config: ScoringConfig | None = None,
     candles: Sequence[Candle] | None = None,
+    last_pivot_bars: frozenset[int] = frozenset(),
 ) -> RankingOutcome:
     """Score and deterministically rank valid counts, returning up to ``top_k`` (default 3).
 
@@ -76,6 +80,9 @@ def rank_counts(
         candles: Optional price bars (``candles[i]`` is bar ``i``); when given, counts whose
             invalidation level was exceeded after their end are flagged and ranked last
             (R-DEC-5).
+        last_pivot_bars: Bars of the last pivot of each count scale (recent mode). With equal
+            coverage and score a count ending there ranks before one ending at the previous
+            pivot (R-DEC-6). Empty: no such tie-break.
 
     Returns:
         Deterministic ``RankingOutcome`` containing up to ``top_k`` ``RankedCount`` items.
@@ -103,7 +110,7 @@ def rank_counts(
         )
         for node in outcome.counts
     ]
-    ordered = sorted(scored, key=_ranking_sort_key)
+    ordered = sorted(scored, key=lambda item: _ranking_sort_key(item, last_pivot_bars))
 
     top_items = tuple(
         RankedCount(

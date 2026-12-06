@@ -75,7 +75,8 @@ def test_real_xrp_verified_ratio_section_has_before_after_rows() -> None:
         pytest.skip("Real XRP 5m CSV not found (data/ is git-ignored).")
     section = "\n".join(dr.verified_ratio_section(dr.load_csv(REAL_CSV)))
     assert "| 10 | 1 |" in section
-    assert "| 15 | — |" in section  # N=15 still has no valid count
+    # P15.2 (R-DEC-5 recent end at the previous pivot): N=15 now has a valid count.
+    assert "| 15 | 1 |" in section
 
 
 def test_real_xrp_full_ranking_matches_the_api_top_10() -> None:

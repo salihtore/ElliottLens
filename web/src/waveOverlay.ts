@@ -172,9 +172,10 @@ export function buildWaveOverlay(
 
   visit(root);
 
+  // R-DEC-5: the in_progress tail is drawn dashed and never labeled.
   if (inProgress) {
-    const startTime = timeForBar(inProgress.start_index);
-    const endTime = timeForBar(inProgress.end_index);
+    const startTime = timeForBar(inProgress.start_bar);
+    const endTime = timeForBar(inProgress.end_bar);
     if (startTime !== null && endTime !== null) {
       polylines.push({
         degree: 0,
@@ -185,15 +186,6 @@ export function buildWaveOverlay(
           { time: startTime, value: inProgress.start_price },
           { time: endTime, value: inProgress.current_price },
         ],
-      });
-      markers.push({
-        time: endTime,
-        price: inProgress.current_price,
-        position: inProgress.current_price >= inProgress.start_price ? "aboveBar" : "belowBar",
-        color: colorForDegree(0),
-        shape: "circle",
-        text: inProgress.label,
-        degree: 0,
       });
     }
   }

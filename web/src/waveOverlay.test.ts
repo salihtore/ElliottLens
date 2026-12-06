@@ -135,10 +135,11 @@ test("buildWaveOverlay maps the terminal degree palette and degree-zero wave lab
   assert.deepEqual(DEGREE_COLORS, ["#FFD54A", "#22D3EE", "#86EFAC", "#C4B5FD", "#F9A8D4"]);
   assert.equal(colorForDegree(1), "#22D3EE");
 
+  // R-DEC-5 (P15.2): the in_progress tail is dashed and unlabeled.
   const ongoing = buildWaveOverlay(root, pivots, candles, {
-    label: "?",
-    start_index: 20,
-    end_index: 25,
+    start_bar: 20,
+    end_bar: 25,
+    direction: "up",
     start_price: 128,
     current_price: 130,
     rule_id: "R-DEC-5",
@@ -149,7 +150,8 @@ test("buildWaveOverlay maps the terminal degree palette and degree-zero wave lab
     { time: isoToUnixSeconds(candles[20].timestamp), value: 128 },
     { time: isoToUnixSeconds(candles[25].timestamp), value: 130 },
   ]);
-  assert.equal(ongoing.markers.at(-1)?.text, "?");
+  assert.equal(ongoing.markers.length, markers.length);
+  assert.ok(ongoing.markers.every((m) => m.text !== "?"));
 });
 
 test("buildWaveOverlay draws unverified base-degree sub-legs gray and unlabeled", () => {

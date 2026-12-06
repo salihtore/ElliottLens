@@ -154,7 +154,17 @@ def run_analysis(
     ]
     pivots = hierarchy.highest_scale_pivots()
     outcome = _combine_outcomes(outcomes)
-    ranking = rank_counts(outcome, pivots, top_k=request.top_k, candles=candles)
+    # R-DEC-6: equal coverage and score -> the count ending at its scale's last pivot first.
+    last_pivot_bars = frozenset(
+        levels[-1].index for levels in map(hierarchy.at_scale, scales) if levels
+    )
+    ranking = rank_counts(
+        outcome,
+        pivots,
+        top_k=request.top_k,
+        candles=candles,
+        last_pivot_bars=last_pivot_bars if request.analysis_mode == "recent" else frozenset(),
+    )
     # R-DEC-7 (P11.2): every leg of a returned count gets its verified lower-degree count.
     pivots_by_scale = {scale: hierarchy.at_scale(scale) for scale in scales}
     pivots_by_scale.update(fine_levels)
@@ -240,13 +250,10 @@ def run_analysis(
                 verified_ratio=summaries[rc.rank].ratio,
                 out_of_budget=summaries[rc.rank].out_of_budget_legs,
                 in_progress=_in_progress_wave(
-                    rc.count.end_pivot_index,
+                    rc.count,
                     candles[-1].close,
                     len(candles) - 1,
-                    pivots_by_index,
-                    has_later_pivot=any(
-                        index > rc.count.end_pivot_index for index in pivots_by_index
-                    ),
+                    {**pivots_by_index, **{p.index: p for p in verification_pivots}},
                 ),
             )
             for rc in ranking.ranked_counts
@@ -351,22 +358,24 @@ def _verification_pivots(
 
 
 def _in_progress_wave(
-    start_index: int,
+    count: WaveNode,
     current_price: float,
-    end_index: int,
-    pivots_by_index: dict[int, Pivot],
-    *,
-    has_later_pivot: bool,
+    last_bar: int,
+    pivots_by_index: Mapping[int, Pivot],
 ) -> InProgressWaveOut | None:
-    """Describe the unconfirmed candle tail without adding a synthetic pivot."""
-    if start_index >= end_index or has_later_pivot:
-        return None
-    pivot = pivots_by_index.get(start_index)
-    if pivot is None:
+    """R-DEC-5 tail from the count's end to the last candle, without a synthetic pivot.
+
+    ``None`` when the count ends at the last candle. The tail is never labeled or verified;
+    its direction is the opposite of the count's last move.
+    """
+    start_bar = count.end_pivot_index
+    pivot = pivots_by_index.get(start_bar)
+    if start_bar >= last_bar or pivot is None:
         return None
     return InProgressWaveOut(
-        start_index=start_index,
-        end_index=end_index,
+        start_bar=start_bar,
+        end_bar=last_bar,
+        direction="down" if pivot.kind == "H" else "up",
         start_price=pivot.price,
         current_price=current_price,
     )
