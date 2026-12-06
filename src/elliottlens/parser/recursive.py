@@ -71,7 +71,8 @@ _PRICE_ONLY_IMPULSE_LEGS: tuple[StructureKind, ...] = (
 _PRICE_ONLY_DIAGONAL_LEGS: tuple[StructureKind, ...] = (StructureKind.CORRECTIVE,) * 5
 
 # Pattern families evaluated per child-position set: children receive the positions of
-# their parent type (R-TRI-2: e.g. X of a W-X-Y-X-Z may be a triangle, wave 2 may not).
+# their parent type (R-TRI-2: e.g. X or the final Y/Z of a W-X-Y(-X-Z) may be a triangle,
+# W and wave 2 may not; a non-final Y triangle is rejected by is_wxy, R-WXY-2).
 MOTIVE_FAMILY: str = "motive"
 TRIANGLE_FAMILY: str = "triangle"
 ABC_FAMILY: str = "abc"

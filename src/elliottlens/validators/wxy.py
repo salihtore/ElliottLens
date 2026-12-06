@@ -24,9 +24,12 @@ SIMPLE_CORRECTIONS: frozenset[StructureKind] = frozenset(
     {
         StructureKind.ZIGZAG,
         StructureKind.FLAT,
-        StructureKind.TRIANGLE,
     }
 )
+# R-WXY-2 / R-TRI-2: only the final component (Y of W-X-Y, Z of W-X-Y-X-Z) may be a triangle.
+FINAL_COMPONENT_CORRECTIONS: frozenset[StructureKind] = SIMPLE_CORRECTIONS | {
+    StructureKind.TRIANGLE
+}
 
 
 def is_wxy(wave: Wave) -> Result:
@@ -35,8 +38,8 @@ def is_wxy(wave: Wave) -> Result:
     Implements:
         - ``R-WXY-1``: Double (W-X-Y) or triple (W-X-Y-X-Z) combination where every
           connector X wave is a corrective (3-wave) structure.
-        - ``R-WXY-2``: W, Y (and Z for triple) must be simple corrections
-          (zigzag, flat, or triangle).
+        - ``R-WXY-2``: W, Y (and Z for triple) must be simple corrections (zigzag, flat);
+          a triangle is allowed only as the final component (Y of W-X-Y, Z of W-X-Y-X-Z).
         - ``R-WXY-3``: No connector X moves beyond the start of W (X retraces W by less than
           100%; exact equality is not a violation per ``R-MEAS-1``). W, Y (and Z) share
           one direction.
@@ -80,11 +83,14 @@ def is_wxy(wave: Wave) -> Result:
                 )
         else:
             # Actionary corrective wave W, Y, or Z (R-WXY-2)
-            if leg.structure not in SIMPLE_CORRECTIONS:
+            final = idx == len(wave) - 1
+            allowed = FINAL_COMPONENT_CORRECTIONS if final else SIMPLE_CORRECTIONS
+            if leg.structure not in allowed:
+                kinds = "zigzag, flat, or triangle" if final else "zigzag or flat"
                 violations.append(
                     Violation(
                         RuleId.R_WXY_2,
-                        f"Wave {label} must be a simple correction (zigzag, flat, or triangle), "
+                        f"Wave {label} must be a simple correction ({kinds}), "
                         f"got {leg.structure.value}",
                     )
                 )
@@ -118,6 +124,7 @@ def is_wxy(wave: Wave) -> Result:
 __all__ = [
     "APPLIED_RULES",
     "DOUBLE_COMBINATION_LEG_COUNT",
+    "FINAL_COMPONENT_CORRECTIONS",
     "SIMPLE_CORRECTIONS",
     "TRIPLE_COMBINATION_LEG_COUNT",
     "is_wxy",
