@@ -83,6 +83,8 @@ export interface AnalyzeResponseDto {
   timeframe: string | null;
   analysis_mode: "recent" | "full";
   pivot_scale: number;
+  /** R-PIV-5 (P12.7): true when the API selected pivot_scale (no N given). */
+  pivot_scale_auto?: boolean;
   status: "counted" | "corrective_or_uncertain";
   fallback_label: string | null;
   tentative: boolean;

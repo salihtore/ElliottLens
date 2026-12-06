@@ -23,3 +23,41 @@ jobs:
 
       - name: Run verification
         run: make verify
+
+  # P12.5/P12.6 (P16.5): web unit tests, Playwright E2E and screenshot regression. Runs in the
+  # Playwright image that produced the committed *-linux.png baselines (same browser + fonts).
+  # The API is mocked in the E2E tests, so no Python service is started here.
+  e2e:
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install web dependencies
+        run: npm ci
+
+      - name: Web unit tests
+        run: npm test
+
+      - name: Type check and build
+        run: npm run build
+
+      - name: Playwright E2E and screenshots
+        run: npx playwright test --workers=1
+        env:
+          HOME: /root
+
+      - name: Upload screenshots and Playwright results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-screenshots
+          path: |
+            web/test-results
+            web/e2e/analysis.spec.ts-snapshots
+          if-no-files-found: ignore

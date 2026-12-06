@@ -6,6 +6,7 @@ import { REJECTION_REASONS } from "./reviewReasons";
 import { parseCsvCandles } from "./sampleData";
 import type { AnalysisJobDto, AnalyzeResponseDto, CandleDto, ReviewDecision } from "./types";
 import { colorForDegree, DEGREE_COLORS, endProvisionalNote, overlayPivots } from "./waveOverlay";
+import { pivotScaleStatus, requestPivotScale } from "./pivotScale";
 
 const RULE_SUMMARIES_TR: Record<string, string> = {
   "R-IMP-1": "2. dalga, 1. dalganın başlangıcını aşamaz.",
@@ -39,6 +40,8 @@ export function App() {
   const [symbol, setSymbol] = useState("XRPUSDT");
   const [timeframe, setTimeframe] = useState("5m");
   const [pivotScale, setPivotScale] = useState(15);
+  // P12.7 (R-PIV-5): "Oto N" sends no pivot_scale; the API selects N.
+  const [autoPivot, setAutoPivot] = useState(false);
   const [analysisMode, setAnalysisMode] = useState<"recent" | "full">("recent");
   const [analysis, setAnalysis] = useState<AnalyzeResponseDto | null>(null);
   const [selectedRank, setSelectedRank] = useState<number | null>(1);
@@ -56,7 +59,7 @@ export function App() {
   const [analysisProgress, setAnalysisProgress] = useState<AnalysisJobDto | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const runAnalyze = async (targetCandles: CandleDto[], n: number) => {
+  const runAnalyze = async (targetCandles: CandleDto[], n: number | null) => {
     setLoading(true);
     setError(null);
     try {
@@ -106,7 +109,7 @@ export function App() {
       const text = await file.text();
       const parsed = parseCsvCandles(text);
       setCandles(parsed);
-      await runAnalyze(parsed, pivotScale);
+      await runAnalyze(parsed, requestPivotScale(autoPivot, pivotScale));
     } catch (err) {
       setError(err instanceof Error ? err.message : "CSV okunamadı");
     }
@@ -221,8 +224,18 @@ export function App() {
             type="number"
             min={1}
             value={pivotScale}
+            disabled={autoPivot}
             onChange={(e) => setPivotScale(Math.max(1, Number(e.target.value) || 1))}
           />
+        </label>
+        <label className="auto-pivot-control" title="R-PIV-5: N verilmezse 1000 mumda 20–60 pivot veren en küçük N (5–30) seçilir">
+          <input
+            type="checkbox"
+            aria-label="Oto N"
+            checked={autoPivot}
+            onChange={(event) => setAutoPivot(event.target.checked)}
+          />
+          Oto N
         </label>
         <label>
           Analiz Aralığı
@@ -238,7 +251,7 @@ export function App() {
           CSV Yükle
           <input ref={fileInputRef} type="file" accept=".csv" aria-label="CSV dosyası yükle" onChange={(e) => void handleFileChange(e)} />
         </label>
-        <button type="button" disabled={loading || candles.length === 0} onClick={() => void runAnalyze(candles, pivotScale)}>
+        <button type="button" disabled={loading || candles.length === 0} onClick={() => void runAnalyze(candles, requestPivotScale(autoPivot, pivotScale))}>
           {loading ? "Analiz ediliyor..." : "Analiz Et"}
         </button>
         <button type="button" className="help-button" aria-label="Yardım" title="Kısayollar ve kullanım bilgisi" onClick={() => setHelpOpen(true)}>
@@ -276,7 +289,7 @@ export function App() {
           <button
             type="button"
             className="retry-button"
-            onClick={() => candles.length > 0 ? void runAnalyze(candles, pivotScale) : fileInputRef.current?.click()}
+            onClick={() => candles.length > 0 ? void runAnalyze(candles, requestPivotScale(autoPivot, pivotScale)) : fileInputRef.current?.click()}
           >
             {candles.length > 0 ? "Yeniden dene" : "CSV'yi yeniden seç"}
           </button>
@@ -626,7 +639,7 @@ export function App() {
         <span>{analysis ? `${analysis.total_valid_counts} sayım` : "Sayım bekleniyor"}</span>
         <span>{analysis ? `${analysis.pivots.length} pivot` : "— pivot"}</span>
         <span>{analysis ? (analysis.analysis_mode === "recent" ? "Güncel yapı" : "Tüm veri") : analysisMode}</span>
-        <span>N {pivotScale}</span>
+        <span data-testid="pivot-scale-status">{pivotScaleStatus(autoPivot, pivotScale, analysis)}</span>
         <span className="status-diagnostic">
           {error ?? (analysis ? (analysis.status === "counted" ? "Sayıldı" : analysis.fallback_label) : loading ? "Analiz ediliyor" : "Hazır")}
         </span>

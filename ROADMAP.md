@@ -124,7 +124,7 @@ Sorun: P15.6 — örtüşmesiz yapı aynı pivotlarda impulse ve diyagonal olara
 - [x] P16.2 G-DIA-1 uygulaması: ağırlık G-ALT/G-FIB/G-TIME ölçeğinde, ağaçtaki her diyagonal düğüme diğer yönergeler gibi uygulanır — kabul: test; N=10, 15, 20 ilk 10 sayımın önce/sonra sırası ve N=10 #1–#4 `tie_group` bölünmesi raporda.
 - [x] P16.3 `end_provisional`: API (şema sürümü artar), arayüz (son etiket "?" + kuyrukta kısa açıklama), testler — kabul: test + E2E; N=10/15/20 #1 değeri raporda.
 - [x] P16.4 verify süresi < 120 sn, hiçbir test atlanmadan/gevşetilmeden: önce `pytest --durations=25`, sonra session-scope pivot/analiz önbelleği, gerekirse pytest-xdist — kabul: önce/sonra süre tablosu.
-- [ ] P16.5 Faz 12'nin kalanı: P12.5/P12.6 Playwright ekran görüntüleri CI'da (CI Python 3.12), P12.7 arayüzde "Oto N"; README'deki eski Antigravity bölümü güncel Claude Code akışıyla değiştirilir — kabul: CI iş akışı + testler; README güncel.
+- [x] P16.5 Faz 12'nin kalanı: P12.5/P12.6 Playwright ekran görüntüleri CI'da (CI Python 3.12), P12.7 arayüzde "Oto N"; README'deki eski Antigravity bölümü güncel Claude Code akışıyla değiştirilir — kabul: CI iş akışı + testler; README güncel.
 Kabul testi (insan): `docs/gates/P16.md`'yi oku.
 
 ## Faz 12 — Profesyonel arayüz
@@ -135,9 +135,9 @@ Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başla
 - [x] P12.2 Grafik üstü etiket stili: derece rozetleri, derece başına çizgi kalınlığı/renk, derece aç-kapa — kabul: şartnamedeki etiket kuralları uygulanmış.
 - [x] P12.3 Sağ panel: sayım listesi (kapsam, puan), seçili sayımın ağaç görünümü, kural uyum listesi (kural kimlikleriyle), geçersizleşme seviyesi — kabul: panel gerçek veriyle dolu.
 - [x] P12.4 Etiketleme akışı: tek satırlık eylem çubuğu (Onayla/Reddet/Düzelt), neden çipleri, klavye kısayolları — kabul: kısayollar karar kaydeder.
-- [ ] P12.5 Boş/yükleniyor/hata/teşhis durumları; rehber metni "?" arkasına — kabul: her durum için ekran görüntüsü. (açık: durum ekran görüntüleri / CI'da Playwright)
-- [ ] P12.6 Responsive, erişilebilirlik ve görsel regresyon (Playwright ekran görüntüleri) — kabul: CI'da ekran görüntüsü testi geçer. (açık: durum ekran görüntüleri / CI'da Playwright) Kabul testi (insan): uygulamayı aç ve şartnamedeki "kabul kontrol listesi"ni tek tek işaretle.
-- [ ] P12.7 Arayüze 'Oto N' seçeneği (R-PIV-5)
+- [x] P12.5 Boş/yükleniyor/hata/teşhis durumları; rehber metni "?" arkasına — kabul: her durum için ekran görüntüsü. (P16.5: `state-*.png` taban çizgileri, win32 + linux)
+- [x] P12.6 Responsive, erişilebilirlik ve görsel regresyon (Playwright ekran görüntüleri) — kabul: CI'da ekran görüntüsü testi geçer. (P16.5: CI `e2e` işi Playwright imajında; push yapılmadığı için GitHub'da çalıştırılmadı, aynı imajla yerelde geçti) Kabul testi (insan): uygulamayı aç ve şartnamedeki "kabul kontrol listesi"ni tek tek işaretle.
+- [x] P12.7 Arayüze 'Oto N' seçeneği (R-PIV-5) (P16.5)
 
 Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 12, 9, 8.
 ## Faz 9 — Yayın

@@ -142,6 +142,11 @@ async function mockAnalysisJob(
   });
 }
 
+/** P12.5: every UI state is captured at the desktop size of the design brief. */
+async function desktopViewport(page: Page) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+}
+
 async function loadFixtureCsv(page: Page) {
   const rows = [
     "timestamp,open,high,low,close,volume",
@@ -160,11 +165,13 @@ test("starts with an empty CSV prompt and does not analyze data before upload", 
     analysisRequests += 1;
     await route.fulfill({ status: 500, json: { detail: "Unexpected analysis request" } });
   });
+  await desktopViewport(page);
   await page.goto("/");
 
   await expect(page.getByRole("heading", { name: "CSV dosyası yükleyerek başla" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Analiz Et" })).toBeDisabled();
   expect(analysisRequests).toBe(0);
+  await expect(page).toHaveScreenshot("state-empty.png");
 });
 
 test("renders validated wave labels when the API returns a count", async ({ page }) => {
@@ -184,6 +191,7 @@ test("renders validated wave labels when the API returns a count", async ({ page
 
 test("shows diagnostics without wave markers when no count exists", async ({ page }) => {
   await mockAnalysisJob(page, false);
+  await desktopViewport(page);
   await page.goto("/");
   await loadFixtureCsv(page);
 
@@ -200,6 +208,7 @@ test("shows diagnostics without wave markers when no count exists", async ({ pag
   await expect(nearMiss).toContainText("4. bacak");
   await expect(nearMiss).toContainText("R-FRC-3");
   await expect(nearMiss).toContainText("3. bacak");
+  await expect(page).toHaveScreenshot("state-diagnostics.png");
 });
 
 test("shows a recoverable inline error when the analysis request fails", async ({ page }) => {
@@ -226,9 +235,11 @@ test("shows a recoverable inline error when the analysis request fails", async (
       },
     });
   });
+  await desktopViewport(page);
   await page.goto("/");
   await loadFixtureCsv(page);
   await expect(page.getByTestId("analysis-error")).toContainText("Test service unavailable");
+  await expect(page).toHaveScreenshot("state-error.png");
   await page.getByRole("button", { name: "Yeniden dene" }).click();
   await expect(page.getByTestId("analysis-error")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Seçili sayımı etiketle" })).toBeVisible();
@@ -252,10 +263,12 @@ test("shows the percentage progress and a panel skeleton while analysis is runni
       },
     });
   });
+  await desktopViewport(page);
   await page.goto("/");
   await loadFixtureCsv(page);
   await expect(page.getByRole("progressbar", { name: "Analiz edilen veri yüzdesi" })).toHaveAttribute("value", "50");
   await expect(page.getByLabel("Analiz yükleniyor")).toBeVisible();
+  await expect(page).toHaveScreenshot("state-loading.png");
 });
 
 test("keyboard A saves an approval decision", async ({ page }) => {
@@ -429,4 +442,41 @@ test("shows the open last wave with a question mark and a short note (R-DEC-5, P
   await page.getByTestId("count-option-2").click();
   await expect(page.getByTestId("provisional-note")).toHaveCount(0);
   await expect(chart.locator(".wave-marker[data-label=\"(C)\"]")).toHaveCount(1);
+});
+
+test("Oto N lets the API choose the pivot scale and shows its choice (R-PIV-5, P12.7)", async ({ page }) => {
+  const requested: Array<number | null | undefined> = [];
+  await page.route("**/analysis-jobs", async (route) => {
+    requested.push(route.request().postDataJSON()?.pivot_scale);
+    await route.fulfill({ status: 202, json: { job_id: "e2e-job" } });
+  });
+  await page.route("**/analysis-jobs/e2e-job", async (route) => {
+    const result = { ...analysisResult(true), pivot_scale: requested.at(-1) ?? 10, pivot_scale_auto: requested.at(-1) == null };
+    await route.fulfill({
+      json: {
+        job_id: "e2e-job",
+        status: "completed",
+        phase: "completed",
+        processed_candles: candles.length,
+        total_candles: candles.length,
+        progress_percent: 100,
+        result,
+        error: null,
+      },
+    });
+  });
+  await page.goto("/");
+
+  await expect(page.getByTestId("pivot-scale-status")).toHaveText("N 15");
+  await page.getByRole("checkbox", { name: "Oto N" }).check();
+  await expect(page.getByTestId("pivot-scale-status")).toHaveText("N oto");
+  await expect(page.getByRole("spinbutton")).toBeDisabled();
+  await loadFixtureCsv(page);
+  await expect(page.getByTestId("pivot-scale-status")).toHaveText("N oto → 10");
+  expect(requested).toEqual([null]);
+
+  await page.getByRole("checkbox", { name: "Oto N" }).uncheck();
+  await page.getByRole("button", { name: "Analiz Et" }).click();
+  await expect(page.getByTestId("pivot-scale-status")).toHaveText("N 15");
+  await expect.poll(() => requested).toEqual([null, 15]);
 });
