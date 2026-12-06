@@ -17,8 +17,8 @@ APPROVED: P10
 APPROVED: P11
 APPROVED: P13
 APPROVED: P14
+APPROVED: P15
 ## Güncel görev
-GATE: P15 insan onayı bekliyor (rapor: `docs/gates/P15.md`)
 
 ## Engeller
 - [x] Faz 8 koşulu karşılanmıyor (0 etiket). Cevap: Faz 8 ertelendi; ROADMAP.md'de en sona alındı. Önce Faz 10 ve Faz 9 yapılacak, etiketler birikince Faz 8'e dönülecek.
@@ -49,7 +49,8 @@ GATE: P15 insan onayı bekliyor (rapor: `docs/gates/P15.md`)
 - [x] P11.3 "otomatik ölçek seçimi" ve "makul aralık" için kural/kimlik yok: N nasıl seçilsin ve hedef pivot sayısı aralığı nedir (öneri: N adayları 5,10,15,20,25,30; R-PIV-4 sonrası temel ölçekte pivot sayısı [20, 60] aralığına giren en küçük N; kullanıcı N verirse otomatik seçim yapılmaz)? Belgeye kimlikli kural olarak eklenmesi gerekir (örn. R-PIV-5).
   - 2026-12-06 Cevap: onaylandı, R-PIV-5 olarak eklendi; hedef aralık 1000 mum başına 20–60 pivota normalize edildi (N adayları 5–30).
 
-- [ ] R-DIA-1 / R-DIA-3 (P15.6, eşit sayımlar): Gerçek XRP N=10 #1–#4 aynı pivotlarda (99-360-386-572-619-960) ve tüm puan bileşenlerinde eşit (`tie_group` 1): #1/#2 impulse, #3/#4 leading_diagonal (1. dalga leading/ending diagonal). 4. dalga 1. dalga alanına girmiyor (aşağı yönlü; 4. dalga sonu 0,8956 < 1. dalga sonu 0,9327, fark 0,0371). 1-3 ve 2-4 çizgileri genişliyor (aralık 0,0164 → 0,1234). Belge örtüşmeyi diyagonalde kural düzeyinde "serbest" sayıyor (R-DIA-1: "4. dalga 1. dalga bölgesine girebilir (örtüşme serbest)"); yani zorunlu değil, bir yönerge de değil. Öncü diyagonal (R-DIA-3) için kama/yakınsama şartı yok; G- yönergelerinde örtüşme ve kama geçmiyor. Bu yüzden örtüşmesiz ve genişleyen bir yapı hem impulse hem leading_diagonal olarak geçerli ve eşit puanlı. Sorular: (a) Diyagonalde 4→1 örtüşmesi zorunlu mu olsun (kural), yoksa yönerge olarak puan mı düşürsün? (b) Öncü diyagonal yakınsayan kama olmak zorunda mı? (c) İkisi de değilse bir eşitlik bozucu istenir mi (ör. örtüşme yoksa impulse önce)? Ajan önerisi: (a) yönerge olsun (örn. G-DIA-1: örtüşmesiz diyagonalin puanı düşer). Kural değişikliği yapılmadı. Kullanıcı talimatıyla faz bu soru yüzünden durdurulmadı.
+- [x] R-DIA-1 / R-DIA-3 (P15.6, eşit sayımlar): Gerçek XRP N=10 #1–#4 aynı pivotlarda (99-360-386-572-619-960) ve tüm puan bileşenlerinde eşit (`tie_group` 1): #1/#2 impulse, #3/#4 leading_diagonal (1. dalga leading/ending diagonal). 4. dalga 1. dalga alanına girmiyor (aşağı yönlü; 4. dalga sonu 0,8956 < 1. dalga sonu 0,9327, fark 0,0371). 1-3 ve 2-4 çizgileri genişliyor (aralık 0,0164 → 0,1234). Belge örtüşmeyi diyagonalde kural düzeyinde "serbest" sayıyor (R-DIA-1: "4. dalga 1. dalga bölgesine girebilir (örtüşme serbest)"); yani zorunlu değil, bir yönerge de değil. Öncü diyagonal (R-DIA-3) için kama/yakınsama şartı yok; G- yönergelerinde örtüşme ve kama geçmiyor. Bu yüzden örtüşmesiz ve genişleyen bir yapı hem impulse hem leading_diagonal olarak geçerli ve eşit puanlı. Sorular: (a) Diyagonalde 4→1 örtüşmesi zorunlu mu olsun (kural), yoksa yönerge olarak puan mı düşürsün? (b) Öncü diyagonal yakınsayan kama olmak zorunda mı? (c) İkisi de değilse bir eşitlik bozucu istenir mi (ör. örtüşme yoksa impulse önce)? Ajan önerisi: (a) yönerge olsun (örn. G-DIA-1: örtüşmesiz diyagonalin puanı düşer). Kural değişikliği yapılmadı. Kullanıcı talimatıyla faz bu soru yüzünden durdurulmadı.
+  - 2026-12-07 Cevap: G-DIA-1 yönergesi (kural değil): diyagonalde (öncü ve bitiş) 4. dalga 1. dalganın fiyat alanına girmiyorsa diyagonalin yönerge puanı düşer; ağırlık G-ALT/G-FIB/G-TIME ölçeğinde, ağaçtaki her diyagonal düğüme uygulanır. Kama şartı eklenmiyor. (P16.1–P16.2)
 
 ## Günlük
 (2026-12-06 | P10.6 | Kullanıcı kararıyla güvenilir insan onaylı XRP (C) altın etiket bulunmadığından altın regresyon ertelendi; Faz 10 kapısı bekleniyor | docs)

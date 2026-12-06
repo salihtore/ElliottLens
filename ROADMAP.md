@@ -117,6 +117,16 @@ Sorun: P14 teşhisi — recent sayımları son pivotta bitmek zorunda (uç tür�
 - [x] P15.7 Etki raporu: `scripts/diagnosis_report.py` → `docs/quality/P15_report.md` (N=10/15/20/Oto önce/sonra, N=15 sonucu, P15.3 yeni doğrulanan bacaklar ve `verified_scale`, süreler; N=15'te sayım varsa `docs/gates/screenshots/P15_xrp_N15_recent_rank1.png`) — kabul: rapor.
 Kabul testi (insan): `docs/quality/P15_report.md` ve `docs/gates/P15.md`'yi oku.
 
+## Faz 16 — Diyagonal yönergesi, geçici bitiş, hız ve arayüzün kalanı
+Sorun: P15.6 — örtüşmesiz yapı aynı pivotlarda impulse ve diyagonal olarak eşit puanlı; recent sayımın bitiş pivotu sonradan aşılmışsa son dalga açık; verify yavaş (~170 sn); Faz 12'nin kalanı açık. Kurallar: G-DIA-1 (yeni yönerge), R-DEC-5/6 (geçici bitiş eki). Kural belgesine yalnızca insanın verdiği bu iki metin eklenir (geçici izin, P15 koruma prosedürü).
+
+- [ ] P16.1 Kural metinleri: G-DIA-1 (diyagonalde, öncü ve bitiş, 4. dalga 1. dalganın fiyat alanına girmiyorsa yönerge puanı düşer; kama şartı yok) ve R-DEC-5/6 eki (bitiş pivotundan sonra fiyat sayım yönünde bitiş pivotunu aşmışsa son dalga açık: sayım geçerli, geçersizleşme değil, `end_provisional: true`, arayüzde son etiket "?" ile, sıralamayı etkilemez) + bağlayan testler — kabul: koruma kaldır → ekle → metin testleri → geri koy; `.claude/settings.json` ve `guard_edits.py` sha256 eşit.
+- [ ] P16.2 G-DIA-1 uygulaması: ağırlık G-ALT/G-FIB/G-TIME ölçeğinde, ağaçtaki her diyagonal düğüme diğer yönergeler gibi uygulanır — kabul: test; N=10, 15, 20 ilk 10 sayımın önce/sonra sırası ve N=10 #1–#4 `tie_group` bölünmesi raporda.
+- [ ] P16.3 `end_provisional`: API (şema sürümü artar), arayüz (son etiket "?" + kuyrukta kısa açıklama), testler — kabul: test + E2E; N=10/15/20 #1 değeri raporda.
+- [ ] P16.4 verify süresi < 120 sn, hiçbir test atlanmadan/gevşetilmeden: önce `pytest --durations=25`, sonra session-scope pivot/analiz önbelleği, gerekirse pytest-xdist — kabul: önce/sonra süre tablosu.
+- [ ] P16.5 Faz 12'nin kalanı: P12.5/P12.6 Playwright ekran görüntüleri CI'da (CI Python 3.12), P12.7 arayüzde "Oto N"; README'deki eski Antigravity bölümü güncel Claude Code akışıyla değiştirilir — kabul: CI iş akışı + testler; README güncel.
+Kabul testi (insan): `docs/gates/P16.md`'yi oku.
+
 ## Faz 12 — Profesyonel arayüz
 
 Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başlamadan önce dosyayı tamamen oku.
@@ -129,7 +139,7 @@ Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başla
 - [ ] P12.6 Responsive, erişilebilirlik ve görsel regresyon (Playwright ekran görüntüleri) — kabul: CI'da ekran görüntüsü testi geçer. (açık: durum ekran görüntüleri / CI'da Playwright) Kabul testi (insan): uygulamayı aç ve şartnamedeki "kabul kontrol listesi"ni tek tek işaretle.
 - [ ] P12.7 Arayüze 'Oto N' seçeneği (R-PIV-5)
 
-Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 12, 9, 8.
+Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 12, 9, 8.
 ## Faz 9 — Yayın
 - [ ] P9.1 Tüm altın testler CI'da regresyon olarak çalışır — kabul: CI yeşil.
 - [ ] P9.2 Dockerfile — kabul: container ayağa kalkar.
