@@ -88,6 +88,14 @@ Sorun: recent modu en kısa geçerli alt aralığı seçiyor; sayım amatör gö
 - [x] P11.2 Hiyerarşik sayım: seçilen sayımın her bacağı için doğrulanmış alt derece sayımı üretilir; doğrulanamayan bacak etiketsiz (R-DEC-7, R-FRC-3) — kabul: ağaçta derinlik ≥ 2 düğüm var; doğrulanmamış etiket çizilmez (test).
 - [x] P11.3 Anlamlılık filtresi ve otomatik ölçek seçimi (R-PIV-4; yalnızca TODO(user) onaylandıysa) — kabul: 5 dk XRP'de gürültü pivotu azalır, pivot sayısı makul aralıkta.
 - [x] P11.4 Kalite raporu: tests/golden/ içindeki elle doğrulanmış sayımlar ile otomatik #1 sayımın pivot uyum oranı — kabul: rapor üretilir ve CI'da regresyon olarak izlenir. Kabul testi (insan): kendi XRP 5 dk verinde #1 sayımın büyük düşüşü kapsayıp kapsamadığına bak.
+
+## Faz 13 — Doğrulama merdiveni ve kapsam teşhisi
+Sorun: gerçek XRP'de bacakların çoğu taban derecede doğrulanamıyor (verified_ratio düşük) ve sayım bulunamayan aralıklarda kullanıcı nedenini göremiyor. Kurallar: R-FRC-4 (ince doğrulama ölçekleri), R-DEC-2, R-DEC-7.
+
+- [ ] P13.1 İnce doğrulama ölçekleri (R-FRC-4): pivot hiyerarşisini temel N'in altına genişlet (N/2, N/4, min 2); yalnızca bacak doğrulamasında kullan — kabul: gerçek XRP N=10'da #1 sayımın verified_ratio'su rapora göre artar; değişmezler 1–4 yeşil; analiz süresi makul (raporla).
+- [ ] P13.2 Near-miss teşhisi: bir aralık için geçerli sayım yoksa en az ihlalli en iyi 3 aday ve ihlal ettikleri kurallar (kural kimliği + hangi bacak) — kabul: `/analyze` yanıtında `near_misses` ve arayüzde sayım yokken gösterilen panel; test.
+- [ ] P13.3 Kapsam deneyi raporu (docs/quality/P13_coverage_report.md): global tepe (bar 99) ve N=10/15 için, ince doğrulama sonrası geçerli sayım sayısı, #1 kapsamı, near-miss özetleri.
+
 ## Faz 12 — Profesyonel arayüz
 
 Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başlamadan önce dosyayı tamamen oku.
@@ -98,8 +106,9 @@ Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başla
 - [x] P12.4 Etiketleme akışı: tek satırlık eylem çubuğu (Onayla/Reddet/Düzelt), neden çipleri, klavye kısayolları — kabul: kısayollar karar kaydeder.
 - [ ] P12.5 Boş/yükleniyor/hata/teşhis durumları; rehber metni "?" arkasına — kabul: her durum için ekran görüntüsü. (açık: durum ekran görüntüleri / CI'da Playwright)
 - [ ] P12.6 Responsive, erişilebilirlik ve görsel regresyon (Playwright ekran görüntüleri) — kabul: CI'da ekran görüntüsü testi geçer. (açık: durum ekran görüntüleri / CI'da Playwright) Kabul testi (insan): uygulamayı aç ve şartnamedeki "kabul kontrol listesi"ni tek tek işaretle.
+- [ ] P12.7 Arayüze 'Oto N' seçeneği (R-PIV-5)
 
-Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 12, 9, 8.
+Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 12, 9, 8.
 ## Faz 9 — Yayın
 - [ ] P9.1 Tüm altın testler CI'da regresyon olarak çalışır — kabul: CI yeşil.
 - [ ] P9.2 Dockerfile — kabul: container ayağa kalkar.

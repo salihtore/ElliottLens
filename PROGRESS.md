@@ -14,9 +14,9 @@ APPROVED: P5
 APPROVED: P6
 APPROVED: P7
 APPROVED: P10
+APPROVED: P11
 ## Güncel görev
-Faz 11 kapısı: insan onayı bekleniyor (docs/gates/P11.md).
-GATE: P11 insan onayı bekliyor
+Faz 13 — P13.1 İnce doğrulama ölçekleri (R-FRC-4).
 
 ## Engeller
 - [x] Faz 8 koşulu karşılanmıyor (0 etiket). Cevap: Faz 8 ertelendi; ROADMAP.md'de en sona alındı. Önce Faz 10 ve Faz 9 yapılacak, etiketler birikince Faz 8'e dönülecek.
@@ -106,3 +106,5 @@ GATE: P11 insan onayı bekliyor
 - 2026-12-06 | P11.2 | R-DEC-7: `deepen_count` sıralanan sayımların geometrik bacaklarını kendi ölçeği + alt ölçeklerle yeniden ayrıştırır; ebeveyn doğrulayıcısı, fraktal kontrol ve geçersizleşme korunursa doğrulanmış alt sayım yerleşir (sentetikte 2. dalga → zigzag A/B/C, derece 2). Gerçek XRP N=10 #1'de ek bacak doğrulanamadı: 1. ve 2. bacakların alt bacaklarında N=10 iç pivotu yok (R-FRC-4 taban derece) | feat(P11.2)
 - 2026-12-06 | P11.3 | R-PIV-4: Wilder ATR(14) bitiş pivotu barında, salınım < 2×ATR ise iki uç birden düşer, yalnızca 2N/4N (`extract_multiscale_pivots(significance_filter=True)`, API'de açık); R-PIV-5: `pivot_scale` verilmezse N∈{5,…,30} içinden 1000 mumda 20–60 pivot veren en küçük N (`pivot_scale_auto`). Gerçek XRP: otomatik N=10 (5→103, 10→54 /1000 mum); N=10'da 2N/4N salınımlarının en küçüğü 2,21×ATR, filtre hiçbir pivot düşürmedi (54/30/12, 9 sayım, #1 aynı). N=15'te 4N 10→8 (0,28×ATR gürültü salınımı), sayım 0. Aralık dışı N için yedek seçim (en yakın yoğunluk) kural dışı: kapı raporunda soru | feat(P11.3)
 - 2026-12-06 | P11.4 | `elliottlens.quality` (verification_summary/verified_ratio, Jaccard pivot uyumu, diagnose_range); `scripts/quality_report.py` → `docs/quality/P11.4_quality_report.md`; altın uyum CI'da `tests/golden/quality_baseline.json`'a karşı izleniyor (8/8 senaryo uyum 1,00); API `ranked_counts[].verified_ratio` (puana/sıralamaya katılmaz). P10.6 raporda: gerçek XRP için insan onaylı referans sayım hâlâ yok. Gerçek XRP N=10 #1 verified_ratio 8/33=0,24. `test_next_task_roadmap` P11 tamamlanınca GATE P11 bekleyecek şekilde düzeltildi (test P11'de açık görev olduğunu varsayıyordu) | feat(P11.4)
+- 2026-12-06 | rules | Kullanıcı kararları belgeye işlendi: R-PIV-4 (ATR tanımsız ilk 13 bar korunur; kod zaten uyuyordu), R-PIV-5 (5–30 tüm tam sayılar, aralık dışında en yakın yoğunluk / eşitlikte küçük N; kod (5,10,…,30)'dan güncellendi, gerçek XRP otomatik N=10 değişmedi), R-FRC-4 (N/2, N/4, min 2 ince doğrulama ölçekleri). "Kural soruları"nda açık madde yoktu | docs(rules), fix(rules)
+- 2026-12-06 | roadmap | Faz 13 (doğrulama merdiveni + near-miss) Faz 12'den önce eklendi; P12.7 'Oto N' eklendi | docs(roadmap)
