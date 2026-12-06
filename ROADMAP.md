@@ -85,7 +85,7 @@ Sorun: recent modu en kısa geçerli alt aralığı seçiyor; sayım amatör gö
 - [x] P11.8 Kısalmış c (R-ZZ-3) puan düşürme — kabul: kısalmış c'li zigzag puanı, eşdeğer tam zigzagdan düşük (test).
 - [x] P11.9 R-DEC-5 uyarısı: son fiyat geçersizleşme seviyesini aştıysa yanıtta `invalidated_by_price: true`, sıralamada o sayım sona, arayüzde uyarı rozeti — kabul: test + E2E.
 - [x] P11.1 Sıralama: önce kapsam (en geniş geçerli yapı), sonra puan; kısa alt aralıklar alternatif (R-DEC-6) — kabul: gerçek XRP 5 dk'da #1 sayım en geniş geçerli olandır, test eder.
-- [ ] P11.2 Hiyerarşik sayım: seçilen sayımın her bacağı için doğrulanmış alt derece sayımı üretilir; doğrulanamayan bacak etiketsiz (R-DEC-7, R-FRC-3) — kabul: ağaçta derinlik ≥ 2 düğüm var; doğrulanmamış etiket çizilmez (test).
+- [x] P11.2 Hiyerarşik sayım: seçilen sayımın her bacağı için doğrulanmış alt derece sayımı üretilir; doğrulanamayan bacak etiketsiz (R-DEC-7, R-FRC-3) — kabul: ağaçta derinlik ≥ 2 düğüm var; doğrulanmamış etiket çizilmez (test).
 - [ ] P11.3 Anlamlılık filtresi ve otomatik ölçek seçimi (R-PIV-4; yalnızca TODO(user) onaylandıysa) — kabul: 5 dk XRP'de gürültü pivotu azalır, pivot sayısı makul aralıkta.
 - [ ] P11.4 Kalite raporu: tests/golden/ içindeki elle doğrulanmış sayımlar ile otomatik #1 sayımın pivot uyum oranı — kabul: rapor üretilir ve CI'da regresyon olarak izlenir. Kabul testi (insan): kendi XRP 5 dk verinde #1 sayımın büyük düşüşü kapsayıp kapsamadığına bak.
 ## Faz 12 — Profesyonel arayüz

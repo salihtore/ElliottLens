@@ -6,6 +6,7 @@ import hashlib
 import json
 from collections import Counter
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, datetime
 
 from elliottlens.api.models import (
@@ -23,6 +24,7 @@ from elliottlens.api.models import (
 from elliottlens.data.schema import Candle, OHLCVSeries
 from elliottlens.data.validation import validate_ohlcv
 from elliottlens.parser.decision import FALLBACK_LABEL, ParseOutcome, analyze_pivots
+from elliottlens.parser.hierarchy import deepen_count
 from elliottlens.parser.recursive import RuleRejectionStat, WaveNode
 from elliottlens.parser.schema import wave_node_to_dict
 from elliottlens.pivots.multiscale import extract_multiscale_pivots
@@ -115,6 +117,18 @@ def run_analysis(
     pivots = hierarchy.highest_scale_pivots()
     outcome = _combine_outcomes(outcomes)
     ranking = rank_counts(outcome, pivots, top_k=request.top_k, candles=candles)
+    # R-DEC-7 (P11.2): every leg of a returned count gets its verified lower-degree count.
+    pivots_by_scale = {scale: hierarchy.at_scale(scale) for scale in scales}
+    ranking = replace(
+        ranking,
+        ranked_counts=tuple(
+            replace(
+                item,
+                count=deepen_count(item.count, pivots_by_scale, max_depth=request.max_depth),
+            )
+            for item in ranking.ranked_counts
+        ),
+    )
     # R-DEC-6 (coverage, then score) and R-DEC-5 ordering come from rank_counts.
 
     return AnalyzeResponse(
