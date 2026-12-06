@@ -354,6 +354,7 @@ def find_near_misses(
     best: dict[tuple[StructureKind, tuple[int, ...]], NearMiss] = {}
     for scale in sorted(count_scales if count_scales is not None else scales):
         raw = tuple(pivots_by_scale[scale])
+        # R-PIV-6: no candidate leg starts or ends at an outside bar of this scale.
         outside = same_bar_high_low_bars(raw)
         pivots = _sanitize_ties(tuple(p for p in raw if p.index not in outside), frozenset())
         if len(pivots) < MIN_RANGE_PIVOTS:

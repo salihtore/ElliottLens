@@ -256,7 +256,7 @@ def same_bar_high_low_bars(pivots: Sequence[Pivot]) -> frozenset[int]:
     """Bars that carry both a high and a low pivot on one scale (outside bars).
 
     The intra-bar order of such a bar's high and low is unknown from OHLC, so a leg that
-    touches it cannot be measured on that scale (R-MEAS-1, R-FRC-3).
+    starts or ends at it is not verified on that scale (R-PIV-6, R-MEAS-1, R-FRC-3).
     """
     kinds_by_bar: dict[int, set[str]] = {}
     for pivot in pivots:
@@ -696,11 +696,23 @@ class RecursiveParser:
         """Verify an atomic leg with the finer scales' interior pivots (R-FRC-4).
 
         The leg is parsed on the next finer scale; if it is atomic there too, that scale
-        descends further, down to the lowest scale ("en alt ölçekte iç pivot yoksa"). A leg
-        whose span on the verifying scale touches a bar carrying both a high and a low pivot
-        is not verified there (intra-bar order unknown, R-MEAS-1, R-FRC-3).
+        descends further, down to the lowest scale ("en alt ölçekte iç pivot yoksa").
+
+        R-PIV-6: a bar carrying both a high and a low pivot on the verifying scale has an
+        unknown intra-bar order. A leg starting or ending at it is not verified on that scale.
+        A leg spanning it is not verified there either: its sub-leg count through that bar
+        depends on the unknown order (R-FRC-3). Pivots are never changed.
         """
         finer = self._finer
+        if finer is not None and (
+            start.index in self._finer_outside_bars or end.index in self._finer_outside_bars
+        ):
+            self._record(
+                RuleId.R_PIV_6,
+                "R-PIV-6: Leg starts or ends at a bar that is both a high and a low pivot on "
+                "the verifying scale (intra-bar order unknown, unverified)",
+            )
+            return ()
         a = self._finer_pos.get(start.index)
         b = self._finer_pos.get(end.index)
         if finer is None or a is None or b is None:
@@ -711,9 +723,9 @@ class RecursiveParser:
             return ()
         if any(p.index in self._finer_outside_bars for p in self._finer_pivots[a : b + 1]):
             self._record(
-                RuleId.R_FRC_4,
-                "Leg spans a bar that is both a high and a low pivot on the verifying scale "
-                "(intra-bar order unknown, unverified)",
+                RuleId.R_PIV_6,
+                "R-PIV-6: Leg spans a bar that is both a high and a low pivot on the verifying "
+                "scale (intra-bar order unknown, unverified)",
             )
             return ()
         return finer._parse_span(

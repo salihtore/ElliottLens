@@ -134,7 +134,7 @@ class _Deepener:
         if leg.start_pivot_index not in bars or leg.end_pivot_index not in bars:
             return ()
         raw_span = pivots[bars.index(leg.start_pivot_index) : bars.index(leg.end_pivot_index) + 1]
-        # A bar that is both a high and a low pivot has no known intra-bar order (R-MEAS-1).
+        # A bar that is both a high and a low pivot has no known intra-bar order (R-PIV-6).
         if any(p.index in self._outside_bars[scale] for p in raw_span):
             return ()
         # R-PIV-2: collapse equal-wick tie runs deterministically, keeping the leg's boundaries.

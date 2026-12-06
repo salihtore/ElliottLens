@@ -16,6 +16,7 @@ class RuleId(StrEnum):
     R_PIV_3 = "R-PIV-3"
     R_PIV_4 = "R-PIV-4"
     R_PIV_5 = "R-PIV-5"
+    R_PIV_6 = "R-PIV-6"
 
     # 2. Impulse
     R_IMP_1 = "R-IMP-1"

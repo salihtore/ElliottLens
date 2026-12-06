@@ -32,7 +32,7 @@ def fine_verification_scales(base_n: int) -> tuple[int, ...]:
     """Return the ascending verification-only scales below ``base_n`` (R-FRC-4).
 
     Each divisor ``d`` of ``FINE_SCALE_DIVISORS`` gives ``max(base_n // d, MIN_FINE_SCALE)``
-    (integer window sizes, rounded down); scales not strictly below ``base_n`` are dropped.
+    (R-FRC-4: integer division, rounded down; N=15 -> 7 and 3); scales not strictly below ``base_n`` are dropped.
     These scales only verify legs; they never become count levels.
 
     Args:
