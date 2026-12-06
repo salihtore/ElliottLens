@@ -87,7 +87,8 @@ def _load_candles(csv_path: Path, file_name: str) -> tuple[OHLCVSeries | None, l
     return series, []
 
 
-def _inspect(path: Path) -> tuple[tuple[LabelIssue, ...], LabelFile | None]:
+def inspect_label_file(path: Path) -> tuple[tuple[LabelIssue, ...], LabelFile | None]:
+    """Return ``(issues, label_file)``; ``label_file`` is ``None`` unless there are no issues."""
     file_name = path.name
     if not path.is_file():
         return (LabelIssue(file_name, "LBL-FILE", f"etiket dosyası bulunamadı: {path}"),), None
@@ -152,16 +153,22 @@ def validate_label_file(path: str | Path) -> tuple[LabelIssue, ...]:
     (header and OHLC validity), then per-count label order, chronology, time → bar
     mapping, price = high/low, H/L kind and alternation, and parent/child alignment.
     """
-    issues, _ = _inspect(Path(path))
+    issues, _ = inspect_label_file(Path(path))
     return issues
 
 
 def load_label_file(path: str | Path) -> LabelFile:
     """Load a label file with its candles; raise ``LabelImportError`` listing all issues."""
-    issues, label_file = _inspect(Path(path))
+    issues, label_file = inspect_label_file(Path(path))
     if issues or label_file is None:
         raise LabelImportError(issues)
     return label_file
 
 
-__all__ = ["CANDLES_HEADER", "SCHEMA_PATH", "load_label_file", "validate_label_file"]
+__all__ = [
+    "CANDLES_HEADER",
+    "SCHEMA_PATH",
+    "inspect_label_file",
+    "load_label_file",
+    "validate_label_file",
+]

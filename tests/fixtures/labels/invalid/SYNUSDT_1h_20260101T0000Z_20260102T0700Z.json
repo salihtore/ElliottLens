@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "symbol": "SYNUSDT",
+  "interval": "1h",
+  "candles_file": "SYNUSDT_1h_20260101T0000Z_20260102T0700Z.csv",
+  "labeler": "synthetic",
+  "created_at": "2026-01-02T08:00:00Z",
+  "counts": [
+    {
+      "id": "c1",
+      "root_structure": "impulse",
+      "degree": "minor",
+      "confidence": "high",
+      "is_primary": true,
+      "parent_id": null,
+      "parent_label": null,
+      "pivots": [
+        {
+          "time": "2026-01-01T05:00:00Z",
+          "price": 99.5,
+          "kind": "L",
+          "label": "0"
+        },
+        {
+          "time": "2026-01-01T08:00:00Z",
+          "price": 110.0,
+          "kind": "H",
+          "label": "1"
+        },
+        {
+          "time": "2026-01-01T13:00:00Z",
+          "price": 103.5,
+          "kind": "L",
+          "label": "2"
+        },
+        {
+          "time": "2026-01-01T18:30:00Z",
+          "price": 125.5,
+          "kind": "H",
+          "label": "3"
+        },
+        {
+          "time": "2026-01-01T21:00:00Z",
+          "price": 117.5,
+          "kind": "L",
+          "label": "4"
+        },
+        {
+          "time": "2026-01-02T01:00:00Z",
+          "price": 130.5,
+          "kind": "H",
+          "label": "5"
+        }
+      ],
+      "note": "invalid on purpose: pivot 1 price, pivot 3 time"
+    },
+    {
+      "id": "c2",
+      "root_structure": "zigzag",
+      "degree": "minute",
+      "confidence": "mid",
+      "is_primary": true,
+      "parent_id": "c1",
+      "parent_label": "2",
+      "pivots": [
+        {
+          "time": "2026-01-01T08:00:00Z",
+          "price": 110.5,
+          "kind": "H",
+          "label": "0"
+        },
+        {
+          "time": "2026-01-01T10:00:00Z",
+          "price": 104.5,
+          "kind": "L",
+          "label": "A"
+        },
+        {
+          "time": "2026-01-01T11:00:00Z",
+          "price": 108.5,
+          "kind": "H",
+          "label": "B"
+        },
+        {
+          "time": "2026-01-01T13:00:00Z",
+          "price": 103.5,
+          "kind": "L",
+          "label": "C"
+        }
+      ],
+      "note": "wave 2 zigzag"
+    }
+  ]
+}
