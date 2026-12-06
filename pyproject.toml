@@ -8,6 +8,7 @@ version = "0.0.1"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115",
+    "jsonschema>=4.23",
     "pyarrow>=18.0",
     "pyyaml>=6.0",
     "uvicorn>=0.32",
