@@ -245,6 +245,20 @@ def labels_verified(node: WaveNode) -> bool:
     return bool(node.children) and all(child.verified for child in node.children)
 
 
+def leg_kinds_match(start: Pivot, end: Pivot) -> bool:
+    """True for an up leg L -> H or a down leg H -> L (wick prices, R-MEAS-1).
+
+    Search pruning (P15.4, not a rule): a leg whose endpoint kinds oppose its move (e.g. a
+    down leg H -> H) is never verified on any scale, since its last atomic sub-leg ends on its
+    end pivot moving against the leg (R-FRC-1, R-FRC-4). Such candidates are not generated.
+    """
+    if end.price > start.price:
+        return (start.kind, end.kind) == ("L", "H")
+    if end.price < start.price:
+        return (start.kind, end.kind) == ("H", "L")
+    return False
+
+
 def end_matches_last_move(node: WaveNode, pivots_by_bar: dict[int, Pivot]) -> bool:
     """R-DEC-5: the end pivot's kind matches the count's last move (down -> L, up -> H).
 
@@ -304,6 +318,13 @@ def _sanitize_ties(pivots: Sequence[Pivot], keep: frozenset[int]) -> tuple[Pivot
         chosen.append(kept[0] if kept else run[0])
     return tuple(chosen)
 
+
+# P15.4 search pruning (not a rule) of kind-mismatched legs; ``False`` only reproduces the
+# unpruned search for the before/after equality proof.
+KIND_MISMATCH_PRUNING: bool = True
+# P15.4 pruning: required start/end pivot kind of an up (+1) or down (-1) leg.
+_START_KIND: dict[int, str] = {1: "L", -1: "H"}
+_END_KIND: dict[int, str] = {1: "H", -1: "L"}
 
 # Remaining boundary positions and child options of a partial leg grouping (memoized suffix).
 _Suffix = tuple[tuple[int, ...], tuple[tuple["WaveNode", ...], ...]]
@@ -486,6 +507,11 @@ class RecursiveParser:
         for offset in RECENT_END_OFFSETS:
             end_pos = last_pos - offset
             for start_pos in range(end_pos - THREE_LEG_COUNT + 1):
+                # P15.4: a root range whose endpoint kinds oppose its move is never a count.
+                if KIND_MISMATCH_PRUNING and not leg_kinds_match(
+                    pivot_tuple[start_pos], pivot_tuple[end_pos]
+                ):
+                    continue
                 raw = self._parse_span(
                     pivot_tuple,
                     self._all_by_bar,
@@ -723,6 +749,8 @@ class RecursiveParser:
         """
         leg_count = len(positions)
         prices = [p.price for p in pivots]
+        kinds = [p.kind for p in pivots]
+        prune = KIND_MISMATCH_PRUNING
         # Completions and last-leg attempts per (prev, prev_dir, slot) towards ``end_pos``,
         # memoized on the parser (they do not depend on ``start_pos``). Same groupings in the
         # same lexicographic order as a plain depth-first search, and the same attempted-
@@ -767,6 +795,11 @@ class RecursiveParser:
                 delta = prices[nxt] - prices[prev]
                 direction = 1 if delta > 0 else (-1 if delta < 0 else 0)
                 if direction == 0 or (prev_dir != 0 and direction == prev_dir):
+                    continue
+                # P15.4: legs whose endpoint kinds oppose their move are never generated.
+                if prune and (
+                    kinds[prev] != _START_KIND[direction] or kinds[nxt] != _END_KIND[direction]
+                ):
                     continue
                 attempts += int(last)
                 child = _child(prev, nxt, slot)
@@ -1149,6 +1182,7 @@ __all__ = [
     "BASE_UNVERIFIED_LABEL",
     "DEFAULT_MAX_COUNTS_PER_SPAN",
     "DEFAULT_MAX_DEPTH",
+    "KIND_MISMATCH_PRUNING",
     "RECENT_END_OFFSETS",
     "ParseStats",
     "RecursiveParser",
@@ -1156,6 +1190,7 @@ __all__ = [
     "WaveNode",
     "end_matches_last_move",
     "labels_verified",
+    "leg_kinds_match",
     "parse_pivots",
     "wave_node_to_wave",
 ]

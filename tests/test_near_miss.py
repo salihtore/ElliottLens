@@ -104,8 +104,12 @@ def _payload(waypoints: list[tuple[int, float]]) -> list[dict[str, object]]:
 
 
 def test_analyze_returns_near_misses_when_no_valid_count() -> None:
-    # Six majors joined by straight legs: no leg can be verified (R-FRC-3/4) -> no count.
-    waypoints = [(0, 100.0), (10, 120.0), (20, 110.0), (30, 140.0), (40, 130.0), (50, 150.0)]
+    # Majors joined by straight legs: no leg can be verified (R-FRC-3/4) -> no count.
+    # P15.4: the range L110 -> H150 has kind-matched endpoints (an H -> L up range would be
+    # pruned), so it is a near-miss candidate.
+    waypoints = [
+        (0, 100.0), (10, 120.0), (20, 110.0), (30, 140.0), (40, 130.0), (50, 150.0), (60, 140.0)
+    ]
     body = TestClient(create_app()).post(
         "/analyze", json={"pivot_scale": 4, "candles": _payload(waypoints)}
     ).json()

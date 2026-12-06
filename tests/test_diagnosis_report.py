@@ -66,8 +66,10 @@ def test_real_xrp_near_miss_section_compares_bounds() -> None:
     if not REAL_CSV.is_file():
         pytest.skip("Real XRP 5m CSV not found (data/ is git-ignored).")
     section = "\n".join(dr.near_miss_section(dr.load_csv(REAL_CSV), timings=False))
-    assert "| 24 | hayır | 1 |" in section
-    assert "| 40 | hayır | 1 |" in section
+    # P15.4: every N=15 recent range ends at a top (967 H) with a down move (kind mismatch),
+    # so no candidate is generated any more (P14.2 listed H->H candidates here).
+    assert "| 24 | hayır | — | (aday yok) |" in section
+    assert "| 40 | hayır | — | (aday yok) |" in section
 
 
 def test_real_xrp_verified_ratio_section_has_before_after_rows() -> None:

@@ -25,6 +25,7 @@ from enum import StrEnum
 from itertools import pairwise
 from typing import Literal
 
+from elliottlens.parser import recursive
 from elliottlens.parser.invalidation import invalidation_breached_by_own_legs
 from elliottlens.parser.recursive import (
     _PRICE_ONLY_DIAGONAL_LEGS,
@@ -46,6 +47,7 @@ from elliottlens.parser.recursive import (
     WaveNode,
     _base_leaf,
     _sanitize_ties,
+    leg_kinds_match,
     same_bar_high_low_bars,
     wave_node_to_wave,
 )
@@ -207,6 +209,11 @@ def _groupings(
                 continue
             d = direction(prev, nxt)
             if d == 0 or (prev_dir != 0 and d == prev_dir):
+                continue
+            # P15.4: legs whose endpoint kinds oppose their move are never candidates.
+            if recursive.KIND_MISMATCH_PRUNING and not leg_kinds_match(
+                pivots[prev], pivots[nxt]
+            ):
                 continue
             if last:
                 yield (*chosen, nxt)
@@ -434,6 +441,10 @@ def search_near_misses(
                 for i in range(end)
                 if MIN_RANGE_PIVOTS <= end - i + 1 <= max_range_pivots
                 and (wanted is None or pivots[i].index in wanted)
+                # P15.4: a range whose endpoint kinds oppose its move is never a candidate.
+                and (
+                    not recursive.KIND_MISMATCH_PRUNING or leg_kinds_match(pivots[i], pivots[end])
+                )
             ]
             for start in starts:
                 for item in search.candidates(start, end):
