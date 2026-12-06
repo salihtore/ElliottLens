@@ -15,7 +15,7 @@ APPROVED: P6
 APPROVED: P7
 APPROVED: P10
 ## Güncel görev
-P11.3 kural sorusu nedeniyle durdu (aşağıdaki "Kural soruları"). P11.4 ve Faz 11 kapısı P11.3'ten sonra.
+P11.3 (kural soruları cevaplandı: R-PIV-4 ayrıntıları, R-PIV-5). Sonra P11.4 ve Faz 11 kapısı.
 
 ## Engeller
 - [x] Faz 8 koşulu karşılanmıyor (0 etiket). Cevap: Faz 8 ertelendi; ROADMAP.md'de en sona alındı. Önce Faz 10 ve Faz 9 yapılacak, etiketler birikince Faz 8'e dönülecek.
@@ -41,8 +41,10 @@ P11.3 kural sorusu nedeniyle durdu (aşağıdaki "Kural soruları"). P11.4 ve Fa
   - 2026-12-06 Cevap: eşitlik geçerli (R-MEAS-1); belgeye eklendi.
 - [x] Belgede olup kodda olmayan kurallar (R-ZZ-3 kısalmış c puan düşürme, R-DEC-5 son fiyatla geçersizleşme uyarısı)?
   - 2026-12-06 Cevap: P11.8 ve P11.9 görevleri oldu.
-- [ ] R-PIV-4 (P11.3) uygulama ayrıntısı: (a) ATR(14) hangi barda ölçülür — salınımın bitiş pivotunun barında mı (öneri: Wilder ATR(14), bitiş pivotu barı), yoksa tüm serinin ortalaması mı? (b) Salınım 2×ATR'den küçükse iki pivotun ikisi birden mi üst dereceden düşer (öneri: ikisi birden, R-PIV-3 dönüşümü korunur)? (c) Filtre yalnızca üst ölçeklere (2N, 4N) mi uygulanır, temel N filtresiz mi kalır (öneri: evet)?
-- [ ] P11.3 "otomatik ölçek seçimi" ve "makul aralık" için kural/kimlik yok: N nasıl seçilsin ve hedef pivot sayısı aralığı nedir (öneri: N adayları 5,10,15,20,25,30; R-PIV-4 sonrası temel ölçekte pivot sayısı [20, 60] aralığına giren en küçük N; kullanıcı N verirse otomatik seçim yapılmaz)? Belgeye kimlikli kural olarak eklenmesi gerekir (örn. R-PIV-5).
+- [x] R-PIV-4 (P11.3) uygulama ayrıntısı: (a) ATR(14) hangi barda ölçülür — salınımın bitiş pivotunun barında mı (öneri: Wilder ATR(14), bitiş pivotu barı), yoksa tüm serinin ortalaması mı? (b) Salınım 2×ATR'den küçükse iki pivotun ikisi birden mi üst dereceden düşer (öneri: ikisi birden, R-PIV-3 dönüşümü korunur)? (c) Filtre yalnızca üst ölçeklere (2N, 4N) mi uygulanır, temel N filtresiz mi kalır (öneri: evet)?
+  - 2026-12-06 Cevap: (a)(b)(c) öneriler onaylandı; R-PIV-4'e eklendi.
+- [x] P11.3 "otomatik ölçek seçimi" ve "makul aralık" için kural/kimlik yok: N nasıl seçilsin ve hedef pivot sayısı aralığı nedir (öneri: N adayları 5,10,15,20,25,30; R-PIV-4 sonrası temel ölçekte pivot sayısı [20, 60] aralığına giren en küçük N; kullanıcı N verirse otomatik seçim yapılmaz)? Belgeye kimlikli kural olarak eklenmesi gerekir (örn. R-PIV-5).
+  - 2026-12-06 Cevap: onaylandı, R-PIV-5 olarak eklendi; hedef aralık 1000 mum başına 20–60 pivota normalize edildi (N adayları 5–30).
 
 ## Günlük
 (2026-12-06 | P10.6 | Kullanıcı kararıyla güvenilir insan onaylı XRP (C) altın etiket bulunmadığından altın regresyon ertelendi; Faz 10 kapısı bekleniyor | docs)

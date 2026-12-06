@@ -9,7 +9,8 @@ Fiyat yönü: "yukarı" = fiyat artışı. Tüm karşılaştırmalar fiyat üzer
 - **R-PIV-1** Bir mum, çevresindeki N muma (her iki yan) göre en uç high ise tepe, en uç low ise dip pivotudur. Birden çok N ile çok ölçekli pivot çıkarılır.
 - **R-PIV-2** Fitilleri tam eşit ikili tepe/dip: pivot motoru ikisini de aday olarak işaretler (`tie_group`). Seçim sayım katmanında, iç sayıma veya önceki yapının parçası olup olmamasına göre yapılır.
 - **R-PIV-3** Pivotlar sırayla tepe/dip olarak değişir. Ardışık aynı tip pivotta uç olan korunur.
-- **R-PIV-4** Anlamlılık: pivotlar arası salınım 2 × ATR(14)'ten küçükse üst derece pivotu sayılmaz, alt dereceye ait kalır. Çok ölçek (N) mantığı korunur.
+- **R-PIV-4** Anlamlılık: pivotlar arası salınım 2 × ATR(14)'ten küçükse üst derece pivotu sayılmaz, alt dereceye ait kalır. Çok ölçek (N) mantığı korunur. ATR(14), salınımın bitiş pivotunun barında ölçülür. Küçük salınımda her iki uç pivot birden düşer (tepe/dip sırası bozulmaz, R-PIV-3). Filtre yalnızca üst ölçeklere (2N, 4N) uygulanır; temel N filtresiz kalır.
+- **R-PIV-5** Otomatik ölçek seçimi: kullanıcı N vermediyse N adayları 5–30 arasından seçilir; temel ölçekte 1000 mum başına 20–60 pivot veren en küçük N kullanılır. Kullanıcı N verirse otomatik seçim yapılmaz.
 
 ## 2. İtki (5 dalga, iç yapı 5-3-5-3-5)
 - **R-IMP-1** 2. dalga 1. dalganın başlangıcını geçemez.
@@ -50,7 +51,7 @@ Fiyat yönü: "yukarı" = fiyat artışı. Tüm karşılaştırmalar fiyat üzer
 - **R-DEC-2** Hiçbir sayım kurallara uymuyorsa yapı düzeltici/belirsizdir; itkiye sığdırılmaz.
 - **R-DEC-3** Pivot sayıma uydurulmaz; sayım pivotlara uydurulur.
 - **R-DEC-4** Veri kesikse (başlangıç görünmüyorsa) ilgili kısım "olası" işaretlenir. Yalnızca BAŞLANGIÇ kesikliği için geçerlidir.
-- **R-DEC-5** Devam eden son dalga: veri son mumda bitiyorsa son bacak tamamlanmamış olabilir. Kurallar tamamlanmış kısımda uygulanır, son dalga `in_progress` işaretlenir ve geçersizleşme seviyesi son fiyatla karşılaştırılır (aşılmışsa sayım geçersiz uyarısı).
+- **R-DEC-5** Devam eden son dalga: veri son mumda bitiyorsa son bacak tamamlanmamış olabilir. Kurallar tamamlanmış kısımda uygulanır, son dalga `in_progress` işaretlenir ve geçersizleşme seviyesi son fiyatla karşılaştırılır (aşılmışsa sayım geçersiz uyarısı). Geçersizleşme seviyesinin 'aşılması': sayım bittikten sonraki herhangi bir mumun fitilinin seviyeyi geçmesidir (eşitlik hariç, R-MEAS-1).
 - **R-DEC-6** Geçerli sayımlar önce kapsama (kapsadığı pivot/zaman aralığı, geniş olan önde), sonra puana göre sıralanır. Kısa alt aralıklar alternatif olarak kalır.
 - **R-DEC-7** Sayım bir ağaçtır. Her bacak için doğrulanmış alt derece sayımı varsa o da çizilir. Doğrulanamayan alt yapı etiketsiz bırakılır (R-FRC-3, R-FRC-4).
 
