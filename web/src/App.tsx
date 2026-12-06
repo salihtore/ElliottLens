@@ -659,6 +659,11 @@ function WaveTreeNode({
           <strong>{node.label}</strong>
           <span>{node.structure}</span>
           <small>{node.start_pivot_index}–{node.end_pivot_index}</small>
+          {node.verified_scale != null && (
+            <small className="wave-tree-scale" title="R-FRC-4: bacağın doğrulandığı ölçek (verified_scale)">
+              N={node.verified_scale}
+            </small>
+          )}
         </summary>
         {node.children.some((child) => child.verified) && (
           <ul>

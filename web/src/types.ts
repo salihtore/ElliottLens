@@ -32,6 +32,8 @@ export interface WaveNodeDto {
   verified: boolean;
   /** Pivot scale N whose pivots verified this node's internal structure. */
   verification_scale: number | null;
+  /** R-FRC-4 (P15.3): scale the leg was verified on after any descent; null if unverified. */
+  verified_scale?: number | null;
   children: WaveNodeDto[];
 }
 

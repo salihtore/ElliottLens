@@ -151,6 +151,11 @@ class WaveNode:
     verified: bool = True
     verification_scale: int | None = None
 
+    @property
+    def verified_scale(self) -> int | None:
+        """R-FRC-4: scale the node was verified on (after any descent); ``None`` if unverified."""
+        return self.verification_scale if self.verified else None
+
 
 @dataclass(frozen=True, slots=True)
 class RuleRejectionStat:
@@ -300,6 +305,10 @@ def _sanitize_ties(pivots: Sequence[Pivot], keep: frozenset[int]) -> tuple[Pivot
     return tuple(chosen)
 
 
+# Remaining boundary positions and child options of a partial leg grouping (memoized suffix).
+_Suffix = tuple[tuple[int, ...], tuple[tuple["WaveNode", ...], ...]]
+
+
 class RecursiveParser:
     """Deterministic top-down recursive Elliott Wave parser with span memoization."""
 
@@ -337,6 +346,13 @@ class RecursiveParser:
         self._memo: dict[
             tuple[int, int, int, WavePosition | None], tuple[WaveNode, ...]
         ] = {}
+        self._leg_memo: dict[
+            tuple[int, int, int, WavePosition | None], tuple[WaveNode, ...]
+        ] = {}
+        self._child_memo: dict[
+            tuple[int, int, int, WavePosition | None], tuple[WaveNode, ...]
+        ] = {}
+        self._suffix_memo: dict[tuple[object, ...], tuple[list[_Suffix], int]] = {}
 
     @property
     def stats(self) -> ParseStats:
@@ -378,6 +394,9 @@ class RecursiveParser:
     def _reset(self, pivots: tuple[Pivot, ...]) -> None:
         """Clear memo/statistics and (re)build the finer-scale verification chain (R-FRC-4)."""
         self._memo.clear()
+        self._leg_memo.clear()
+        self._child_memo.clear()
+        self._suffix_memo.clear()
         self._cache_hits = 0
         self._cache_misses = 0
         self._attempted_groupings = 0
@@ -392,7 +411,9 @@ class RecursiveParser:
             )
             self._finer._reset(finer_pivots)
             self._finer_pivots = finer_pivots
-            self._finer_outside_bars = same_bar_high_low_bars(finer_pivots)
+            # R-PIV-6 is judged on the raw scale: an equal-wick tie resolution (R-PIV-2) never
+            # hides that a bar carries both a high and a low pivot.
+            self._finer_outside_bars = same_bar_high_low_bars(self._raw_sub_scales[0])
             self._finer_pos = {
                 p.index: i
                 for i, p in enumerate(finer_pivots)
@@ -504,17 +525,52 @@ class RecursiveParser:
     ) -> tuple[WaveNode, ...]:
         """Verified parses of one leg ``start_pos..end_pos`` of the prepared ``pivots``.
 
-        Same memoized search the parser uses for a child leg (R-FRC-1..4); empty when the
-        leg cannot be verified. Call ``prepare(pivots)`` first.
+        Same memoized search the parser uses for a child leg (R-FRC-1..4, including the
+        R-FRC-4 descent to finer scales); empty when the leg cannot be verified. Call
+        ``prepare(pivots)`` first.
         """
-        return self._parse_span(
+        return self._leg_span(
             tuple(pivots),
+            start_pos=start_pos,
+            end_pos=end_pos,
+            remaining_depth=remaining_depth,
+            position=position,
+        )
+
+    def _leg_span(
+        self,
+        pivots: tuple[Pivot, ...],
+        *,
+        start_pos: int,
+        end_pos: int,
+        remaining_depth: int,
+        position: WavePosition | None,
+    ) -> tuple[WaveNode, ...]:
+        """Verified parses of a leg, descending to the next finer scale on failure (R-FRC-4).
+
+        The leg is parsed on this scale; when it is not atomic here and cannot be verified,
+        it is tried on the next finer scale of the chain, and so on down to the finest
+        scale (never below it). Atomic legs descend inside ``_verify_atomic_leg``. Roots are
+        never descended: the finer scales only verify legs; the count degree is unchanged.
+        """
+        key = (start_pos, end_pos, remaining_depth, position)
+        if key in self._leg_memo:
+            self._cache_hits += 1
+            return self._leg_memo[key]
+        result = self._parse_span(
+            pivots,
             self._all_by_bar,
             start_pos=start_pos,
             end_pos=end_pos,
             remaining_depth=remaining_depth,
             position=position,
         )
+        if not result and end_pos - start_pos > ATOMIC_LEG_COUNT and self._finer is not None:
+            result = self._verify_on_finer(
+                pivots[start_pos], pivots[end_pos], remaining_depth, position
+            )
+        self._leg_memo[key] = result
+        return result
 
     @property
     def verified_substructures(self) -> tuple[WaveNode, ...]:
@@ -666,14 +722,23 @@ class RecursiveParser:
         representative per structure to avoid combinatorial blow-up.
         """
         leg_count = len(positions)
-        found: list[tuple[tuple[int, ...], list[tuple[WaveNode, ...]]]] = []
-        chosen: list[int] = [start_pos]
-        options: list[tuple[WaveNode, ...]] = []
+        prices = [p.price for p in pivots]
+        # Completions and last-leg attempts per (prev, prev_dir, slot) towards ``end_pos``,
+        # memoized on the parser (they do not depend on ``start_pos``). Same groupings in the
+        # same lexicographic order as a plain depth-first search, and the same attempted-
+        # grouping count, without re-expanding shared suffixes.
+        memo = self._suffix_memo
+        family_key = (positions, remaining_depth, end_pos)
 
         def _child(a: int, b: int, slot: int) -> tuple[WaveNode, ...]:
-            opts = self._parse_span(
+            key = (a, b, remaining_depth - 1, positions[slot])
+            cached = self._child_memo.get(key)
+            if cached is not None:
+                self._cache_hits += 1
+                return cached
+            # R-FRC-4: a child leg that fails here is tried on the next finer scale.
+            opts = self._leg_span(
                 pivots,
-                pivots_by_bar,
                 start_pos=a,
                 end_pos=b,
                 remaining_depth=remaining_depth - 1,
@@ -682,39 +747,43 @@ class RecursiveParser:
             by_struct: dict[StructureKind, WaveNode] = {}
             for opt in opts:
                 by_struct.setdefault(opt.structure, opt)
-            return tuple(by_struct.values())
+            reduced = tuple(by_struct.values())
+            self._child_memo[key] = reduced
+            return reduced
 
-        def _direction(a: int, b: int) -> int:
-            if pivots[b].price > pivots[a].price:
-                return 1
-            if pivots[b].price < pivots[a].price:
-                return -1
-            return 0
-
-        def _backtrack(prev: int, prev_dir: int, slot: int) -> None:
+        def _suffixes(prev: int, prev_dir: int, slot: int) -> tuple[list[_Suffix], int]:
+            state = (family_key, prev, prev_dir, slot)
+            cached = memo.get(state)
+            if cached is not None:
+                self._cache_hits += 1
+                return cached
             last = slot == leg_count - 1
             candidates = (end_pos,) if last else range(prev + 1, end_pos - (leg_count - slot) + 2)
+            result: list[_Suffix] = []
+            attempts = 0
             for nxt in candidates:
                 if nxt <= prev:
                     continue
-                direction = _direction(prev, nxt)
+                delta = prices[nxt] - prices[prev]
+                direction = 1 if delta > 0 else (-1 if delta < 0 else 0)
                 if direction == 0 or (prev_dir != 0 and direction == prev_dir):
                     continue
-                self._attempted_groupings += int(last)
+                attempts += int(last)
                 child = _child(prev, nxt, slot)
                 if not child:
                     continue
-                chosen.append(nxt)
-                options.append(child)
                 if last:
-                    found.append((tuple(chosen), list(options)))
-                else:
-                    _backtrack(nxt, direction, slot + 1)
-                chosen.pop()
-                options.pop()
+                    result.append(((nxt,), (child,)))
+                    continue
+                tails, tail_attempts = _suffixes(nxt, direction, slot + 1)
+                attempts += tail_attempts
+                result.extend(((nxt, *bounds), (child, *opts)) for bounds, opts in tails)
+            memo[state] = (result, attempts)
+            return memo[state]
 
-        _backtrack(start_pos, 0, 0)
-        return found
+        suffixes, attempted = _suffixes(start_pos, 0, 0)
+        self._attempted_groupings += attempted
+        return [((start_pos, *bounds), list(opts)) for bounds, opts in suffixes]
 
     def _verify_atomic_leg(
         self,
@@ -723,29 +792,44 @@ class RecursiveParser:
         remaining_depth: int,
         position: WavePosition | None,
     ) -> tuple[WaveNode, ...]:
-        """Verify an atomic leg with the finer scales' interior pivots (R-FRC-4).
+        """Verify an atomic leg with the finer scales' interior pivots (R-FRC-4)."""
+        return self._verify_on_finer(start, end, remaining_depth, position)
 
-        The leg is parsed on the next finer scale; if it is atomic there too, that scale
-        descends further, down to the lowest scale ("en alt ölçekte iç pivot yoksa").
+    def _verify_on_finer(
+        self,
+        start: Pivot,
+        end: Pivot,
+        remaining_depth: int,
+        position: WavePosition | None,
+    ) -> tuple[WaveNode, ...]:
+        """Verify the leg ``start -> end`` on the next finer scale, descending further.
+
+        R-FRC-4: the leg is parsed on the next finer scale; if it is atomic there too, or
+        cannot be verified there, or meets an R-PIV-6 block there, the following finer scale
+        is tried, down to the lowest scale of the chain ("küme dışına inilmez").
 
         R-PIV-6: a bar carrying both a high and a low pivot on the verifying scale has an
-        unknown intra-bar order. A leg starting or ending at it is not verified on that scale.
-        A leg spanning it is not verified there either: its sub-leg count through that bar
-        depends on the unknown order (R-FRC-3). Pivots are never changed.
+        unknown intra-bar order. A leg starting, ending at or spanning it is not verified on
+        that scale (its sub-leg count through that bar depends on the unknown order, R-FRC-3);
+        another scale may verify it. Pivots are never changed.
         """
         finer = self._finer
-        if finer is not None and (
-            start.index in self._finer_outside_bars or end.index in self._finer_outside_bars
-        ):
+        if finer is None:
+            self._record(
+                RuleId.R_FRC_4,
+                "Leg has no interior pivots on the lowest scale (base degree, unverified)",
+            )
+            return ()
+        if start.index in self._finer_outside_bars or end.index in self._finer_outside_bars:
             self._record(
                 RuleId.R_PIV_6,
                 "R-PIV-6: Leg starts or ends at a bar that is both a high and a low pivot on "
-                "the verifying scale (intra-bar order unknown, unverified)",
+                "the verifying scale (intra-bar order unknown, unverified there)",
             )
-            return ()
+            return finer._verify_on_finer(start, end, remaining_depth, position)
         a = self._finer_pos.get(start.index)
         b = self._finer_pos.get(end.index)
-        if finer is None or a is None or b is None:
+        if a is None or b is None:
             self._record(
                 RuleId.R_FRC_4,
                 "Leg has no interior pivots on the lowest scale (base degree, unverified)",
@@ -755,12 +839,11 @@ class RecursiveParser:
             self._record(
                 RuleId.R_PIV_6,
                 "R-PIV-6: Leg spans a bar that is both a high and a low pivot on the verifying "
-                "scale (intra-bar order unknown, unverified)",
+                "scale (intra-bar order unknown, unverified there)",
             )
-            return ()
-        return finer._parse_span(
+            return finer._verify_on_finer(start, end, remaining_depth, position)
+        return finer._leg_span(
             self._finer_pivots,
-            finer._all_by_bar,
             start_pos=a,
             end_pos=b,
             remaining_depth=remaining_depth,

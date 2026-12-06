@@ -500,8 +500,9 @@ class LegScaleDiagnosis:
         sub_leg_count: Number of atomic sub-legs the leg spans here (``None`` if an endpoint
             is missing on this scale).
         status: See ``LegScaleStatus``.
-        used_by_parser: True for the scale the parser verifies the leg on (the first scale,
-            from the leg's own scale downwards, where the leg is not atomic, R-FRC-4).
+        used_by_parser: True for every scale the parser tries the leg on: the first scale,
+            from the leg's own scale downwards, where the leg is not atomic, and each finer
+            scale it descends to while the leg stays unverified or R-PIV-6 blocks it (R-FRC-4).
         verified: True when some candidate here has no violation.
         candidates: Best sub-count candidates (fewest violations first), each with every
             violated rule and the sub-leg it concerns.
@@ -533,6 +534,7 @@ class LegDiagnosis:
             always has matching endpoints: its last atomic sub-leg ends on its end pivot and
             must move in the leg's direction (R-FRC-1, R-FRC-4).
         levels: The leg on its own scale and on every finer scale, coarsest first.
+        verified_scale: Scale the leg is verified on after the R-FRC-4 descent, or ``None``.
     """
 
     start_bar: int
@@ -544,6 +546,7 @@ class LegDiagnosis:
     end_kind: str
     endpoints_match_direction: bool
     levels: tuple[LegScaleDiagnosis, ...]
+    verified_scale: int | None = None
 
 
 def _geometric_candidates(
@@ -726,7 +729,11 @@ def diagnose_leg(
     direction: Literal["up", "down"] = "up" if end.price > start.price else "down"
     matches = (start.kind, end.kind) == (("L", "H") if direction == "up" else ("H", "L"))
     levels: list[LegScaleDiagnosis] = []
-    parser_scale_found = False
+    # R-FRC-4 descent (P15.3), mirroring the parser: atomic scales are skipped; from the first
+    # non-atomic scale the leg is tried scale by scale until it is verified; an R-PIV-6 block
+    # or a failed verification moves on to the next finer scale. A missing endpoint stops it.
+    descending = True
+    verified_scale: int | None = None
     for s in sorted((s for s in pivots_by_scale if s <= scale), reverse=True):
         level = _scale_level(
             pivots_by_scale,
@@ -738,17 +745,13 @@ def diagnose_leg(
             used_by_parser=False,
             limit=limit,
         )
-        if not parser_scale_found and level.status is not LegScaleStatus.ATOMIC:
-            parser_scale_found = True
-            level = LegScaleDiagnosis(
-                scale=level.scale,
-                sub_leg_count=level.sub_leg_count,
-                status=level.status,
-                used_by_parser=True,
-                verified=level.verified,
-                candidates=level.candidates,
-                rule_id=level.rule_id,
-            )
+        if level.status is LegScaleStatus.MISSING_ENDPOINT:
+            descending = False
+        elif descending and level.status is not LegScaleStatus.ATOMIC:
+            level = replace(level, used_by_parser=True)
+            if level.verified:
+                verified_scale = s
+                descending = False
         levels.append(level)
     return LegDiagnosis(
         start_bar=start_bar,
@@ -760,6 +763,7 @@ def diagnose_leg(
         end_kind=end.kind,
         endpoints_match_direction=matches,
         levels=tuple(levels),
+        verified_scale=verified_scale,
     )
 
 

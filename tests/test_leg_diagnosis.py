@@ -174,5 +174,12 @@ def test_real_xrp_n15_fifth_leg_is_diagnosed(start_bar: int) -> None:
     assert not diag.endpoints_match_direction
     assert [level.scale for level in diag.levels] == [30, 15, 7, 3]
     assert not any(level.verified for level in diag.levels)
-    assert sum(level.used_by_parser for level in diag.levels) == 1
+    # P15.3 (R-FRC-4 descent): the unverified leg is tried on every scale down to the set's
+    # finest one (previously only on scale 30); an H->H leg is verified on none of them.
     assert diag.levels[0].used_by_parser  # not atomic on scale 30
+    assert all(
+        level.used_by_parser
+        for level in diag.levels
+        if level.status is not LegScaleStatus.ATOMIC
+    )
+    assert diag.verified_scale is None

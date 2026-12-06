@@ -11,7 +11,8 @@ from elliottlens.parser.recursive import WaveNode
 from elliottlens.rules import RuleId
 from elliottlens.validators.types import StructureKind
 
-SCHEMA_VERSION: str = "1.1"  # 1.1: verified + verification_scale (R-FRC-4)
+# 1.1: verified + verification_scale (R-FRC-4); 1.2: verified_scale (R-FRC-4 descent, P15.3)
+SCHEMA_VERSION: str = "1.2"
 VALID_STATUSES: frozenset[str] = frozenset({"counted", "corrective_or_uncertain"})
 VALID_RULE_IDS: frozenset[str] = frozenset(r.value for r in RuleId)
 VALID_STRUCTURES: frozenset[str] = frozenset(s.value for s in StructureKind)
@@ -35,6 +36,7 @@ REQUIRED_NODE_KEYS: tuple[str, ...] = (
     "tentative",
     "verified",
     "verification_scale",
+    "verified_scale",
     "children",
 )
 
@@ -81,6 +83,7 @@ COUNT_TREE_JSON_SCHEMA: dict[str, Any] = {
                 "tentative": {"type": "boolean"},
                 "verified": {"type": "boolean"},
                 "verification_scale": {"type": ["integer", "null"], "minimum": 1},
+                "verified_scale": {"type": ["integer", "null"], "minimum": 1},
                 "children": {
                     "type": "array",
                     "items": {"$ref": "#/$defs/WaveNode"},
@@ -104,6 +107,8 @@ def wave_node_to_dict(node: WaveNode) -> dict[str, Any]:
         "tentative": node.tentative,
         "verified": node.verified,
         "verification_scale": node.verification_scale,
+        # R-FRC-4 (P15.3): the scale the leg was verified on (null when unverified).
+        "verified_scale": node.verified_scale,
         "children": [wave_node_to_dict(child) for child in node.children],
     }
 
@@ -178,6 +183,12 @@ def _validate_wave_node_dict(data: Any, path: str) -> None:
     scale = data["verification_scale"]
     if scale is not None and (not _is_non_negative_int(scale) or scale < 1):
         raise ValueError(f"{path}.verification_scale must be a positive integer or null")
+    expected_verified_scale = scale if data["verified"] else None
+    if data["verified_scale"] != expected_verified_scale:
+        raise ValueError(
+            f"{path}.verified_scale must equal verification_scale for a verified node, "
+            "else null (R-FRC-4)"
+        )
 
     children = data["children"]
     if not isinstance(children, list):
