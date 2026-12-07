@@ -56,11 +56,17 @@ class IncrementalStats:
 
 @dataclass(frozen=True, slots=True)
 class StepInfo:
-    """What the last ``analyze`` call did (P20.5 measurements); ``full``: parser ran."""
+    """What the last ``analyze`` call did (P20.5 measurements).
+
+    ``full``: the parser ran. ``structure_changed``: a new pivot was confirmed (or N changed),
+    so the structure was parsed or taken from the shared cache (``cache_hit``).
+    """
 
     full: bool
     candle_count: int
     base_scale: int
+    structure_changed: bool = False
+    cache_hit: bool = False
 
 
 class IncrementalAnalyzer:
@@ -147,7 +153,13 @@ class IncrementalAnalyzer:
         else:
             self.stats.incremental_updates += 1
         assert self._structure is not None
-        self.last_step = StepInfo(full=full, candle_count=len(series), base_scale=base_scale)
+        self.last_step = StepInfo(
+            full=full,
+            candle_count=len(series),
+            base_scale=base_scale,
+            structure_changed=changed,
+            cache_hit=changed and not full,
+        )
         return assemble_analysis(request, series, levels, self._structure)
 
 
