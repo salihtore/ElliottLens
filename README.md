@@ -13,10 +13,11 @@ py -3.12 -m venv .venv312
 Doğrulama (`make verify` yerine; `make` gerekmez):
 
 ```powershell
-.\.venv312\Scripts\python.exe scripts/verify.py
+.\.venv312\Scripts\python.exe scripts/verify.py          # slow işaretli testler hariç
+.\.venv312\Scripts\python.exe scripts/verify.py --full   # her şey; faz kapısında zorunlu
 ```
 
-`scripts/verify.py` sırasıyla `ruff check .` ve `pytest -q -n auto --dist loadfile` çalıştırır (pytest-xdist ile paralel; bir test dosyası tek işçide kalır, böylece gerçek XRP serisi ve rapor sıralamaları oturum içinde önbellekten paylaşılır). İlk hatada durur ve Python 3.12 dışındaki bir yorumlayıcıyla çağrılırsa hata verir. Linux/macOS'ta yorumlayıcı yolu `.venv312/bin/python` olur. Tek test dosyası: `.\.venv312\Scripts\python.exe -m pytest -q tests/<dosya>.py`.
+`scripts/verify.py` sırasıyla `ruff check .` ve `pytest -q -n auto --dist loadfile -m "not slow"` çalıştırır (pytest-xdist ile paralel; bir test dosyası tek işçide kalır, böylece gerçek XRP serisi ve rapor sıralamaları oturum içinde önbellekten paylaşılır). `slow` işaretli testler (her-adım ve gerçek veri tekrar oynatmaları; örneklenmiş karşılıkları varsayılanda kalır) yalnızca `--full` ile çalışır; CI (`make verify`) de her şeyi çalıştırır. İlk hatada durur ve Python 3.12 dışındaki bir yorumlayıcıyla çağrılırsa hata verir. Linux/macOS'ta yorumlayıcı yolu `.venv312/bin/python` olur. Tek test dosyası: `.\.venv312\Scripts\python.exe -m pytest -q tests/<dosya>.py`.
 
 ## Claude Code ile otonom çalışma
 Proje kuralları `CLAUDE.md` üzerinden `AGENTS.md` ve `.agents/rules/` dosyalarından yüklenir. Komutlar `.claude/commands/` altındadır.

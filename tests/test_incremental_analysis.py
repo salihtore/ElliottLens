@@ -7,15 +7,23 @@ ranking effect) are recomputed from the cached structure. A changed level runs a
 
 Invariant (required): at every step the incremental result equals the full analysis of the same
 prefix (``run_analysis``) — the whole response, including the top 10, scores and tie_group.
+
+P22.4 (verify time): the incremental replay of each configuration runs once per worker
+(``_replay``, shared by the tests below). The default verify compares it with the full analysis
+on the risky steps (``_risky_steps``); the every-step comparison is unchanged and marked
+``slow`` (``scripts/verify.py --full``, required at every phase gate).
 """
 
 from __future__ import annotations
+
+import functools
+from typing import NamedTuple
 
 import pytest
 from fractal_fixtures import fractal_prices
 
 from elliottlens.api.incremental import IncrementalAnalyzer
-from elliottlens.api.models import AnalyzeRequest, CandleIn
+from elliottlens.api.models import AnalyzeRequest, AnalyzeResponse, CandleIn
 from elliottlens.api.service import run_analysis
 from elliottlens.data import generate_synthetic_ohlcv
 
@@ -59,43 +67,126 @@ def _analyzer(pivot_scale: int | None, mode: str) -> IncrementalAnalyzer:
     )
 
 
-@pytest.mark.parametrize(("pivot_scale", "mode"), [(4, "recent"), (4, "full"), (None, "recent")])
-def test_incremental_equals_full_analysis_at_every_step(pivot_scale: int | None, mode: str) -> None:
+START = 20
+CONFIGS = [(4, "recent"), (4, "full"), (None, "recent")]
+
+
+class Step(NamedTuple):
+    """One step of an incremental replay: prefix length, response, parser ran or not."""
+
+    end: int
+    result: AnalyzeResponse
+    full_analysis: bool
+
+
+@functools.cache
+def _replay(pivot_scale: int | None, mode: str) -> tuple[Step, ...]:
+    """Incremental analysis of every prefix ``START..len`` (one analyzer, run once per worker)."""
     candles = _synthetic()
     analyzer = _analyzer(pivot_scale, mode)
-    start = 20
-    statuses = set()
-    overshoot_steps = 0
-    for end in range(start, len(candles) + 1):
-        prefix = candles[:end]
-        got = analyzer.analyze(prefix)
-        want = _full(prefix, pivot_scale, mode)
-        assert got.model_dump(mode="json") == want.model_dump(mode="json"), f"step {end}"
-        statuses.add(want.status)
-        overshoot_steps += any(
-            rc.in_progress is not None and rc.in_progress.overshoot_extreme is not None
-            for rc in want.ranked_counts
+    steps = []
+    for end in range(START, len(candles) + 1):
+        before = analyzer.stats.full_analyses
+        result = analyzer.analyze(candles[:end])
+        steps.append(Step(end, result, analyzer.stats.full_analyses != before))
+    assert analyzer.stats.full_analyses + analyzer.stats.incremental_updates == len(steps)
+    return tuple(steps)
+
+
+def _price_state(result: AnalyzeResponse) -> tuple[object, ...]:
+    """What a price-only step can change: order, R-DEC-5 flags, overshoot presence, ties."""
+    return (
+        result.status,
+        tuple(
+            (
+                tuple(rc.tree["pivot_indices"]),
+                rc.end_provisional,
+                rc.invalidated_by_price,
+                rc.in_progress is not None and rc.in_progress.overshoot_extreme is not None,
+                rc.tie_group,
+            )
+            for rc in result.ranked_counts
+        ),
+    )
+
+
+def _risky_steps(steps: tuple[Step, ...]) -> list[Step]:
+    """Incremental steps most likely to differ from a full analysis, plus the last step.
+
+    The first and the last reuse of every cached structure, and every step whose order,
+    R-DEC-5 flags (end_provisional, invalidated_by_price), overshoot presence or tie groups
+    differ from the step before. Full-analysis steps run the parser like ``run_analysis``.
+    """
+    picked: list[Step] = []
+    for i, step in enumerate(steps):
+        prev = steps[i - 1] if i else None
+        nxt = steps[i + 1] if i + 1 < len(steps) else None
+        risky = not step.full_analysis and (
+            prev is None
+            or prev.full_analysis
+            or nxt is None
+            or nxt.full_analysis
+            or _price_state(prev.result) != _price_state(step.result)
         )
-    steps = len(candles) + 1 - start
+        if risky or nxt is None:
+            picked.append(step)
+    return picked
+
+
+def _has_overshoot(result: AnalyzeResponse) -> bool:
+    return any(
+        rc.in_progress is not None and rc.in_progress.overshoot_extreme is not None
+        for rc in result.ranked_counts
+    )
+
+
+@functools.cache
+def _full_json(end: int, pivot_scale: int | None, mode: str) -> object:
+    """``run_analysis`` of the prefix ``[:end]`` as JSON (computed once per worker and step)."""
+    return _full(_synthetic()[:end], pivot_scale, mode).model_dump(mode="json")
+
+
+def _assert_equal_to_full(steps: list[Step], pivot_scale: int | None, mode: str) -> None:
+    for step in steps:
+        want = _full_json(step.end, pivot_scale, mode)
+        assert step.result.model_dump(mode="json") == want, f"step {step.end}"
+
+
+@pytest.mark.parametrize(("pivot_scale", "mode"), CONFIGS)
+def test_incremental_equals_full_analysis_at_risky_steps(
+    pivot_scale: int | None, mode: str
+) -> None:
+    steps = _replay(pivot_scale, mode)
+    picked = _risky_steps(steps)
+    _assert_equal_to_full(picked, pivot_scale, mode)
+    # Most steps confirm no new pivot and skip the parser; the sample is mostly such steps.
+    assert any(step.full_analysis for step in steps)
+    assert sum(not step.full_analysis for step in picked) >= len(picked) - 1
+    assert len(picked) < len(steps)
+    assert "counted" in {step.result.status for step in picked}
+    # P22.1: the equality covers in_progress.overshoot_extreme (set on some compared steps).
+    assert any(_has_overshoot(step.result) for step in picked)
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(("pivot_scale", "mode"), CONFIGS)
+def test_incremental_equals_full_analysis_at_every_step(pivot_scale: int | None, mode: str) -> None:
+    steps = _replay(pivot_scale, mode)
+    _assert_equal_to_full(list(steps), pivot_scale, mode)
     # P22.1: the equality covers in_progress.overshoot_extreme (set on some steps).
-    assert overshoot_steps > 0
-    assert analyzer.stats.full_analyses + analyzer.stats.incremental_updates == steps
+    assert any(_has_overshoot(step.result) for step in steps)
     # Most steps confirm no new pivot and skip the parser.
-    assert analyzer.stats.incremental_updates > 0
-    assert analyzer.stats.full_analyses >= 1
-    assert "counted" in statuses
+    assert any(not step.full_analysis for step in steps)
+    assert any(step.full_analysis for step in steps)
+    assert "counted" in {step.result.status for step in steps}
 
 
 def test_price_only_steps_update_r_dec_5_fields() -> None:
     """The tail breaks the end (end_provisional) and the invalidation level between pivots."""
-    candles = _synthetic()
-    analyzer = _analyzer(4, "recent")
     seen: set[tuple[bool, bool]] = set()
-    for end in range(20, len(candles) + 1):
-        before = analyzer.stats.full_analyses
-        result = analyzer.analyze(candles[:end])
-        if analyzer.stats.full_analyses == before:  # an incremental step
-            for rc in result.ranked_counts:
+    for step in _replay(4, "recent"):
+        if not step.full_analysis:  # an incremental step
+            for rc in step.result.ranked_counts:
                 seen.add((rc.end_provisional, rc.invalidated_by_price))
     assert any(provisional for provisional, _ in seen)
     assert any(invalidated for _, invalidated in seen)

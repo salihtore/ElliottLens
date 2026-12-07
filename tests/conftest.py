@@ -22,6 +22,63 @@ def real_xrp_csv() -> Path | None:
     return None
 
 
+#: P22.4 scheduling hint only: the 8 longest files of the default verify (measured, 8 workers),
+#: longest first, one per worker, so no long file begins late. Not more than 8: a worker whose
+#: file has a single test must get a second file at once (xdist holds the last test back), and
+#: that second file should be a short one. A stale entry or a missing new long file only costs
+#: balance, never correctness: every collected test still runs exactly once.
+LONG_FILES_FIRST: tuple[str, ...] = (
+    "tests/test_p15_report.py",
+    "tests/test_kind_mismatch_pruning.py",
+    "tests/test_gold_regression.py",
+    "tests/test_diagnosis_report.py",
+    "tests/test_fine_verification.py",
+    "tests/test_live_replay.py",
+    "tests/test_incremental_analysis.py",
+    "tests/test_fractal_verification.py",
+)
+
+
+@pytest.hookimpl(optionalhook=True)
+def pytest_xdist_make_scheduler(config: pytest.Config, log: object) -> object | None:
+    """P22.4: ``--dist loadfile`` that starts long files first and feeds only idle workers.
+
+    xdist's loadfile prefetches the next file while a worker still has two tests pending, so a
+    file with a few long tests (e.g. a 45 s report test) collects more files behind it while
+    other workers run dry; and it starts files with many tests first, so a long file with few
+    tests may begin late. Here ``LONG_FILES_FIRST`` lead the queue and a worker gets the next
+    file only when its held-back last test is all that is pending (xdist keeps one item back
+    until it knows the next one). Same files, same tests, each file still on one worker; only
+    the order and moment of the hand-out change.
+    """
+    if config.getoption("dist", None) != "loadfile":
+        return None
+    from xdist.scheduler import LoadFileScheduling
+
+    class IdleFirstLoadFileScheduling(LoadFileScheduling):
+        _ordered = False
+
+        def _assign_work_unit(self, node: object) -> None:
+            if not self._ordered:
+                self._ordered = True
+                for scope in reversed(LONG_FILES_FIRST):
+                    if scope in self.workqueue:
+                        self.workqueue.move_to_end(scope, last=False)
+            super()._assign_work_unit(node)  # type: ignore[arg-type]
+
+        def _reschedule(self, node: object) -> None:
+            if node.shutting_down:  # type: ignore[attr-defined]
+                return
+            if not self.workqueue:
+                node.shutdown()  # type: ignore[attr-defined]
+                return
+            if self._pending_of(self.assigned_work[node]) > 1:  # type: ignore[index]
+                return
+            self._assign_work_unit(node)  # type: ignore[arg-type]
+
+    return IdleFirstLoadFileScheduling(config, log)  # type: ignore[arg-type]
+
+
 @pytest.fixture(scope="session")
 def real_xrp_series() -> OHLCVSeries:
     """The git-ignored real XRP 5m series, loaded once per session; skip when absent."""

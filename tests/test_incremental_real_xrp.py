@@ -4,6 +4,9 @@ Own file so ``--dist loadfile`` runs it on its own xdist worker. Candles 300..36
 budget): every step runs incrementally; the full analysis is compared on every step of the
 first 20 and then every 5th step. The every-step comparison of the whole replay (300..1000)
 is in ``scripts/live_replay.py`` (P20.5).
+
+P22.4: marked ``slow`` (~20–27 s): left out of the default ``scripts/verify.py`` and run by
+``scripts/verify.py --full``, which is required at every phase gate.
 """
 
 from __future__ import annotations
@@ -20,6 +23,8 @@ from elliottlens.data.loader import load_ohlcv
 ROOT = Path(__file__).resolve().parent.parent
 XRP = ROOT / "data" / "xrpusdt_5m.csv"
 TOP_K = 10
+
+pytestmark = pytest.mark.slow
 
 
 def test_real_xrp_incremental_equals_full_analysis_on_sampled_steps() -> None:
