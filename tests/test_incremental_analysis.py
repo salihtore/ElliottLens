@@ -12,6 +12,9 @@ P22.4 (verify time): the incremental replay of each configuration runs once per 
 (``_replay``, shared by the tests below). The default verify compares it with the full analysis
 on the risky steps (``_risky_steps``); the every-step comparison is unchanged and marked
 ``slow`` (``scripts/verify.py --full``, required at every phase gate).
+
+P24.4 (contract guarantee): at every step of every replay, each ``ranked_counts[].tree``
+``pivot_indices`` bar is in ``pivots`` ∪ ``verification_pivots``.
 """
 
 from __future__ import annotations
@@ -20,6 +23,7 @@ import functools
 from typing import NamedTuple
 
 import pytest
+from api_invariants import missing_tree_pivots, tree_bars
 from fractal_fixtures import fractal_prices
 
 from elliottlens.api.incremental import IncrementalAnalyzer
@@ -179,6 +183,29 @@ def test_incremental_equals_full_analysis_at_every_step(pivot_scale: int | None,
     assert any(not step.full_analysis for step in steps)
     assert any(step.full_analysis for step in steps)
     assert "counted" in {step.result.status for step in steps}
+
+
+@pytest.mark.parametrize(("pivot_scale", "mode"), CONFIGS)
+def test_every_tree_pivot_is_in_the_response_at_every_step(
+    pivot_scale: int | None, mode: str
+) -> None:
+    """P24.4: each tree ``pivot_indices`` bar is in ``pivots`` ∪ ``verification_pivots``."""
+    steps = _replay(pivot_scale, mode)
+    for step in steps:
+        assert missing_tree_pivots(step.result) == set(), f"step {step.end}"
+    # Not vacuous: counted steps (13–65 of 148 per configuration) reference tree bars.
+    assert sum(bool(tree_bars(step.result)) for step in steps) >= 10
+
+
+def test_some_tree_pivots_come_from_verification_pivots_only() -> None:
+    """P24.4: the guarantee also covers fine-scale bars (only in ``verification_pivots``)."""
+    fine_only = [
+        step.end
+        for pivot_scale, mode in CONFIGS
+        for step in _replay(pivot_scale, mode)
+        if tree_bars(step.result) - {p.index for p in step.result.pivots}
+    ]
+    assert fine_only
 
 
 def test_price_only_steps_update_r_dec_5_fields() -> None:

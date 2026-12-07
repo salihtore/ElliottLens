@@ -137,6 +137,7 @@ Grafik için önemli alanlar:
   - İki alanın biçimi aynıdır: `bar`, `timestamp`, `price`, `kind`, `rule_id` (`R-DEC-5`). İkisi de yalnızca bilgidir: pivot değildir, etiketlenmez, sayıma girmez, sıralamayı etkilemez.
 - `status`: `counted` ya da `corrective_or_uncertain`. İkincisinde sayım yoktur ve `near_misses` en iyi reddedilen adayları kuralları ile açıklar; bunlar sayım olarak çizilmez.
 - `pivots`, `verification_pivots`, `pivot_scale`, `pivot_scale_auto`, `diagnostics`.
+  - **Garanti (1.5):** `ranked_counts[].tree` içindeki (tüm alt düğümler dahil) her `pivot_indices` barı `pivots` ya da `verification_pivots` içinde bulunur. İstemci `include_candles=false` ile de her ağaç pivotunun fiyatını ve türünü (`H`/`L`) bu iki listeden okuyabilir. Testle sınanır: sentetik veri ve XRP 5m üzerinde artımlı oynatmanın her adımında (`tests/test_incremental_analysis.py`, `tests/test_incremental_real_xrp.py`).
 - `candles`: analiz edilen mumların tamamı (sunucunun gördüğü haliyle). `include_candles=false` ise `[]`.
 - `candle_count`, `first_timestamp`, `last_timestamp` (1.5): analiz edilen mum dizisinin uzunluğu ve ilk/son mumun açılış zamanı (UTC). `include_candles`'tan bağımsızdır; `/analyze` ve oturum analizinde aynıdır. Bar n, bu dizinin n'inci mumudur (0'dan). İstemci her analizde kendi kopyasıyla eşlemeyi doğrulayabilir: `candle_count` ve `last_timestamp`, mum ekleme yanıtındaki (`SessionOut`) değerlerle aynıdır.
 

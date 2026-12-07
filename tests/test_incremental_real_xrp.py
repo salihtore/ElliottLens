@@ -5,6 +5,9 @@ budget): every step runs incrementally; the full analysis is compared on every s
 first 20 and then every 5th step. The every-step comparison of the whole replay (300..1000)
 is in ``scripts/live_replay.py`` (P20.5).
 
+P24.4: at every step, every ``ranked_counts[].tree`` pivot bar is in ``pivots`` ∪
+``verification_pivots`` (contract guarantee for clients without candles).
+
 P22.4: marked ``slow`` (~20–27 s): left out of the default ``scripts/verify.py`` and run by
 ``scripts/verify.py --full``, which is required at every phase gate.
 """
@@ -14,6 +17,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from api_invariants import missing_tree_pivots, tree_bars
 
 from elliottlens.api.incremental import IncrementalAnalyzer
 from elliottlens.api.models import AnalyzeRequest, CandleIn
@@ -38,11 +42,16 @@ def test_real_xrp_incremental_equals_full_analysis_on_sampled_steps() -> None:
         for c in load_ohlcv(XRP)
     ]
     analyzer = IncrementalAnalyzer(symbol="X", interval="5m", pivot_scale=None, top_k=TOP_K)
+    referenced = 0
     for end in range(300, 361):
         got = analyzer.analyze(candles[:end])
+        # P24.4: every tree pivot bar is in pivots ∪ verification_pivots, at every step.
+        assert missing_tree_pivots(got) == set(), f"step {end}"
+        referenced += bool(tree_bars(got))
         if end < 320 or end % 5 == 0:
             want = run_analysis(
                 AnalyzeRequest(candles=candles[:end], symbol="X", timeframe="5m", top_k=TOP_K)
             )
             assert got.model_dump(mode="json") == want.model_dump(mode="json"), f"step {end}"
     assert analyzer.stats.incremental_updates > analyzer.stats.full_analyses
+    assert referenced >= 10
