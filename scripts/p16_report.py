@@ -21,6 +21,10 @@ from typing import Any
 from elliottlens.scoring.config import load_scoring_config
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from frozen_guard import refuse_if_frozen
+
 DEFAULT_CSV = ROOT / "data" / "xrpusdt_5m.csv"
 DEFAULT_OUT = ROOT / "docs" / "quality" / "P16_report.md"
 DEFAULT_BASELINE = ROOT / "docs" / "quality" / "P16_baseline.json"
@@ -266,6 +270,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--verify-timings", default=str(DEFAULT_VERIFY_TIMINGS))
     parser.add_argument("--no-timings", action="store_true")
     args = parser.parse_args(argv)
+    if refuse_if_frozen(Path(args.out), "p16_report"):
+        return 1
     from elliottlens.data.loader import load_csv
 
     rs = _load_run_summary()

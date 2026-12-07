@@ -20,6 +20,9 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from frozen_guard import refuse_if_frozen
 
 from elliottlens.labels.compare import PRIMARY_MODE
 from elliottlens.labels.goldset import discover_label_set
@@ -53,6 +56,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write", action="store_true", help="rewrite the baseline file")
     args = parser.parse_args(argv)
+    if args.write and refuse_if_frozen(BASELINE, "gold_baseline"):
+        return 1
     existing = json.loads(BASELINE.read_text(encoding="utf-8")) if BASELINE.is_file() else None
     text = json.dumps(build(existing), indent=2, ensure_ascii=False) + "\n"
     if args.write:

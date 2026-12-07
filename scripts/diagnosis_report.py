@@ -60,6 +60,7 @@ from elliottlens.validators.types import WavePosition
 
 sys.path.insert(0, str(ROOT / "scripts"))
 import run_summary
+from frozen_guard import refuse_if_frozen
 
 DEFAULT_OUT = ROOT / "docs" / "quality" / "P14_diagnosis_report.md"
 CSV_CANDIDATES = (ROOT / "data" / "xrpusdt_5m.csv",)
@@ -1055,11 +1056,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--p15", action="store_true", help="P15 impact report (P15.7)")
     args = parser.parse_args(argv)
     if args.p15:
-        report = build_p15_report(_find_csv(args.csv), timings=not args.no_timings)
         out = Path(args.out) if args.out != str(DEFAULT_OUT) else P15_DEFAULT_OUT
     else:
-        report = build_report(_find_csv(args.csv), timings=not args.no_timings)
         out = Path(args.out)
+    if refuse_if_frozen(out, "diagnosis_report"):
+        return 1
+    if args.p15:
+        report = build_p15_report(_find_csv(args.csv), timings=not args.no_timings)
+    else:
+        report = build_report(_find_csv(args.csv), timings=not args.no_timings)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(report, encoding="utf-8")
     sys.stdout.buffer.write(f"wrote {out}\n".encode())

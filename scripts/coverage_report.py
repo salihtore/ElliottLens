@@ -24,6 +24,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from frozen_guard import refuse_if_frozen
 
 from elliottlens.api.models import AnalyzeRequest, AnalyzeResponse, CandleIn
 from elliottlens.api.service import RECENT_SCALE_MULTIPLIERS, run_analysis
@@ -310,8 +313,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--out", default=str(DEFAULT_OUT))
     parser.add_argument("--no-timings", action="store_true")
     args = parser.parse_args(argv)
-    report = build_report(_find_csv(args.csv), timings=not args.no_timings)
     out = Path(args.out)
+    if refuse_if_frozen(out, "coverage_report"):
+        return 1
+    report = build_report(_find_csv(args.csv), timings=not args.no_timings)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(report, encoding="utf-8")
     sys.stdout.buffer.write(f"coverage report written: {out}\n".encode())

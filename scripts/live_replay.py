@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """Replay a candle CSV through a live session, candle by candle (P20.5).
 
-    .venv312/Scripts/python.exe scripts/live_replay.py [--csv data/xrpusdt_5m.csv]
-        [--start 300] [--check-full] [--out docs/quality/P20_live_report.md]
+    .venv312/Scripts/python.exe scripts/live_replay.py --out docs/quality/Pn_live_report.md
+        [--csv data/xrpusdt_5m.csv] [--start 300] [--check-full]
+
+``--out`` is required (P23.1): there is no default, and a frozen report (e.g. the approved
+``docs/quality/P20_live_report.md``) is refused (``scripts/frozen_guard.py``). ``--out -``
+prints to stdout.
 
 A session (``SessionStore``, in process, no HTTP) is created with the first ``--start``
 candles; each further candle is appended and the analysis read, exactly as crypto-chart
@@ -36,8 +40,13 @@ from elliottlens.api.sessions import SessionConfig, SessionStore
 from elliottlens.data.loader import load_ohlcv
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from frozen_guard import refuse_if_frozen
+
 DEFAULT_CSV = ROOT / "data" / "xrpusdt_5m.csv"
-DEFAULT_OUT = ROOT / "docs" / "quality" / "P20_live_report.md"
+#: ``--out`` value that prints the report instead of writing a file.
+STDOUT = "-"
 DEFAULT_START = 300
 #: P20.5 target for a step without a new pivot.
 NO_PIVOT_TARGET_MS = 200.0
@@ -330,8 +339,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--interval", default="5m")
     parser.add_argument("--pivot-scale", type=int, default=None)
     parser.add_argument("--check-full", action="store_true")
-    parser.add_argument("--out", type=Path, default=None)
+    parser.add_argument(
+        "--out", required=True, help=f"report file ({STDOUT!r} prints it); no default (P23.1)"
+    )
     args = parser.parse_args(argv)
+    out = None if args.out == STDOUT else Path(args.out)
+    if out is not None and refuse_if_frozen(out, "live_replay"):
+        return 1
     result = replay(
         _candles_in(args.csv),
         start=args.start,
@@ -346,12 +360,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         source = args.csv.as_posix()
     command = "scripts/live_replay.py " + " ".join(argv if argv is not None else sys.argv[1:])
     text = render_report(result, source=source, command=command.strip())
-    if args.out is None:
+    if out is None:
         if hasattr(sys.stdout, "reconfigure"):
             sys.stdout.reconfigure(encoding="utf-8")
         sys.stdout.write(text)
     else:
-        args.out.write_text(text, encoding="utf-8", newline="\n")
+        out.write_text(text, encoding="utf-8", newline="\n")
     return 0
 
 
