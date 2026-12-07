@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
-"""Gold label set report (P17.3 rule audit, P17.4 comparison with the tool).
+"""Gold label set report (P17.3 rule audit, P17.4 comparison with the tool; P18 additions).
 
-    .venv312/Scripts/python.exe scripts/gold_report.py [--dir data/labels] [--out FILE]
+    .venv312/Scripts/python.exe scripts/gold_report.py [--dir data/labels] [--phase P17|P18]
+        [--out FILE]
+
+``--phase P18`` renders ``docs/quality/P18_gold_report.md``: the P17 format plus the P18.3
+import table (schema_version 1/2, v1 -> v2 warnings); the P18.4/P18.5 sections are in both.
 
 Each gold count (``scripts/import_labels.py``) is audited with the existing validators and the
 R-FRC-3/4 verification on its own candles (``elliottlens.labels.audit``; base scale N from
@@ -472,6 +476,29 @@ def render_gold_set_table(gold: GoldSet) -> str:
     return "\n".join(lines)
 
 
+def render_import_table(gold: GoldSet) -> str:
+    """P18.3: schema version, structures, degrees and v1 -> v2 warnings of each valid file."""
+    lines = [
+        "| JSON | Sürüm | Sayım | Yapılar | Dereceler | Uyarılar (v1 → v2) |",
+        "| --- | --- | --- | --- | --- | --- |",
+    ]
+    for entry in gold.entries:
+        lf = entry.label_file
+        if lf is None:
+            continue
+        warnings = "; ".join(f"{w.count_id}: {w.code}" for w in lf.warnings) or "yok"
+        cells = [
+            entry.json_path.name,
+            str(lf.schema_version),
+            str(len(lf.counts)),
+            ", ".join(c.root_structure for c in lf.counts),
+            ", ".join(c.degree or NONE for c in lf.counts),
+            warnings,
+        ]
+        lines.append("| " + " | ".join(_cell(c) for c in cells) + " |")
+    return "\n".join(lines)
+
+
 def render_summary(gold: GoldSet, audits: Sequence[CountAudit], rows: Sequence[Comparison]) -> str:
     """Computed headline numbers of the report."""
     valid_files = sum(entry.ok for entry in gold.entries)
@@ -522,25 +549,56 @@ def render_summary(gold: GoldSet, audits: Sequence[CountAudit], rows: Sequence[C
     return "\n".join(lines)
 
 
-def render_report(directory: Path, root: Path = ROOT) -> str:
-    """The whole ``docs/quality/P17_gold_report.md`` for the gold set in ``directory``."""
+REPORT_PHASES: tuple[str, ...] = ("P17", "P18")
+P18_ADDITIONS = (
+    "P18 ekleri (P17 biçimine): P18.3 içe aktarım tablosu (schema_version 1 ve 2, v1 → v2 "
+    "uyarıları), P18.4 karşılaştırması (`full` esas, `recent` ikincil sütun, derece, alt "
+    "sayımlar) ve P18.5 R-FRC-3 nedenleri. Diyagonal tek yapıdır (R-DIA-2), üçlü üç "
+    "`wxyxz` W-X-Y-XX-Z'dir (R-WXY-5)."
+)
+
+
+def render_report(directory: Path, root: Path = ROOT, *, phase: str = "P17") -> str:
+    """The whole ``docs/quality/<phase>_gold_report.md`` for the gold set in ``directory``."""
+    if phase not in REPORT_PHASES:
+        raise ValueError(f"phase must be one of {REPORT_PHASES}, got {phase!r}")
     gold = discover_label_set(directory)
     audits = audit_gold_set(gold)
     rows = compare_gold_set(gold)
+    p18 = phase == "P18"
+    option = "--phase P18 " if p18 else ""
+    intro = (
+        "Üretim (yeniden üretilebilir, elle düzenlenmez):\n\n"
+        "```\n.venv312/Scripts/python.exe scripts/gold_report.py "
+        f"{option}--out docs/quality/{phase}_gold_report.md\n```\n\n"
+        f"Altın küme: `{_display(directory)}` (biçim: `docs/contracts/label_format.md`, "
+        "schema_version 1 ve 2; v1 içe aktarımda v2'ye dönüştürülür). Kural belgesi "
+        "değiştirilmedi; tablolar yalnızca raporlar."
+    )
+    if p18:
+        intro += "\n\n" + P18_ADDITIONS
+    import_section = (
+        [
+            "## P18.3 — İçe aktarım (schema_version 1 ve 2)",
+            (
+                "v1 dosyaları sözleşmenin 'v1 → v2 farkları' bölümüne göre v2'ye dönüştürülür: "
+                "derece metni listedeki bir adla eşleşmezse null (LBL-V1-DEGREE), "
+                "`leading_diagonal` / `ending_diagonal` → `diagonal` (LBL-V1-DIAGONAL). "
+                "Uyarılar içe aktarımı engellemez."
+            ),
+            render_import_table(gold),
+        ]
+        if p18
+        else []
+    )
     parts = [
-        "# P17 — Altın etiket kümesi raporu",
-        (
-            "Üretim (yeniden üretilebilir, elle düzenlenmez):\n\n"
-            "```\n.venv312/Scripts/python.exe scripts/gold_report.py "
-            "--out docs/quality/P17_gold_report.md\n```\n\n"
-            f"Altın küme: `{_display(directory)}` (biçim: `docs/contracts/label_format.md`, "
-            "schema_version 1 ve 2; v1 içe aktarımda v2'ye dönüştürülür). Kural belgesi "
-            "değiştirilmedi; tablolar yalnızca raporlar."
-        ),
+        f"# {phase} — Altın etiket kümesi raporu",
+        intro,
         "## Özet",
         render_summary(gold, audits, rows),
         "## Altın küme",
         render_gold_set_table(gold),
+        *import_section,
         "## P17.3 — İnsan sayımlarının kural denetimi",
         (
             "Her altın sayım kendi mumlarında, aracın gördüğü ölçeklerde (R-PIV-5 oto N; sayım "
@@ -596,9 +654,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Print (or write) the gold report."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dir", type=Path, default=DEFAULT_DIR)
+    parser.add_argument("--phase", choices=REPORT_PHASES, default="P17")
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args(argv)
-    text = render_report(args.dir)
+    text = render_report(args.dir, phase=args.phase)
     if args.out is None:
         if hasattr(sys.stdout, "reconfigure"):
             sys.stdout.reconfigure(encoding="utf-8")  # Windows consoles default to cp125x
