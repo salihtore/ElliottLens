@@ -102,7 +102,10 @@ def test_post_analyze_returns_ranked_impulse_count_json() -> None:
             "kind": "L",
             "rule_id": "R-DEC-5",
         },
+        # P22.1: null, the count is not end_provisional (no higher high after its High end).
+        "overshoot_extreme": None,
     }
+    assert top["end_provisional"] is False
 
 
 def test_post_analyze_returns_uncertain_fallback_when_no_valid_count() -> None:

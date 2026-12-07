@@ -20,6 +20,7 @@ from elliottlens.api.models import (
     NearMissLegOut,
     NearMissOut,
     NearMissViolationOut,
+    OvershootExtremeOut,
     PivotOut,
     RankedCountOut,
     RuleRejectionDiagnostic,
@@ -520,6 +521,7 @@ def assemble_analysis(
                     len(candles) - 1,
                     {**pivots_by_index, **{p.index: p for p in verification_pivots}},
                     candles=candles,
+                    end_provisional=rc.end_provisional,
                 ),
             )
             for rc in ranking.ranked_counts
@@ -649,6 +651,32 @@ def tentative_extreme(
     )
 
 
+def overshoot_extreme(
+    candles: Sequence[Candle],
+    *,
+    start_bar: int,
+    start_kind: PivotKind,
+) -> OvershootExtremeOut | None:
+    """P22.1 (R-DEC-5 geçici bitiş): extreme in the count's direction after ``start_bar``.
+
+    After a High end pivot the highest high, after a Low one the lowest low (how far price
+    went past the end); equal prices -> the earliest bar. ``None`` without a later bar.
+    Information only; the caller sets it only on an ``end_provisional`` count.
+    """
+    after = range(start_bar + 1, len(candles))
+    if not after:
+        return None
+    if start_kind == "H":
+        bar = min(after, key=lambda i: (-candles[i].high, i))
+        price = candles[bar].high
+    else:
+        bar = min(after, key=lambda i: (candles[i].low, i))
+        price = candles[bar].low
+    return OvershootExtremeOut(
+        bar=bar, timestamp=candles[bar].timestamp, price=price, kind=start_kind
+    )
+
+
 def _in_progress_wave(
     count: WaveNode,
     current_price: float,
@@ -656,13 +684,15 @@ def _in_progress_wave(
     pivots_by_index: Mapping[int, Pivot],
     *,
     candles: Sequence[Candle] = (),
+    end_provisional: bool = False,
 ) -> InProgressWaveOut | None:
     """R-DEC-5 tail from the count's end to the last candle, without a synthetic pivot.
 
     ``None`` when the count ends at the last candle. The tail is never labeled or verified;
     its direction is its net price move (count-end pivot price -> last close); an unchanged
     price reads as the swing after the end, i.e. against the count's last move. P20.3: with
-    ``candles`` the tail's unconfirmed extreme is attached as information.
+    ``candles`` the tail's unconfirmed extreme is attached as information. P22.1: on an
+    ``end_provisional`` count the extreme in the count's direction is attached as well.
     """
     start_bar = count.end_pivot_index
     pivot = pivots_by_index.get(start_bar)
@@ -672,6 +702,11 @@ def _in_progress_wave(
         tentative_extreme=(
             tentative_extreme(candles, start_bar=start_bar, start_kind=pivot.kind)
             if candles
+            else None
+        ),
+        overshoot_extreme=(
+            overshoot_extreme(candles, start_bar=start_bar, start_kind=pivot.kind)
+            if candles and end_provisional
             else None
         ),
         start_bar=start_bar,
@@ -747,6 +782,7 @@ __all__ = [
     "assemble_analysis",
     "base_scale_for",
     "levels_signature",
+    "overshoot_extreme",
     "parse_levels",
     "prepare_series",
     "rank_levels",

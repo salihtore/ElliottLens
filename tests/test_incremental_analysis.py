@@ -65,13 +65,20 @@ def test_incremental_equals_full_analysis_at_every_step(pivot_scale: int | None,
     analyzer = _analyzer(pivot_scale, mode)
     start = 20
     statuses = set()
+    overshoot_steps = 0
     for end in range(start, len(candles) + 1):
         prefix = candles[:end]
         got = analyzer.analyze(prefix)
         want = _full(prefix, pivot_scale, mode)
         assert got.model_dump(mode="json") == want.model_dump(mode="json"), f"step {end}"
         statuses.add(want.status)
+        overshoot_steps += any(
+            rc.in_progress is not None and rc.in_progress.overshoot_extreme is not None
+            for rc in want.ranked_counts
+        )
     steps = len(candles) + 1 - start
+    # P22.1: the equality covers in_progress.overshoot_extreme (set on some steps).
+    assert overshoot_steps > 0
     assert analyzer.stats.full_analyses + analyzer.stats.incremental_updates == steps
     # Most steps confirm no new pivot and skip the parser.
     assert analyzer.stats.incremental_updates > 0

@@ -90,6 +90,21 @@ class TentativeExtremeOut(BaseModel):
     rule_id: Literal["R-DEC-5"] = "R-DEC-5"
 
 
+class OvershootExtremeOut(BaseModel):
+    """P22.1 (R-DEC-5 geçici bitiş): the tail's extreme in the count's direction — info only.
+
+    Set only on an ``end_provisional`` count: the highest high after a High end pivot, the
+    lowest low after a Low one (earliest bar on equal prices), i.e. how far price passed the
+    end. Not a pivot, never labeled, not in any count and no effect on the ranking.
+    """
+
+    bar: int
+    timestamp: datetime
+    price: float
+    kind: PivotKind
+    rule_id: Literal["R-DEC-5"] = "R-DEC-5"
+
+
 class InProgressWaveOut(BaseModel):
     """R-DEC-5 ``in_progress`` tail: the swing after the count's end, up to the last candle.
 
@@ -105,6 +120,8 @@ class InProgressWaveOut(BaseModel):
     rule_id: Literal["R-DEC-5"] = "R-DEC-5"
     # P20.3: unconfirmed extreme since the start pivot (information only).
     tentative_extreme: TentativeExtremeOut | None = None
+    # P22.1: extreme in the count's direction; null unless the count is end_provisional.
+    overshoot_extreme: OvershootExtremeOut | None = None
 
 
 class RankedCountOut(BaseModel):
@@ -302,6 +319,7 @@ __all__ = [
     "InProgressWaveOut",
     "InvalidationOut",
     "LiveCandleIn",
+    "OvershootExtremeOut",
     "PivotOut",
     "RankedCountOut",
     "ReviewDecisionRequest",
