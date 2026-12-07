@@ -28,8 +28,10 @@ from elliottlens.labels.audit import (
     AuditStatus,
     AuditViolation,
     CountAudit,
+    Frc3Cause,
     LegAudit,
     audit_gold_set,
+    frc3_cause_counts,
 )
 from elliottlens.labels.compare import (
     BAR_TOLERANCE,
@@ -101,6 +103,38 @@ def leg_reason(leg: LegAudit) -> str:
     return "; ".join(parts)
 
 
+# P18.5: R-FRC-3 cause categories (reporting only; rules unchanged).
+FRC3_CAUSE_TEXT: dict[Frc3Cause, str] = {
+    Frc3Cause.RESOLUTION_LIMIT: "(a) çözünürlük sınırı",
+    Frc3Cause.OUTSIDE_BAR: "(b) R-PIV-6 dış mum",
+    Frc3Cause.STRUCTURE_MISMATCH: "(c) gerçek yapı uyumsuzluğu",
+    Frc3Cause.NO_ENDPOINT_SCALE: "diğer: uç pivotlar ortak ölçekte yok",
+    Frc3Cause.OTHER: "diğer: alt ölçekte uç yok / bütçe",
+}
+FRC3_CAUSE_MEANING: dict[Frc3Cause, str] = {
+    Frc3Cause.RESOLUTION_LIMIT: "bacak en ince R-FRC-4 ölçeğine kadar her ölçekte atomik "
+    "(iç pivot yok)",
+    Frc3Cause.OUTSIDE_BAR: "iç yapı hiçbir ölçekte aranamadı; en az bir ölçekte bacak R-PIV-6 "
+    "dış mumuna dokunuyor (başladığı, bittiği ya da içerdiği mum)",
+    Frc3Cause.STRUCTURE_MISMATCH: "en az bir ölçekte iç pivot var ve alt sayım arandı, ama "
+    "3'lü/5'li olarak doğrulanmadı",
+    Frc3Cause.NO_ENDPOINT_SCALE: "bacağın iki ucu aynı ölçekte (aynı türde) pivot değil",
+    Frc3Cause.OTHER: "iniş, ince ölçekte eksik uç, derinlik bütçesi ya da arama sınırıyla durdu",
+}
+
+
+def render_frc3_cause_table(audits: Sequence[CountAudit]) -> str:
+    """P18.5 summary: unverified legs (R-FRC-3) per cause; the three categories apart."""
+    counts = frc3_cause_counts(audits)
+    lines = ["| Neden | Bacak sayısı | Anlamı |", "| --- | --- | --- |"]
+    lines.extend(
+        f"| {FRC3_CAUSE_TEXT[cause]} | {n} | {FRC3_CAUSE_MEANING[cause]} |"
+        for cause, n in counts.items()
+    )
+    lines.append(f"| toplam doğrulanamayan bacak | {sum(counts.values())} | |")
+    return "\n".join(lines)
+
+
 def render_audit_table(audits: Sequence[CountAudit]) -> str:
     """P17.3 summary: one row per gold count."""
     lines = [
@@ -133,8 +167,11 @@ def render_audit_table(audits: Sequence[CountAudit]) -> str:
 def render_leg_table(audits: Sequence[CountAudit]) -> str:
     """P17.3 detail: one row per leg, with the verification scale or the reason."""
     lines = [
-        "| Altın sayım | Bacak | Barlar | Uç ölçeği | Doğrulama ölçeği | Doğrulanan yapı | Neden |",
-        "| --- | --- | --- | --- | --- | --- | --- |",
+        (
+            "| Altın sayım | Bacak | Barlar | Uç ölçeği | Doğrulama ölçeği | Doğrulanan yapı "
+            "| R-FRC-3 nedeni | Neden |"
+        ),
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for audit in audits:
         for leg in audit.legs:
@@ -145,6 +182,7 @@ def render_leg_table(audits: Sequence[CountAudit]) -> str:
                 NONE if leg.endpoint_scale is None else str(leg.endpoint_scale),
                 NONE if leg.verified_scale is None else str(leg.verified_scale),
                 ", ".join(leg.verified_structures) or NONE,
+                NONE if leg.frc3_cause is None else FRC3_CAUSE_TEXT[leg.frc3_cause],
                 leg_reason(leg) or NONE,
             ]
             lines.append("| " + " | ".join(_cell(c) for c in cells) + " |")
@@ -357,6 +395,11 @@ def render_summary(gold: GoldSet, audits: Sequence[CountAudit], rows: Sequence[C
         "- P17.3 sonuç: "
         + (", ".join(f"{text} {n}" for text, n in sorted(statuses.items())) or NONE)
         + ".",
+        "- R-FRC-3 nedenleri (doğrulanamayan bacak): "
+        + ", ".join(
+            f"{FRC3_CAUSE_TEXT[cause]} {n}" for cause, n in frc3_cause_counts(audits).items()
+        )
+        + ".",
         "- P17.3 ihlal edilen kurallar (sayım adedi): "
         + (", ".join(f"{rule} {n}" for rule, n in sorted(rules.items())) or "yok")
         + ".",
@@ -405,6 +448,13 @@ def render_report(directory: Path, root: Path = ROOT) -> str:
         render_audit_table(audits),
         "### Bacaklar (R-FRC-3/4)",
         render_leg_table(audits),
+        "### R-FRC-3 nedenleri (P18.5)",
+        (
+            "Doğrulanamayan her bacak tek bir nedene ayrılır (yalnızca raporlama; kural "
+            "değişmedi). Öncelik: alt sayım arandıysa (c); aranmadıysa ve R-PIV-6 engeli "
+            "varsa (b); en ince ölçeğe kadar atomikse (a); kalanlar 'diğer'."
+        ),
+        render_frc3_cause_table(audits),
         "### El pivotlarının ölçeklerdeki karşılığı",
         render_pivot_table(audits),
         "## P17.4 — Araçla karşılaştırma",

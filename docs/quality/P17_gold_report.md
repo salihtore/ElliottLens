@@ -12,6 +12,7 @@ Altın küme: `data/labels` (biçim: `docs/contracts/label_format.md`, schema_ve
 
 - Etiket dosyası: 3 (3 geçerli); altın sayım: 5.
 - P17.3 sonuç: geçersiz 2, geçersiz (pivot ölçekte yok) 3.
+- R-FRC-3 nedenleri (doğrulanamayan bacak): (a) çözünürlük sınırı 9, (b) R-PIV-6 dış mum 2, (c) gerçek yapı uyumsuzluğu 0, diğer: uç pivotlar ortak ölçekte yok 3, diğer: alt ölçekte uç yok / bütçe 0.
 - P17.3 ihlal edilen kurallar (sayım adedi): R-DIA-3 1, R-FRC-3 5.
 - P17.4: 20 analiz (altın sayım × N); geçerli sayım bulunan 3; birebir eşleşme 0; ±2 bar eşleşme 0; analiz hatası 0.
 
@@ -39,29 +40,42 @@ Her altın sayım kendi mumlarında, aracın gördüğü ölçeklerde (R-PIV-5 o
 
 ### Bacaklar (R-FRC-3/4)
 
-| Altın sayım | Bacak | Barlar | Uç ölçeği | Doğrulama ölçeği | Doğrulanan yapı | Neden |
-| --- | --- | --- | --- | --- | --- | --- |
-| AVAXUSDT_1h_20261202T2100Z_20261206T1700Z#c1 | A | 50→59 | 7 | — | — | atomik (ölçek 2 dahil hiçbir ölçekte iç pivot yok) |
-| AVAXUSDT_1h_20261202T2100Z_20261206T1700Z#c1 | B | 59→64 | 7 | — | — | atomik (ölçek 2 dahil hiçbir ölçekte iç pivot yok) |
-| AVAXUSDT_1h_20261202T2100Z_20261206T1700Z#c1 | C | 64→91 | — | — | — | uç pivotlar hiçbir ölçekte birlikte yok |
-| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1 | 1 | 50→70 | 8 | — | — | atomik (ölçek 4 dahil hiçbir ölçekte iç pivot yok) |
-| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1 | 2 | 70→81 | 8 | 4 | corrective | — |
-| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1 | 3 | 81→98 | 8 | — | — | atomik (ölçek 4 dahil hiçbir ölçekte iç pivot yok) |
-| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1 | 4 | 98→104 | 8 | — | — | atomik (ölçek 4 dahil hiçbir ölçekte iç pivot yok) |
-| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1 | 5 | 104→121 | 8 | — | — | atomik (ölçek 4 dahil hiçbir ölçekte iç pivot yok) |
-| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c2 | 1 | 50→121 | 34 | 8 | diagonal | — |
-| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c2 | 2 | 121→142 | 34 | 8 | corrective | — |
-| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c2 | 3 | 142→180 | 34 | 8 | corrective | — |
-| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c2 | 4 | 180→197 | 17 | — | — | R-PIV-6 dış mum: ölçek 8, 4 |
-| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c2 | 5 | 197→215 | 17 | — | — | atomik (ölçek 4 dahil hiçbir ölçekte iç pivot yok) |
-| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c3 | 1 | 106→121 | — | — | — | uç pivotlar hiçbir ölçekte birlikte yok |
-| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c3 | 2 | 121→142 | 34 | 8 | corrective | — |
-| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c3 | 3 | 142→181 | 17 | 8 | corrective | — |
-| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c3 | 4 | 181→197 | 17 | — | — | R-PIV-6 dış mum: ölçek 8, 4 |
-| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c3 | 5 | 197→215 | 17 | — | — | atomik (ölçek 4 dahil hiçbir ölçekte iç pivot yok) |
-| SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | W | 50→61 | 18 | — | — | atomik (ölçek 4 dahil hiçbir ölçekte iç pivot yok) |
-| SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | X | 61→77 | 4 | 4 | corrective | — |
-| SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | Y | 77→82 | — | — | — | uç pivotlar hiçbir ölçekte birlikte yok |
+| Altın sayım | Bacak | Barlar | Uç ölçeği | Doğrulama ölçeği | Doğrulanan yapı | R-FRC-3 nedeni | Neden |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| AVAXUSDT_1h_20261202T2100Z_20261206T1700Z#c1 | A | 50→59 | 7 | — | — | (a) çözünürlük sınırı | atomik (ölçek 2 dahil hiçbir ölçekte iç pivot yok) |
+| AVAXUSDT_1h_20261202T2100Z_20261206T1700Z#c1 | B | 59→64 | 7 | — | — | (a) çözünürlük sınırı | atomik (ölçek 2 dahil hiçbir ölçekte iç pivot yok) |
+| AVAXUSDT_1h_20261202T2100Z_20261206T1700Z#c1 | C | 64→91 | — | — | — | diğer: uç pivotlar ortak ölçekte yok | uç pivotlar hiçbir ölçekte birlikte yok |
+| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1 | 1 | 50→70 | 8 | — | — | (a) çözünürlük sınırı | atomik (ölçek 4 dahil hiçbir ölçekte iç pivot yok) |
+| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1 | 2 | 70→81 | 8 | 4 | corrective | — | — |
+| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1 | 3 | 81→98 | 8 | — | — | (a) çözünürlük sınırı | atomik (ölçek 4 dahil hiçbir ölçekte iç pivot yok) |
+| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1 | 4 | 98→104 | 8 | — | — | (a) çözünürlük sınırı | atomik (ölçek 4 dahil hiçbir ölçekte iç pivot yok) |
+| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1 | 5 | 104→121 | 8 | — | — | (a) çözünürlük sınırı | atomik (ölçek 4 dahil hiçbir ölçekte iç pivot yok) |
+| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c2 | 1 | 50→121 | 34 | 8 | diagonal | — | — |
+| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c2 | 2 | 121→142 | 34 | 8 | corrective | — | — |
+| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c2 | 3 | 142→180 | 34 | 8 | corrective | — | — |
+| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c2 | 4 | 180→197 | 17 | — | — | (b) R-PIV-6 dış mum | R-PIV-6 dış mum: ölçek 8, 4 |
+| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c2 | 5 | 197→215 | 17 | — | — | (a) çözünürlük sınırı | atomik (ölçek 4 dahil hiçbir ölçekte iç pivot yok) |
+| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c3 | 1 | 106→121 | — | — | — | diğer: uç pivotlar ortak ölçekte yok | uç pivotlar hiçbir ölçekte birlikte yok |
+| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c3 | 2 | 121→142 | 34 | 8 | corrective | — | — |
+| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c3 | 3 | 142→181 | 17 | 8 | corrective | — | — |
+| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c3 | 4 | 181→197 | 17 | — | — | (b) R-PIV-6 dış mum | R-PIV-6 dış mum: ölçek 8, 4 |
+| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c3 | 5 | 197→215 | 17 | — | — | (a) çözünürlük sınırı | atomik (ölçek 4 dahil hiçbir ölçekte iç pivot yok) |
+| SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | W | 50→61 | 18 | — | — | (a) çözünürlük sınırı | atomik (ölçek 4 dahil hiçbir ölçekte iç pivot yok) |
+| SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | X | 61→77 | 4 | 4 | corrective | — | — |
+| SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | Y | 77→82 | — | — | — | diğer: uç pivotlar ortak ölçekte yok | uç pivotlar hiçbir ölçekte birlikte yok |
+
+### R-FRC-3 nedenleri (P18.5)
+
+Doğrulanamayan her bacak tek bir nedene ayrılır (yalnızca raporlama; kural değişmedi). Öncelik: alt sayım arandıysa (c); aranmadıysa ve R-PIV-6 engeli varsa (b); en ince ölçeğe kadar atomikse (a); kalanlar 'diğer'.
+
+| Neden | Bacak sayısı | Anlamı |
+| --- | --- | --- |
+| (a) çözünürlük sınırı | 9 | bacak en ince R-FRC-4 ölçeğine kadar her ölçekte atomik (iç pivot yok) |
+| (b) R-PIV-6 dış mum | 2 | iç yapı hiçbir ölçekte aranamadı; en az bir ölçekte bacak R-PIV-6 dış mumuna dokunuyor (başladığı, bittiği ya da içerdiği mum) |
+| (c) gerçek yapı uyumsuzluğu | 0 | en az bir ölçekte iç pivot var ve alt sayım arandı, ama 3'lü/5'li olarak doğrulanmadı |
+| diğer: uç pivotlar ortak ölçekte yok | 3 | bacağın iki ucu aynı ölçekte (aynı türde) pivot değil |
+| diğer: alt ölçekte uç yok / bütçe | 0 | iniş, ince ölçekte eksik uç, derinlik bütçesi ya da arama sınırıyla durdu |
+| toplam doğrulanamayan bacak | 14 | |
 
 ### El pivotlarının ölçeklerdeki karşılığı
 

@@ -49,6 +49,25 @@ class AuditStatus(StrEnum):
     INCOMPLETE = "incomplete"  # not all labels present: root rules not applied
 
 
+class Frc3Cause(StrEnum):
+    """Why a leg is not verified (R-FRC-3), for reporting only (P18.5; rules unchanged).
+
+    The first three are the report categories; the last two keep the rest apart.
+    """
+
+    RESOLUTION_LIMIT = "resolution_limit"  # (a) atomic down to the finest R-FRC-4 scale
+    OUTSIDE_BAR = "outside_bar"  # (b) R-PIV-6: a scale was blocked by an outside bar
+    STRUCTURE_MISMATCH = "structure_mismatch"  # (c) interior pivots, no verified 3/5 count
+    NO_ENDPOINT_SCALE = "no_endpoint_scale"  # the endpoints are pivots of no common scale
+    OTHER = "other"  # missing endpoint below, depth budget or search bound
+
+
+# ``LegScaleStatus`` values of ``diagnose_leg`` (R-FRC-4 descent) used by the classification.
+_SEARCHED = "searched"
+_ATOMIC = "atomic"
+_OUTSIDE_BAR = "outside_bar"
+
+
 @dataclass(frozen=True, slots=True)
 class AuditViolation:
     """One violated rule of a gold count (rule id, leg label or ``None``, message)."""
@@ -96,6 +115,7 @@ class LegAudit:
         verified_scale: Scale the leg is verified on (R-FRC-4), ``None`` = not verified.
         verified_structures: Structures of the violation-free candidates there.
         levels: The leg on each scale at or below ``endpoint_scale``, coarsest first.
+        frc3_cause: Why the leg is not verified (``None`` when verified), see ``Frc3Cause``.
     """
 
     label: str
@@ -105,6 +125,7 @@ class LegAudit:
     verified_scale: int | None
     verified_structures: tuple[str, ...]
     levels: tuple[LegLevel, ...]
+    frc3_cause: Frc3Cause | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -182,6 +203,42 @@ def _leg_levels(diagnosis: LegDiagnosis) -> tuple[LegLevel, ...]:
     return tuple(out)
 
 
+def classify_frc3_cause(
+    endpoint_scale: int | None, levels: Sequence[LegLevel]
+) -> Frc3Cause | None:
+    """R-FRC-3 cause of a leg from its R-FRC-4 descent (``diagnose_leg`` levels).
+
+    Precedence: a verified level -> ``None``; no common endpoint scale -> no endpoint scale;
+    any searched (non-atomic, unblocked) level without a verified sub-count -> (c) structure
+    mismatch (the interior was inspected and is no 3/5); else any R-PIV-6 block -> (b)
+    outside bar; else atomic on every scale down to the finest one -> (a) resolution limit;
+    anything else (missing endpoint on a finer scale, depth budget, search bound) -> other.
+    Reporting only: no rule, count or pivot changes.
+    """
+    if any(level.verified for level in levels):
+        return None
+    if endpoint_scale is None:
+        return Frc3Cause.NO_ENDPOINT_SCALE
+    statuses = [level.status for level in levels]
+    if _SEARCHED in statuses:
+        return Frc3Cause.STRUCTURE_MISMATCH
+    if _OUTSIDE_BAR in statuses:
+        return Frc3Cause.OUTSIDE_BAR
+    if statuses and all(status == _ATOMIC for status in statuses):
+        return Frc3Cause.RESOLUTION_LIMIT
+    return Frc3Cause.OTHER
+
+
+def frc3_cause_counts(audits: Sequence[CountAudit]) -> dict[Frc3Cause, int]:
+    """Unverified legs of ``audits`` per R-FRC-3 cause, every cause listed (P18.5)."""
+    counts = dict.fromkeys(Frc3Cause, 0)
+    for audit in audits:
+        for leg in audit.legs:
+            if leg.frc3_cause is not None:
+                counts[leg.frc3_cause] += 1
+    return counts
+
+
 def audit_count(
     series: OHLCVSeries,
     count: LabelCount,
@@ -226,7 +283,9 @@ def audit_count(
             None,
         )
         if endpoint_scale is None:
-            legs.append(LegAudit(b.label, a.bar, b.bar, None, None, (), ()))
+            legs.append(
+                LegAudit(b.label, a.bar, b.bar, None, None, (), (), Frc3Cause.NO_ENDPOINT_SCALE)
+            )
             continue
         diagnosis = diagnose_leg(
             levels,
@@ -242,6 +301,7 @@ def audit_count(
             verified_structures = tuple(
                 dict.fromkeys(c.structure.value for c in level.candidates if not c.violations)
             )
+        leg_levels = _leg_levels(diagnosis)
         legs.append(
             LegAudit(
                 b.label,
@@ -250,7 +310,10 @@ def audit_count(
                 endpoint_scale,
                 diagnosis.verified_scale,
                 verified_structures,
-                _leg_levels(diagnosis),
+                leg_levels,
+                None
+                if diagnosis.verified_scale is not None
+                else classify_frc3_cause(endpoint_scale, leg_levels),
             )
         )
 
@@ -331,9 +394,12 @@ __all__ = [
     "AuditStatus",
     "AuditViolation",
     "CountAudit",
+    "Frc3Cause",
     "LegAudit",
     "LegLevel",
     "PivotPresence",
     "audit_count",
     "audit_gold_set",
+    "classify_frc3_cause",
+    "frc3_cause_counts",
 ]
