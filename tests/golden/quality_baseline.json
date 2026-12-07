@@ -1,0 +1,37 @@
+{
+  "note": "P11.4 kalite raporu regresyon tabanı: her altın senaryoda otomatik #1 sayımın pivot uyumu (Jaccard) ve yapı uyumu bu değerlerin altına düşemez.",
+  "cases": {
+    "bullish_impulse_basic": {
+      "agreement": 1.0,
+      "structure_match": true
+    },
+    "bearish_impulse_basic": {
+      "agreement": 1.0,
+      "structure_match": true
+    },
+    "overlapping_w4_diagonal_not_impulse": {
+      "agreement": 1.0,
+      "structure_match": true
+    },
+    "w2_exceeds_w1_start_forbids_motive": {
+      "agreement": 1.0,
+      "structure_match": true
+    },
+    "w3_shortest_forbids_motive": {
+      "agreement": 1.0,
+      "structure_match": true
+    },
+    "bearish_expanded_flat_forbids_zigzag": {
+      "agreement": 1.0,
+      "structure_match": true
+    },
+    "converging_triangle_wave4": {
+      "agreement": 1.0,
+      "structure_match": true
+    },
+    "too_few_pivots_uncertain_fallback": {
+      "agreement": 1.0,
+      "structure_match": true
+    }
+  }
+}

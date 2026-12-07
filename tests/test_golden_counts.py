@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 
 from elliottlens.parser import (
+    BASE_UNVERIFIED_LABEL,
     WaveNode,
     analyze_pivots,
     outcome_to_dict,
@@ -54,9 +55,20 @@ def _assert_tree_strictly_valid(
     *,
     position: WavePosition | None = None,
 ) -> None:
-    """Recursively re-validate every non-leaf WaveNode against Faz 3 validators."""
+    """Recursively re-validate every non-leaf WaveNode against Faz 3 validators.
+
+    Base-degree nodes (R-FRC-4: every child is an unverified leg without interior pivots)
+    cannot carry internal-structure labels, so they are re-validated on price geometry only:
+    a 3-leg node must be ``corrective``; a 5-leg motive node must satisfy the impulse or
+    diagonal price rules under a hypothetical 5-3-5-3-5 / 3-3-3-3-3 labeling.
+    """
     if not node.children:
         return
+
+    if all(not child.verified for child in node.children):
+        _assert_base_degree_node_valid(node, pivots_by_bar, position=position)
+        return
+    assert all(child.verified for child in node.children), node.pivot_indices
 
     legs: list[Leg] = []
     for child in node.children:
@@ -82,22 +94,52 @@ def _assert_tree_strictly_valid(
     wave = Wave(legs=tuple(legs), position=position)
     if node.structure is StructureKind.IMPULSE:
         res = is_impulse(wave)
-    elif node.structure is StructureKind.LEADING_DIAGONAL:
-        res = is_diagonal(wave, kind="leading")
-    elif node.structure is StructureKind.ENDING_DIAGONAL:
-        res = is_diagonal(wave, kind="ending")
+    elif node.structure is StructureKind.DIAGONAL:
+        res = is_diagonal(wave)
     elif node.structure is StructureKind.ZIGZAG:
         res = is_zigzag(wave)
     elif node.structure is StructureKind.FLAT:
         res = is_flat(wave)
     elif node.structure is StructureKind.TRIANGLE:
         res = is_triangle(wave, position=position)
-    elif node.structure is StructureKind.WXY:
+    elif node.structure in (StructureKind.WXY, StructureKind.WXYXZ):
         res = is_wxy(wave)
     else:
         pytest.fail(f"Unexpected non-leaf structure: {node.structure}")
 
     assert res.valid, f"Parser produced invalid {node.structure.value}: {res.violations}"
+
+
+def _assert_base_degree_node_valid(
+    node: WaveNode,
+    pivots_by_bar: dict[int, Pivot],
+    *,
+    position: WavePosition | None,
+) -> None:
+    bars = node.pivot_indices
+    pivots = [pivots_by_bar[i] for i in bars]
+    assert all(leaf.label == BASE_UNVERIFIED_LABEL for leaf in node.children)
+    assert (pivots[-1].price > pivots[0].price) == (pivots[1].price > pivots[0].price)
+    if node.structure is StructureKind.CORRECTIVE:
+        assert len(node.children) == 3
+        return
+    assert len(node.children) == 5, f"Unexpected base-degree {node.structure.value}"
+    if node.structure is StructureKind.IMPULSE:
+        kinds = (StructureKind.IMPULSE, StructureKind.CORRECTIVE) * 2 + (StructureKind.IMPULSE,)
+    else:
+        kinds = (StructureKind.CORRECTIVE,) * 5
+    legs = tuple(
+        Leg(start=a, end=b, structure=kind)
+        for a, b, kind in zip(pivots, pivots[1:], kinds, strict=False)
+    )
+    wave = Wave(legs=legs, position=position)
+    if node.structure is StructureKind.IMPULSE:
+        res = is_impulse(wave)
+    elif node.structure is StructureKind.DIAGONAL:
+        res = is_diagonal(wave)
+    else:
+        pytest.fail(f"Unexpected base-degree structure: {node.structure}")
+    assert res.valid, f"Base-degree {node.structure.value} breaks price rules: {res.violations}"
 
 
 def _load_cases() -> list[dict[str, Any]]:
@@ -118,14 +160,20 @@ def test_golden_verified_count_case_produces_only_valid_counts(case: dict[str, A
     validate_count_tree_dict(outcome_to_dict(outcome))
 
     produced_structures = {node.structure.value for node in outcome.counts}
+    # R-DIA-2 (P18.2): old diagonal names in the golden file are aliases of ``diagonal``.
     for req in case["required_structures"]:
-        assert req in produced_structures, f"Missing required structure {req!r} in {case['id']}"
+        canonical = StructureKind(req).value
+        assert canonical in produced_structures, (
+            f"Missing required structure {req!r} in {case['id']}"
+        )
     for forb in case["forbidden_structures"]:
-        assert forb not in produced_structures, (
+        assert StructureKind(forb).value not in produced_structures, (
             f"Forbidden structure {forb!r} produced in {case['id']}"
         )
 
     for count in outcome.counts:
+        # R-FRC-4: a returned count never labels base-degree (unverified) legs.
+        assert all(child.verified for child in count.children)
         _assert_tree_strictly_valid(count, pivots_by_bar, position=pos)
 
 

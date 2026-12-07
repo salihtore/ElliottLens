@@ -1,0 +1,508 @@
+[
+ {
+  "n": 10,
+  "pivot_scale": 10,
+  "status": "counted",
+  "total_valid_counts": 93,
+  "top": {
+   "structure": "impulse",
+   "pivots": [
+    99,
+    360,
+    386,
+    572,
+    619,
+    960
+   ],
+   "coverage": 861,
+   "score": 0.5742,
+   "in_progress": {
+    "start_bar": 960,
+    "end_bar": 999,
+    "direction": "down"
+   }
+  },
+  "top10": [
+   {
+    "rank": 1,
+    "structure": "impulse",
+    "pivots": "99-360-386-572-619-960",
+    "wave1": "diagonal",
+    "score": 0.5742,
+    "diagonal_overlap": 0.5,
+    "tie_group": null,
+    "end_provisional": true
+   },
+   {
+    "rank": 2,
+    "structure": "impulse",
+    "pivots": "99-360-385-572-619-960",
+    "wave1": "diagonal",
+    "score": 0.5718,
+    "diagonal_overlap": 0.5,
+    "tie_group": null,
+    "end_provisional": true
+   },
+   {
+    "rank": 3,
+    "structure": "diagonal",
+    "pivots": "99-360-386-572-619-960",
+    "wave1": "diagonal",
+    "score": 0.5464,
+    "diagonal_overlap": 0.3333,
+    "tie_group": null,
+    "end_provisional": true
+   },
+   {
+    "rank": 4,
+    "structure": "diagonal",
+    "pivots": "99-360-385-572-619-960",
+    "wave1": "diagonal",
+    "score": 0.544,
+    "diagonal_overlap": 0.3333,
+    "tie_group": null,
+    "end_provisional": true
+   },
+   {
+    "rank": 5,
+    "structure": "impulse",
+    "pivots": "99-360-386-572-682-960",
+    "wave1": "diagonal",
+    "score": 0.5339,
+    "diagonal_overlap": 0.5,
+    "tie_group": null,
+    "end_provisional": true
+   },
+   {
+    "rank": 6,
+    "structure": "impulse",
+    "pivots": "99-360-385-572-682-960",
+    "wave1": "diagonal",
+    "score": 0.533,
+    "diagonal_overlap": 0.5,
+    "tie_group": null,
+    "end_provisional": true
+   },
+   {
+    "rank": 7,
+    "structure": "diagonal",
+    "pivots": "99-360-386-572-682-960",
+    "wave1": "diagonal",
+    "score": 0.5062,
+    "diagonal_overlap": 0.3333,
+    "tie_group": null,
+    "end_provisional": true
+   },
+   {
+    "rank": 8,
+    "structure": "diagonal",
+    "pivots": "99-360-385-572-682-960",
+    "wave1": "diagonal",
+    "score": 0.5053,
+    "diagonal_overlap": 0.3333,
+    "tie_group": null,
+    "end_provisional": true
+   },
+   {
+    "rank": 9,
+    "structure": "impulse",
+    "pivots": "99-360-447-516-619-960",
+    "wave1": "diagonal",
+    "score": 0.4743,
+    "diagonal_overlap": 0.5,
+    "tie_group": 9,
+    "end_provisional": true
+   },
+   {
+    "rank": 10,
+    "structure": "impulse",
+    "pivots": "99-360-447-516-619-960",
+    "wave1": "diagonal",
+    "score": 0.4743,
+    "diagonal_overlap": 0.5,
+    "tie_group": 9,
+    "end_provisional": true
+   }
+  ],
+  "seconds": 4.6
+ },
+ {
+  "n": 15,
+  "pivot_scale": 15,
+  "status": "counted",
+  "total_valid_counts": 15,
+  "top": {
+   "structure": "flat",
+   "pivots": [
+    41,
+    181,
+    234,
+    846
+   ],
+   "coverage": 805,
+   "score": 0.5797,
+   "in_progress": {
+    "start_bar": 846,
+    "end_bar": 999,
+    "direction": "down"
+   }
+  },
+  "top10": [
+   {
+    "rank": 1,
+    "structure": "flat",
+    "pivots": "41-181-234-846",
+    "wave1": "corrective",
+    "score": 0.5797,
+    "diagonal_overlap": 1.0,
+    "tie_group": 1,
+    "end_provisional": true
+   },
+   {
+    "rank": 2,
+    "structure": "flat",
+    "pivots": "41-181-234-846",
+    "wave1": "corrective",
+    "score": 0.5797,
+    "diagonal_overlap": 1.0,
+    "tie_group": 1,
+    "end_provisional": true
+   },
+   {
+    "rank": 3,
+    "structure": "flat",
+    "pivots": "41-181-234-846",
+    "wave1": "corrective",
+    "score": 0.5242,
+    "diagonal_overlap": 0.6667,
+    "tie_group": 3,
+    "end_provisional": true
+   },
+   {
+    "rank": 4,
+    "structure": "flat",
+    "pivots": "41-181-234-846",
+    "wave1": "corrective",
+    "score": 0.5242,
+    "diagonal_overlap": 0.6667,
+    "tie_group": 3,
+    "end_provisional": true
+   },
+   {
+    "rank": 5,
+    "structure": "zigzag",
+    "pivots": "234-658-727-960",
+    "wave1": "diagonal",
+    "score": 0.7492,
+    "diagonal_overlap": 0.5,
+    "tie_group": 5,
+    "end_provisional": true
+   },
+   {
+    "rank": 6,
+    "structure": "zigzag",
+    "pivots": "234-658-727-960",
+    "wave1": "diagonal",
+    "score": 0.7492,
+    "diagonal_overlap": 0.5,
+    "tie_group": 5,
+    "end_provisional": true
+   },
+   {
+    "rank": 7,
+    "structure": "zigzag",
+    "pivots": "280-658-727-960",
+    "wave1": "diagonal",
+    "score": 0.7634,
+    "diagonal_overlap": 0.5,
+    "tie_group": 7,
+    "end_provisional": true
+   },
+   {
+    "rank": 8,
+    "structure": "zigzag",
+    "pivots": "280-658-727-960",
+    "wave1": "diagonal",
+    "score": 0.7634,
+    "diagonal_overlap": 0.5,
+    "tie_group": 7,
+    "end_provisional": true
+   },
+   {
+    "rank": 9,
+    "structure": "diagonal",
+    "pivots": "280-360-386-418-447-960",
+    "wave1": "corrective",
+    "score": 0.6378,
+    "diagonal_overlap": 1.0,
+    "tie_group": null,
+    "end_provisional": true
+   },
+   {
+    "rank": 10,
+    "structure": "diagonal",
+    "pivots": "280-360-385-418-447-960",
+    "wave1": "corrective",
+    "score": 0.6374,
+    "diagonal_overlap": 1.0,
+    "tie_group": null,
+    "end_provisional": true
+   }
+  ],
+  "seconds": 1.5
+ },
+ {
+  "n": 20,
+  "pivot_scale": 20,
+  "status": "counted",
+  "total_valid_counts": 42,
+  "top": {
+   "structure": "impulse",
+   "pivots": [
+    99,
+    360,
+    386,
+    572,
+    682,
+    960
+   ],
+   "coverage": 861,
+   "score": 0.5339,
+   "in_progress": {
+    "start_bar": 960,
+    "end_bar": 999,
+    "direction": "down"
+   }
+  },
+  "top10": [
+   {
+    "rank": 1,
+    "structure": "impulse",
+    "pivots": "99-360-386-572-682-960",
+    "wave1": "diagonal",
+    "score": 0.5339,
+    "diagonal_overlap": 0.5,
+    "tie_group": null,
+    "end_provisional": true
+   },
+   {
+    "rank": 2,
+    "structure": "impulse",
+    "pivots": "99-360-385-572-682-960",
+    "wave1": "diagonal",
+    "score": 0.533,
+    "diagonal_overlap": 0.5,
+    "tie_group": null,
+    "end_provisional": true
+   },
+   {
+    "rank": 3,
+    "structure": "diagonal",
+    "pivots": "99-360-386-572-682-960",
+    "wave1": "diagonal",
+    "score": 0.5062,
+    "diagonal_overlap": 0.3333,
+    "tie_group": null,
+    "end_provisional": true
+   },
+   {
+    "rank": 4,
+    "structure": "diagonal",
+    "pivots": "99-360-385-572-682-960",
+    "wave1": "diagonal",
+    "score": 0.5053,
+    "diagonal_overlap": 0.3333,
+    "tie_group": null,
+    "end_provisional": true
+   },
+   {
+    "rank": 5,
+    "structure": "zigzag",
+    "pivots": "99-572-682-846",
+    "wave1": "diagonal",
+    "score": 0.7628,
+    "diagonal_overlap": 1.0,
+    "tie_group": 5,
+    "end_provisional": true
+   },
+   {
+    "rank": 6,
+    "structure": "zigzag",
+    "pivots": "99-572-682-846",
+    "wave1": "diagonal",
+    "score": 0.7628,
+    "diagonal_overlap": 1.0,
+    "tie_group": 5,
+    "end_provisional": true
+   },
+   {
+    "rank": 7,
+    "structure": "diagonal",
+    "pivots": "234-326-385-846-876-960",
+    "wave1": "corrective",
+    "score": 0.6006,
+    "diagonal_overlap": 0.5,
+    "tie_group": null,
+    "end_provisional": true
+   },
+   {
+    "rank": 8,
+    "structure": "diagonal",
+    "pivots": "234-326-386-846-876-960",
+    "wave1": "corrective",
+    "score": 0.6002,
+    "diagonal_overlap": 0.5,
+    "tie_group": null,
+    "end_provisional": true
+   },
+   {
+    "rank": 9,
+    "structure": "impulse",
+    "pivots": "234-360-386-572-682-960",
+    "wave1": "diagonal",
+    "score": 0.4923,
+    "diagonal_overlap": 0.5,
+    "tie_group": null,
+    "end_provisional": true
+   },
+   {
+    "rank": 10,
+    "structure": "impulse",
+    "pivots": "234-360-385-572-682-960",
+    "wave1": "diagonal",
+    "score": 0.4918,
+    "diagonal_overlap": 0.5,
+    "tie_group": null,
+    "end_provisional": true
+   }
+  ],
+  "seconds": 1.2
+ },
+ {
+  "n": "auto",
+  "pivot_scale": 10,
+  "status": "counted",
+  "total_valid_counts": 93,
+  "top": {
+   "structure": "impulse",
+   "pivots": [
+    99,
+    360,
+    386,
+    572,
+    619,
+    960
+   ],
+   "coverage": 861,
+   "score": 0.5742,
+   "in_progress": {
+    "start_bar": 960,
+    "end_bar": 999,
+    "direction": "down"
+   }
+  },
+  "top10": [
+   {
+    "rank": 1,
+    "structure": "impulse",
+    "pivots": "99-360-386-572-619-960",
+    "wave1": "diagonal",
+    "score": 0.5742,
+    "diagonal_overlap": 0.5,
+    "tie_group": null,
+    "end_provisional": true
+   },
+   {
+    "rank": 2,
+    "structure": "impulse",
+    "pivots": "99-360-385-572-619-960",
+    "wave1": "diagonal",
+    "score": 0.5718,
+    "diagonal_overlap": 0.5,
+    "tie_group": null,
+    "end_provisional": true
+   },
+   {
+    "rank": 3,
+    "structure": "diagonal",
+    "pivots": "99-360-386-572-619-960",
+    "wave1": "diagonal",
+    "score": 0.5464,
+    "diagonal_overlap": 0.3333,
+    "tie_group": null,
+    "end_provisional": true
+   },
+   {
+    "rank": 4,
+    "structure": "diagonal",
+    "pivots": "99-360-385-572-619-960",
+    "wave1": "diagonal",
+    "score": 0.544,
+    "diagonal_overlap": 0.3333,
+    "tie_group": null,
+    "end_provisional": true
+   },
+   {
+    "rank": 5,
+    "structure": "impulse",
+    "pivots": "99-360-386-572-682-960",
+    "wave1": "diagonal",
+    "score": 0.5339,
+    "diagonal_overlap": 0.5,
+    "tie_group": null,
+    "end_provisional": true
+   },
+   {
+    "rank": 6,
+    "structure": "impulse",
+    "pivots": "99-360-385-572-682-960",
+    "wave1": "diagonal",
+    "score": 0.533,
+    "diagonal_overlap": 0.5,
+    "tie_group": null,
+    "end_provisional": true
+   },
+   {
+    "rank": 7,
+    "structure": "diagonal",
+    "pivots": "99-360-386-572-682-960",
+    "wave1": "diagonal",
+    "score": 0.5062,
+    "diagonal_overlap": 0.3333,
+    "tie_group": null,
+    "end_provisional": true
+   },
+   {
+    "rank": 8,
+    "structure": "diagonal",
+    "pivots": "99-360-385-572-682-960",
+    "wave1": "diagonal",
+    "score": 0.5053,
+    "diagonal_overlap": 0.3333,
+    "tie_group": null,
+    "end_provisional": true
+   },
+   {
+    "rank": 9,
+    "structure": "impulse",
+    "pivots": "99-360-447-516-619-960",
+    "wave1": "diagonal",
+    "score": 0.4743,
+    "diagonal_overlap": 0.5,
+    "tie_group": 9,
+    "end_provisional": true
+   },
+   {
+    "rank": 10,
+    "structure": "impulse",
+    "pivots": "99-360-447-516-619-960",
+    "wave1": "diagonal",
+    "score": 0.4743,
+    "diagonal_overlap": 0.5,
+    "tie_group": 9,
+    "end_provisional": true
+   }
+  ],
+  "seconds": 5.0
+ }
+]

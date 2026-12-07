@@ -5,11 +5,17 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
+from elliottlens.labeling.reasons import REJECTION_REASON_CODES
 from elliottlens.parser.decision import CountStatus
 from elliottlens.pivots.types import PivotKind
 from elliottlens.scoring.ranking import DEFAULT_TOP_K
+
+# /analyze response schema. 1.0: implicit (no field, OpenAPI "0.0.1"); 1.1 (P16.2/P16.3):
+# ``score_breakdown.diagonal_overlap`` (G-DIA-1), ``ranked_counts[].end_provisional`` (R-DEC-5).
+# 1.2 (P18.2): single ``diagonal`` + ``diagonal_variant`` (R-DIA-2/3), ``wxyxz`` (R-WXY-5).
+API_SCHEMA_VERSION: str = "1.2"
 
 
 class CandleIn(BaseModel):
@@ -29,7 +35,9 @@ class AnalyzeRequest(BaseModel):
     candles: list[CandleIn]
     symbol: str | None = None
     timeframe: str | None = None
-    pivot_scale: int = Field(default=10, ge=1)
+    analysis_mode: Literal["recent", "full"] = "recent"
+    # R-PIV-5: ``None`` -> the base scale N is selected automatically.
+    pivot_scale: int | None = Field(default=None, ge=1)
     max_depth: int = Field(default=2, ge=1, le=4)
     top_k: int = Field(default=DEFAULT_TOP_K, ge=1, le=10)
     truncated_start: bool = False
@@ -54,6 +62,8 @@ class ScoreBreakdownOut(BaseModel):
     fibonacci: float
     alternation: float
     time_ratio: float
+    # G-DIA-1: share of the tree's diagonals whose wave 4 enters wave 1 (1.0 without diagonal).
+    diagonal_overlap: float = 1.0
 
 
 class InvalidationOut(BaseModel):
@@ -64,6 +74,21 @@ class InvalidationOut(BaseModel):
     reason: str
 
 
+class InProgressWaveOut(BaseModel):
+    """R-DEC-5 ``in_progress`` tail: the swing after the count's end, up to the last candle.
+
+    Not labeled, not verified and not a count node; drawn dashed without a label.
+    ``direction`` is the tail's net price move (count-end price -> last close).
+    """
+
+    start_bar: int
+    end_bar: int
+    direction: Literal["up", "down"]
+    start_price: float
+    current_price: float
+    rule_id: Literal["R-DEC-5"] = "R-DEC-5"
+
+
 class RankedCountOut(BaseModel):
     """Single ranked Elliott Wave count with confidence, invalidation, and wave tree."""
 
@@ -72,22 +97,105 @@ class RankedCountOut(BaseModel):
     score_breakdown: ScoreBreakdownOut
     invalidation: InvalidationOut
     tree: dict[str, Any]
+    in_progress: InProgressWaveOut | None = None
+    # R-DEC-5: later price already exceeded the invalidation level (count ranked last).
+    invalidated_by_price: bool = False
+    # P11.4/P14.3 (R-FRC-4): verified legs / attempted legs of ``tree`` (legs never attempted
+    # because of the depth budget are excluded and counted in ``out_of_budget``); reporting
+    # only, not in the score.
+    verified_ratio: float = 0.0
+    out_of_budget: int = 0
+    # P15.6: shared by counts with the same pivots and every score component equal (rank of
+    # the group's first member); null without an equal partner. Counts are never merged.
+    tie_group: int | None = None
+    # R-DEC-5 geçici bitiş (P16.3): price after the end passed the end pivot in the count's
+    # direction; the last wave is open ("5?", "C?"). Valid, not an invalidation, no rank effect.
+    end_provisional: bool = False
+
+
+class RuleRejectionDiagnostic(BaseModel):
+    """Most common rule violation recorded while rejecting candidate counts."""
+
+    rule_id: str
+    count: int
+    message: str
+
+
+class NearMissViolationOut(BaseModel):
+    """One violated rule of a near-miss candidate (P13.2)."""
+
+    rule_id: str
+    message: str
+    # Leg label the violation is about ("1".."5", "A".."E", "W"/"X"/"Y"...); None = whole pattern.
+    leg: str | None
+
+
+class NearMissLegOut(BaseModel):
+    """One leg of a near-miss candidate."""
+
+    label: str
+    start_bar: int
+    end_bar: int
+    verified: bool
+    structure: str
+
+
+class NearMissOut(BaseModel):
+    """Best rejected candidate with every rule it violates (R-DEC-2; never drawn as a count)."""
+
+    structure: str
+    scale: int
+    start_bar: int
+    end_bar: int
+    pivot_indices: list[int]
+    violation_count: int
+    violations: list[NearMissViolationOut]
+    legs: list[NearMissLegOut]
+    # P14.2: candidates of the same structure + bar range merged into this best one.
+    variant_count: int = 1
+
+
+class AnalysisDiagnostics(BaseModel):
+    """Explain pivot extraction and candidate rejection for one analysis request."""
+
+    pivot_counts_by_scale: dict[int, int]
+    attempted_groupings: int
+    rejected_by_rule: list[RuleRejectionDiagnostic]
+    # R-FRC-4: verification-only scales below the base N (N/2, N/4, at least 2).
+    verification_scales: list[int] = []
 
 
 class AnalyzeResponse(BaseModel):
     """Complete analysis response returned by ``POST /analyze`` and ``GET /counts/{id}``."""
 
+    # Response schema version (also the OpenAPI version). Stored responses written before it
+    # existed read as the current version's defaults.
+    api_schema_version: str = API_SCHEMA_VERSION
     count_id: str
     symbol: str | None
     timeframe: str | None
+    analysis_mode: Literal["recent", "full"]
     pivot_scale: int
+    # R-PIV-5: True when ``pivot_scale`` was selected automatically (user gave no N).
+    pivot_scale_auto: bool = False
     status: CountStatus
     fallback_label: str | None
     tentative: bool
     total_valid_counts: int
     pivots: list[PivotOut]
+    # R-FRC-4: fine-scale pivots referenced by returned trees (verification only; not count
+    # levels). Bars already in ``pivots`` are not repeated.
+    verification_pivots: list[PivotOut] = []
     ranked_counts: list[RankedCountOut]
+    verified_substructures: list[dict[str, Any]]
+    # P13.2: only when no valid count exists; best 3 rejected candidates with all violations.
+    near_misses: list[NearMissOut] = []
+    # P14.2/P15.5: True when a near-miss budget ran out (partial near-miss result).
+    near_misses_truncated: bool = False
+    # P15.5: "step_budget" (deterministic) or "clock_ceiling" (safety ceiling); None if complete.
+    near_misses_truncated_reason: Literal["step_budget", "clock_ceiling"] | None = None
     candles: list[CandleIn]
+    diagnostics: AnalysisDiagnostics
 
 
 class HealthResponse(BaseModel):
@@ -96,13 +204,43 @@ class HealthResponse(BaseModel):
     status: Literal["ok"] = "ok"
 
 
+class ReviewDecisionRequest(BaseModel):
+    """Human review decision submitted for a saved analysis count."""
+
+    decision: Literal["approve", "reject", "correct"]
+    reason: str | None = Field(default=None, max_length=2000)
+
+    @model_validator(mode="after")
+    def validate_rejection_reason(self) -> ReviewDecisionRequest:
+        if self.decision == "reject" and self.reason not in REJECTION_REASON_CODES:
+            allowed = ", ".join(sorted(REJECTION_REASON_CODES))
+            raise ValueError(f"Rejected counts require a reason tag from: {allowed}")
+        return self
+
+
+class ReviewDecisionResponse(BaseModel):
+    """Persisted human review decision."""
+
+    decision_id: int
+    count_id: str
+    decision: Literal["approve", "reject", "correct"]
+    reason: str | None
+    created_at: datetime
+
+
 __all__ = [
+    "API_SCHEMA_VERSION",
+    "AnalysisDiagnostics",
     "AnalyzeRequest",
     "AnalyzeResponse",
     "CandleIn",
     "HealthResponse",
+    "InProgressWaveOut",
     "InvalidationOut",
     "PivotOut",
     "RankedCountOut",
+    "ReviewDecisionRequest",
+    "ReviewDecisionResponse",
+    "RuleRejectionDiagnostic",
     "ScoreBreakdownOut",
 ]

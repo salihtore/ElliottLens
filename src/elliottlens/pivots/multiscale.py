@@ -1,4 +1,4 @@
-"""Multi-scale pivot extraction and scale hierarchy (R-PIV-1, R-PIV-3)."""
+"""Multi-scale pivot extraction and scale hierarchy (R-PIV-1, R-PIV-3, R-PIV-4)."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from types import MappingProxyType
 from elliottlens.data.schema import OHLCVSeries
 from elliottlens.pivots.alternation import enforce_alternation
 from elliottlens.pivots.detector import MIN_WINDOW_N, detect_extrema_pivots
+from elliottlens.pivots.significance import filter_significant_swings, wilder_atr
 from elliottlens.pivots.ties import mark_tie_groups
 from elliottlens.pivots.types import Pivot, PivotKind
 from elliottlens.rules import RuleId
@@ -18,7 +19,30 @@ APPLIED_RULES: tuple[RuleId, ...] = (
     RuleId.R_PIV_1,
     RuleId.R_PIV_2,
     RuleId.R_PIV_3,
+    RuleId.R_PIV_4,
+    RuleId.R_FRC_4,
 )
+
+# R-FRC-4: verification-only scales below the base N are N/2 and N/4, never below N=2.
+FINE_SCALE_DIVISORS: tuple[int, ...] = (2, 4)
+MIN_FINE_SCALE: int = 2
+
+
+def fine_verification_scales(base_n: int) -> tuple[int, ...]:
+    """Return the ascending verification-only scales below ``base_n`` (R-FRC-4).
+
+    Each divisor ``d`` of ``FINE_SCALE_DIVISORS`` gives ``max(base_n // d, MIN_FINE_SCALE)``
+    (R-FRC-4: integer division, rounded down; N=15 -> 7 and 3); scales not strictly below ``base_n`` are dropped.
+    These scales only verify legs; they never become count levels.
+
+    Args:
+        base_n: Base pivot window size ``N``.
+
+    Returns:
+        Ascending unique fine scales (empty when ``base_n <= MIN_FINE_SCALE``).
+    """
+    scales = {max(base_n // divisor, MIN_FINE_SCALE) for divisor in FINE_SCALE_DIVISORS}
+    return tuple(sorted(s for s in scales if s < base_n))
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,6 +94,7 @@ def extract_multiscale_pivots(
     scales: Sequence[int],
     *,
     keep_ties: bool = True,
+    significance_filter: bool = False,
 ) -> PivotHierarchy:
     """Extract alternating pivots across multiple N scales as a nested hierarchy.
 
@@ -83,6 +108,10 @@ def extract_multiscale_pivots(
         series: Source immutable ``OHLCVSeries``.
         scales: Non-empty sequence of positive integer window sizes ``N``.
         keep_ties: Whether to retain and tag equal-wick tie groups (default ``True``).
+        significance_filter: Apply ``R-PIV-4`` (swings < 2 x ATR(14) at the end pivot's bar
+            drop both pivots) to every scale except the smallest; the base scale stays
+            unfiltered. Coarser scales are built from the filtered finer level, so nesting
+            is preserved (default ``False``).
 
     Returns:
         An immutable ``PivotHierarchy`` keyed by ascending unique scales.
@@ -93,12 +122,16 @@ def extract_multiscale_pivots(
     ordered_scales = _validate_scales(scales)
     levels: dict[int, tuple[Pivot, ...]] = {}
     prev_keys: set[tuple[int, PivotKind]] | None = None
+    atr = wilder_atr(series) if significance_filter else ()
 
     for n in ordered_scales:
         raw = detect_extrema_pivots(series, n)
         if prev_keys is not None:
             raw = tuple(p for p in raw if (p.index, p.kind) in prev_keys)
         level = enforce_alternation(raw, preserve_ties=keep_ties)
+        if significance_filter and prev_keys is not None:
+            # R-PIV-4: only higher degrees (2N, 4N, ...) are filtered; base N stays raw.
+            level = filter_significant_swings(level, atr)
         if keep_ties:
             level = mark_tie_groups(level)
         levels[n] = level
@@ -107,4 +140,11 @@ def extract_multiscale_pivots(
     return PivotHierarchy(scales=ordered_scales, levels=levels)
 
 
-__all__ = ["APPLIED_RULES", "PivotHierarchy", "extract_multiscale_pivots"]
+__all__ = [
+    "APPLIED_RULES",
+    "FINE_SCALE_DIVISORS",
+    "MIN_FINE_SCALE",
+    "PivotHierarchy",
+    "extract_multiscale_pivots",
+    "fine_verification_scales",
+]

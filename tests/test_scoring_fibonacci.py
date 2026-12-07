@@ -5,6 +5,8 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from fractal_fixtures import fractal_prices
+
 from elliottlens.parser import analyze_pivots
 from elliottlens.pivots import Pivot
 from elliottlens.scoring import (
@@ -41,14 +43,17 @@ def test_default_yaml_config_loads_fibonacci_parameters() -> None:
 
 
 def test_ideal_fibonacci_impulse_scores_higher_than_non_fibonacci_impulse() -> None:
-    """An impulse hitting textbook Fib ratios scores closer to 1.0 than a skewed valid impulse."""
+    """An impulse hitting textbook Fib ratios scores closer to 1.0 than a skewed valid impulse.
+
+    Waves carry 5-3-5-3-5 interiors (R-FRC-4); the score uses the major boundaries below.
+    """
     # Textbook Fib impulse:
     # W1 = 100 -> 120 (len 20)
     # W2 = 120 -> 107.64 (len 12.36 = 0.618 * 20)
     # W3 = 107.64 -> 140.0 (len 32.36 = 1.618 * 20)
     # W4 = 140.0 -> 127.64 (len 12.36 = 0.382 * 32.36)
     # W5 = 127.64 -> 147.64 (len 20.0 = 1.0 * W1)
-    ideal_pivots = _pivots_from_prices((100.0, 120.0, 107.64, 140.0, 127.64, 147.64))
+    ideal_pivots = _pivots_from_prices(fractal_prices((100.0, 120.0, 107.64, 140.0, 127.64, 147.64), "53535"))
     ideal_node = next(
         n for n in analyze_pivots(ideal_pivots, max_depth=1).counts
         if n.structure is StructureKind.IMPULSE
@@ -56,7 +61,7 @@ def test_ideal_fibonacci_impulse_scores_higher_than_non_fibonacci_impulse() -> N
 
     # Valid but far-from-Fib impulse:
     # W1 = 20, W2 = 2 (10% retrace), W3 = 22 (1.1x W1), W4 = 2 (9% retrace), W5 = 80 (4x W1)
-    skewed_pivots = _pivots_from_prices((100.0, 120.0, 118.0, 140.0, 138.0, 218.0))
+    skewed_pivots = _pivots_from_prices(fractal_prices((100.0, 120.0, 118.0, 140.0, 138.0, 218.0), "53535"))
     skewed_node = next(
         n for n in analyze_pivots(skewed_pivots, max_depth=1).counts
         if n.structure is StructureKind.IMPULSE
@@ -99,7 +104,7 @@ def test_custom_yaml_parameters_change_fibonacci_score(tmp_path: Path) -> None:
         encoding="utf-8",
     )
 
-    pivots = _pivots_from_prices((100.0, 120.0, 118.0, 140.0, 138.0, 218.0))
+    pivots = _pivots_from_prices(fractal_prices((100.0, 120.0, 118.0, 140.0, 138.0, 218.0), "53535"))
     node = next(
         n for n in analyze_pivots(pivots, max_depth=1).counts
         if n.structure is StructureKind.IMPULSE

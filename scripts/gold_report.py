@@ -1,0 +1,965 @@
+#!/usr/bin/env python3
+"""Gold label set report (P17.3 rule audit, P17.4 comparison with the tool; P18 additions).
+
+    .venv312/Scripts/python.exe scripts/gold_report.py --phase P17|P18 [--dir data/labels]
+        [--out FILE]
+
+P19.1: phase reports are history. ``--phase`` is required; ``--out`` never writes another
+phase's report (``<Pn>_gold_report.md`` with Pn != ``--phase``) nor overwrites the existing
+report of a phase approved in PROGRESS.md (``APPROVED: Pn``).
+
+``--phase P18`` renders ``docs/quality/P18_gold_report.md``: the P17 format plus the P18.3
+import table (schema_version 1/2, v1 -> v2 warnings); the P18.4/P18.5 sections are in both.
+
+Each gold count (``scripts/import_labels.py``) is audited with the existing validators and the
+R-FRC-3/4 verification on its own candles (``elliottlens.labels.audit``; base scale N from
+R-PIV-5). Each gold count is then located in the tool's full ranking on the same CSV for
+Oto N and N = 10, 15, 20 (``elliottlens.labels.compare``). Rules are not changed; the tables
+only report.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from collections import Counter
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))
+
+from elliottlens.data.loader import load_csv
+from elliottlens.data.schema import OHLCVSeries
+from elliottlens.labels.audit import (
+    AuditStatus,
+    AuditViolation,
+    CountAudit,
+    Frc3Cause,
+    LegAudit,
+    audit_gold_set,
+    audit_gold_set_at_scales,
+    frc3_cause_counts,
+)
+from elliottlens.labels.compare import (
+    BAR_TOLERANCE,
+    Comparison,
+    ComparisonCache,
+    CountMatch,
+    SubCountMatch,
+    compare_gold_set,
+    compare_gold_set_at_label_scale,
+    shared_comparison_cache,
+)
+from elliottlens.labels.goldset import GoldSet, discover_label_set
+from elliottlens.labels.label_scale import LabelScale, label_scales
+from elliottlens.labels.resolution import CountResolution, count_resolution
+from elliottlens.pivots import extract_pivots
+from elliottlens.pivots.multiscale import MIN_FINE_SCALE
+
+DEFAULT_DIR = ROOT / "data" / "labels"
+NONE = "—"
+STATUS_TEXT: dict[AuditStatus, str] = {
+    AuditStatus.VALID: "geçerli",
+    AuditStatus.INVALID: "geçersiz",
+    AuditStatus.NOT_ON_SCALE: "geçersiz (pivot ölçekte yok)",
+    AuditStatus.INCOMPLETE: "eksik (kök kuralları uygulanmadı)",
+}
+
+
+def _cell(text: str) -> str:
+    return text.replace("|", "\\|").replace("\n", " ")
+
+
+def group_violations(violations: Sequence[AuditViolation]) -> str:
+    """``R-FRC-3 (1, 3); R-DIA-3`` — rules in first-seen order with their legs."""
+    if not violations:
+        return "yok"
+    legs: dict[str, list[str]] = {}
+    for violation in violations:
+        items = legs.setdefault(violation.rule_id.value, [])
+        if violation.leg is not None and violation.leg not in items:
+            items.append(violation.leg)
+    return "; ".join(
+        f"{rule} ({', '.join(items)})" if items else rule for rule, items in legs.items()
+    )
+
+
+def pivot_note(
+    *, bar: int, scales: Sequence[int], candle_count: int, min_scale: int = MIN_FINE_SCALE
+) -> str:
+    """Scales holding a hand-made pivot, or why none does (end of data, R-PIV-1)."""
+    if scales:
+        return ", ".join(str(s) for s in scales)
+    after = candle_count - 1 - bar
+    if after < min_scale:
+        return f"yok (veri sonuna {after} mum)"
+    return "yok"
+
+
+def leg_reason(leg: LegAudit) -> str:
+    """Why a leg is (not) verified on the scales of the set (R-FRC-3, R-FRC-4, R-PIV-6)."""
+    if leg.verified_scale is not None:
+        return ""
+    if leg.endpoint_scale is None:
+        return "uç pivotlar hiçbir ölçekte birlikte yok"
+    blocked = [lv.scale for lv in leg.levels if lv.status == "outside_bar"]
+    searched = [f"ölçek {lv.scale}: {lv.best}" for lv in leg.levels if lv.best]
+    parts: list[str] = []
+    if blocked:
+        parts.append(f"R-PIV-6 dış mum: ölçek {', '.join(map(str, blocked))}")
+    parts.extend(searched)
+    if not parts and all(lv.status == "atomic" for lv in leg.levels):
+        finest = min(lv.scale for lv in leg.levels)
+        parts.append(f"atomik (ölçek {finest} dahil hiçbir ölçekte iç pivot yok)")
+    if not parts:
+        parts.append(", ".join(f"ölçek {lv.scale}: {lv.status}" for lv in leg.levels))
+    return "; ".join(parts)
+
+
+# P18.5: R-FRC-3 cause categories (reporting only; rules unchanged).
+FRC3_CAUSE_TEXT: dict[Frc3Cause, str] = {
+    Frc3Cause.RESOLUTION_LIMIT: "(a) çözünürlük sınırı",
+    Frc3Cause.OUTSIDE_BAR: "(b) R-PIV-6 dış mum",
+    Frc3Cause.STRUCTURE_MISMATCH: "(c) gerçek yapı uyumsuzluğu",
+    Frc3Cause.NO_ENDPOINT_SCALE: "diğer: uç pivotlar ortak ölçekte yok",
+    Frc3Cause.OTHER: "diğer: alt ölçekte uç yok / bütçe",
+}
+FRC3_CAUSE_MEANING: dict[Frc3Cause, str] = {
+    Frc3Cause.RESOLUTION_LIMIT: "bacak en ince R-FRC-4 ölçeğine kadar her ölçekte atomik "
+    "(iç pivot yok)",
+    Frc3Cause.OUTSIDE_BAR: "iç yapı hiçbir ölçekte aranamadı; en az bir ölçekte bacak R-PIV-6 "
+    "dış mumuna dokunuyor (başladığı, bittiği ya da içerdiği mum)",
+    Frc3Cause.STRUCTURE_MISMATCH: "en az bir ölçekte iç pivot var ve alt sayım arandı, ama "
+    "3'lü/5'li olarak doğrulanmadı",
+    Frc3Cause.NO_ENDPOINT_SCALE: "bacağın iki ucu aynı ölçekte (aynı türde) pivot değil",
+    Frc3Cause.OTHER: "iniş, ince ölçekte eksik uç, derinlik bütçesi ya da arama sınırıyla durdu",
+}
+
+
+def render_frc3_cause_table(audits: Sequence[CountAudit]) -> str:
+    """P18.5 summary: unverified legs (R-FRC-3) per cause; the three categories apart."""
+    counts = frc3_cause_counts(audits)
+    lines = ["| Neden | Bacak sayısı | Anlamı |", "| --- | --- | --- |"]
+    lines.extend(
+        f"| {FRC3_CAUSE_TEXT[cause]} | {n} | {FRC3_CAUSE_MEANING[cause]} |"
+        for cause, n in counts.items()
+    )
+    lines.append(f"| toplam doğrulanamayan bacak | {sum(counts.values())} | |")
+    return "\n".join(lines)
+
+
+def render_audit_table(audits: Sequence[CountAudit]) -> str:
+    """P17.3 summary: one row per gold count."""
+    lines = [
+        (
+            "| Altın sayım | Yapı | N | Sayım ölçeği | Sonuç | İhlaller (kural (bacak)) "
+            "| Yalnız fiyat kuralları | Bacak: doğrulama ölçeği |"
+        ),
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for audit in audits:
+        n = f"{audit.base_scale}{' (oto)' if audit.base_scale_auto else ''}"
+        legs = ", ".join(
+            f"{leg.label}: {NONE if leg.verified_scale is None else leg.verified_scale}"
+            for leg in audit.legs
+        )
+        cells = [
+            audit.key,
+            audit.root_structure,
+            n,
+            NONE if audit.count_scale is None else str(audit.count_scale),
+            STATUS_TEXT[audit.status],
+            group_violations(audit.violations),
+            group_violations(audit.price_violations) if audit.complete else NONE,
+            legs,
+        ]
+        lines.append("| " + " | ".join(_cell(c) for c in cells) + " |")
+    return "\n".join(lines)
+
+
+def render_leg_table(audits: Sequence[CountAudit]) -> str:
+    """P17.3 detail: one row per leg, with the verification scale or the reason."""
+    lines = [
+        (
+            "| Altın sayım | Bacak | Barlar | Uç ölçeği | Doğrulama ölçeği | Doğrulanan yapı "
+            "| R-FRC-3 nedeni | Neden |"
+        ),
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for audit in audits:
+        for leg in audit.legs:
+            cells = [
+                audit.key,
+                leg.label,
+                f"{leg.start_bar}→{leg.end_bar}",
+                NONE if leg.endpoint_scale is None else str(leg.endpoint_scale),
+                NONE if leg.verified_scale is None else str(leg.verified_scale),
+                ", ".join(leg.verified_structures) or NONE,
+                NONE if leg.frc3_cause is None else FRC3_CAUSE_TEXT[leg.frc3_cause],
+                leg_reason(leg) or NONE,
+            ]
+            lines.append("| " + " | ".join(_cell(c) for c in cells) + " |")
+    return "\n".join(lines)
+
+
+def render_pivot_table(audits: Sequence[CountAudit]) -> str:
+    """P17.3 detail: scales on which each hand-made pivot is a detector pivot."""
+    lines = [
+        "| Altın sayım | Ölçekler | Pivotlar (etiket@bar tür: ölçekler) |",
+        "| --- | --- | --- |",
+    ]
+    for audit in audits:
+        pivots = "; ".join(
+            f"{p.label}@{p.bar} {p.kind}: "
+            + pivot_note(
+                bar=p.bar,
+                scales=p.scales,
+                candle_count=audit.candle_count,
+                min_scale=min(audit.scales),
+            )
+            for p in audit.pivots
+        )
+        scales = ", ".join(map(str, audit.scales))
+        lines.append(f"| {_cell(audit.key)} | {scales} | {_cell(pivots)} |")
+    return "\n".join(lines)
+
+
+def render_audit_section(audits: Sequence[CountAudit]) -> str:
+    """Markdown of the whole P17.3 section."""
+    return "\n\n".join(
+        [
+            render_audit_table(audits),
+            render_leg_table(audits),
+            render_pivot_table(audits),
+        ]
+    )
+
+
+def _diffs(diffs: Sequence[tuple[str, int]]) -> str:
+    return ", ".join(f"{label} {delta:+d}" for label, delta in diffs)
+
+
+def _match_cell(match: CountMatch | None) -> str:
+    return NONE if match is None else str(match.rank)
+
+
+def _flag(match: CountMatch | None, field: str) -> str:
+    if match is None:
+        return NONE
+    value = getattr(match, field)
+    if field == "end_provisional":
+        return "evet" if value else "hayır"
+    return NONE if value is None else str(value)
+
+
+def _n_cell(row: Comparison) -> str:
+    return f"oto → {row.base_scale}" if row.base_scale_auto else str(row.base_scale)
+
+
+def _nearest_cell(row: Comparison) -> str:
+    if row.error is not None:
+        return f"analiz hatası: {row.error}"
+    if (row.exact or row.tolerant) is not None:
+        return NONE
+    if row.nearest is not None:
+        near = row.nearest
+        other = "" if near.same_structure else f" (yapı {near.structure})"
+        return f"#{near.rank} {near.structure}{other}: {_diffs(near.bar_diffs)}"
+    if row.nearest_rejected is not None:
+        rej = row.nearest_rejected
+        return (
+            f"geçerli sayım yok; en yakın reddedilen aday {rej.structure} "
+            f"(ölçek {rej.scale}, bar {'-'.join(map(str, rej.bars))}): "
+            f"{_diffs(rej.bar_diffs)}; ihlaller {', '.join(rej.violations)}"
+        )
+    return "geçerli sayım ve aday yok"
+
+
+def _secondary_cells(row: Comparison) -> list[str]:
+    second = row.secondary
+    if second is None:
+        return [NONE, NONE, NONE]
+    if second.error is not None:
+        return ["hata", NONE, NONE]
+    return [str(second.total_valid_counts), _match_cell(second.exact), _match_cell(second.tolerant)]
+
+
+def _status_cell(audit: CountAudit | None) -> str:
+    return NONE if audit is None else STATUS_TEXT[audit.status]
+
+
+def render_label_scale_table(
+    audits: Sequence[CountAudit],
+    scales: Mapping[str, LabelScale],
+    label_audits: Mapping[str, CountAudit],
+    label_rows: Sequence[Comparison],
+) -> str:
+    """P19.2: Oto N and N_label side by side per gold count (audit and full/recent match)."""
+    lines = [
+        (
+            "| Altın sayım | Yapı | Oto N | Oto N sonuç | N_label | N_label adayları "
+            "| N_label sonuç | N_label ihlaller | full geçerli | full birebir sıra "
+            f"| full ±{BAR_TOLERANCE} bar sıra | recent geçerli | recent birebir sıra "
+            f"| recent ±{BAR_TOLERANCE} bar sıra | Not |"
+        ),
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    rows = {row.key: row for row in label_rows}
+    for audit in audits:
+        scale = scales[audit.key]
+        label_audit = label_audits.get(audit.key)
+        row = rows.get(audit.key)
+        if scale.n is None or row is None or label_audit is None:
+            match_cells = [NONE] * 6
+            note = scale.reason or NONE
+        else:
+            match_cells = [
+                "hata" if row.error else str(row.total_valid_counts),
+                _match_cell(row.exact),
+                _match_cell(row.tolerant),
+                *_secondary_cells(row),
+            ]
+            note = _nearest_cell(row)
+        cells = [
+            audit.key,
+            audit.root_structure,
+            str(audit.base_scale),
+            STATUS_TEXT[audit.status],
+            NONE if scale.n is None else str(scale.n),
+            ", ".join(map(str, scale.candidates)) or NONE,
+            _status_cell(label_audit),
+            NONE if label_audit is None else group_violations(label_audit.violations),
+            *match_cells,
+            note,
+        ]
+        lines.append("| " + " | ".join(_cell(c) for c in cells) + " |")
+    return "\n".join(lines)
+
+
+def render_label_scale_section(
+    gold: GoldSet,
+    *,
+    audits: Sequence[CountAudit] | None = None,
+    cache: ComparisonCache | None = None,
+) -> str:
+    """P19.2 section: N_label per gold count, its audit and comparison next to Oto N."""
+    audits = audit_gold_set(gold) if audits is None else audits
+    scales = label_scales(gold)
+    label_audits = audit_gold_set_at_scales(gold, {k: s.n for k, s in scales.items()})
+    label_rows = compare_gold_set_at_label_scale(gold, scales, cache=cache)
+    return render_label_scale_table(audits, scales, label_audits, label_rows)
+
+
+def _visible_cell(res: CountResolution) -> str:
+    short = res.shortest
+    verdict = "evet" if short.visible else "hayır"
+    return f"{verdict} (iç pivot {short.interior_pivots}; {res.visible_legs}/{len(res.legs)} bacak)"
+
+
+def render_resolution_table(
+    gold: GoldSet,
+    scales: Mapping[str, LabelScale] | None = None,
+    resolved: Resolved | None = None,
+) -> str:
+    """P19.3: shortest leg in candles and whether its inner structure is visible on the
+    finest scale (at least 2 interior pivots, R-FRC-4), for Oto N and N_label."""
+    scales = label_scales(gold) if scales is None else scales
+    resolved = count_resolutions(gold, scales) if resolved is None else resolved
+    lines = [
+        (
+            "| Altın sayım | Yapı | En kısa bacak (mum) | Oto N | Oto N en ince ölçek "
+            "| Oto N: en kısa bacak görülebilir | N_label | N_label en ince ölçek "
+            "| N_label: en kısa bacak görülebilir |"
+        ),
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for key, _, count in gold.gold_counts():
+        auto, fit = resolved[key]
+        short = auto.shortest
+        n = scales[key].n
+        cells = [
+            key,
+            count.root_structure,
+            f"{short.candles} ({short.label}: {short.start_bar}→{short.end_bar})",
+            str(auto.base_scale),
+            str(auto.finest_scale),
+            _visible_cell(auto),
+            NONE if n is None else str(n),
+            NONE if fit is None else str(fit.finest_scale),
+            NONE if fit is None else _visible_cell(fit),
+        ]
+        lines.append("| " + " | ".join(_cell(c) for c in cells) + " |")
+    return "\n".join(lines)
+
+
+def render_compare_table(rows: Sequence[Comparison]) -> str:
+    """P17.4/P18.4: rank of the gold count in the tool's full ranking, per N.
+
+    ``full`` (whole CSV) is the primary result; ``recent`` is the secondary column.
+    """
+    lines = [
+        (
+            f"| Altın sayım | N | Derece | full geçerli | full birebir sıra "
+            f"| full ±{BAR_TOLERANCE} bar sıra | tie_group | end_provisional | recent geçerli "
+            f"| recent birebir sıra | recent ±{BAR_TOLERANCE} bar sıra "
+            "| En yakın (full, eşleşme yoksa) |"
+        ),
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for row in rows:
+        matched = row.exact or row.tolerant
+        cells = [
+            row.key,
+            _n_cell(row),
+            row.degree or NONE,
+            str(row.total_valid_counts),
+            _match_cell(row.exact),
+            _match_cell(row.tolerant),
+            _flag(matched, "tie_group"),
+            _flag(matched, "end_provisional"),
+            *_secondary_cells(row),
+            _nearest_cell(row),
+        ]
+        lines.append("| " + " | ".join(_cell(c) for c in cells) + " |")
+    return "\n".join(lines)
+
+
+def _sub_nearest_cell(sub: SubCountMatch) -> str:
+    if (sub.exact or sub.tolerant) is not None:
+        return NONE
+    if sub.nearest is None:
+        return "araçta bu bacak yok"
+    near = sub.nearest
+    return (
+        f"#{near.rank} {near.structure} ({'-'.join(map(str, near.bars))}): "
+        f"{_diffs(near.bar_diffs)}"
+    )
+
+
+def render_sub_count_table(rows: Sequence[Comparison]) -> str:
+    """P18.4: gold sub-counts (``parent_id``) as the sub-structure of the same leg in the tool.
+
+    A tool node matches when it is the non-root node with the parent leg's label whose ends
+    are within the bar tolerance of that leg; the rank is that of its root count.
+    """
+    lines = [
+        (
+            f"| Alt sayım | Üst sayım | Bacak | Derece | N | Yapı | full birebir sıra "
+            f"| full ±{BAR_TOLERANCE} bar sıra | recent birebir sıra "
+            f"| recent ±{BAR_TOLERANCE} bar sıra | Araçtaki bacağın alt yapısı "
+            "(full, eşleşme yoksa) |"
+        ),
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for row in rows:
+        sub = row.sub
+        if sub is None:
+            continue
+        second = row.secondary.sub if row.secondary is not None else None
+        nearest = f"analiz hatası: {row.error}" if row.error is not None else _sub_nearest_cell(sub)
+        cells = [
+            row.key,
+            sub.parent_key,
+            f"{sub.parent_label} ({sub.leg_bars[0]}→{sub.leg_bars[1]})",
+            row.degree or NONE,
+            _n_cell(row),
+            row.gold_structure,
+            _match_cell(sub.exact),
+            _match_cell(sub.tolerant),
+            NONE if second is None else _match_cell(second.exact),
+            NONE if second is None else _match_cell(second.tolerant),
+            nearest,
+        ]
+        lines.append("| " + " | ".join(_cell(c) for c in cells) + " |")
+    if len(lines) == 2:
+        lines.append("| " + " | ".join(["alt sayım yok", *[NONE] * 10]) + " |")
+    return "\n".join(lines)
+
+
+GOLDEN_XRP = ROOT / "tests" / "golden" / "xrp_c_5m_pixel_pivots_N25.json"
+XRP_REPLACEMENT_TESTS: tuple[str, ...] = (
+    "tests/test_golden_xrp_pivots.py::test_gold_counts_are_reproduced_by_their_count_scale_pivots",
+    (
+        "tests/test_fractal_verification.py::"
+        "test_invariant_5_real_xrp_has_no_zigzag_with_three_leg_impulses (data/xrpusdt_5m.csv)"
+    ),
+    (
+        "tests/test_fractal_verification.py::"
+        "test_invariant_5_gold_set_has_no_zigzag_with_three_leg_impulses"
+    ),
+)
+XRP_SKIPPED_TESTS: tuple[str, ...] = (
+    "tests/test_golden_xrp_pivots.py::test_golden_xrp_real_ohlcv_when_provided_in_data_dir",
+    (
+        "tests/test_fractal_verification.py::"
+        "test_invariant_5_real_xrp_has_no_zigzag_with_three_leg_impulses"
+    ),
+)
+
+
+def golden_window_match(series: OHLCVSeries) -> bool:
+    """Whether the N=25 pivots of ``series`` contain the screenshot-pixel golden structure.
+
+    Same criterion as ``test_golden_xrp_real_ohlcv_when_provided_in_data_dir``: a contiguous
+    pivot window with the golden kinds and the golden relative price order. Slicing the
+    series cannot add N-bar extrema, so checking the whole series covers every sub-window.
+    """
+    payload = json.loads(GOLDEN_XRP.read_text(encoding="utf-8"))
+    n = int(payload["N"])
+    kinds = [str(item["type"]) for item in payload["pivots"]]
+    # Pixel y grows downward: a smaller y is a higher price.
+    heights = [-float(item["y"]) for item in payload["pivots"]]
+    pivots = extract_pivots(series, n=n)
+
+    def sign(a: float, b: float) -> int:
+        return (a > b) - (a < b)
+
+    for start in range(len(pivots) - len(kinds) + 1):
+        window = pivots[start : start + len(kinds)]
+        if [p.kind for p in window] != kinds:
+            continue
+        if all(
+            sign(window[i].price, window[j].price) == sign(heights[i], heights[j])
+            for i in range(len(kinds))
+            for j in range(i + 1, len(kinds))
+        ):
+            return True
+    return False
+
+
+def render_xrp_section(root: Path = ROOT) -> str:
+    """P17.6: can ``data/xrp_c_5m.csv`` be produced for the two skipped tests?"""
+    target = root / "data" / "xrp_c_5m.csv"
+    source = root / "data" / "xrpusdt_5m.csv"
+    lines = ["P17'de atlanan testler (P18.6'da kaldırıldı):"]
+    lines.extend(f"- `{name}`" for name in XRP_SKIPPED_TESTS)
+    lines.append("")
+    lines.append(
+        "P18.6: aynı değişmezler kaynağı bilinen veriyle sınanıyor (atlanan test yok):"
+    )
+    lines.extend(f"- `{name}`" for name in XRP_REPLACEMENT_TESTS)
+    if target.is_file():
+        lines.append("")
+        lines.append("`data/xrp_c_5m.csv` mevcut.")
+        return "\n".join(lines)
+    lines.append("")
+    lines.append("`data/xrp_c_5m.csv` yok.")
+    if not source.is_file():
+        lines.append("`data/xrpusdt_5m.csv` de yok; üretilecek kaynak veri bulunmuyor.")
+        return "\n".join(lines)
+    series = load_csv(source)
+    first, last = series.candles[0].timestamp, series.candles[-1].timestamp
+    found = golden_window_match(series)
+    lines.append(
+        f"Elde tek XRP 5m verisi `data/xrpusdt_5m.csv`: {len(series)} mum, "
+        f"{first:%Y-%m-%d %H:%M} – {last:%Y-%m-%d %H:%M} UTC. N=25 pivotlarında ekran "
+        "görüntüsünden çıkarılan altın yapı (14 pivot, tür dizisi + göreli fiyat sırası): "
+        + ("**bulundu**." if found else "**bulunamadı** (hiçbir alt pencerede).")
+    )
+    return "\n".join(lines)
+
+
+def _display(path: Path) -> str:
+    try:
+        return path.resolve().relative_to(ROOT).as_posix()
+    except ValueError:
+        return path.name
+
+
+def render_gold_set_table(gold: GoldSet) -> str:
+    """Label files of the set (``scripts/import_labels.py``) and orphan CSVs."""
+    lines = [
+        "| JSON | CSV | Durum | Sembol | Aralık | Mum | Sayım |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for entry in gold.entries:
+        lf = entry.label_file
+        status = "geçerli" if entry.ok else "; ".join(str(i) for i in entry.issues)
+        cells = [
+            entry.json_path.name,
+            entry.csv_name or NONE,
+            status,
+            NONE if lf is None else lf.symbol,
+            NONE if lf is None else lf.interval,
+            NONE if lf is None else str(len(lf.series)),
+            NONE if lf is None else str(len(lf.counts)),
+        ]
+        lines.append("| " + " | ".join(_cell(c) for c in cells) + " |")
+    if gold.orphan_csvs:
+        names = ", ".join(f"`{p.name}`" for p in gold.orphan_csvs)
+        lines.append("")
+        lines.append(f"Hiçbir JSON'un göstermediği CSV (silinmedi): {names}.")
+    return "\n".join(lines)
+
+
+def render_import_table(gold: GoldSet) -> str:
+    """P18.3: schema version, structures, degrees and v1 -> v2 warnings of each valid file."""
+    lines = [
+        "| JSON | Sürüm | Sayım | Yapılar | Dereceler | Uyarılar (v1 → v2) |",
+        "| --- | --- | --- | --- | --- | --- |",
+    ]
+    for entry in gold.entries:
+        lf = entry.label_file
+        if lf is None:
+            continue
+        warnings = "; ".join(f"{w.count_id}: {w.code}" for w in lf.warnings) or "yok"
+        cells = [
+            entry.json_path.name,
+            str(lf.schema_version),
+            str(len(lf.counts)),
+            ", ".join(c.root_structure for c in lf.counts),
+            ", ".join(c.degree or NONE for c in lf.counts),
+            warnings,
+        ]
+        lines.append("| " + " | ".join(_cell(c) for c in cells) + " |")
+    return "\n".join(lines)
+
+
+def render_summary(gold: GoldSet, audits: Sequence[CountAudit], rows: Sequence[Comparison]) -> str:
+    """Computed headline numbers of the report."""
+    valid_files = sum(entry.ok for entry in gold.entries)
+    statuses = Counter(STATUS_TEXT[a.status] for a in audits)
+    rules = Counter(
+        rule for a in audits for rule in dict.fromkeys(v.rule_id.value for v in a.violations)
+    )
+    errors = sorted({row.error for row in rows if row.error is not None})
+    lines = [
+        f"- Etiket dosyası: {len(gold.entries)} ({valid_files} geçerli); altın sayım: {len(audits)}.",
+        "- P17.3 sonuç: "
+        + (", ".join(f"{text} {n}" for text, n in sorted(statuses.items())) or NONE)
+        + ".",
+        "- R-FRC-3 nedenleri (doğrulanamayan bacak): "
+        + ", ".join(
+            f"{FRC3_CAUSE_TEXT[cause]} {n}" for cause, n in frc3_cause_counts(audits).items()
+        )
+        + ".",
+        "- P17.3 ihlal edilen kurallar (sayım adedi): "
+        + (", ".join(f"{rule} {n}" for rule, n in sorted(rules.items())) or "yok")
+        + ".",
+        (
+            f"- P17.4/P18.4 (full esas): {len(rows)} analiz (altın sayım × N); geçerli sayım "
+            f"bulunan {sum(r.total_valid_counts > 0 for r in rows)}; birebir eşleşme "
+            f"{sum(r.exact is not None for r in rows)}; ±{BAR_TOLERANCE} bar eşleşme "
+            f"{sum(r.tolerant is not None for r in rows)}; analiz hatası "
+            f"{sum(r.error is not None for r in rows)}."
+        ),
+    ]
+    secondary = [r.secondary for r in rows if r.secondary is not None]
+    if secondary:
+        lines.append(
+            f"- recent (ikincil): geçerli sayım bulunan "
+            f"{sum(r.total_valid_counts > 0 for r in secondary)}; birebir eşleşme "
+            f"{sum(r.exact is not None for r in secondary)}; ±{BAR_TOLERANCE} bar eşleşme "
+            f"{sum(r.tolerant is not None for r in secondary)}; analiz hatası "
+            f"{sum(r.error is not None for r in secondary)}."
+        )
+    subs = [r.sub for r in rows if r.sub is not None]
+    if subs:
+        lines.append(
+            f"- Alt sayımlar (P18.4, full): {len(subs)} analiz; araç ağacında aynı bacakta "
+            f"birebir {sum(s.exact is not None for s in subs)}, ±{BAR_TOLERANCE} bar "
+            f"{sum(s.tolerant is not None for s in subs)}."
+        )
+    errors = sorted({*errors, *(r.error for r in secondary if r.error is not None)})
+    lines.extend(f"  - Analiz hatası: `{error}`" for error in errors)
+    return "\n".join(lines)
+
+
+def render_frc3_cause_comparison(
+    audits: Sequence[CountAudit], label_audits: Mapping[str, CountAudit]
+) -> str:
+    """P19.5: unverified legs per R-FRC-3 cause with Oto N (all counts, and the counts that have
+    an N_label) and with N_label."""
+    auto = frc3_cause_counts(audits)
+    same = frc3_cause_counts([a for a in audits if a.key in label_audits])
+    fit = frc3_cause_counts(list(label_audits.values()))
+    n_all, n_fit = len(audits), len(label_audits)
+    lines = [
+        "| Neden | Oto N (tüm sayımlar) | Oto N (N_label'lı sayımlar) | N_label | Anlamı |",
+        "| --- | --- | --- | --- | --- |",
+        f"| sayım | {n_all} | {n_fit} | {n_fit} | denetlenen altın sayım |",
+    ]
+    lines.extend(
+        f"| {FRC3_CAUSE_TEXT[cause]} | {auto[cause]} | {same[cause]} | {fit[cause]} "
+        f"| {FRC3_CAUSE_MEANING[cause]} |"
+        for cause in Frc3Cause
+    )
+    lines.append(
+        f"| toplam doğrulanamayan bacak | {sum(auto.values())} | {sum(same.values())} "
+        f"| {sum(fit.values())} | |"
+    )
+    return "\n".join(lines)
+
+
+Resolved = dict[str, tuple[CountResolution, CountResolution | None]]
+
+
+def count_resolutions(gold: GoldSet, scales: Mapping[str, LabelScale]) -> Resolved:
+    """P19.3 resolution of every gold count with Oto N and (if any) with N_label."""
+    out: Resolved = {}
+    for key, label_file, count in gold.gold_counts():
+        n = scales[key].n
+        out[key] = (
+            count_resolution(label_file.series, count, key=key),
+            None
+            if n is None
+            else count_resolution(label_file.series, count, key=key, base_scale=n),
+        )
+    return out
+
+
+def render_p19_summary(
+    scales: Mapping[str, LabelScale],
+    label_audits: Mapping[str, CountAudit],
+    label_rows: Sequence[Comparison],
+    resolved: Resolved,
+) -> str:
+    """P19 headline lines (N_label, its audit and comparison, resolution)."""
+    with_n = {k: s.n for k, s in scales.items() if s.n is not None}
+    statuses = Counter(STATUS_TEXT[a.status] for a in label_audits.values())
+    secondary = [r.secondary for r in label_rows if r.secondary is not None]
+    fit_visible = [fit.shortest.visible for _, fit in resolved.values() if fit is not None]
+    lines = [
+        (
+            f"- P19.2 N_label: {len(with_n)}/{len(scales)} sayımda var ("
+            + (", ".join(f"{k} {n}" for k, n in with_n.items()) or NONE)
+            + f"); yok {len(scales) - len(with_n)} (neden tabloda)."
+        ),
+        "- N_label denetimi: "
+        + (", ".join(f"{text} {n}" for text, n in sorted(statuses.items())) or NONE)
+        + "; R-FRC-3 nedenleri: "
+        + ", ".join(
+            f"{FRC3_CAUSE_TEXT[c]} {n}"
+            for c, n in frc3_cause_counts(list(label_audits.values())).items()
+        )
+        + ".",
+        (
+            f"- N_label karşılaştırma (full esas): {len(label_rows)} analiz; geçerli sayım "
+            f"bulunan {sum(r.total_valid_counts > 0 for r in label_rows)}; birebir "
+            f"{sum(r.exact is not None for r in label_rows)}; ±{BAR_TOLERANCE} bar "
+            f"{sum(r.tolerant is not None for r in label_rows)}; analiz hatası "
+            f"{sum(r.error is not None for r in label_rows)}. recent: geçerli sayım bulunan "
+            f"{sum(r.total_valid_counts > 0 for r in secondary)}; birebir "
+            f"{sum(r.exact is not None for r in secondary)}; ±{BAR_TOLERANCE} bar "
+            f"{sum(r.tolerant is not None for r in secondary)}."
+        ),
+        (
+            "- P19.3 en kısa bacağın iç yapısı en ince ölçekte görülebilir: oto N "
+            f"{sum(auto.shortest.visible for auto, _ in resolved.values())}/{len(resolved)}, "
+            f"N_label {sum(fit_visible)}/{len(fit_visible)}."
+        ),
+    ]
+    return "\n".join(lines)
+
+
+REPORT_PHASES: tuple[str, ...] = ("P17", "P18", "P19")
+P19_ADDITIONS = (
+    "P19 ekleri (P18 biçimine): P19.2 etiket-uyumlu N (N_label: 2..30 içinde sayımın tüm "
+    "pivotlarının pivot olduğu en büyük N; ölçüm seçeneği, kural değil) ile denetim ve "
+    "karşılaştırma oto N'nin yanında, P19.3 çözünürlük göstergesi ve R-FRC-3 neden dağılımı "
+    "her iki N için."
+)
+P19_LABEL_SCALE_TEXT = (
+    "N_label: 2..30 tam sayılarından, sayımın tüm pivotlarının aynı bar ve türde ölçek-N "
+    "pivotu olduğu (R-PIV-1 N-mum fitil ucu, R-PIV-3 dönüşüm) en büyük N. Denetimde sayım "
+    "ölçeği N_label, doğrulama ölçekleri N_label/2, N_label/4 (en az 2); karşılaştırmada taban "
+    "N = N_label (full esas, recent ikincil). Böyle bir N yoksa nedeni 'Not' sütunundadır. "
+    "Kural değişmez; bu bir ölçüm seçeneğidir."
+)
+P19_RESOLUTION_TEXT = (
+    "Bacak uzunluğu mum sayısıdır (iki uç mum dahil). 'Görülebilir': en kısa bacağın içinde, "
+    "analiz seviyelerinin en ince ölçeğinde (R-FRC-4: N/2, N/4, en az 2) en az 2 pivot var, "
+    "yani alt ölçekte en az 3 bacak görünebilir (R-FRC-1, R-FRC-4). Parantezde en kısa "
+    "bacaktaki iç pivot sayısı ve iç yapısı görülebilen bacak sayısı."
+)
+P18_ADDITIONS = (
+    "P18 ekleri (P17 biçimine): P18.3 içe aktarım tablosu (schema_version 1 ve 2, v1 → v2 "
+    "uyarıları), P18.4 karşılaştırması (`full` esas, `recent` ikincil sütun, derece, alt "
+    "sayımlar) ve P18.5 R-FRC-3 nedenleri. Diyagonal tek yapıdır (R-DIA-2), üçlü üç "
+    "`wxyxz` W-X-Y-XX-Z'dir (R-WXY-5)."
+)
+
+
+def render_report(directory: Path, root: Path = ROOT, *, phase: str = "P17") -> str:
+    """The whole ``docs/quality/<phase>_gold_report.md`` for the gold set in ``directory``."""
+    if phase not in REPORT_PHASES:
+        raise ValueError(f"phase must be one of {REPORT_PHASES}, got {phase!r}")
+    gold = discover_label_set(directory)
+    audits = audit_gold_set(gold)
+    cache = shared_comparison_cache()  # P19.6: analyses shared within the process
+    rows = compare_gold_set(gold, cache=cache)
+    p19 = phase == "P19"
+    p18 = phase == "P18" or p19  # P19 is the P18 report plus the P19 additions
+    intro = (
+        "Üretim (yeniden üretilebilir, elle düzenlenmez):\n\n"
+        "```\n.venv312/Scripts/python.exe scripts/gold_report.py "
+        f"--phase {phase} --out docs/quality/{phase}_gold_report.md\n```\n\n"
+        f"Altın küme: `{_display(directory)}` (biçim: `docs/contracts/label_format.md`, "
+        "schema_version 1 ve 2; v1 içe aktarımda v2'ye dönüştürülür). Kural belgesi "
+        "değiştirilmedi; tablolar yalnızca raporlar."
+    )
+    if p18:
+        intro += "\n\n" + P18_ADDITIONS
+    summary = render_summary(gold, audits, rows)
+    p19_sections: list[str] = []
+    cause_section = [
+        "### R-FRC-3 nedenleri (P18.5)",
+        (
+            "Doğrulanamayan her bacak tek bir nedene ayrılır (yalnızca raporlama; kural "
+            "değişmedi). Öncelik: alt sayım arandıysa (c); aranmadıysa ve R-PIV-6 engeli "
+            "varsa (b); en ince ölçeğe kadar atomikse (a); kalanlar 'diğer'."
+        ),
+        render_frc3_cause_table(audits),
+    ]
+    if p19:
+        intro += "\n\n" + P19_ADDITIONS
+        scales = label_scales(gold)
+        label_audits = audit_gold_set_at_scales(gold, {k: s.n for k, s in scales.items()})
+        label_rows = compare_gold_set_at_label_scale(gold, scales, cache=cache)
+        resolved = count_resolutions(gold, scales)
+        summary += "\n" + render_p19_summary(scales, label_audits, label_rows, resolved)
+        p19_sections = [
+            "## P19.2 — Etiket-uyumlu N: oto N ve N_label yan yana",
+            P19_LABEL_SCALE_TEXT,
+            render_label_scale_table(audits, scales, label_audits, label_rows),
+            "## P19.3 — Çözünürlük göstergesi",
+            P19_RESOLUTION_TEXT,
+            render_resolution_table(gold, scales, resolved),
+        ]
+        cause_section = [
+            "### R-FRC-3 nedenleri: oto N ve N_label (P19.5)",
+            (
+                "Doğrulanamayan her bacak tek bir nedene ayrılır (P18.5; yalnızca raporlama, "
+                "kural değişmedi). Öncelik: alt sayım arandıysa (c); aranmadıysa ve R-PIV-6 "
+                "engeli varsa (b); en ince ölçeğe kadar atomikse (a); kalanlar 'diğer'. "
+                "N_label sütunu yalnızca N_label'ı olan sayımları içerir; aynı sayımların oto N "
+                "değerleri ayrı sütundadır."
+            ),
+            render_frc3_cause_comparison(audits, label_audits),
+        ]
+    import_section = (
+        [
+            "## P18.3 — İçe aktarım (schema_version 1 ve 2)",
+            (
+                "v1 dosyaları sözleşmenin 'v1 → v2 farkları' bölümüne göre v2'ye dönüştürülür: "
+                "derece metni listedeki bir adla eşleşmezse null (LBL-V1-DEGREE), "
+                "`leading_diagonal` / `ending_diagonal` → `diagonal` (LBL-V1-DIAGONAL). "
+                "Uyarılar içe aktarımı engellemez."
+            ),
+            render_import_table(gold),
+        ]
+        if p18
+        else []
+    )
+    parts = [
+        f"# {phase} — Altın etiket kümesi raporu",
+        intro,
+        "## Özet",
+        summary,
+        "## Altın küme",
+        render_gold_set_table(gold),
+        *import_section,
+        *p19_sections,
+        "## P17.3 — İnsan sayımlarının kural denetimi",
+        (
+            "Her altın sayım kendi mumlarında, aracın gördüğü ölçeklerde (R-PIV-5 oto N; sayım "
+            "ölçekleri N, 2N, 4N ve R-FRC-4 doğrulama ölçekleri N/2, N/4) denetlenir. Sayım, tüm "
+            "pivotlarını taşıyan en kaba ölçekte mevcut doğrulayıcılarla ve fraktal denetimle "
+            "(her bacak için R-FRC-3, R-FRC-4 inişi; tüm bacaklar doğrulanırsa `check_wave_fractal`) "
+            "değerlendirilir. Bir el pivotu hiçbir ölçekte pivot değilse düzeltilmez (R-DEC-3); "
+            "sayım o zaman fiyat kurallarıyla ve bacak doğrulamasıyla raporlanır. 'Yalnız fiyat "
+            "kuralları' sütunu yapı doğrulayıcısını el pivotlarının fiyatlarıyla, alt yapıdan "
+            "bağımsız uygular."
+        ),
+        "### Özet tablo",
+        render_audit_table(audits),
+        "### Bacaklar (R-FRC-3/4)",
+        render_leg_table(audits),
+        *cause_section,
+        "### El pivotlarının ölçeklerdeki karşılığı",
+        render_pivot_table(audits),
+        "## P17.4 — Araçla karşılaştırma",
+        (
+            "P18.4 (insan kararı): esas sonuç `full` (tüm CSV), `recent` ikincil sütundur. Analiz "
+            "`/analyze` ile aynıdır (derinlik 2) ama tüm geçerli sayımlar "
+            "sıralanır (`/analyze` en fazla 10 döndürür). Birebir: aynı kök yapı ve tüm pivot "
+            f"barları aynı. ±{BAR_TOLERANCE} bar: aynı kök yapı, aynı pivot adedi, her pivot en "
+            f"fazla {BAR_TOLERANCE} bar farklı. Sıra, eşleşen en iyi sayımın sırasıdır. Eşleşme "
+            "yoksa en yakın sayım ve bar farkları (araç − insan); hiç geçerli sayım yoksa en "
+            "yakın reddedilen aday (P13.2 yakın-ıska araması) ve tüm ihlalleri verilir. "
+            "tie_group, end_provisional ve en yakın sütunu full sonucuna aittir."
+        ),
+        render_compare_table(rows),
+        "### Alt sayımlar (P18.4)",
+        (
+            "`parent_id` dolu her altın sayım, kök olarak karşılaştırılmasının yanında aracın "
+            "ağacında da aranır: aynı üst bacağın (`parent_label`) alt yapısı, yani o etiketi "
+            f"taşıyan, uçları üst bacağın uçlarına ±{BAR_TOLERANCE} bar içinde olan kök olmayan "
+            "düğüm (her derinlikte). Birebir / ±2 bar ölçütleri kökteki gibidir; sıra, düğümü "
+            "içeren kök sayımın sırasıdır."
+        ),
+        render_sub_count_table(rows),
+        "## P17.6 — `data/xrp_c_5m.csv`",
+        render_xrp_section(root),
+    ]
+    return "\n\n".join(parts) + "\n"
+
+
+REPORT_NAME_RE = re.compile(r"^(P\d+)_gold_report\.md$")
+APPROVED_RE = re.compile(r"^APPROVED:\s*(P\d+)\s*$")
+DEFAULT_PROGRESS = ROOT / "PROGRESS.md"
+
+
+def approved_phases(progress: Path) -> frozenset[str]:
+    """Phases with an ``APPROVED: Pn`` line in ``progress`` (empty if the file is absent)."""
+    if not progress.is_file():
+        return frozenset()
+    lines = progress.read_text(encoding="utf-8").splitlines()
+    return frozenset(m.group(1) for line in lines if (m := APPROVED_RE.match(line.strip())))
+
+
+def output_refusal(out: Path, phase: str, approved: frozenset[str]) -> str | None:
+    """Why ``--phase phase --out out`` must not be written (P19.1), or ``None`` if it may.
+
+    A file named ``<Pn>_gold_report.md`` belongs to phase Pn: another phase never writes it,
+    and once Pn is approved its existing report is history and is not overwritten.
+    """
+    m = REPORT_NAME_RE.match(out.name)
+    if m is None:
+        return None
+    owner = m.group(1)
+    if owner != phase:
+        return f"{out} is the {owner} report; --phase {phase} writes {phase}_gold_report.md"
+    if phase in approved and out.exists():
+        return f"{out} is the report of approved phase {phase} (history); not overwritten"
+    return None
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Print (or write) the gold report of one phase (``--phase`` is required)."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dir", type=Path, default=DEFAULT_DIR)
+    parser.add_argument("--phase", choices=REPORT_PHASES, required=True)
+    parser.add_argument("--out", type=Path, default=None)
+    parser.add_argument("--progress", type=Path, default=DEFAULT_PROGRESS)
+    args = parser.parse_args(argv)
+    if args.out is not None:
+        refusal = output_refusal(args.out, args.phase, approved_phases(args.progress))
+        if refusal is not None:
+            sys.stderr.write(f"gold_report: refused: {refusal}\n")
+            return 1
+    text = render_report(args.dir, phase=args.phase)
+    if args.out is None:
+        if hasattr(sys.stdout, "reconfigure"):
+            sys.stdout.reconfigure(encoding="utf-8")  # Windows consoles default to cp125x
+        sys.stdout.write(text)
+    else:
+        args.out.write_text(text, encoding="utf-8", newline="\n")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

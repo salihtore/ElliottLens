@@ -1,0 +1,358 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://elliottlens.local/schemas/label_format.v2.json",
+  "title": "Elliott label file (schema_version 2)",
+  "description": "Hand-made Elliott wave counts exported by crypto-chart's labeling mode for import into ElliottLens. Pivots are identified by candle open time only; bar indices are never used. Labels are plain (0, 1-5, A-E, W, X, Y, XX, Z); on-chart notation is derived from the degree. See docs/label_format.md for the v1 -> v2 differences.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "symbol",
+    "interval",
+    "candles_file",
+    "labeler",
+    "created_at",
+    "counts"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 2
+    },
+    "symbol": {
+      "type": "string",
+      "pattern": "^[A-Z0-9]+$",
+      "description": "Exchange symbol, upper case, e.g. BTCUSDT."
+    },
+    "interval": {
+      "type": "string",
+      "pattern": "^[0-9]+[mhdwM]$",
+      "description": "Candle interval, e.g. 15m, 1h, 4h, 1d."
+    },
+    "candles_file": {
+      "type": "string",
+      "pattern": "^[A-Z0-9]+_[0-9]+[mhdwM]_[0-9]{8}T[0-9]{4}Z_[0-9]{8}T[0-9]{4}Z\\.csv$",
+      "description": "Name of the companion candle CSV: {SYMBOL}_{interval}_{start}_{end}.csv"
+    },
+    "labeler": {
+      "type": "string",
+      "description": "Free-text name of the person who labeled."
+    },
+    "created_at": {
+      "$ref": "#/$defs/isoUtc"
+    },
+    "counts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/count"
+      }
+    }
+  },
+  "$defs": {
+    "isoUtc": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+      "description": "ISO-8601 UTC with seconds and a trailing Z, e.g. 2026-12-01T12:30:00Z."
+    },
+    "count": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "root_structure",
+        "degree",
+        "confidence",
+        "is_primary",
+        "parent_id",
+        "parent_label",
+        "pivots",
+        "note"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Unique within the file, e.g. c1."
+        },
+        "root_structure": {
+          "enum": [
+            "impulse",
+            "diagonal",
+            "zigzag",
+            "flat",
+            "triangle",
+            "wxy",
+            "wxyxz"
+          ]
+        },
+        "degree": {
+          "enum": [
+            "grand_supercycle",
+            "supercycle",
+            "cycle",
+            "primary",
+            "intermediate",
+            "minor",
+            "minute",
+            "minuette",
+            "subminuette",
+            "micro",
+            "submicro",
+            null
+          ],
+          "description": "Wave degree from largest to smallest, or null when unknown."
+        },
+        "confidence": {
+          "enum": [
+            "low",
+            "mid",
+            "high"
+          ]
+        },
+        "is_primary": {
+          "type": "boolean",
+          "description": "true = primary count, false = alternative."
+        },
+        "parent_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "id of the higher-degree count this count subdivides, or null."
+        },
+        "parent_label": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Label of the parent leg this count subdivides (the leg ending at that pivot), e.g. \"3\", \"C\" or \"XX\". null when parent_id is null."
+        },
+        "pivots": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pivot"
+          },
+          "description": "Chronological; labels follow the root_structure sequence starting at \"0\"."
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "root_structure": {
+                "enum": [
+                  "impulse",
+                  "diagonal"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "pivots": {
+                "type": "array",
+                "maxItems": 6,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "enum": [
+                        "0",
+                        "1",
+                        "2",
+                        "3",
+                        "4",
+                        "5"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "root_structure": {
+                "enum": [
+                  "zigzag",
+                  "flat"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "pivots": {
+                "type": "array",
+                "maxItems": 4,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "enum": [
+                        "0",
+                        "A",
+                        "B",
+                        "C"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "root_structure": {
+                "const": "triangle"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "pivots": {
+                "type": "array",
+                "maxItems": 6,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "enum": [
+                        "0",
+                        "A",
+                        "B",
+                        "C",
+                        "D",
+                        "E"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "root_structure": {
+                "const": "wxy"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "pivots": {
+                "type": "array",
+                "maxItems": 4,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "enum": [
+                        "0",
+                        "W",
+                        "X",
+                        "Y"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "root_structure": {
+                "const": "wxyxz"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "pivots": {
+                "type": "array",
+                "maxItems": 6,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "enum": [
+                        "0",
+                        "W",
+                        "X",
+                        "Y",
+                        "XX",
+                        "Z"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "parent_id": {
+                "type": "null"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "parent_label": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "pivot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "time",
+        "price",
+        "kind",
+        "label"
+      ],
+      "properties": {
+        "time": {
+          "$ref": "#/$defs/isoUtc",
+          "description": "Open time (UTC) of the pivot candle."
+        },
+        "price": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "The candle's high (kind H) or low (kind L)."
+        },
+        "kind": {
+          "enum": [
+            "H",
+            "L"
+          ]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

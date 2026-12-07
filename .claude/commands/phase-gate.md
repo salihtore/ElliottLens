@@ -6,7 +6,7 @@ description: Faz bittiğinde doğrulama yapar ve insan onayı için kabul raporu
 Yalnızca `python scripts/next_task.py` çıktısı `GATE <Pn>` olduğunda çalıştır.
 
 ## Adımlar
-1. `make verify` çalıştır; kırmızıysa düzelt veya "Engeller"e yaz ve DUR.
+1. `.venv312/Scripts/python.exe scripts/verify.py` çalıştır; kırmızıysa düzelt veya "Engeller"e yaz ve DUR.
 2. `ROADMAP.md`'de ilgili fazın "Kabul testi (insan)" komutlarını çalıştır ve çıktılarını kaydet.
 3. `docs/gates/<Pn>.md` raporunu yaz: tamamlanan görevler, test sayısı, bilinen eksikler, insanın elle çalıştıracağı komutlar ve beklenen sonuçlar, açık `TODO(user)` kuralları.
 4. `PROGRESS.md`'ye `GATE: <Pn> insan onayı bekliyor` satırını ekle.

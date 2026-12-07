@@ -93,12 +93,15 @@ def test_r_tri_1_rejects_non_converging_or_non_corrective_legs() -> None:
 
 
 def test_r_tri_2_only_allowed_in_wave_4_b_or_x() -> None:
-    """R-TRI-2: Triangle is valid in Wave 4, B, X (or unspecified) and invalid in Wave 2/A/C."""
+    """R-TRI-2: Triangle is valid in Wave 4, B, X and invalid in Wave 2/A/C or unknown position.
+
+    Since the approved R-TRI-2 text, a root whose position is unknown may not be a triangle.
+    """
     prices = (100.0, 80.0, 96.0, 84.0, 92.0, 86.0)
-    for ok_pos in (WavePosition.WAVE_4, WavePosition.WAVE_B, WavePosition.WAVE_X, None):
+    for ok_pos in (WavePosition.WAVE_4, WavePosition.WAVE_B, WavePosition.WAVE_X):
         assert is_triangle(_make_triangle(prices, position=ok_pos)).valid is True
 
-    for bad_pos in (WavePosition.WAVE_2, WavePosition.WAVE_A, WavePosition.WAVE_C):
+    for bad_pos in (WavePosition.WAVE_2, WavePosition.WAVE_A, WavePosition.WAVE_C, None):
         res = is_triangle(_make_triangle(prices, position=bad_pos))
         assert res.valid is False
         assert RuleId.R_TRI_2 in res.rule_ids

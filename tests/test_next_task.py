@@ -36,3 +36,30 @@ def test_open_question_blocks():
 
 def test_closed_question_does_not_block():
     assert nt.decide(ROAD, "## Kural soruları\n- [x] R-FLT-2: eşik? cevap: 0.9\n")[1] == 0
+
+
+def test_main_writes_utf8_regardless_of_console_encoding(tmp_path):
+    """Output must not depend on the console code page (no PYTHONIOENCODING needed)."""
+    import os
+    import shutil
+    import subprocess
+    import sys
+
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    shutil.copy(Path(nt.__file__), scripts / "next_task.py")
+    (tmp_path / "ROADMAP.md").write_text(
+        "## Faz 0 — A\n- [ ] P0.1 Anlamlılık filtresi ve ölçek seçimi\n", encoding="utf-8"
+    )
+    (tmp_path / "PROGRESS.md").write_text("## Engeller\n", encoding="utf-8")
+    env = {**os.environ, "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}
+    proc = subprocess.run(
+        [sys.executable, str(scripts / "next_task.py")],
+        capture_output=True,
+        env=env,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr.decode("utf-8", "replace")
+    assert proc.stdout.decode("utf-8").strip() == (
+        "TASK P0.1 Anlamlılık filtresi ve ölçek seçimi"
+    )

@@ -7,6 +7,7 @@ from collections.abc import Mapping
 
 from elliottlens.parser.recursive import WaveNode
 from elliottlens.pivots.types import Pivot
+from elliottlens.rules import GuidelineId
 from elliottlens.scoring.config import (
     FibonacciConfig,
     FibonacciTargetSpec,
@@ -14,6 +15,7 @@ from elliottlens.scoring.config import (
 )
 from elliottlens.validators.types import MOTIVE_STRUCTURES, StructureKind
 
+APPLIED_GUIDELINES: tuple[GuidelineId, ...] = (GuidelineId.G_FIB_1, GuidelineId.G_FIB_2)
 NEUTRAL_SCORE: float = 0.5
 FIVE_WAVE_COUNT: int = 5
 THREE_WAVE_COUNT: int = 3
@@ -93,4 +95,5 @@ def score_fibonacci(
     return NEUTRAL_SCORE
 
 
-__all__ = ["NEUTRAL_SCORE", "ratio_proximity", "score_fibonacci"]
+__all__ = [
+    "APPLIED_GUIDELINES","NEUTRAL_SCORE", "ratio_proximity", "score_fibonacci"]

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
+from fractal_fixtures import fractal_prices, major_positions, subdivide
+
 from elliottlens.parser import ParseStats, RecursiveParser, WaveNode, parse_pivots
 from elliottlens.pivots import Pivot
 from elliottlens.validators import StructureKind
@@ -23,34 +25,43 @@ def _pivots_from_prices(prices: tuple[float, ...]) -> tuple[Pivot, ...]:
     )
 
 
-def _fractal_impulse_pivots() -> tuple[Pivot, ...]:
-    """Build a 22-pivot (21-leg) 2-level fractal bullish impulse (5-3-5-3-5).
+def _zigzag_interior(start: float, end: float) -> list[float]:
+    """5-3-5 zigzag interior from ``start`` to ``end`` (A=70%, B back to 40%, C to end)."""
+    a_end = start + (end - start) * 0.7
+    b_end = start + (end - start) * 0.4
+    return subdivide(start, a_end, "5") + subdivide(a_end, b_end, "3") + subdivide(b_end, end, "5")
 
-    Major boundaries:
+
+def _fractal_impulse_pivots() -> tuple[Pivot, ...]:
+    """Build a 42-pivot (41-leg) 3-level fractal bullish impulse.
+
+    Major boundaries (R-FRC-4: every labeled leg has verified interior pivots):
       W1: 100 -> 120 (5 sub-legs)
-      W2: 120 -> 110 (3 sub-legs)
+      W2: 120 -> 110 (zigzag 5-3-5 = 13 sub-legs)
       W3: 110 -> 155 (5 sub-legs, longest)
-      W4: 155 -> 135 (3 sub-legs, above W1=120)
+      W4: 155 -> 135 (zigzag 5-3-5 = 13 sub-legs, above W1=120)
       W5: 135 -> 165 (5 sub-legs)
     """
     prices = (
-        # W1: 100 -> 120 (5 legs)
-        100.0, 106.0, 103.0, 114.0, 109.0, 120.0,
-        # W2: 120 -> 110 (3 legs: 120->114->117->110)
-        114.0, 117.0, 110.0,
-        # W3: 110 -> 155 (5 legs: 110->122->116->142->132->155)
-        122.0, 116.0, 142.0, 132.0, 155.0,
-        # W4: 155 -> 135 (3 legs: 155->142->148->135)
-        142.0, 148.0, 135.0,
-        # W5: 135 -> 165 (5 legs: 135->144->139->156->149->165)
-        144.0, 139.0, 156.0, 149.0, 165.0,
+        [100.0]
+        + subdivide(100.0, 120.0, "5")
+        + _zigzag_interior(120.0, 110.0)
+        + subdivide(110.0, 155.0, "5")
+        + _zigzag_interior(155.0, 135.0)
+        + subdivide(135.0, 165.0, "5")
     )
-    return _pivots_from_prices(prices)
+    return _pivots_from_prices(tuple(prices))
 
 
-def test_parse_pivots_parses_single_level_impulse_deterministically() -> None:
-    """Valid 6-pivot impulse parses into a deterministic IMPULSE WaveNode."""
-    pivots = _pivots_from_prices((100.0, 120.0, 110.0, 150.0, 130.0, 165.0))
+def test_parse_pivots_parses_impulse_with_base_degree_subwaves_deterministically() -> None:
+    """A 5-3-5-3-5 sequence parses into a deterministic IMPULSE with labeled 1..5 children.
+
+    Since P11.6 an atomic 6-pivot impulse is no longer countable (R-FRC-4); the waves carry
+    their own sub-legs instead, which stay unlabeled base degree.
+    """
+    prices = fractal_prices((100.0, 120.0, 110.0, 150.0, 130.0, 165.0), "53535")
+    pivots = _pivots_from_prices(prices)
+    majors = tuple(pivots[i].index for i in major_positions("53535"))
 
     first = parse_pivots(pivots, max_depth=1)
     second = parse_pivots(pivots, max_depth=1)
@@ -61,21 +72,25 @@ def test_parse_pivots_parses_single_level_impulse_deterministically() -> None:
     node = impulses[0]
     assert isinstance(node, WaveNode)
     assert node.degree == 0
-    assert node.pivot_indices == (0, 5, 10, 15, 20, 25)
+    assert node.pivot_indices == majors
     assert [c.label for c in node.children] == ["1", "2", "3", "4", "5"]
     assert all(c.degree == 1 for c in node.children)
+    assert all(c.verified for c in node.children)
 
 
 def test_parse_pivots_parses_two_level_fractal_impulse() -> None:
-    """22-pivot 5-3-5-3-5 fractal impulse is parsed recursively with verified children."""
+    """42-pivot fractal impulse is parsed recursively with verified 1-ZZ-3-ZZ-5 children."""
     pivots = _fractal_impulse_pivots()
 
     counts = parse_pivots(pivots, max_depth=2)
     impulses = [n for n in counts if n.structure is StructureKind.IMPULSE]
 
     assert len(impulses) >= 1
-    # Major pivot indices are 0, 5*5=25, 8*5=40, 13*5=65, 16*5=80, 21*5=105
-    canonical = [n for n in impulses if n.pivot_indices == (0, 25, 40, 65, 80, 105)]
+    canonical = [
+        n
+        for n in impulses
+        if n.pivot_indices == tuple(pivots[i].index for i in (0, 5, 18, 23, 36, 41))
+    ]
     assert len(canonical) >= 1
     pure = [
         n
@@ -97,6 +112,7 @@ def test_parse_pivots_parses_two_level_fractal_impulse() -> None:
     assert top.children[2].structure is StructureKind.IMPULSE
     assert top.children[3].structure in (StructureKind.ZIGZAG, StructureKind.FLAT)
     assert top.children[4].structure is StructureKind.IMPULSE
+    assert [c.label for c in top.children[1].children] == ["A", "B", "C"]
 
 
 def test_parse_pivots_rejects_impulse_when_leg_1_is_internally_3_wave() -> None:

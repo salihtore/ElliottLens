@@ -6,8 +6,10 @@ from collections.abc import Mapping
 
 from elliottlens.parser.recursive import WaveNode
 from elliottlens.pivots.types import Pivot
+from elliottlens.rules import GuidelineId
 from elliottlens.validators.types import MOTIVE_STRUCTURES, StructureKind
 
+APPLIED_GUIDELINES: tuple[GuidelineId, ...] = (GuidelineId.G_ALT_1,)
 NEUTRAL_ALTERNATION_SCORE: float = 0.5
 FIVE_WAVE_COUNT: int = 5
 SHARP_STRUCTURES: frozenset[StructureKind] = frozenset({StructureKind.ZIGZAG})
@@ -16,6 +18,7 @@ SIDEWAYS_STRUCTURES: frozenset[StructureKind] = frozenset(
         StructureKind.FLAT,
         StructureKind.TRIANGLE,
         StructureKind.WXY,
+        StructureKind.WXYXZ,
     }
 )
 
@@ -80,4 +83,5 @@ def score_alternation(
     return STRUCTURE_COMPONENT_WEIGHT * struct_score + DEPTH_COMPONENT_WEIGHT * depth_score
 
 
-__all__ = ["NEUTRAL_ALTERNATION_SCORE", "score_alternation"]
+__all__ = [
+    "APPLIED_GUIDELINES","NEUTRAL_ALTERNATION_SCORE", "score_alternation"]

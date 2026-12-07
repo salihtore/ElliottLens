@@ -1,0 +1,260 @@
+"""P18.3: the importer reads label files of schema_version 1 and 2 (docs/contracts/label_format.md).
+
+v2: ``degree`` is an enum or null, ``diagonal`` replaces the two diagonal names (R-DIA-2),
+``wxyxz`` uses the labels ``0 W X Y XX Z`` (R-WXY-5). v1 files are converted to v2 on import
+exactly as the contract's "v1 → v2 farkları" section says, with a warning for each lossy step.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from elliottlens.labels import LabelIssue, load_label_file, validate_label_file
+from elliottlens.labels.goldset import discover_label_set
+from elliottlens.labels.importer import (
+    SCHEMA_PATHS,
+    SUPPORTED_SCHEMA_VERSIONS,
+    WAVE_DEGREES,
+    normalize_v1_degree,
+)
+
+ROOT = Path(__file__).resolve().parent.parent
+FIXTURES = ROOT / "tests" / "fixtures" / "labels"
+STEM = "SYNUSDT_1h_20260101T0000Z_20260102T0700Z"
+CSV_NAME = f"{STEM}.csv"
+JSON_NAME = f"{STEM}.json"
+REAL_LABELS = ROOT / "data" / "labels"
+
+
+def _v1_doc() -> dict[str, Any]:
+    return json.loads((FIXTURES / JSON_NAME).read_text(encoding="utf-8"))
+
+
+def _v2_doc() -> dict[str, Any]:
+    """The fixture as a v2 file: c1 relabelled as a triple three, c2 under X, c3 under XX."""
+    doc = _v1_doc()
+    doc["schema_version"] = 2
+    c1, c2 = doc["counts"]
+    c1["root_structure"] = "wxyxz"
+    c1["degree"] = "minor"
+    for pivot, label in zip(c1["pivots"], ("0", "W", "X", "Y", "XX", "Z"), strict=True):
+        pivot["label"] = label
+    c2["degree"] = None
+    c2["parent_label"] = "X"
+    c3 = {
+        "id": "c3",
+        "root_structure": "zigzag",
+        "degree": "minute",
+        "confidence": "low",
+        "is_primary": False,
+        "parent_id": "c1",
+        "parent_label": "XX",
+        "pivots": [
+            {"time": "2026-01-01T18:00:00Z", "price": 125.5, "kind": "H", "label": "0"},
+            {"time": "2026-01-01T21:00:00Z", "price": 117.5, "kind": "L", "label": "A"},
+        ],
+        "note": "Y→XX leg, incomplete",
+    }
+    doc["counts"].append(c3)
+    return doc
+
+
+def _write(tmp_path: Path, doc: dict[str, Any]) -> Path:
+    shutil.copy(FIXTURES / CSV_NAME, tmp_path / CSV_NAME)
+    path = tmp_path / JSON_NAME
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    return path
+
+
+def _codes(issues: tuple[LabelIssue, ...]) -> list[str]:
+    return [issue.code for issue in issues]
+
+
+def test_both_schema_versions_have_their_contract_schema() -> None:
+    assert SUPPORTED_SCHEMA_VERSIONS == (1, 2)
+    contracts = ROOT / "docs" / "contracts"
+    assert SCHEMA_PATHS[1] == contracts / "label_format.v1.schema.json"
+    assert SCHEMA_PATHS[2] == contracts / "label_format.schema.json"
+    for version, path in SCHEMA_PATHS.items():
+        schema = json.loads(path.read_text(encoding="utf-8"))
+        assert schema["properties"]["schema_version"] == {"const": version}
+
+
+def test_degree_enum_matches_the_v2_schema() -> None:
+    schema = json.loads(SCHEMA_PATHS[2].read_text(encoding="utf-8"))
+    enum = schema["$defs"]["count"]["properties"]["degree"]["enum"]
+    assert list(WAVE_DEGREES) == [d for d in enum if d is not None]
+    assert len(WAVE_DEGREES) == 11
+
+
+def test_v2_file_loads_with_xx_wxyxz_and_null_degree(tmp_path: Path) -> None:
+    label_file = load_label_file(_write(tmp_path, _v2_doc()))
+    assert label_file.schema_version == 2
+    assert label_file.warnings == ()
+    c1, c2, c3 = label_file.counts
+    assert c1.root_structure == "wxyxz"
+    assert [p.label for p in c1.pivots] == ["0", "W", "X", "Y", "XX", "Z"]
+    assert c1.is_complete
+    assert c1.degree == "minor"
+    assert c2.degree is None
+    assert (c3.parent_label, c3.degree) == ("XX", "minute")
+
+
+def test_v2_child_must_align_with_the_xx_leg(tmp_path: Path) -> None:
+    doc = _v2_doc()
+    doc["counts"][2]["pivots"] = doc["counts"][2]["pivots"][1:]
+    doc["counts"][2]["pivots"][0]["label"] = "0"
+    assert "LBL-ALIGN" in _codes(validate_label_file(_write(tmp_path, doc)))
+
+
+def test_xx_is_not_a_leg_of_wxy(tmp_path: Path) -> None:
+    doc = _v2_doc()
+    c1 = doc["counts"][0]
+    c1["root_structure"] = "wxy"
+    c1["pivots"] = c1["pivots"][:4]
+    doc["counts"].pop(2)
+    issues = validate_label_file(_write(tmp_path, doc))
+    assert issues == ()
+    doc["counts"][1]["parent_label"] = "XX"
+    assert "LBL-PARENT" in _codes(validate_label_file(_write(tmp_path, doc)))
+
+
+def test_v2_diagonal_is_accepted(tmp_path: Path) -> None:
+    doc = _v1_doc()
+    doc["schema_version"] = 2
+    doc["counts"][0]["root_structure"] = "diagonal"
+    label_file = load_label_file(_write(tmp_path, doc))
+    assert label_file.counts[0].root_structure == "diagonal"
+
+
+@pytest.mark.parametrize("old", ["leading_diagonal", "ending_diagonal"])
+def test_v2_rejects_the_old_diagonal_names(tmp_path: Path, old: str) -> None:
+    doc = _v1_doc()
+    doc["schema_version"] = 2
+    doc["counts"][0]["root_structure"] = old
+    assert "LBL-SCHEMA" in _codes(validate_label_file(_write(tmp_path, doc)))
+
+
+def test_v2_rejects_free_text_degree(tmp_path: Path) -> None:
+    doc = _v1_doc()
+    doc["schema_version"] = 2
+    doc["counts"][0]["degree"] = "Minor wave"
+    assert "LBL-SCHEMA" in _codes(validate_label_file(_write(tmp_path, doc)))
+
+
+def test_v1_rejects_v2_only_structures(tmp_path: Path) -> None:
+    doc = _v2_doc()
+    doc["schema_version"] = 1
+    for count in doc["counts"]:
+        count["degree"] = "minor"
+    assert "LBL-SCHEMA" in _codes(validate_label_file(_write(tmp_path, doc)))
+
+
+@pytest.mark.parametrize("version", [0, 3, "2"])
+def test_unknown_schema_version_is_rejected(tmp_path: Path, version: object) -> None:
+    doc = _v1_doc()
+    doc["schema_version"] = version
+    issues = validate_label_file(_write(tmp_path, doc))
+    assert _codes(issues) == ["LBL-SCHEMA"]
+    assert "schema_version" in issues[0].message
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("minor", "minor"),
+        ("Minor", "minor"),
+        ("Grand Supercycle", "grand_supercycle"),
+        ("grand-supercycle", "grand_supercycle"),
+        ("SUB MICRO", None),
+        ("submicro", "submicro"),
+        ("", None),
+        ("minor wave", None),
+    ],
+)
+def test_v1_degree_text_maps_case_insensitively(text: str, expected: str | None) -> None:
+    assert normalize_v1_degree(text) == expected
+
+
+def test_v1_file_is_converted_to_v2(tmp_path: Path) -> None:
+    label_file = load_label_file(FIXTURES / JSON_NAME)
+    assert label_file.schema_version == 1
+    assert [c.degree for c in label_file.counts] == ["minor", "minute"]
+    assert label_file.warnings == ()
+
+    doc = _v1_doc()
+    doc["counts"][0]["root_structure"] = "leading_diagonal"
+    doc["counts"][0]["degree"] = "Grand Supercycle"
+    doc["counts"][1]["degree"] = ""
+    label_file = load_label_file(_write(tmp_path, doc))
+    c1, c2 = label_file.counts
+    assert c1.root_structure == "diagonal"
+    assert c1.degree == "grand_supercycle"
+    assert c2.degree is None
+    warnings = {(w.code, w.count_id) for w in label_file.warnings}
+    assert warnings == {("LBL-V1-DIAGONAL", "c1"), ("LBL-V1-DEGREE", "c2")}
+    assert all(w.file == JSON_NAME for w in label_file.warnings)
+    diagonal = next(w for w in label_file.warnings if w.code == "LBL-V1-DIAGONAL")
+    assert "leading_diagonal" in diagonal.message
+
+
+def test_v1_warnings_do_not_make_the_file_invalid(tmp_path: Path) -> None:
+    doc = _v1_doc()
+    doc["counts"][0]["root_structure"] = "ending_diagonal"
+    assert validate_label_file(_write(tmp_path, doc)) == ()
+
+
+def test_real_gold_set_holds_both_versions_and_is_valid() -> None:
+    if not REAL_LABELS.is_dir() or not any(REAL_LABELS.glob("*.json")):
+        pytest.skip("data/labels/ not present (data/ is git-ignored).")
+    gold = discover_label_set(REAL_LABELS)
+    problems = [str(issue) for entry in gold.entries for issue in entry.issues]
+    assert gold.ok, problems
+    files = [entry.label_file for entry in gold.entries if entry.label_file is not None]
+    assert {f.schema_version for f in files} == {1, 2}
+    structures = {c.root_structure for f in files for c in f.counts}
+    assert "wxyxz" in structures
+    assert not structures & {"leading_diagonal", "ending_diagonal"}
+    assert not (ROOT / "data" / "labels_v2").exists()
+
+
+def test_import_script_shows_version_degree_and_v1_warnings(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from script_loader import load_script
+
+    doc = _v1_doc()
+    doc["counts"][0]["root_structure"] = "leading_diagonal"
+    doc["counts"][1]["degree"] = ""
+    _write(tmp_path, doc)
+    script = load_script("import_labels")
+    assert script.main(["--dir", str(tmp_path), "--json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    (item,) = data["files"]
+    assert item["schema_version"] == 1
+    assert [w.split(": ")[1] for w in item["warnings"]] == ["LBL-V1-DIAGONAL", "LBL-V1-DEGREE"]
+    assert [c["degree"] for c in data["gold_counts"]] == ["minor", None]
+    assert data["gold_counts"][0]["root_structure"] == "diagonal"
+
+    assert script.main(["--dir", str(tmp_path)]) == 0
+    text = capsys.readouterr().out
+    assert "v1" in text
+    assert "warning:" in text and "LBL-V1-DIAGONAL" in text
+    assert "degree=" in text
+
+
+def test_audit_places_the_xx_leg_in_an_x_position(tmp_path: Path) -> None:
+    from elliottlens.labels.audit import audit_count, wave_position_for_label
+    from elliottlens.validators import WavePosition
+
+    assert wave_position_for_label("XX") is WavePosition.WAVE_X  # R-WXY-5
+    assert wave_position_for_label("X") is WavePosition.WAVE_X
+    assert wave_position_for_label("3") is WavePosition.WAVE_3
+    label_file = load_label_file(_write(tmp_path, _v2_doc()))
+    audit = audit_count(label_file.series, label_file.counts[0], key="c1", base_scale=4)
+    assert [leg.label for leg in audit.legs] == ["W", "X", "Y", "XX", "Z"]

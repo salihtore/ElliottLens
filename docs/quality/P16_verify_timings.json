@@ -1,0 +1,27 @@
+{
+ "machine": "geliştirici makinesi (Windows 11, 8 çekirdek), .venv312, Python 3.12",
+ "runs": [
+  {"setup": "Önce: seri, önbelleksiz (886b924)", "command": "scripts/verify.py (pytest -q)", "verify_s": 150, "pytest_s": 148.5, "passed": 460, "skipped": 2},
+  {"setup": "Oturum önbelleği, seri", "command": "pytest -q", "verify_s": null, "pytest_s": 109.3, "passed": 464, "skipped": 2},
+  {"setup": "Önbellek + xdist (-n auto, --dist load)", "command": "pytest -q -n auto", "verify_s": null, "pytest_s": 66.1, "passed": 464, "skipped": 2},
+  {"setup": "Önbellek + xdist (-n auto, --dist loadfile)", "command": "pytest -q -n auto --dist loadfile", "verify_s": null, "pytest_s": 59.2, "passed": 464, "skipped": 2},
+  {"setup": "Sonra: scripts/verify.py (ruff + pytest -n auto --dist loadfile), 1. ölçüm", "command": "scripts/verify.py", "verify_s": 69, "pytest_s": 68.7, "passed": 466, "skipped": 2},
+  {"setup": "Sonra: scripts/verify.py, 2. ölçüm", "command": "scripts/verify.py", "verify_s": 77, "pytest_s": 75.7, "passed": 466, "skipped": 2}
+ ],
+ "slowest_serial": [
+  {"test": "test_p15_report.py::test_real_xrp_p15_report_content", "before_s": 47.06, "after_s": 21.88},
+  {"test": "test_kind_mismatch_pruning.py::…[10]", "before_s": 20.23, "after_s": 13.10},
+  {"test": "test_diagnosis_report.py::test_real_xrp_full_ranking_matches_the_api_top_10", "before_s": 11.17, "after_s": 10.19},
+  {"test": "test_diagnosis_report.py::test_real_xrp_verified_ratio_section_has_before_after_rows", "before_s": 7.33, "after_s": 6.71},
+  {"test": "test_fine_verification.py::…invariants[10]", "before_s": 6.43, "after_s": 5.97},
+  {"test": "test_kind_mismatch_pruning.py::…[15]", "before_s": 5.69, "after_s": 5.54},
+  {"test": "test_diagnosis_report.py::test_real_xrp_ranking_section_explains_top_five", "before_s": 5.59, "after_s": null, "note": "ilk 25 dışında (< 0,38 sn): sıralama önbellekten"},
+  {"test": "test_coverage_report.py::test_real_xrp_report_proves_new_top_count_is_fractal", "before_s": 5.50, "after_s": 5.21},
+  {"test": "test_tie_geometry.py::test_real_xrp_n10_top_four_tie_geometry", "before_s": 4.70, "after_s": 6.38},
+  {"test": "test_kind_mismatch_pruning.py::…[20]", "before_s": 3.71, "after_s": 3.04}
+ ],
+ "skipped": [
+  "test_fractal_verification.py:239 — data/xrp_c_5m.csv yok (önceden de atlanıyordu; veri dosyası yok)",
+  "test_golden_xrp_pivots.py:163 — data/xrp_c_5m.csv yok (önceden de atlanıyordu; veri dosyası yok)"
+ ]
+}

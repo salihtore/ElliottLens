@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from elliottlens.parser.candidates import resolve_tie_variants
@@ -11,8 +12,10 @@ from elliottlens.parser.recursive import (
     DEFAULT_MAX_COUNTS_PER_SPAN,
     DEFAULT_MAX_DEPTH,
     RecursiveParser,
+    RuleRejectionStat,
     WaveNode,
     _node_sort_key,
+    without_outside_bars,
 )
 from elliottlens.pivots.types import Pivot
 from elliottlens.rules import RuleId
@@ -25,6 +28,7 @@ APPLIED_RULES: tuple[RuleId, ...] = (
     RuleId.R_DEC_2,
     RuleId.R_DEC_3,
     RuleId.R_DEC_4,
+    RuleId.R_DEC_6,
 )
 FALLBACK_LABEL: str = "düzeltici/belirsiz"
 MIN_CHILDREN_FOR_ALTERNATION: int = 5
@@ -41,6 +45,7 @@ class ParseOutcome:
         fallback_label: ``"düzeltici/belirsiz"`` when ``status == "corrective_or_uncertain"``,
             otherwise ``None``.
         tentative: True when input data has a truncated start (``R-DEC-4``).
+        partial_counts: Validated multi-leg substructures when no full recent count exists.
         rules_applied: Canonical ``RuleId`` tuple applied by the decision procedure.
     """
 
@@ -49,6 +54,9 @@ class ParseOutcome:
     fallback_label: str | None
     tentative: bool
     rules_applied: tuple[RuleId, ...] = APPLIED_RULES
+    attempted_groupings: int = field(default=0, compare=False)
+    rejected_by_rule: tuple[RuleRejectionStat, ...] = field(default=(), compare=False)
+    partial_counts: tuple[WaveNode, ...] = ()
 
 
 def _has_alternation(node: WaveNode) -> bool:
@@ -60,10 +68,15 @@ def _has_alternation(node: WaveNode) -> bool:
     return w2_struct != w4_struct
 
 
+def coverage(node: WaveNode) -> int:
+    """Bar range a count covers (R-DEC-6: wider counts rank first)."""
+    return node.end_pivot_index - node.start_pivot_index
+
+
 def _decision_sort_key(node: WaveNode) -> tuple[object, ...]:
-    # R-DEC-1: Prefer counts obeying alternation and cleaner primary structures deterministically.
+    # R-DEC-6: widest coverage first; R-DEC-1: then alternation and cleaner structures.
     alternation_rank = 0 if _has_alternation(node) else 1
-    return (alternation_rank, _node_sort_key(node))
+    return (-coverage(node), alternation_rank, _node_sort_key(node))
 
 
 def _mark_tentative(node: WaveNode) -> WaveNode:
@@ -81,11 +94,12 @@ def _mark_tentative(node: WaveNode) -> WaveNode:
 def analyze_pivots(
     pivots: Sequence[Pivot],
     *,
+    mode: Literal["recent", "full"] = "full",
     max_depth: int = DEFAULT_MAX_DEPTH,
     max_counts_per_span: int = DEFAULT_MAX_COUNTS_PER_SPAN,
-    allow_atomic_leaves: bool = True,
     position: WavePosition | None = None,
     truncated_start: bool = False,
+    sub_scales: Sequence[Sequence[Pivot]] = (),
 ) -> ParseOutcome:
     """Run the full rule-based Elliott Wave decision procedure over ``pivots``.
 
@@ -102,29 +116,54 @@ def analyze_pivots(
         pivots: Source immutable pivot sequence.
         max_depth: Maximum recursive parsing depth.
         max_counts_per_span: Upper bound on retained counts per structure per span.
-        allow_atomic_leaves: Whether atomic 1-leg spans without sub-pivots may act as leaves.
         position: Optional parent ``WavePosition`` constraint.
         truncated_start: Set True when leading market history is cut off (R-DEC-4).
+        sub_scales: Finer pivot scales (next finer first) that verify legs which are atomic on
+            ``pivots`` (R-FRC-4). Without them, atomic legs stay base degree and unverified.
 
     Returns:
         An immutable ``ParseOutcome``.
     """
-    variants = resolve_tie_variants(pivots)
+    if mode not in {"recent", "full"}:
+        raise ValueError(f"mode must be 'recent' or 'full', got {mode!r}")
+
+    # R-PIV-6: an outside bar is no count boundary on this scale; its high and low would
+    # otherwise become a zero-length leg inside a tie variant.
+    variants = resolve_tie_variants(without_outside_bars(pivots))
     parser = RecursiveParser(
         max_depth=max_depth,
         max_counts_per_span=max_counts_per_span,
-        allow_atomic_leaves=allow_atomic_leaves,
+        sub_scales=sub_scales,
     )
 
     unique_counts: dict[tuple[object, ...], WaveNode] = {}
+    attempted_groupings = 0
+    rejection_counts: Counter[RuleId] = Counter()
+    rejection_messages: dict[RuleId, str] = {}
+    partial_counts_by_key: dict[tuple[object, ...], WaveNode] = {}
     for variant in variants:
-        for node in parser.parse(variant, position=position):
+        parse_variant = parser.parse_recent if mode == "recent" else parser.parse
+        for node in parse_variant(variant, position=position):
             if node.structure is StructureKind.UNKNOWN or not node.children:
                 continue
             final_node = _mark_tentative(node) if truncated_start else node
             key = _node_sort_key(final_node)
             if key not in unique_counts:
                 unique_counts[key] = final_node
+        for node in parser.verified_substructures:
+            if variant and node.end_pivot_index < variant[-1].index:
+                partial_node = _mark_tentative(node) if truncated_start else node
+                partial_counts_by_key.setdefault(_node_sort_key(partial_node), partial_node)
+        stats = parser.stats
+        attempted_groupings += stats.attempted_groupings
+        for rejection in stats.rejected_by_rule:
+            rejection_counts[rejection.rule_id] += rejection.count
+            rejection_messages.setdefault(rejection.rule_id, rejection.message)
+
+    rejected_by_rule = tuple(
+        RuleRejectionStat(rule_id, rejection_counts[rule_id], rejection_messages[rule_id])
+        for rule_id in sorted(rejection_counts, key=lambda item: item.value)
+    )
 
     if not unique_counts:
         return ParseOutcome(
@@ -133,6 +172,18 @@ def analyze_pivots(
             fallback_label=FALLBACK_LABEL,
             tentative=truncated_start,
             rules_applied=APPLIED_RULES,
+            attempted_groupings=attempted_groupings,
+            rejected_by_rule=rejected_by_rule,
+            partial_counts=tuple(
+                sorted(
+                    partial_counts_by_key.values(),
+                    key=lambda node: (
+                        -node.end_pivot_index,
+                        node.start_pivot_index,
+                        _node_sort_key(node),
+                    ),
+                )
+            ),
         )
 
     ordered = tuple(sorted(unique_counts.values(), key=_decision_sort_key))
@@ -142,7 +193,16 @@ def analyze_pivots(
         fallback_label=None,
         tentative=truncated_start,
         rules_applied=APPLIED_RULES,
+        attempted_groupings=attempted_groupings,
+        rejected_by_rule=rejected_by_rule,
     )
 
 
-__all__ = ["APPLIED_RULES", "FALLBACK_LABEL", "CountStatus", "ParseOutcome", "analyze_pivots"]
+__all__ = [
+    "APPLIED_RULES",
+    "FALLBACK_LABEL",
+    "CountStatus",
+    "ParseOutcome",
+    "analyze_pivots",
+    "coverage",
+]

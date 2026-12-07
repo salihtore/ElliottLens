@@ -1,0 +1,176 @@
+"""Run scripts/next_task.py against the real ROADMAP.md to catch format drift."""
+
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+_spec = importlib.util.spec_from_file_location("next_task", ROOT / "scripts" / "next_task.py")
+assert _spec is not None and _spec.loader is not None
+nt = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(nt)
+
+ROADMAP = (ROOT / "ROADMAP.md").read_text(encoding="utf-8")
+
+
+def _phases() -> dict[str, list[tuple[bool, str, str]]]:
+    return dict(nt.parse_roadmap(ROADMAP))
+
+
+def _approvals_before(phase_id: str) -> str:
+    """APPROVED lines for every phase that precedes ``phase_id`` in ROADMAP order."""
+    lines: list[str] = []
+    for pid, _ in nt.parse_roadmap(ROADMAP):
+        if pid == phase_id:
+            break
+        lines.append(f"APPROVED: {pid}")
+    return "\n".join(lines) + "\n"
+
+
+def test_roadmap_phase_11_and_12_tasks_are_parseable() -> None:
+    phases = _phases()
+    # File order is work order: P11.5-P11.9 (rules contract, fractal, WXY, truncated c,
+    # R-DEC-5 warning) precede P11.1-P11.4.
+    assert [tid for _, tid, _ in phases["P11"]] == [
+        "P11.5",
+        "P11.6",
+        "P11.7",
+        "P11.8",
+        "P11.9",
+        "P11.1",
+        "P11.2",
+        "P11.3",
+        "P11.4",
+    ]
+    assert [tid for _, tid, _ in phases["P12"]] == [f"P12.{i}" for i in range(1, 8)]
+
+
+def test_roadmap_phase_13_tasks_are_parseable() -> None:
+    assert [tid for _, tid, _ in _phases()["P13"]] == ["P13.1", "P13.2", "P13.3"]
+
+
+def test_roadmap_phase_14_tasks_are_parseable() -> None:
+    assert [tid for _, tid, _ in _phases()["P14"]] == ["P14.1", "P14.2", "P14.3", "P14.4"]
+
+
+def test_roadmap_phase_15_tasks_are_parseable() -> None:
+    assert [tid for _, tid, _ in _phases()["P15"]] == [f"P15.{i}" for i in range(1, 8)]
+
+
+def test_roadmap_phase_order_is_preserved() -> None:
+    # Faz 13-19 are worked before Faz 12.
+    order = [pid for pid, _ in nt.parse_roadmap(ROADMAP)]
+    assert order == [
+        "P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P10", "P11", "P13", "P14", "P15",
+        "P16", "P17", "P18", "P19", "P12", "P9", "P8",
+    ]
+
+
+def test_roadmap_phase_19_tasks_are_parseable() -> None:
+    assert [tid for _, tid, _ in _phases()["P19"]] == [f"P19.{i}" for i in range(1, 8)]
+
+
+def test_after_p18_approval_next_step_is_in_p19() -> None:
+    out, code = nt.decide(ROADMAP, _approvals_before("P19"))
+    open_p19 = [tid for done, tid, _ in _phases()["P19"] if not done]
+    if open_p19:
+        assert code == 0
+        assert out.startswith(f"TASK {open_p19[0]} ")
+    else:
+        assert (out, code) == ("GATE P19", 2)
+
+
+def test_roadmap_phase_18_tasks_are_in_human_execution_order() -> None:
+    # Human order: contract-independent tasks first; P18.3 waits for the v2 contract.
+    assert [tid for _, tid, _ in _phases()["P18"]] == [
+        "P18.1", "P18.2", "P18.5", "P18.6", "P18.3", "P18.4", "P18.7", "P18.8",
+    ]
+
+
+def test_after_p17_approval_next_step_is_in_p18() -> None:
+    out, code = nt.decide(ROADMAP, _approvals_before("P18"))
+    open_p18 = [tid for done, tid, _ in _phases()["P18"] if not done]
+    if open_p18:
+        assert code == 0
+        assert out.startswith(f"TASK {open_p18[0]} ")
+    else:
+        assert (out, code) == ("GATE P18", 2)
+
+
+def test_roadmap_phase_17_tasks_are_parseable() -> None:
+    assert [tid for _, tid, _ in _phases()["P17"]] == [f"P17.{i}" for i in range(1, 8)]
+
+
+def test_after_p16_approval_next_step_is_in_p17() -> None:
+    out, code = nt.decide(ROADMAP, _approvals_before("P17"))
+    open_p17 = [tid for done, tid, _ in _phases()["P17"] if not done]
+    if open_p17:
+        assert code == 0
+        assert out.startswith(f"TASK {open_p17[0]} ")
+    else:
+        assert (out, code) == ("GATE P17", 2)
+
+
+def test_roadmap_phase_16_tasks_are_parseable() -> None:
+    assert [tid for _, tid, _ in _phases()["P16"]] == [f"P16.{i}" for i in range(1, 6)]
+
+
+def test_after_p15_approval_next_step_is_in_p16() -> None:
+    out, code = nt.decide(ROADMAP, _approvals_before("P16"))
+    open_p16 = [tid for done, tid, _ in _phases()["P16"] if not done]
+    if open_p16:
+        assert code == 0
+        assert out.startswith(f"TASK {open_p16[0]} ")
+    else:
+        assert (out, code) == ("GATE P16", 2)
+
+
+def test_after_p14_approval_next_step_is_in_p15() -> None:
+    out, code = nt.decide(ROADMAP, _approvals_before("P15"))
+    open_p15 = [tid for done, tid, _ in _phases()["P15"] if not done]
+    if open_p15:
+        assert code == 0
+        assert out.startswith(f"TASK {open_p15[0]} ")
+    else:
+        assert (out, code) == ("GATE P15", 2)
+
+
+def test_after_p13_approval_next_step_is_in_p14() -> None:
+    out, code = nt.decide(ROADMAP, _approvals_before("P14"))
+    open_p14 = [tid for done, tid, _ in _phases()["P14"] if not done]
+    if open_p14:
+        assert code == 0
+        assert out.startswith(f"TASK {open_p14[0]} ")
+    else:
+        assert (out, code) == ("GATE P14", 2)
+
+
+def test_after_p11_approval_next_step_is_in_p13() -> None:
+    out, code = nt.decide(ROADMAP, _approvals_before("P13"))
+    open_p13 = [tid for done, tid, _ in _phases()["P13"] if not done]
+    if open_p13:
+        assert code == 0
+        assert out.startswith(f"TASK {open_p13[0]} ")
+    else:
+        assert (out, code) == ("GATE P13", 2)
+
+
+def test_after_p10_approval_next_task_is_first_open_p11_task_in_file_order() -> None:
+    # File order is work order: P11.5-P11.7 precede P11.1-P11.4.
+    # Once every P11 task is done the same approvals must yield the P11 gate instead.
+    open_p11 = [tid for done, tid, _ in _phases()["P11"] if not done]
+    out, code = nt.decide(ROADMAP, _approvals_before("P11"))
+    if open_p11:
+        assert code == 0
+        assert out.startswith(f"TASK {open_p11[0]} ")
+    else:
+        assert (out, code) == ("GATE P11", 2)
+
+
+def test_with_nothing_done_in_p11_the_first_task_is_p11_5() -> None:
+    fresh = ROADMAP.replace("- [x] P11.", "- [ ] P11.")
+    out, code = nt.decide(fresh, _approvals_before("P11"))
+    assert code == 0
+    assert out.startswith("TASK P11.5 ")

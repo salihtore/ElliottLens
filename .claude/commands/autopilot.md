@@ -13,9 +13,9 @@ Amaç: insan müdahalesi olmadan, yol haritasındaki görevleri tek tek bitirmek
    - `TASK <id> <başlık>` → devam et.
 2. Görev bağlamını yükle: `ROADMAP.md`'deki görev satırı ve faz açıklaması, `docs/elliott_rules.md`'deki ilgili kural kimlikleri, ilgili mevcut kod/testler.
 3. Planı en fazla 5 satırda `PROGRESS.md` > "Güncel görev" bölümüne yaz.
-4. Önce test: `tests/` altında görevin kabul ölçütünü sınayan testleri yaz. `make test` ile testlerin KIRMIZI olduğunu doğrula.
+4. Önce test: `tests/` altında görevin kabul ölçütünü sınayan testleri yaz. `.venv312/Scripts/python.exe -m pytest -q` ile testlerin KIRMIZI olduğunu doğrula.
 5. Uygula (yalnızca bu görevin kapsamı).
-6. `make verify` çalıştır; yeşil olana kadar düzelt. Aynı hatada 3 başarısız denemeden sonra "Engeller" bölümüne `- [ ] <görev>: <hata ve denemeler>` yaz ve DUR.
+6. `.venv312/Scripts/python.exe scripts/verify.py` çalıştır; yeşil olana kadar düzelt. Aynı hatada 3 başarısız denemeden sonra "Engeller" bölümüne `- [ ] <görev>: <hata ve denemeler>` yaz ve DUR.
 7. Kural belirsizliği çıkarsa tahmin etme: "Kural soruları" bölümüne `- [ ] <kural kimliği>: <soru>` yaz ve DUR.
 8. Kayıt: `ROADMAP.md`'de görevi `[x]` yap; `PROGRESS.md` günlüğüne bir satır ekle (tarih | görev | özet | commit); "Güncel görev" bölümünü temizle.
 9. Commit: `git add -A && git commit -m "feat(<id>): <özet>"`.

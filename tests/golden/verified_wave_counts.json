@@ -1,68 +1,82 @@
 {
-  "note": "Elle doğrulanmış Elliott dalga sayımı altın test senaryoları (P4.5). Her senaryo beklenen/yasaklı yapıları tanımlar; ayrıştırıcı hiçbir geçersiz sayım üretemez.",
+  "note": "Elle doğrulanmış Elliott dalga sayımı altın test senaryoları (P4.5). Her senaryo beklenen/yasaklı yapıları tanımlar; ayrıştırıcı hiçbir geçersiz sayım üretemez. P11.6 (R-FRC-4): iç pivotsuz (atomik) bacak doğrulanmamış taban derecedir; bu yüzden senaryolar iç alt bacaklarla (`internal_structure`, örn. 5-3-5-3-5) verilir. `majors` ana pivotlardır, `prices` alt bacaklarla genişletilmiş tam pivot dizisidir.",
   "cases": [
     {
       "id": "bullish_impulse_basic",
-      "prices": [100.0, 120.0, 110.0, 150.0, 130.0, 165.0],
+      "prices": [100.0, 106.0, 103.0, 115.0, 112.0, 120.0, 113.5, 116.5, 110.0, 122.0, 116.0, 140.0, 134.0, 150.0, 137.0, 143.0, 130.0, 140.5, 135.25, 156.25, 151.0, 165.0],
       "max_depth": 1,
       "position": null,
       "expected_status": "counted",
       "required_structures": ["impulse"],
-      "forbidden_structures": []
+      "forbidden_structures": [],
+      "majors": [100.0, 120.0, 110.0, 150.0, 130.0, 165.0],
+      "internal_structure": "5-3-5-3-5"
     },
     {
       "id": "bearish_impulse_basic",
-      "prices": [200.0, 175.0, 188.0, 135.0, 158.0, 115.0],
+      "prices": [200.0, 192.5, 196.25, 181.25, 185.0, 175.0, 183.45, 179.55, 188.0, 172.1, 180.05, 148.25, 156.2, 135.0, 149.95, 143.05, 158.0, 145.1, 151.55, 125.75, 132.2, 115.0],
       "max_depth": 1,
       "position": null,
       "expected_status": "counted",
       "required_structures": ["impulse"],
-      "forbidden_structures": []
+      "forbidden_structures": [],
+      "majors": [200.0, 175.0, 188.0, 135.0, 158.0, 115.0],
+      "internal_structure": "5-3-5-3-5"
     },
     {
       "id": "overlapping_w4_diagonal_not_impulse",
-      "prices": [100.0, 120.0, 108.0, 126.0, 115.0, 130.0],
+      "prices": [100.0, 113.0, 107.0, 120.0, 112.2, 115.8, 108.0, 119.7, 114.3, 126.0, 118.85, 122.15, 115.0, 124.75, 120.25, 130.0],
       "max_depth": 1,
       "position": "5",
       "expected_status": "counted",
       "required_structures": ["ending_diagonal"],
-      "forbidden_structures": ["impulse"]
+      "forbidden_structures": ["impulse"],
+      "majors": [100.0, 120.0, 108.0, 126.0, 115.0, 130.0],
+      "internal_structure": "3-3-3-3-3"
     },
     {
       "id": "w2_exceeds_w1_start_forbids_motive",
-      "prices": [100.0, 120.0, 95.0, 145.0, 125.0, 160.0],
+      "prices": [100.0, 106.0, 103.0, 115.0, 112.0, 120.0, 103.75, 111.25, 95.0, 110.0, 102.5, 132.5, 125.0, 145.0, 132.0, 138.0, 125.0, 135.5, 130.25, 151.25, 146.0, 160.0],
       "max_depth": 1,
       "position": null,
-      "expected_status": "counted",
+      "expected_status": "corrective_or_uncertain",
       "required_structures": [],
-      "forbidden_structures": ["impulse", "leading_diagonal", "ending_diagonal"]
+      "forbidden_structures": ["impulse", "leading_diagonal", "ending_diagonal"],
+      "majors": [100.0, 120.0, 95.0, 145.0, 125.0, 160.0],
+      "internal_structure": "5-3-5-3-5"
     },
     {
       "id": "w3_shortest_forbids_motive",
-      "prices": [100.0, 130.0, 120.0, 132.0, 128.0, 158.0],
+      "prices": [100.0, 109.0, 104.5, 122.5, 118.0, 130.0, 123.5, 126.5, 120.0, 123.6, 121.8, 129.0, 127.2, 132.0, 129.4, 130.6, 128.0, 137.0, 132.5, 150.5, 146.0, 158.0],
       "max_depth": 1,
       "position": null,
-      "expected_status": "counted",
+      "expected_status": "corrective_or_uncertain",
       "required_structures": [],
-      "forbidden_structures": ["impulse", "leading_diagonal", "ending_diagonal"]
+      "forbidden_structures": ["impulse", "leading_diagonal", "ending_diagonal"],
+      "majors": [100.0, 130.0, 120.0, 132.0, 128.0, 158.0],
+      "internal_structure": "5-3-5-3-5"
     },
     {
       "id": "bearish_expanded_flat_forbids_zigzag",
-      "prices": [100.0, 80.0, 106.0, 72.0],
+      "prices": [100.0, 87.0, 93.0, 80.0, 96.9, 89.1, 106.0, 95.8, 100.9, 80.5, 85.6, 72.0],
       "max_depth": 1,
       "position": null,
       "expected_status": "counted",
       "required_structures": ["flat"],
-      "forbidden_structures": ["impulse", "zigzag"]
+      "forbidden_structures": ["impulse", "zigzag"],
+      "majors": [100.0, 80.0, 106.0, 72.0],
+      "internal_structure": "3-3-5"
     },
     {
       "id": "converging_triangle_wave4",
-      "prices": [100.0, 80.0, 96.0, 84.0, 92.0, 86.0],
+      "prices": [100.0, 87.0, 93.0, 80.0, 90.4, 85.6, 96.0, 88.2, 91.8, 84.0, 89.2, 86.8, 92.0, 88.1, 89.9, 86.0],
       "max_depth": 1,
       "position": "4",
       "expected_status": "counted",
       "required_structures": ["triangle"],
-      "forbidden_structures": ["impulse"]
+      "forbidden_structures": ["impulse"],
+      "majors": [100.0, 80.0, 96.0, 84.0, 92.0, 86.0],
+      "internal_structure": "3-3-3-3-3"
     },
     {
       "id": "too_few_pivots_uncertain_fallback",

@@ -9,12 +9,19 @@ from typing import Any
 from elliottlens.parser.decision import CountStatus, ParseOutcome
 from elliottlens.parser.recursive import WaveNode
 from elliottlens.rules import RuleId
-from elliottlens.validators.types import StructureKind
+from elliottlens.validators.diagonal import DIAGONAL_333, DIAGONAL_535
+from elliottlens.validators.types import STRUCTURE_ALIASES, StructureKind
 
-SCHEMA_VERSION: str = "1.0"
+# 1.1: verified + verification_scale (R-FRC-4); 1.2: verified_scale (R-FRC-4 descent, P15.3);
+# 1.3: single ``diagonal`` + ``diagonal_variant`` (R-DIA-2/3), ``wxyxz`` (R-WXY-5), P18.2.
+SCHEMA_VERSION: str = "1.3"
 VALID_STATUSES: frozenset[str] = frozenset({"counted", "corrective_or_uncertain"})
 VALID_RULE_IDS: frozenset[str] = frozenset(r.value for r in RuleId)
-VALID_STRUCTURES: frozenset[str] = frozenset(s.value for s in StructureKind)
+# Output is always canonical; old names (R-DIA-2 aliases) are accepted on input.
+VALID_STRUCTURES: frozenset[str] = frozenset(s.value for s in StructureKind) | frozenset(
+    STRUCTURE_ALIASES
+)
+VALID_DIAGONAL_VARIANTS: frozenset[str] = frozenset({DIAGONAL_535, DIAGONAL_333})
 
 REQUIRED_OUTCOME_KEYS: tuple[str, ...] = (
     "schema_version",
@@ -33,6 +40,9 @@ REQUIRED_NODE_KEYS: tuple[str, ...] = (
     "pivot_indices",
     "rules_used",
     "tentative",
+    "verified",
+    "verification_scale",
+    "verified_scale",
     "children",
 )
 
@@ -77,6 +87,13 @@ COUNT_TREE_JSON_SCHEMA: dict[str, Any] = {
                     "items": {"type": "string", "enum": sorted(VALID_RULE_IDS)},
                 },
                 "tentative": {"type": "boolean"},
+                "verified": {"type": "boolean"},
+                "verification_scale": {"type": ["integer", "null"], "minimum": 1},
+                "verified_scale": {"type": ["integer", "null"], "minimum": 1},
+                "diagonal_variant": {
+                    "type": ["string", "null"],
+                    "enum": [*sorted(VALID_DIAGONAL_VARIANTS), None],
+                },
                 "children": {
                     "type": "array",
                     "items": {"$ref": "#/$defs/WaveNode"},
@@ -98,6 +115,12 @@ def wave_node_to_dict(node: WaveNode) -> dict[str, Any]:
         "pivot_indices": list(node.pivot_indices),
         "rules_used": [rule.value for rule in node.rules_used],
         "tentative": node.tentative,
+        "verified": node.verified,
+        "verification_scale": node.verification_scale,
+        # R-FRC-4 (P15.3): the scale the leg was verified on (null when unverified).
+        "verified_scale": node.verified_scale,
+        # R-DIA-3 (P18.2): diagonal_535 / diagonal_333 for a diagonal node, else null.
+        "diagonal_variant": node.diagonal_variant,
         "children": [wave_node_to_dict(child) for child in node.children],
     }
 
@@ -167,6 +190,22 @@ def _validate_wave_node_dict(data: Any, path: str) -> None:
     if not isinstance(data["tentative"], bool):
         raise TypeError(f"{path}.tentative must be a boolean")
 
+    if not isinstance(data["verified"], bool):
+        raise TypeError(f"{path}.verified must be a boolean")
+    scale = data["verification_scale"]
+    if scale is not None and (not _is_non_negative_int(scale) or scale < 1):
+        raise ValueError(f"{path}.verification_scale must be a positive integer or null")
+    expected_verified_scale = scale if data["verified"] else None
+    if data["verified_scale"] != expected_verified_scale:
+        raise ValueError(
+            f"{path}.verified_scale must equal verification_scale for a verified node, "
+            "else null (R-FRC-4)"
+        )
+
+    variant = data.get("diagonal_variant")
+    if variant is not None and variant not in VALID_DIAGONAL_VARIANTS:
+        raise ValueError(f"{path}.diagonal_variant invalid: {variant!r}")
+
     children = data["children"]
     if not isinstance(children, list):
         raise TypeError(f"{path}.children must be a list")
@@ -223,6 +262,11 @@ def wave_node_from_dict(data: Mapping[str, Any]) -> WaveNode:
         rules_used=tuple(RuleId(r) for r in data["rules_used"]),
         children=tuple(wave_node_from_dict(c) for c in data["children"]),
         tentative=bool(data["tentative"]),
+        verified=bool(data["verified"]),
+        verification_scale=(
+            int(data["verification_scale"]) if data["verification_scale"] is not None else None
+        ),
+        diagonal_variant=data.get("diagonal_variant"),
     )
 
 

@@ -1,0 +1,330 @@
+{
+  "note": "P17.5 altın sayım eşleşme sıraları. Yalnızca insan onayıyla güncellenir (scripts/gold_baseline.py --write; PROGRESS.md'ye not). Testi geçirmek için düzenlenmez.",
+  "mode": "full",
+  "sets": {
+    "data/labels": {
+      "AVAXUSDT_1h_20261202T2100Z_20261206T1700Z#c1": {
+        "10": {
+          "base_scale": 10,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "15": {
+          "base_scale": 15,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "20": {
+          "base_scale": 20,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "N_label": {
+          "base_scale": null,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "oto": {
+          "base_scale": 7,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        }
+      },
+      "SOLUSDT_15m_20261203T1330Z_20261207T0115Z#c1": {
+        "10": {
+          "base_scale": 10,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "15": {
+          "base_scale": 15,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "20": {
+          "base_scale": 20,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "N_label": {
+          "base_scale": null,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "oto": {
+          "base_scale": 9,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        }
+      },
+      "SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1": {
+        "10": {
+          "base_scale": 10,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "15": {
+          "base_scale": 15,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "20": {
+          "base_scale": 20,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "N_label": {
+          "base_scale": 16,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "oto": {
+          "base_scale": 17,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        }
+      },
+      "SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c2": {
+        "10": {
+          "base_scale": 10,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "15": {
+          "base_scale": 15,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "20": {
+          "base_scale": 20,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "N_label": {
+          "base_scale": 28,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "oto": {
+          "base_scale": 17,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        }
+      },
+      "SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c3": {
+        "10": {
+          "base_scale": 10,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "15": {
+          "base_scale": 15,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "20": {
+          "base_scale": 20,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "N_label": {
+          "base_scale": null,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "oto": {
+          "base_scale": 17,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        }
+      },
+      "SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1": {
+        "10": {
+          "base_scale": 10,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "15": {
+          "base_scale": 15,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "20": {
+          "base_scale": 20,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "N_label": {
+          "base_scale": null,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "oto": {
+          "base_scale": 18,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        }
+      },
+      "SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1": {
+        "10": {
+          "base_scale": 10,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "15": {
+          "base_scale": 15,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "20": {
+          "base_scale": 20,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "N_label": {
+          "base_scale": 5,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "oto": {
+          "base_scale": 7,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        }
+      },
+      "SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2": {
+        "10": {
+          "base_scale": 10,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "15": {
+          "base_scale": 15,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "20": {
+          "base_scale": 20,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "N_label": {
+          "base_scale": 2,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "oto": {
+          "base_scale": 7,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        }
+      },
+      "SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c3": {
+        "10": {
+          "base_scale": 10,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "15": {
+          "base_scale": 15,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "20": {
+          "base_scale": 20,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "N_label": {
+          "base_scale": 3,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "oto": {
+          "base_scale": 7,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        }
+      }
+    },
+    "tests/fixtures/labels/regression": {
+      "SYNZZUSDT_1h_20260101T0000Z_20260102T2200Z#c1": {
+        "10": {
+          "base_scale": 10,
+          "exact": 1,
+          "tolerant": 1,
+          "error": null
+        },
+        "15": {
+          "base_scale": 15,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "20": {
+          "base_scale": 20,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "N_label": {
+          "base_scale": 10,
+          "exact": 1,
+          "tolerant": 1,
+          "error": null
+        },
+        "oto": {
+          "base_scale": 11,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        }
+      }
+    }
+  }
+}

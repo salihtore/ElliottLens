@@ -1,4 +1,4 @@
-"""Rule identifier contract and violation type aligned with docs/elliott_rules.md."""
+"""Rule and guideline identifier contract and violation type aligned with docs/elliott_rules.md."""
 
 from __future__ import annotations
 
@@ -14,6 +14,9 @@ class RuleId(StrEnum):
     R_PIV_1 = "R-PIV-1"
     R_PIV_2 = "R-PIV-2"
     R_PIV_3 = "R-PIV-3"
+    R_PIV_4 = "R-PIV-4"
+    R_PIV_5 = "R-PIV-5"
+    R_PIV_6 = "R-PIV-6"
 
     # 2. Impulse
     R_IMP_1 = "R-IMP-1"
@@ -40,17 +43,34 @@ class RuleId(StrEnum):
     R_TRI_2 = "R-TRI-2"
     R_WXY_1 = "R-WXY-1"
     R_WXY_2 = "R-WXY-2"
+    R_WXY_3 = "R-WXY-3"
+    R_WXY_4 = "R-WXY-4"
+    R_WXY_5 = "R-WXY-5"
 
     # 5. Fractal consistency
     R_FRC_1 = "R-FRC-1"
     R_FRC_2 = "R-FRC-2"
     R_FRC_3 = "R-FRC-3"
+    R_FRC_4 = "R-FRC-4"
 
     # 6. Decision procedure
     R_DEC_1 = "R-DEC-1"
     R_DEC_2 = "R-DEC-2"
     R_DEC_3 = "R-DEC-3"
     R_DEC_4 = "R-DEC-4"
+    R_DEC_5 = "R-DEC-5"
+    R_DEC_6 = "R-DEC-6"
+    R_DEC_7 = "R-DEC-7"
+
+
+class GuidelineId(StrEnum):
+    """Scoring guideline identifiers (section 7 of docs/elliott_rules.md; never violations)."""
+
+    G_ALT_1 = "G-ALT-1"
+    G_FIB_1 = "G-FIB-1"
+    G_FIB_2 = "G-FIB-2"
+    G_TIME_1 = "G-TIME-1"
+    G_DIA_1 = "G-DIA-1"
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,4 +95,4 @@ class Violation:
         return f"{self.rule_id}: {self.message}"
 
 
-__all__ = ["RuleId", "Violation"]
+__all__ = ["GuidelineId", "RuleId", "Violation"]

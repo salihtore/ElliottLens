@@ -53,27 +53,143 @@ Kabul testi (insan): sıralamayı kendi sezginle karşılaştır.
 ## Faz 6 — API ve görselleştirme
 - [x] P6.1 FastAPI `POST /analyze` — kabul: OHLCV al, sayım JSON'u dön.
 - [x] P6.2 `GET /counts/{id}` — kabul: kaydedilmiş sayımı döner.
-- [ ] P6.3 Web: React + Lightweight Charts, dereceye göre renkli çizgi ve etiket — kabul: sayım grafikte görünür.
-- [ ] P6.4 Alternatif sayım geçişi — kabul: arayüzde değiştirilebilir.
-- [ ] P6.5 Geçersizleşme seviyesi çizgisi — kabul: grafikte görünür.
+- [x] P6.3 Web: React + Lightweight Charts, dereceye göre renkli çizgi ve etiket — kabul: sayım grafikte görünür.
+- [x] P6.4 Alternatif sayım geçişi — kabul: arayüzde değiştirilebilir.
+- [x] P6.5 Geçersizleşme seviyesi çizgisi — kabul: grafikte görünür.
 Kabul testi (insan): uygulamayı çalıştırıp kendi verinle dene.
 
 ## Faz 7 — Etiketleme aracı
-- [ ] P7.1 SQLite şeması (sayım, karar, neden, zaman) — kabul: migrasyon testi.
-- [ ] P7.2 Onayla/reddet/düzelt arayüzü — kabul: karar kaydedilir.
-- [ ] P7.3 Ret nedeni etiketleri (örn. fraktal ihlal, yanlış pivot) — kabul: listeden seçilir.
-- [ ] P7.4 Etiketlerin dışa aktarımı (parquet/csv) — kabul: şema belgeli.
+- [x] P7.1 SQLite şeması (sayım, karar, neden, zaman) — kabul: migrasyon testi.
+- [x] P7.2 Onayla/reddet/düzelt arayüzü — kabul: karar kaydedilir.
+- [x] P7.3 Ret nedeni etiketleri (örn. fraktal ihlal, yanlış pivot) — kabul: listeden seçilir.
+- [x] P7.4 Etiketlerin dışa aktarımı (parquet/csv) — kabul: şema belgeli.
 Kabul testi (insan): birkaç sayımı etiketleyip dışa aktar.
 
-## Faz 8 — ML sıralayıcı (yalnızca yeterli etiket varsa)
-- [ ] P8.1 Özellik çıkarımı (oranlar, uzunluklar, hangi kural ne kadar zorlandı) — kabul: sabit şema.
-- [ ] P8.2 Zamana göre eğitim/test ayrımı (sızıntı yok) — kabul: test ayrıştırma sınır testi.
-- [ ] P8.3 Kural tabanlı sıralama ile model karşılaştırması — kabul: rapor üretilir; model geçmezse kural tabanlı kalır.
-- [ ] P8.4 Model kaydı ve sürümleme — kabul: yükle/tahmin et döngüsü.
-Kabul testi (insan): karşılaştırma raporunu incele.
+## Faz 10 — Düzeltme: grafikte dalga etiketleme
+Sorun: gerçek (uzun) OHLCV verisinde grafikte dalga etiketi görünmüyor. Olası neden: ayrıştırıcı ilk ve son pivot arasının tamamını tek yapı olarak arıyor ve geçerli sayım bulamayınca (R-DEC-2) hiçbir şey çizilmiyor. Kural: geçersiz sayım ASLA çizilmez ve zorla sayım üretilmez; yalnızca aranan aralık ve gösterim değişir.
+- [x] P10.1 Teşhis: `/analyze` yanıtına `diagnostics` ekle (ölçek başına pivot sayısı, denenen gruplama sayısı, ret nedenleri kural kimliğine göre sayılmış) ve arayüzde "neden sayım yok" paneli göster — kabul: gerçek XRP 5 dk verisinde boş sonucun nedeni ekranda okunur.
+- [x] P10.2 Analiz modları: `recent` (son pivotta biten kayan alt aralıklar, tüm ölçekler; varsayılan) ve `full` (tüm seri) — kabul: uzun gerçek seride en az bir geçerli sayım döner veya teşhis nedenini söyler.
+- [x] P10.3 Devam eden son dalga: son bacak tamamlanmamış olabilir; kurallar yalnızca tamamlanmış kısımda uygulanır, son dalga "devam ediyor" işaretlenir (R-DEC-5) — kabul: sonu yarım itki/zigzag örnekleri için testler.
+- [x] P10.4 Kısmi gösterim: tam sayım yoksa yalnızca kesin doğrulanmış alt yapılar etiketlenir, gerisi etiketsiz bırakılır — kabul: geçersiz veya doğrulanmamış hiçbir etiket çizilmez (test eder).
+- [x] P10.5 Web: sayım boş değilken etiketler grafikte render edilir, boşsa teşhis paneli görünür; uçtan uca test — kabul: kullanıcının XRP 5 dk verisinde dalga etiketleri görünür.
+- [x] P10.6 Altın regresyon ertelendi: kullanıcı mevcut onaylı etiketlerin güvenilir olmadığını belirtti; `tests/golden/` içine referans sayım eklenmedi. Yeniden ele almak için insan tarafından doğrulanmış XRP (C) 5 dk sayımı gerekir. (P11.4'e devredildi)
+Kabul testi (insan): kendi XRP 5 dk verini yükle, grafikte etiketleri ve (yoksa) teşhis panelini gör.
 
+
+## Faz 11 — Analiz kalitesi (kapsam ve hiyerarşi)
+Sorun: recent modu en kısa geçerli alt aralığı seçiyor; sayım amatör görünüyor. Kurallar: R-DEC-6, R-DEC-7, R-PIV-4. Geçersiz veya doğrulanmamış sayım yine çizilmez.
+
+- [x] P11.5 Kural belgesi sözleşmesi: belgedeki tüm R-/G- kimlikleri kodda var, kodda olan her kural belgede var — kabul: test_rules_contract temiz checkout'ta yeşil.
+- [x] P11.6 Fraktal doğrulamayı ayrıştırıcıya bağla (R-FRC-1..4) — kabul: "Uçtan uca değişmezler" 1, 2, 5.
+- [x] P11.7 WXY ve ilgili kısıtlar (R-WXY-3/4, R-TRI-1/2, R-FLT-2) — kabul: değişmezler 3, 4.
+- [x] P11.8 Kısalmış c (R-ZZ-3) puan düşürme — kabul: kısalmış c'li zigzag puanı, eşdeğer tam zigzagdan düşük (test).
+- [x] P11.9 R-DEC-5 uyarısı: son fiyat geçersizleşme seviyesini aştıysa yanıtta `invalidated_by_price: true`, sıralamada o sayım sona, arayüzde uyarı rozeti — kabul: test + E2E.
+- [x] P11.1 Sıralama: önce kapsam (en geniş geçerli yapı), sonra puan; kısa alt aralıklar alternatif (R-DEC-6) — kabul: gerçek XRP 5 dk'da #1 sayım en geniş geçerli olandır, test eder.
+- [x] P11.2 Hiyerarşik sayım: seçilen sayımın her bacağı için doğrulanmış alt derece sayımı üretilir; doğrulanamayan bacak etiketsiz (R-DEC-7, R-FRC-3) — kabul: ağaçta derinlik ≥ 2 düğüm var; doğrulanmamış etiket çizilmez (test).
+- [x] P11.3 Anlamlılık filtresi ve otomatik ölçek seçimi (R-PIV-4; yalnızca TODO(user) onaylandıysa) — kabul: 5 dk XRP'de gürültü pivotu azalır, pivot sayısı makul aralıkta.
+- [x] P11.4 Kalite raporu: tests/golden/ içindeki elle doğrulanmış sayımlar ile otomatik #1 sayımın pivot uyum oranı — kabul: rapor üretilir ve CI'da regresyon olarak izlenir. Kabul testi (insan): kendi XRP 5 dk verinde #1 sayımın büyük düşüşü kapsayıp kapsamadığına bak.
+
+## Faz 13 — Doğrulama merdiveni ve kapsam teşhisi
+Sorun: gerçek XRP'de bacakların çoğu taban derecede doğrulanamıyor (verified_ratio düşük) ve sayım bulunamayan aralıklarda kullanıcı nedenini göremiyor. Kurallar: R-FRC-4 (ince doğrulama ölçekleri), R-DEC-2, R-DEC-7.
+
+- [x] P13.1 İnce doğrulama ölçekleri (R-FRC-4): pivot hiyerarşisini temel N'in altına genişlet (N/2, N/4, min 2); yalnızca bacak doğrulamasında kullan — kabul: gerçek XRP N=10'da #1 sayımın verified_ratio'su rapora göre artar; değişmezler 1–4 yeşil; analiz süresi makul (raporla).
+- [x] P13.2 Near-miss teşhisi: bir aralık için geçerli sayım yoksa en az ihlalli en iyi 3 aday ve ihlal ettikleri kurallar (kural kimliği + hangi bacak) — kabul: `/analyze` yanıtında `near_misses` ve arayüzde sayım yokken gösterilen panel; test.
+- [x] P13.3 Kapsam deneyi raporu (docs/quality/P13_coverage_report.md): global tepe (bar 99) ve N=10/15 için, ince doğrulama sonrası geçerli sayım sayısı, #1 kapsamı, near-miss özetleri.
+
+## Faz 14 — Doğrulanamayan bacak teşhisi
+Sorun: gerçek XRP N=15'te en iyi adayların tek ihlali 5. bacağın (682→876, 385→876) R-FRC-3 ile doğrulanamaması; nedeni görünmüyor. Kurallar: R-FRC-3, R-FRC-4, R-PIV-6, R-DEC-2, R-DEC-6. Kural değiştirilmez; yalnızca teşhis ve raporlama.
+
+- [x] P14.1 Özyinelemeli near-miss: R-FRC-3 ile elenen bacak için, her ince ölçekte en iyi 3 alt sayım adayı ve ihlalleri (kural + alt bacak) — kabul: N=15, 5. bacak (682→876 ve 385→876) için rapor; test.
+- [x] P14.2 Near-miss iyileştirme: aynı yapı+aralık için tek aday (iç pivot varyantları birleştirilsin), özette pivotlar görünsün; MAX_NEAR_MISS_PIVOTS 24→40, toplam süre bütçesi (varsayılan 15 sn) aşılırsa kısmi sonuç ve `truncated: true` — kabul: test.
+- [x] P14.3 verified_ratio tanımı: bütçe dışı (max_depth) yapraklar paydadan çıkar, ayrı alan `out_of_budget` olarak raporlanır; "doğrulanamadı" yalnızca doğrulama denenip başarısız olanlar — kabul: test; N=10/N=15 önce/sonra tablosu.
+- [x] P14.4 Sıralama incelemesi: N=10 recent'teki 127 sayımı kök aralığı+yapıya göre grupla; ilk 5'in farkları, #1'in neden #1 olduğu (kapsam, ihlalsizlik, puan) rapora — kabul: rapor.
+Kabul testi (insan): `docs/quality/P14_diagnosis_report.md`'yi oku; N=15 5. bacak teşhisine ve sıralama gerekçesine bak.
+
+## Faz 15 — Recent bitişi, alt ölçeğe iniş ve determinizm
+Sorun: P14 teşhisi — recent sayımları son pivotta bitmek zorunda (uç türü ters olabilir) ve atomik olmayan bacak alt ölçekte denenmiyor; süre bütçeleri makineye bağlı. Kurallar: R-DEC-5, R-DEC-6, R-FRC-4, R-PIV-6, R-DIA-1. Kural belgesine yalnızca insanın verdiği R-DEC-5/6 ve R-FRC-4 metinleri eklenir (geçici izin, P14 koruma prosedürü).
+
+- [x] P15.1 Kural metinleri: R-DEC-5/6 (recent bitişi: son veya bir önceki pivotta bitiş, uç türü son hareket yönüyle uyumlu, sonrası `in_progress` kuyruğu, R-DEC-5 fiyat kontrolü son muma kadar, eşitlikte son pivotta biten önce) ve R-FRC-4 (alt ölçeğe iniş: ilk atomik olmayan ölçekte doğrulanamazsa veya R-PIV-6 engeli varsa kümedeki bir sonraki ince ölçek; küme dışına inilmez, derece değişmez, `verified_scale`) + bağlayan testler — kabul: koruma kaldır/ekle/geri koy; hook dosyası eskisiyle bayt bayt aynı.
+- [x] P15.2 R-DEC-5/6 uygulaması: API yanıtında `in_progress` (start_bar, end_bar, direction); arayüzde kuyruk kesikli ve etiketsiz — kabul: test; değişmezler 1–5 korunur.
+- [x] P15.3 R-FRC-4 alt ölçeğe iniş: ayrıştırıcı, near-miss ve diagnose_leg aynı mantık; `verified_scale` ağaçta ve API'de — kabul: test.
+- [x] P15.4 Arama iyileştirmesi (kural değil): uç türü yönle uyumsuz bacak üreten aday pivot dizileri üretimde ve near-miss'te elenir — kabul: N=10, 15, 20 için önce/sonra geçerli sayım kümeleri birebir aynı (P15.2–P15.3 uygulanmış); fixture testleri. Fark çıkarsa geri al ve raporla.
+- [x] P15.5 Determinizm: near-miss ve arama bütçesi adım/düğüm bütçesi; saat yalnızca güvenlik tavanı (aşılırsa `truncated`) — kabul: aynı girdi her makinede aynı çıktı (test).
+- [x] P15.6 Eşit sayımlar: pivotları ve tüm puan bileşenleri aynı sayımlara ortak `tie_group` (API ve arayüz), birleştirme yok; N=10 #1–#4 için 4→1 örtüşme ve 1-3/2-4 trend çizgisi ölçümü, R-DIA alıntısı — kabul: test + rapor; kural değişikliği yok.
+- [x] P15.7 Etki raporu: `scripts/diagnosis_report.py` → `docs/quality/P15_report.md` (N=10/15/20/Oto önce/sonra, N=15 sonucu, P15.3 yeni doğrulanan bacaklar ve `verified_scale`, süreler; N=15'te sayım varsa `docs/gates/screenshots/P15_xrp_N15_recent_rank1.png`) — kabul: rapor.
+Kabul testi (insan): `docs/quality/P15_report.md` ve `docs/gates/P15.md`'yi oku.
+
+## Faz 16 — Diyagonal yönergesi, geçici bitiş, hız ve arayüzün kalanı
+Sorun: P15.6 — örtüşmesiz yapı aynı pivotlarda impulse ve diyagonal olarak eşit puanlı; recent sayımın bitiş pivotu sonradan aşılmışsa son dalga açık; verify yavaş (~170 sn); Faz 12'nin kalanı açık. Kurallar: G-DIA-1 (yeni yönerge), R-DEC-5/6 (geçici bitiş eki). Kural belgesine yalnızca insanın verdiği bu iki metin eklenir (geçici izin, P15 koruma prosedürü).
+
+- [x] P16.1 Kural metinleri: G-DIA-1 (diyagonalde, öncü ve bitiş, 4. dalga 1. dalganın fiyat alanına girmiyorsa yönerge puanı düşer; kama şartı yok) ve R-DEC-5/6 eki (bitiş pivotundan sonra fiyat sayım yönünde bitiş pivotunu aşmışsa son dalga açık: sayım geçerli, geçersizleşme değil, `end_provisional: true`, arayüzde son etiket "?" ile, sıralamayı etkilemez) + bağlayan testler — kabul: koruma kaldır → ekle → metin testleri → geri koy; `.claude/settings.json` ve `guard_edits.py` sha256 eşit.
+- [x] P16.2 G-DIA-1 uygulaması: ağırlık G-ALT/G-FIB/G-TIME ölçeğinde, ağaçtaki her diyagonal düğüme diğer yönergeler gibi uygulanır — kabul: test; N=10, 15, 20 ilk 10 sayımın önce/sonra sırası ve N=10 #1–#4 `tie_group` bölünmesi raporda.
+- [x] P16.3 `end_provisional`: API (şema sürümü artar), arayüz (son etiket "?" + kuyrukta kısa açıklama), testler — kabul: test + E2E; N=10/15/20 #1 değeri raporda.
+- [x] P16.4 verify süresi < 120 sn, hiçbir test atlanmadan/gevşetilmeden: önce `pytest --durations=25`, sonra session-scope pivot/analiz önbelleği, gerekirse pytest-xdist — kabul: önce/sonra süre tablosu.
+- [x] P16.5 Faz 12'nin kalanı: P12.5/P12.6 Playwright ekran görüntüleri CI'da (CI Python 3.12), P12.7 arayüzde "Oto N"; README'deki eski Antigravity bölümü güncel Claude Code akışıyla değiştirilir — kabul: CI iş akışı + testler; README güncel.
+Kabul testi (insan): `docs/gates/P16.md`'yi oku.
+
+## Faz 17 — Altın etiket kümesi: içe aktarma, kural denetimi, araçla karşılaştırma
+Sorun: elle Elliott etiketleri crypto-chart projesinden `docs/contracts/label_format.md` (schema_version 1) biçiminde geliyor; bu biçim sözleşmedir, ondan sapılmaz. İnsan sayımlarının kurallara uyumu ve aracın bu sayımları hangi sırada bulduğu ölçülmüyor. Kurallar: tüm R-* doğrulayıcıları, R-FRC-3/4. Kural belgesi değişmez; yalnızca raporlama.
+
+- [x] P17.1 İçe aktarıcı `src/elliottlens/labels/`: JSON şema doğrulaması (`docs/contracts/label_format.schema.json`); `candles_file` okunur; pivot time → bar eşlemesi (eşleşmeyen zaman hatadır); price o barın high/low değerine eşit (tolerans 1e-9); kind H/L tutarlılığı; ardışık pivotlarda H/L sırası; parent_id/parent_label bağları ve alt sayım uçlarının üst bacakla eşleşmesi. Hatalar dosya ve pivot bazında açık mesajlı — kabul: test.
+- [x] P17.2 Altın küme: `data/labels/` altındaki tüm çiftler `scripts/import_labels.py` ile listelenir ve doğrulanır; sentetik test etiketleri `tests/fixtures/labels/` altında — kabul: test + betik çıktısı.
+- [x] P17.3 İnsan sayımını kurallarla denetle: her altın sayım ElliottLens ağacına çevrilip mevcut doğrulayıcılar ve fraktal denetimle (R-FRC-3/4) kontrol edilir. Çıktı: geçerli mi; değilse hangi kural, hangi bacak, hangi ölçek. Kural değiştirilmez — kabul: test + tablo.
+- [x] P17.4 Araçla karşılaştırma: her altın sayım için aynı CSV'de Oto N ve N=10/15/20 analizi. Metrikler: aynı kök yapı + tüm pivotlar birebir eşleşen sayımın sırası; ±2 bar toleransla eşleşen sayımın sırası; eşleşme yoksa en yakın sayım ve pivot farkları; eşleşen sayımın `tie_group` ve `end_provisional` değeri — kabul: test + tablo.
+- [x] P17.5 Regresyon: `tests/gold/baseline.json` her altın sayımın mevcut eşleşme sırasını tutar; sıra kötüleşirse test başarısız. Baseline yalnızca insan onayıyla güncellenir — kabul: test; PROGRESS notu.
+- [x] P17.6 `data/xrp_c_5m.csv` isteyen ve atlanan iki test: dosya üretilebiliyorsa üret ve testleri çalıştır; üretilemiyorsa nedenini ve öneriyi raporla. Kendi başına silme yok — kabul: rapor.
+- [x] P17.7 Rapor: `docs/quality/P17_gold_report.md` (P17.3 ve P17.4 tabloları), betikle yeniden üretilebilir — kabul: rapor.
+Kabul testi (insan): `docs/gates/P17.md` ve `docs/quality/P17_gold_report.md`'yi oku.
+
+## Faz 18 — Hata düzeltme, diyagonal birleştirmesi, WXYXZ, etiket formatı v2, karşılaştırma ve teşhis
+Sorun: P17 açık soruları — aynı mumda tepe+dip olan veride `/analyze` 500 dönüyor; öncü/bitiş diyagonali ayrı yapılar olduğu için 1. dalgada eşit puanlı ikizler oluşuyor; WXYXZ yok; etiket formatı v2'ye geçiyor; karşılaştırma recent moda dayalı; R-FRC-3 nedenleri ayrışmıyor; iki test kaynağı bilinmeyen veriye bağlı. Kurallar: R-DIA (tümü), G-DIA-1, R-WXY 1–4 (+ WXYXZ genişlemesi), R-TRI-2, R-FRC-3/4, R-PIV-6. Kural belgesine yalnızca insanın verdiği diyagonal birleştirmesi ve WXYXZ metni eklenir (geçici izin; koruma kaldır → ekle → metin testleri → geri koy → sha256 bayt kontrolü).
+Kararlar (insan): karşılaştırmada `full` esas, `recent` ikincil; ince ölçek sınırı kural davranışı olarak kalır, raporda ayrı kategori; xrp_c_5m testleri değiştirilir.
+Sıra (insan): görev satırları yürütme sırasındadır. P18.3, `docs/contracts/label_format.schema.json` içinde `"schema_version": {"const": 2}` olana kadar başlamaz (değilse PROGRESS'e yazılır, beklenir); P18.4, P18.7, P18.8 P18.3'ten sonra gelir.
+
+- [x] P18.1 Hata düzeltme: aynı mumda tepe+dip olduğunda bar→pivot eşlemesi türü kaybetmesin; "Leg must have non-zero price movement" ve "end.index must be > start.index" hataları giderilsin. SOL 1545Z ve 1830Z CSV'leri `tests/fixtures/` altına kopyalanır, regresyon testi; `/analyze` bu verilerle 500 değil geçerli yanıt döner; değişmezler 1–5 yeşil — kabul: test.
+- [x] P18.2 Diyagonal birleştirmesi ve WXYXZ: kural metni (izinle) + uygulama + testler; `leading_diagonal`/`ending_diagonal` → tek yapı `diagonal` (iç yapı 5-3-5-3-5 ya da 3-3-3-3-3, karışık değil; bilgi `diagonal_535`/`diagonal_333`; konum 1., 5., A, C; 3. dalga değil; eski adlar API'de ve içe aktarımda takma ad). WXYXZ (W X Y XX Z): R-WXY 1–4 aynı mantıkla; X ve XX W başlangıcını geçemez; geçersizleşme W başlangıcı; üçgen yalnızca Z (R-TRI-2). Ek hüküm gerekirse soru yazılır, wxyxz yalnızca içe aktarılır ve fiyat denetimiyle raporlanır. API şema sürümü artar — kabul: test; N=10/15/20 XRP ilk 10 sayımın önce/sonra tablosu ve `tie_group` değişimleri.
+- [x] P18.5 Denetim raporunda R-FRC-3 nedenleri: (a) çözünürlük sınırı (bacak en ince R-FRC-4 ölçeğinde atomik), (b) R-PIV-6 dış mum, (c) gerçek yapı uyumsuzluğu (iç pivot var ama 3/5 doğrulanmıyor); özet tabloda üç kategori ayrı sayılır. Kural değişmez — kabul: test + tablo.
+- [x] P18.6 `data/xrp_c_5m.csv` isteyen iki atlanan test, aynı değişmezi `data/xrpusdt_5m.csv` ve altın küme üzerinde sınayan testlerle değiştirilir; eskiler kaldırılır; gerekçe PROGRESS'te — kabul: atlanan test sayısı 0.
+- [x] P18.3 Etiket formatı v2: `docs/contracts/` v2 sözleşmesine göre içe aktarıcı v1 ve v2 okur (v1 şeması git geçmişinden `docs/contracts/label_format.v1.schema.json`); degree enum, "XX" etiketi, `diagonal`, `wxyxz`; `data/labels_v2/` → `data/labels/`, tüm küme doğrulanır — kabul: test + betik çıktısı.
+- [x] P18.4 Karşılaştırma: esas sonuç `full` (tüm CSV), `recent` ikincil sütun; alt sayımlar (parent_id) da karşılaştırılır (aracın ağacında aynı bacağın alt yapısı); derece bilgisi raporda — kabul: test + tablo.
+- [x] P18.7 Baseline: v2 küme içe aktarıldıktan ve P18.1–P18.4 bittikten sonra `tests/gold/baseline.json` yeniden üretilir (bu seferlik insan onaylı; PROGRESS notu) — kabul: test.
+- [x] P18.8 Rapor: `docs/quality/P18_gold_report.md` (P17 raporu formatı + P18.4/P18.5 ekleri), betikle yeniden üretilebilir — kabul: rapor.
+Kabul testi (insan): `docs/gates/P18.md` ve `docs/quality/P18_gold_report.md`'yi oku; verify yeşil ve < 120 sn.
+
+## Faz 19 — Rapor geçmişi, etiket-uyumlu N, çözünürlük göstergesi, süre ve alt sayım teşhisi
+Sorun: P18 raporu üretilirken P17 raporu yeniden üretilerek değişti (geçmiş kayboldu); oto N altın sayımların pivotlarını taşımadığından denetim ve karşılaştırma çoğunlukla çözünürlük sınırına takılıyor; yeni etiketi tek komutla denetlemenin yolu yok; verify 120 sn sınırına yaklaşıyor; SOL 5m c2 alt sayımı araç ağacında yok. Kurallar: R-PIV-1, R-PIV-5, R-FRC-3/4, R-PIV-6, R-DEC-3. Kural belgesi değişmez; N_label bir ölçüm seçeneğidir, kural değildir.
+Kısıtlar (insan): test gevşetme yok, test atlama yok, git push yok.
+
+- [x] P19.1 Rapor geçmişi: `docs/quality/P17_gold_report.md` 4a94be5'teki haline geri getirilir. `scripts/gold_report.py` eski faz raporlarının üzerine yazmaz: `--phase` zorunlu, mevcut başka bir fazın dosyasına yazmayı reddeder; her faz kendi dosyası — kabul: test.
+- [x] P19.2 Etiket-uyumlu N: her altın sayım için N_label = 2..30 tam sayılarından sayımın tüm pivotlarının pivot olduğu en büyük N. Denetim (P17.3) ve karşılaştırma (P18.4, full ve recent) N_label ile de çalışır (sayım ölçeği N_label, doğrulama ölçekleri N_label/2, N_label/4, en az 2). Raporda oto N'nin yanında ayrı sütun; böyle bir N yoksa nedeni yazılır — kabul: test + tablo.
+- [x] P19.3 Çözünürlük göstergesi: her altın sayım için en kısa bacağın mum sayısı ve "en ince ölçekte iç yapısı görülebilir mi" raporda. `scripts/check_label.py <json>`: tek etiket dosyası için içe aktarma + denetim + karşılaştırma özeti (oto N ve N_label) — kabul: test + betik çıktısı.
+- [x] P19.4 Baseline: P19.2 sonrası `tests/gold/baseline.json` N_label dahil yeniden üretilir (bu seferlik insan onaylı; PROGRESS notu) — kabul: test.
+- [x] P19.5 Rapor: `docs/quality/P19_gold_report.md` (oto N ve N_label yan yana; R-FRC-3 neden dağılımı her iki N için), betikle yeniden üretilebilir — kabul: rapor.
+- [x] P19.6 Süre: verify < 120 sn kalmalı, hedef < 90 sn. P19.2'nin ek analizleri önbellekten gelir; en yavaş 10 test önce/sonra ölçülür. Hiçbir test atlanmaz ve gevşetilmez — kabul: ölçüm.
+- [x] P19.7 Alt sayım teşhisi: SOL 5m c2 (c1'in 1. bacağı, 300→314) araç ağacında neden hiçbir derinlikte düğüm değil (max_depth, ölçek, çözünürlük)? Kısa teşhis; kural değişmez — kabul: teşhis notu.
+Kabul testi (insan): `docs/gates/P19.md` ve `docs/quality/P19_gold_report.md`'yi oku; verify yeşil ve < 120 sn.
+
+## Faz 12 — Profesyonel arayüz
+
+Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başlamadan önce dosyayı tamamen oku.
+
+- [x] P12.1 Tasarım sistemi (renk/tipografi/boşluk token'ları) ve uygulama kabuğu (üst bar, ana grafik, sağ panel, durum çubuğu) — kabul: 1440x900 ekran görüntüsü şartnameyle uyumlu, konsol hatası yok.
+- [x] P12.2 Grafik üstü etiket stili: derece rozetleri, derece başına çizgi kalınlığı/renk, derece aç-kapa — kabul: şartnamedeki etiket kuralları uygulanmış.
+- [x] P12.3 Sağ panel: sayım listesi (kapsam, puan), seçili sayımın ağaç görünümü, kural uyum listesi (kural kimlikleriyle), geçersizleşme seviyesi — kabul: panel gerçek veriyle dolu.
+- [x] P12.4 Etiketleme akışı: tek satırlık eylem çubuğu (Onayla/Reddet/Düzelt), neden çipleri, klavye kısayolları — kabul: kısayollar karar kaydeder.
+- [x] P12.5 Boş/yükleniyor/hata/teşhis durumları; rehber metni "?" arkasına — kabul: her durum için ekran görüntüsü. (P16.5: `state-*.png` taban çizgileri, win32 + linux)
+- [x] P12.6 Responsive, erişilebilirlik ve görsel regresyon (Playwright ekran görüntüleri) — kabul: CI'da ekran görüntüsü testi geçer. (P16.5: CI `e2e` işi Playwright imajında; push yapılmadığı için GitHub'da çalıştırılmadı, aynı imajla yerelde geçti) Kabul testi (insan): uygulamayı aç ve şartnamedeki "kabul kontrol listesi"ni tek tek işaretle.
+- [x] P12.7 Arayüze 'Oto N' seçeneği (R-PIV-5) (P16.5)
+
+Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 12, 9, 8.
 ## Faz 9 — Yayın
 - [ ] P9.1 Tüm altın testler CI'da regresyon olarak çalışır — kabul: CI yeşil.
 - [ ] P9.2 Dockerfile — kabul: container ayağa kalkar.
 - [ ] P9.3 Dokümantasyon (kurulum, kullanım, kural belgesi) — kabul: README adımları sıfırdan çalışır.
 Kabul testi (insan): sıfır ortamda README'yi izle.
+    
+
+## Faz 8 — ML sıralayıcı (yalnızca yeterli etiket varsa; ertelendi, dosyada sonda)
+- [ ] P8.1 Özellik çıkarımı (oranlar, uzunluklar, hangi kural ne kadar zorlandı) — kabul: sabit şema.
+- [ ] P8.2 Zamana göre eğitim/test ayrımı (sızıntı yok) — kabul: test ayrıştırma sınır testi.
+- [ ] P8.3 Kural tabanlı sıralama ile model karşılaştırması — kabul: rapor üretilir; model geçmezse kural tabanlı kalır.
+- [ ] P8.4 Model kaydı ve sürümleme — kabul: yükle/tahmin et döngüsü.
+Kabul testi (insan): karşılaştırma raporunu incele.

@@ -25,7 +25,7 @@ FLAT_MAX_B_RETRACEMENT: float = 1.38  # R-FLT-3 (%138)
 ALLOWED_C_STRUCTURES: frozenset[StructureKind] = frozenset(
     {
         StructureKind.IMPULSE,
-        StructureKind.ENDING_DIAGONAL,
+        StructureKind.DIAGONAL,  # R-DIA-5: a diagonal may be wave C
     }
 )
 
@@ -81,7 +81,7 @@ def is_flat(wave: Wave, *, kind: FlatKind | None = None) -> Result:
         violations.append(
             Violation(
                 RuleId.R_FLT_1,
-                f"Flat Wave C must be a 5-wave impulse or ending diagonal, "
+                f"Flat Wave C must be a 5-wave impulse or diagonal, "
                 f"got {wc.structure.value}",
             )
         )
