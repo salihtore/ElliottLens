@@ -82,4 +82,12 @@ def discover_label_set(directory: str | Path) -> GoldSet:
     return GoldSet(root, tuple(entries), orphans)
 
 
-__all__ = ["GoldEntry", "GoldSet", "discover_label_set"]
+def label_set_of_file(json_path: str | Path) -> GoldSet:
+    """A gold set holding the single label file ``json_path`` (P19.3 ``check_label.py``)."""
+    path = Path(json_path)
+    issues, label_file = inspect_label_file(path)
+    entry = GoldEntry(path, _referenced_csv(path), issues, label_file)
+    return GoldSet(path.parent, (entry,), ())
+
+
+__all__ = ["GoldEntry", "GoldSet", "discover_label_set", "label_set_of_file"]

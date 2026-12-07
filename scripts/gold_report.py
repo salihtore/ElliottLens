@@ -54,6 +54,7 @@ from elliottlens.labels.compare import (
 )
 from elliottlens.labels.goldset import GoldSet, discover_label_set
 from elliottlens.labels.label_scale import LabelScale, label_scales
+from elliottlens.labels.resolution import CountResolution, count_resolution
 from elliottlens.pivots import extract_pivots
 from elliottlens.pivots.multiscale import MIN_FINE_SCALE
 
@@ -349,6 +350,46 @@ def render_label_scale_section(
     label_audits = audit_gold_set_at_scales(gold, {k: s.n for k, s in scales.items()})
     label_rows = compare_gold_set_at_label_scale(gold, scales, cache=cache)
     return render_label_scale_table(audits, scales, label_audits, label_rows)
+
+
+def _visible_cell(res: CountResolution) -> str:
+    short = res.shortest
+    verdict = "evet" if short.visible else "hayır"
+    return f"{verdict} (iç pivot {short.interior_pivots}; {res.visible_legs}/{len(res.legs)} bacak)"
+
+
+def render_resolution_table(
+    gold: GoldSet, scales: Mapping[str, LabelScale] | None = None
+) -> str:
+    """P19.3: shortest leg in candles and whether its inner structure is visible on the
+    finest scale (at least 2 interior pivots, R-FRC-4), for Oto N and N_label."""
+    scales = label_scales(gold) if scales is None else scales
+    lines = [
+        (
+            "| Altın sayım | Yapı | En kısa bacak (mum) | Oto N | Oto N en ince ölçek "
+            "| Oto N: en kısa bacak görülebilir | N_label | N_label en ince ölçek "
+            "| N_label: en kısa bacak görülebilir |"
+        ),
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for key, label_file, count in gold.gold_counts():
+        auto = count_resolution(label_file.series, count, key=key)
+        short = auto.shortest
+        n = scales[key].n
+        fit = None if n is None else count_resolution(label_file.series, count, key=key, base_scale=n)
+        cells = [
+            key,
+            count.root_structure,
+            f"{short.candles} ({short.label}: {short.start_bar}→{short.end_bar})",
+            str(auto.base_scale),
+            str(auto.finest_scale),
+            _visible_cell(auto),
+            NONE if n is None else str(n),
+            NONE if fit is None else str(fit.finest_scale),
+            NONE if fit is None else _visible_cell(fit),
+        ]
+        lines.append("| " + " | ".join(_cell(c) for c in cells) + " |")
+    return "\n".join(lines)
 
 
 def render_compare_table(rows: Sequence[Comparison]) -> str:
