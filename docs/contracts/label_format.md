@@ -1,4 +1,4 @@
-# Elliott etiket dosya formatı (schema_version 1)
+# Elliott etiket dosya formatı (schema_version 2)
 
 crypto-chart'ın **Etiketle** modu, grafikte elle işaretlenen Elliott sayımlarını ElliottLens'in
 içe aktaracağı iki dosya olarak kaydeder:
@@ -10,21 +10,22 @@ içe aktaracağı iki dosya olarak kaydeder:
 
 - `başlangıç` / `bitiş`: CSV'deki ilk ve son mumun açılış zamanı, UTC, dosya adına uygun
   kompakt biçimde `YYYYMMDDTHHMMZ` (ör. `20261201T1230Z`).
-- Örnek: `BTCUSDT_1h_20261120T0400Z_20261128T1700Z.csv`
+- Örnek: `BTCUSDT_1h_20261109T1800Z_20261128T1700Z.csv`
 
 > Bu araç Elliott kurallarını **doğrulamaz**. Kural denetimi ElliottLens'tedir. Uygulama yalnızca
-> engellemeyen uyarılar gösterir (panelde ve Kaydet sonrası): ardışık iki pivotun aynı türde
-> (H-H / L-L) olması, sayının yapıya göre eksik olması ve alt sayımın üst bacakla hizasız olması
-> (bkz. [Alt sayım hizası](#alt-sayım-hizası)).
+> **engellemeyen** uyarılar gösterir (panelde ve Kaydet sonrası; bkz. [Uyarılar](#uyarılar)).
+> Uyarılı dosya da olduğu gibi kaydedilir.
 
-![Etiketleme modu: impulse sayımı ve yan sütundaki panel](screenshots/elliott-labeling.png)
+![Etiketleme modu: derece renkleri ve gösterimi](screenshots/elliott-degrees.png)
 
 Panel grafiğin üstüne binmez; ayrı bir yan sütundur ve daraltılabilir
-([daraltılmış görünüm](screenshots/elliott-panel-collapsed.png),
-[alt sayım ve bacak hizası uyarısı](screenshots/elliott-subcount.png)).
+([etiketleme](screenshots/elliott-labeling.png),
+[daraltılmış görünüm](screenshots/elliott-panel-collapsed.png),
+[bacağa tıklayıp alt sayım](screenshots/elliott-subcount.png)).
 
 Makine tarafından okunabilir şema: [`label_format.schema.json`](label_format.schema.json)
-(JSON Schema 2020-12).
+(JSON Schema 2020-12). v1'den farklar: [v1 → v2](#v1--v2-farkları); eski v1 şeması
+[`label_format.v1.schema.json`](label_format.v1.schema.json) olarak korunur.
 
 ## Mum CSV'si
 
@@ -32,18 +33,28 @@ Makine tarafından okunabilir şema: [`label_format.schema.json`](label_format.s
 - `timestamp`: mum **açılış** zamanı, ISO-8601 UTC, saniyeli, `Z` ekli — `2026-12-01T12:30:00Z`
 - Fiyat ve hacim: 8 ondalık basamak — `0.95540000`
 - Satırlar zamana göre artan sırada; satır sonu `\n`, dosya sonunda yeni satır var.
-- Aralık: tüm sayımlardaki **ilk pivottan 50 mum öncesinden son pivottan 50 mum sonrasına** kadar
-  (grafikte daha az veri varsa mevcut uçta kesilir).
-- Henüz kapanmamış canlı mum CSV'ye yazılmaz.
+- Aralık (dolgu): tüm sayımlardaki **ilk pivottan 300 mum öncesinden son pivottan 50 mum
+  sonrasına** kadar. İki değer de panelde (**Ayarlar → CSV dolgusu**) değiştirilebilir ve
+  tarayıcıda saklanır. Grafikte daha az veri yüklüyse mevcut uçta kesilir (300 mumluk öncül
+  dolgu için grafiği yeterince geriye kaydırıp veri yükleyin).
+- Yalnızca **kapanışı doğrulanmış** mumlar yazılır. Bir mum ancak şu iki koşul birlikte
+  sağlanıyorsa CSV'ye girer: (1) kapanış zamanı (açılış + aralık) geçmiş, (2) uygulamada tutulan
+  verisi bu kapanış zamanından **sonra** alınmış (grafik yüklenirken ya da bağlantı kopup
+  dönünce yapılan REST çekimi). Örn. grafik 10:30'da açıldıysa 10:00 mumunun elimizdeki verisi
+  10:30 anlık görüntüsüdür; 11:05'te Kaydet'e basılsa da bu mum yazılmaz. Emin olunamayan (alınma
+  zamanı bilinmeyen) mum yazılmaz; ilk doğrulanamayan mumdan itibaren CSV kesilir, böylece arada
+  boşluk oluşmaz. Özel zaman dilimlerinde (birleştirilmiş mumlar) bir mum, içindeki **tüm** ham
+  mumlar o mumun kapanışından sonra alınmışsa doğrulanmış sayılır. Yazılmayan mum sayısı Kaydet
+  mesajında belirtilir; "son 3 mum" uyarısı da bu doğrulanmış CSV'ye göre hesaplanır.
 
 ## JSON
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "symbol": "BTCUSDT",
   "interval": "1h",
-  "candles_file": "BTCUSDT_1h_20261120T0400Z_20261128T1700Z.csv",
+  "candles_file": "BTCUSDT_1h_20261109T1800Z_20261128T1700Z.csv",
   "labeler": "emin",
   "created_at": "2026-12-06T09:15:42Z",
   "counts": [
@@ -80,6 +91,24 @@ Makine tarafından okunabilir şema: [`label_format.schema.json`](label_format.s
         { "time": "2026-11-23T19:00:00Z", "price": 92640.1, "kind": "L", "label": "C" }
       ],
       "note": "2. dalga basit zigzag"
+    },
+    {
+      "id": "c3",
+      "root_structure": "wxyxz",
+      "degree": "minute",
+      "confidence": "low",
+      "is_primary": false,
+      "parent_id": "c1",
+      "parent_label": "2",
+      "pivots": [
+        { "time": "2026-11-23T02:00:00Z", "price": 94810.0, "kind": "H", "label": "0" },
+        { "time": "2026-11-23T06:00:00Z", "price": 93380.0, "kind": "L", "label": "W" },
+        { "time": "2026-11-23T09:00:00Z", "price": 94020.0, "kind": "H", "label": "X" },
+        { "time": "2026-11-23T12:00:00Z", "price": 93010.0, "kind": "L", "label": "Y" },
+        { "time": "2026-11-23T15:00:00Z", "price": 94120.0, "kind": "H", "label": "XX" },
+        { "time": "2026-11-23T19:00:00Z", "price": 92640.1, "kind": "L", "label": "Z" }
+      ],
+      "note": "alternatif: 2. dalga üçlü üç"
     }
   ]
 }
@@ -89,7 +118,7 @@ Makine tarafından okunabilir şema: [`label_format.schema.json`](label_format.s
 
 | Alan | Tür | Açıklama |
 | --- | --- | --- |
-| `schema_version` | `1` | Sabit. Uyumsuz değişikliklerde artırılır. |
+| `schema_version` | `2` | Sabit. Uyumsuz değişikliklerde artırılır. Kaydet her zaman `2` yazar. |
 | `symbol` | string | Büyük harf sembol, ör. `BTCUSDT`. |
 | `interval` | string | Mum aralığı, ör. `15m`, `1h`, `4h`, `1d`. |
 | `candles_file` | string | Eşlik eden CSV'nin dosya adı. |
@@ -102,12 +131,12 @@ Makine tarafından okunabilir şema: [`label_format.schema.json`](label_format.s
 | Alan | Tür | Açıklama |
 | --- | --- | --- |
 | `id` | string | Dosya içinde benzersiz, ör. `c1`. |
-| `root_structure` | enum | `impulse`, `leading_diagonal`, `ending_diagonal`, `zigzag`, `flat`, `triangle`, `wxy` |
-| `degree` | string | Derece, serbest metin (ör. `minor`, `minute`). |
+| `root_structure` | enum | `impulse`, `diagonal`, `zigzag`, `flat`, `triangle`, `wxy`, `wxyxz` |
+| `degree` | enum \| null | [Derece listesi](#dereceler-ve-gösterim)nden biri; bilinmiyorsa `null` (kayıtta uyarı verilir). |
 | `confidence` | enum | `low` / `mid` / `high` |
 | `is_primary` | bool | `true` birincil, `false` alternatif sayım. |
 | `parent_id` | string \| null | Bu sayımın alt dalga olarak bölüştürdüğü üst sayımın `id`'si. |
-| `parent_label` | string \| null | Üst sayımın hangi bacağı: o bacağın **bittiği** pivotun etiketi (ör. `"2"` → 1→2 bacağı, `"C"` → B→C bacağı). `parent_id` null ise null. |
+| `parent_label` | string \| null | Üst sayımın hangi bacağı: o bacağın **bittiği** pivotun etiketi (ör. `"2"` → 1→2 bacağı, `"C"` → B→C bacağı, `"XX"` → Y→XX bacağı). `parent_id` null ise null. |
 | `pivots` | array | Zamana göre sıralı pivotlar. |
 | `note` | string | Serbest not. |
 
@@ -115,10 +144,15 @@ Makine tarafından okunabilir şema: [`label_format.schema.json`](label_format.s
 
 | `root_structure` | Etiketler |
 | --- | --- |
-| `impulse`, `leading_diagonal`, `ending_diagonal` | `0 1 2 3 4 5` |
+| `impulse`, `diagonal` | `0 1 2 3 4 5` |
 | `zigzag`, `flat` | `0 A B C` |
 | `triangle` | `0 A B C D E` |
 | `wxy` | `0 W X Y` |
+| `wxyxz` | `0 W X Y XX Z` |
+
+`wxyxz`'te ikinci X **`XX`** olarak yazılır; böylece bir alt sayımın `parent_label`'ı hangi X
+bacağını kastettiği konusunda belirsiz kalmaz. Grafikte de `XX` olarak (derecenin parantez ve harf
+kuralıyla) gösterilir.
 
 Bir sayım eksik olabilir (ör. yalnızca `0 1 2 3`); fazla pivot olamaz.
 
@@ -129,10 +163,59 @@ Bir sayım eksik olabilir (ör. yalnızca `0 1 2 3`); fazla pivot olamaz.
 | `time` | string | Pivot mumunun **açılış** zamanı, ISO-8601 UTC saniyeli `Z`. CSV'deki bir `timestamp` ile birebir eşleşir. |
 | `price` | number | `kind` `H` ise mumun high'ı, `L` ise low'u — 8 ondalığa yuvarlanmış, CSV'deki aynı `timestamp` satırındaki değerle **birebir** eşit. |
 | `kind` | `"H"` \| `"L"` | Tepe / dip. |
-| `label` | string | Yukarıdaki sıraya göre etiket. |
+| `label` | string | Yukarıdaki sıraya göre **sade** etiket (`0`, `1`..`5`, `A`..`E`, `W`, `X`, `Y`, `XX`, `Z`). |
 
 **Bar indeksi kullanılmaz.** Pivotlar yalnızca zamanla tanımlanır; CSV'deki satıra `time` eşleşmesiyle
 bağlanır. İçe aktarımda bulunan `index`/`bar_index` alanları yok sayılır.
+
+## Dereceler ve gösterim
+
+JSON'da etiketler sadedir; grafikteki gösterim ve renk sayımın `degree` değerinden türetilir.
+Gösterim ve renkler tek bir yapılandırma dosyasındadır:
+[`src/lib/elliott-degrees.ts`](../src/lib/elliott-degrees.ts). Varsayılan gösterim Frost &
+Prechter / EWI'yi izler:
+
+| `degree` (büyükten küçüğe) | İtki | Düzeltme | Renk |
+| --- | --- | --- | --- |
+| `grand_supercycle` | [I] [II] [III] [IV] [V] | [a] [b] [c] | `#ff5c8a` |
+| `supercycle` | (I) (II) (III) (IV) (V) | (a) (b) (c) | `#ff8a3d` |
+| `cycle` | I II III IV V | a b c | `#f5c542` |
+| `primary` | ((1)) ((2)) ((3)) ((4)) ((5)) | ((A)) ((B)) ((C)) | `#a3e05a` |
+| `intermediate` | (1) (2) (3) (4) (5) | (A) (B) (C) | `#34d399` |
+| `minor` | 1 2 3 4 5 | A B C | `#38bdf8` |
+| `minute` | ((i)) ((ii)) ((iii)) ((iv)) ((v)) | ((a)) ((b)) ((c)) | `#5b8cff` |
+| `minuette` | (i) (ii) (iii) (iv) (v) | (a) (b) (c) | `#a78bfa` |
+| `subminuette` | i ii iii iv v | a b c | `#e879f9` |
+| `micro` | &lt;1&gt; &lt;2&gt; &lt;3&gt; &lt;4&gt; &lt;5&gt; | &lt;A&gt; &lt;B&gt; &lt;C&gt; | `#d4b483` |
+| `submicro` | &lt;i&gt; &lt;ii&gt; &lt;iii&gt; &lt;iv&gt; &lt;v&gt; | &lt;a&gt; &lt;b&gt; &lt;c&gt; | `#94a3b8` |
+| `null` (bilinmiyor) | 1 2 3 4 5 | A B C | `#e5e7eb` |
+
+- **micro / submicro:** yaygın kabul görmüş bir gösterimleri yok. Başka hiçbir derecenin
+  kullanmadığı **açılı parantez** (`<…>`, ASCII) seçildi: micro rakam + büyük harf (`<3>`, `<C>`),
+  submicro küçük Roma + küçük harf (`<iii>`, `<c>`). Böylece ikisi birbirinden ve diğer tüm
+  derecelerden renk olmadan da ayırt edilir.
+- `W X Y XX Z` ve `D E` aynı parantez ve büyük/küçük harf kuralını izler (ör. primary `((W))`,
+  minute `((xx))`, cycle `e`). `0` yalnızca parantez alır (`((0))`).
+- EWI tablosu gereği düzeltme harfleri cycle ile subminuette'te (`a b c`) ve supercycle ile
+  minuette'te (`(a) (b) (c)`) aynıdır; bu derecelerde ayrımı renk ve itki rakamları sağlar.
+- Panelde derece göstergesi (renk + ad + örnek gösterim) aynı zamanda **filtredir**: işareti
+  kaldırılan derecelerin sayımları grafikte çizilmez (dosyaya yine yazılır).
+
+## Uyarılar
+
+Hiçbiri kaydı engellemez; panelde listelenir ve Kaydet sonrası tekrar gösterilir.
+
+| Kod | Ne zaman |
+| --- | --- |
+| `same_kind_consecutive` | Ardışık iki pivot aynı türde (H-H / L-L). |
+| `incomplete` | Sayım yapıya göre eksik. |
+| `extra_pivots` | Yapı daha kısa bir yapıyla değiştirildi ve fazla pivot kaldı (dosyaya yazılmaz; eski yapıya dönünce geri gelir). |
+| `degree_missing` | `degree` null. |
+| `primary_overlap` | Aynı derecede, zaman aralıkları çakışan birden fazla birincil sayım (yalnızca uç pivotta değmek çakışma sayılmaz). |
+| `sub_degree_not_lower` | Alt sayımın derecesi üst sayımınkinden küçük değil. |
+| `pivot_not_extreme` | Pivot, ±3 mum içindeki en uç (en yüksek high / en düşük low) mum değil — sürükleme ve içe aktarma sonrası dahil. |
+| `near_csv_end` | Sayımın son pivotu, kaydedilecek CSV'nin son 3 mumu içinde (ya da canlı mumda): dalga tamamlanmamış olabilir. |
+| `parent_missing`, `parent_label_invalid`, `parent_leg_*` | Alt sayım bağlantı/hiza sorunları ([aşağıda](#alt-sayım-hizası)). |
 
 ## Alt sayım hizası
 
@@ -142,18 +225,65 @@ sıradaki bir önceki etiketten `parent_label`'a uzanır (ör. `"3"` → `2→3`
 - Alt sayımın **ilk** pivotu, bacağın başlangıç pivotuyla aynı `time` değerine sahip olmalı.
 - Alt sayım **tamamsa**, **son** pivotu bacağın bitiş pivotuyla aynı `time` değerine sahip olmalı.
 
-Uymayan durumlar (ve üst sayımda o bacağın pivotları henüz yoksa) uyarı olarak gösterilir; kayıt
-engellenmez, dosya olduğu gibi yazılır. Bu bir kural doğrulaması değil, iki sayımın birbirine
-tutarlı bağlanıp bağlanmadığının kontrolüdür.
+Uymayan durumlar (ve üst sayımda o bacağın pivotları henüz yoksa) uyarı olarak gösterilir.
 
-## Uygulamada pivot yerleştirme
+## Uygulamada etiketleme
 
-- Mum tıklandığında, tıklanan fiyat mumun high'ına daha yakınsa `H`, low'una daha yakınsa `L` seçilir.
-- Sonra tıklanan mumun **±3 mum** çevresinde en uç (en yüksek high / en düşük low) mum seçilir.
-- Sürükleyerek taşırken tür korunur, yeni konumda yine ±3 mum içinde en uç muma yapışır.
+- **Pivot yerleştirme:** tıklanan fiyat mumun high'ına daha yakınsa `H`, low'una daha yakınsa `L`
+  seçilir; sonra **±3 mum** içindeki en uç mum seçilir. Sürüklerken tür korunur.
+- **Salınım noktaları** (isteğe bağlı, varsayılan kapalı; Ayarlar): basit N-mum tepe/dip
+  noktaları (varsayılan N = 5) soluk noktalarla gösterilir ve açıkken tıklama ±3 mum içindeki
+  salınım noktasına yapışır. Bu bir Elliott sayımı **değildir**; yalnızca yerleştirme yardımcısıdır.
+- **Alt sayım:** bitmiş bir sayımın bacağına tıklayıp **Alt sayım ekle** (ya da panelde
+  "Alt sayım ekle" altındaki bacak düğmeleri): `parent_id`/`parent_label` dolar, derece bir alt
+  dereceye iner, ilk pivot bacağın başına konur, yapı bacağa göre önerilir (itki 1/3/5, zigzag A/C,
+  flat C → `impulse`; diğerleri → `zigzag`). Alt sayımın **son** pivotu, nereye tıklanırsa
+  tıklansın bacağın sonuna yapışır.
+  Bir sayım çizilirken (yarım ve etkin) tıklamalar her zaman pivot ekler; bacaklar sayım
+  bitince (tamamlanınca ya da Enter ile) tıklanabilir olur.
+- **Alternatif yap:** sayımı yeni bir kimlikle kopyalar, `is_primary=false` yapar.
+- **Yapı değiştirme:** var olan pivotlar yeni sıraya göre yeniden etiketlenir; pivot silinmez.
+- **Kısayollar** (yalnızca etiketleme modunda, panelde de listelenir):
+
+  | Tuş | İşlev |
+  | --- | --- |
+  | `I` | impulse (Türkçe klavyede `ı`/`İ` de çalışır) |
+  | `D` | diagonal |
+  | `Z` / `F` / `T` | zigzag / flat / triangle |
+  | `W` / `Shift+W` | wxy / wxyxz |
+  | `[` / `]` | derece aşağı / yukarı (AltGr ile de) |
+  | `Enter` | sayımı bitir (sonraki tık yeni sayım başlatır) |
+  | `Esc` | iptal: önce açık menü/seçim; yoksa yarım sayımı siler (Ctrl+Z ile geri gelir) |
+  | `Ctrl+Z` | geri al |
+  | `Delete` | seçili pivotu sil |
 
 ## İçe aktarma (Yükle)
 
-Uygulama `schema_version: 1` dosyalarını açar; sembol/aralık farklıysa grafiği o sembol ve aralığa
-geçirir. Etiketler yapı sırasına göre yeniden düzenlenir (değişirse uyarı verilir). Taslaklar ayrıca
-tarayıcıda `localStorage` anahtarı `crypto-chart:elliott-draft:v1:{SYMBOL}:{interval}` altında tutulur.
+Uygulama `schema_version` **1 ve 2** dosyalarını açar; sembol/aralık farklıysa grafiği o sembol ve
+aralığa geçirir. Etiketler yapı sırasına göre yeniden düzenlenir (değişirse uyarı verilir). v1
+dosyaları aşağıdaki kurallarla v2'ye dönüştürülür; **Kaydet her zaman v2 yazar**. Taslaklar ayrıca
+tarayıcıda `localStorage` anahtarı `crypto-chart:elliott-draft:v1:{SYMBOL}:{interval}` altında
+tutulur (eski taslaklar da aynı dönüşümle açılır).
+
+## v1 → v2 farkları
+
+| Konu | v1 | v2 |
+| --- | --- | --- |
+| `schema_version` | `1` | `2` |
+| `root_structure` | `impulse`, `leading_diagonal`, `ending_diagonal`, `zigzag`, `flat`, `triangle`, `wxy` | `impulse`, **`diagonal`**, `zigzag`, `flat`, `triangle`, `wxy`, **`wxyxz`** |
+| Diyagonal | iki ayrı yapı: `leading_diagonal`, `ending_diagonal` | tek yapı **`diagonal`** (etiketler `0 1 2 3 4 5`) |
+| Etiketler | `0`, `1`..`5`, `A`..`E`, `W`, `X`, `Y` | ek olarak **`XX`** ve **`Z`** (yalnızca `wxyxz`'te) |
+| `degree` | serbest metin (string) | **enum** (11 derece) ya da **`null`** |
+| CSV dolgusu | 50 mum önce / 50 mum sonra | **300 önce / 50 sonra**, ayarlanabilir (dosya formatını etkilemez) |
+| Son mumun kapanışı | yalnızca saat: açılış + aralık ≤ şimdi ise yazılır (veri kapanıştan önce alınmışsa yarım mum yazılabiliyordu) | **doğrulanır**: kapanış zamanı geçmiş **ve** mumun verisi kapanıştan sonra alınmış olmalı; emin olunamazsa mum (ve sonrası) yazılmaz ([Mum CSV'si](#mum-csvsi)) |
+| Şema dosyası | [`label_format.v1.schema.json`](label_format.v1.schema.json) | [`label_format.schema.json`](label_format.schema.json) |
+
+v1 dosyası yüklenirken:
+
+- `degree` metni derece listesindeki bir adla **büyük/küçük harf duyarsız** eşleşiyorsa (boşluk
+  ve tire `_` sayılır, ör. `"Grand Supercycle"`) o değere dönüştürülür; eşleşmiyorsa (boş dahil)
+  `null` olur ve **uyarı** verilir.
+- `root_structure` `leading_diagonal` ya da `ending_diagonal` ise **`diagonal`** olarak
+  dönüştürülür ve **uyarı** verilir (öncü/bitiş ayrımı v2'de yok; gerekiyorsa `note`'a yazın).
+- v2 dosyalarında `leading_diagonal`/`ending_diagonal` geçersizdir (yükleme hata verir);
+  listede olmayan bir `degree` ise `null` olarak alınır ve uyarı verilir.

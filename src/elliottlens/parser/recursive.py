@@ -943,6 +943,16 @@ class RecursiveParser:
                 "Sub-legs do not form a leg in the direction of their first sub-leg",
             )
             return []
+        # A pivot sequence alternates in kind, not always in price (e.g. a high below the
+        # previous low). Such sub-legs do not alternate direction, so they form no wave; the
+        # span is rejected like ``_viable_groupings`` rejects these legs (pivots unchanged).
+        moves = [b.price - a.price for a, b in pairwise(span)]
+        if any(m == 0 for m in moves) or any((a > 0) == (b > 0) for a, b in pairwise(moves)):
+            self._record(
+                RuleId.R_FRC_1,
+                "Sub-legs do not alternate direction (a pivot moves against its kind)",
+            )
+            return []
 
         leaves = tuple(_base_leaf(a, b) for a, b in pairwise(span))
         scale = span[0].scale

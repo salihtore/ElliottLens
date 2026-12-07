@@ -1,4 +1,4 @@
-"""Types for imported hand-made label files (docs/contracts/label_format.md, schema_version 1)."""
+"""Types for imported hand-made label files (docs/contracts/label_format.md, schema_version 2)."""
 
 from __future__ import annotations
 
@@ -65,11 +65,14 @@ class LabelPivot:
 
 @dataclass(frozen=True, slots=True)
 class LabelCount:
-    """One hand-made count (``counts[]`` entry)."""
+    """One hand-made count (``counts[]`` entry), always in v2 form.
+
+    ``degree`` is a v2 degree name (``grand_supercycle`` … ``submicro``) or ``None`` when unknown.
+    """
 
     id: str
     root_structure: str
-    degree: str
+    degree: str | None
     confidence: str
     is_primary: bool
     parent_id: str | None
@@ -85,7 +88,11 @@ class LabelCount:
 
 @dataclass(frozen=True, slots=True)
 class LabelFile:
-    """A validated label file together with its candle series."""
+    """A validated label file together with its candle series.
+
+    ``schema_version`` is the version read from disk; the counts are always v2. ``warnings``
+    lists non-blocking v1 → v2 conversion notes (``LBL-V1-*``).
+    """
 
     path: Path
     symbol: str
@@ -95,6 +102,8 @@ class LabelFile:
     created_at: datetime
     counts: tuple[LabelCount, ...]
     series: OHLCVSeries
+    schema_version: int = 2
+    warnings: tuple[LabelIssue, ...] = ()
 
 
 class LabelImportError(ValueError):

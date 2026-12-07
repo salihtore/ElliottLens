@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""List and validate the gold label set (P17.2).
+"""List and validate the gold label set (P17.2; schema_version 1 and 2 since P18.3).
 
     .venv312/Scripts/python.exe scripts/import_labels.py [--dir data/labels] [--json]
 
@@ -38,13 +38,16 @@ def summarize(gold: GoldSet) -> dict[str, Any]:
                 "interval": None if label_file is None else label_file.interval,
                 "candles": None if label_file is None else len(label_file.series),
                 "counts": None if label_file is None else len(label_file.counts),
+                "schema_version": None if label_file is None else label_file.schema_version,
                 "issues": [str(issue) for issue in entry.issues],
+                "warnings": [] if label_file is None else [str(w) for w in label_file.warnings],
             }
         )
     gold_counts = [
         {
             "key": key,
             "root_structure": count.root_structure,
+            "degree": count.degree,
             "complete": count.is_complete,
             "parent": None
             if count.parent_id is None
@@ -68,14 +71,16 @@ def _print_text(summary: dict[str, Any]) -> None:
     for item in summary["files"]:
         status = "OK" if item["ok"] else f"ERROR ({len(item['issues'])})"
         detail = (
-            f"{item['symbol']} {item['interval']}, {item['candles']} candles, "
-            f"{item['counts']} counts"
+            f"v{item['schema_version']} {item['symbol']} {item['interval']}, "
+            f"{item['candles']} candles, {item['counts']} counts"
             if item["ok"]
             else ""
         )
         print(f"- {item['json']} -> {item['csv']}: {status} {detail}".rstrip())
         for issue in item["issues"]:
             print(f"    {issue}")
+        for warning in item["warnings"]:
+            print(f"    warning: {warning}")
     for name in summary["orphan_csvs"]:
         print(f"- orphan CSV (no JSON references it): {name}")
     print(f"Gold counts: {len(summary['gold_counts'])}")
@@ -84,6 +89,7 @@ def _print_text(summary: dict[str, Any]) -> None:
         complete = "" if count["complete"] else " (incomplete)"
         print(
             f"  {count['key']}: {count['root_structure']}{complete}{parent} "
+            f"degree={count['degree'] or '-'} "
             f"[{' '.join(count['pivots'])}]"
         )
     print("OK" if summary["ok"] else "FAILED")

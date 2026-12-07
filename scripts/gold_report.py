@@ -443,7 +443,8 @@ def render_report(directory: Path, root: Path = ROOT) -> str:
             "```\n.venv312/Scripts/python.exe scripts/gold_report.py "
             "--out docs/quality/P17_gold_report.md\n```\n\n"
             f"Altın küme: `{_display(directory)}` (biçim: `docs/contracts/label_format.md`, "
-            "schema_version 1). Kural belgesi değiştirilmedi; tablolar yalnızca raporlar."
+            "schema_version 1 ve 2; v1 içe aktarımda v2'ye dönüştürülür). Kural belgesi "
+            "değiştirilmedi; tablolar yalnızca raporlar."
         ),
         "## Özet",
         render_summary(gold, audits, rows),

@@ -1,6 +1,9 @@
-"""Read and validate label files (docs/contracts/label_format.md, schema_version 1).
+"""Read and validate label files (docs/contracts/label_format.md, schema_version 1 and 2).
 
 File I/O lives here; the checks themselves are pure (``elliottlens.labels.checks``).
+v1 files are converted to v2 on import as the contract's "v1 → v2 farkları" section says:
+free-text ``degree`` → degree enum or ``None``, ``leading_diagonal`` / ``ending_diagonal`` →
+``diagonal`` (R-DIA-2); each lossy step is reported as a warning, never as an error.
 """
 
 from __future__ import annotations
@@ -24,22 +27,104 @@ from elliottlens.labels.types import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-# Contract v1 (P17); v2 reading is P18.3.
-SCHEMA_PATH = REPO_ROOT / "docs" / "contracts" / "label_format.v1.schema.json"
+CONTRACTS = REPO_ROOT / "docs" / "contracts"
+# The current contract (v2) and the kept v1 schema, keyed by ``schema_version``.
+SCHEMA_PATHS: dict[int, Path] = {
+    1: CONTRACTS / "label_format.v1.schema.json",
+    2: CONTRACTS / "label_format.schema.json",
+}
+SUPPORTED_SCHEMA_VERSIONS: tuple[int, ...] = tuple(sorted(SCHEMA_PATHS))
+SCHEMA_PATH = SCHEMA_PATHS[2]
+# Contract "Dereceler ve gösterim": the v2 degree enum, largest to smallest.
+WAVE_DEGREES: tuple[str, ...] = (
+    "grand_supercycle",
+    "supercycle",
+    "cycle",
+    "primary",
+    "intermediate",
+    "minor",
+    "minute",
+    "minuette",
+    "subminuette",
+    "micro",
+    "submicro",
+)
+# Contract "v1 → v2 farkları": the two v1 diagonal names become ``diagonal``.
+V1_DIAGONAL_NAMES = frozenset({"leading_diagonal", "ending_diagonal"})
 # Contract "Mum CSV'si": the header line is exactly this.
 CANDLES_HEADER = ",".join(OHLCV_COLUMNS)
 
 
-@lru_cache(maxsize=1)
-def _validator() -> Draft202012Validator:
-    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+@lru_cache(maxsize=len(SCHEMA_PATHS))
+def _validator(version: int) -> Draft202012Validator:
+    schema = json.loads(SCHEMA_PATHS[version].read_text(encoding="utf-8"))
     return Draft202012Validator(schema)
 
 
+def _schema_version(doc: Any) -> int | None:
+    version = doc.get("schema_version") if isinstance(doc, dict) else None
+    # ``type(...) is int`` rejects ``True`` and ``"2"``; the contract's const is an integer.
+    if type(version) is int and version in SCHEMA_PATHS:
+        return version
+    return None
+
+
+def normalize_v1_degree(text: str) -> str | None:
+    """Map a v1 free-text degree to the v2 enum, or ``None`` when it matches no degree.
+
+    Contract "v1 → v2 farkları": case-insensitive; spaces and hyphens count as ``_``.
+    """
+    key = text.strip().lower().replace(" ", "_").replace("-", "_")
+    return key if key in WAVE_DEGREES else None
+
+
+def _convert_v1(doc: dict[str, Any], file_name: str) -> list[LabelIssue]:
+    """Convert a schema-valid v1 document to v2 in place; return the conversion warnings."""
+    warnings: list[LabelIssue] = []
+    for count in doc["counts"]:
+        count_id = count["id"]
+        structure = count["root_structure"]
+        if structure in V1_DIAGONAL_NAMES:
+            count["root_structure"] = "diagonal"
+            warnings.append(
+                LabelIssue(
+                    file_name,
+                    "LBL-V1-DIAGONAL",
+                    f"v1 root_structure '{structure}' -> 'diagonal' (R-DIA-2: öncü/bitiş "
+                    "ayrımı v2'de yok)",
+                    count_id,
+                )
+            )
+        text = count["degree"]
+        degree = normalize_v1_degree(text)
+        count["degree"] = degree
+        if degree is None:
+            warnings.append(
+                LabelIssue(
+                    file_name,
+                    "LBL-V1-DEGREE",
+                    f"v1 degree '{text}' derece listesinde yok -> null",
+                    count_id,
+                )
+            )
+    return warnings
+
+
 def _schema_issues(doc: Any, file_name: str) -> list[LabelIssue]:
+    version = _schema_version(doc)
+    if version is None:
+        found = doc.get("schema_version") if isinstance(doc, dict) else None
+        supported = ", ".join(map(str, SUPPORTED_SCHEMA_VERSIONS))
+        return [
+            LabelIssue(
+                file_name,
+                "LBL-SCHEMA",
+                f"schema_version: {found!r} desteklenmiyor (desteklenen: {supported})",
+            )
+        ]
     issues: list[LabelIssue] = []
     errors = sorted(
-        _validator().iter_errors(doc), key=lambda e: (list(map(str, e.path)), e.message)
+        _validator(version).iter_errors(doc), key=lambda e: (list(map(str, e.path)), e.message)
     )
     for error in errors:
         path = list(error.absolute_path)
@@ -102,6 +187,9 @@ def inspect_label_file(path: Path) -> tuple[tuple[LabelIssue, ...], LabelFile | 
     if schema_issues:
         return tuple(schema_issues), None
 
+    schema_version = doc["schema_version"]
+    warnings = _convert_v1(doc, file_name) if schema_version == 1 else []
+
     series, candle_issues = _load_candles(path.parent / doc["candles_file"], file_name)
     if series is None:
         return tuple(candle_issues), None
@@ -143,6 +231,8 @@ def inspect_label_file(path: Path) -> tuple[tuple[LabelIssue, ...], LabelFile | 
         created_at=parse_utc(doc["created_at"]),
         counts=counts,
         series=series,
+        schema_version=schema_version,
+        warnings=tuple(warnings),
     )
     return (), label_file
 
@@ -159,7 +249,10 @@ def validate_label_file(path: str | Path) -> tuple[LabelIssue, ...]:
 
 
 def load_label_file(path: str | Path) -> LabelFile:
-    """Load a label file with its candles; raise ``LabelImportError`` listing all issues."""
+    """Load a label file with its candles; raise ``LabelImportError`` listing all issues.
+
+    v1 files come back converted to v2; ``LabelFile.warnings`` lists each conversion.
+    """
     issues, label_file = inspect_label_file(Path(path))
     if issues or label_file is None:
         raise LabelImportError(issues)
@@ -169,7 +262,12 @@ def load_label_file(path: str | Path) -> LabelFile:
 __all__ = [
     "CANDLES_HEADER",
     "SCHEMA_PATH",
+    "SCHEMA_PATHS",
+    "SUPPORTED_SCHEMA_VERSIONS",
+    "V1_DIAGONAL_NAMES",
+    "WAVE_DEGREES",
     "inspect_label_file",
     "load_label_file",
+    "normalize_v1_degree",
     "validate_label_file",
 ]

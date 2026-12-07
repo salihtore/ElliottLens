@@ -68,6 +68,16 @@ _ATOMIC = "atomic"
 _OUTSIDE_BAR = "outside_bar"
 
 
+
+# R-WXY-5: XX is the second connecting X wave of a triple three; it holds an X position
+# (as in the parser's W-X-Y-X-Z slot positions), so position rules (R-TRI-2) treat it as X.
+SECOND_X_LABEL: str = "XX"
+
+
+def wave_position_for_label(label: str) -> WavePosition:
+    """Wave position of a hand-made leg label (``XX`` -> ``X``, R-WXY-5)."""
+    return WavePosition.WAVE_X if label == SECOND_X_LABEL else WavePosition(label)
+
 @dataclass(frozen=True, slots=True)
 class AuditViolation:
     """One violated rule of a gold count (rule id, leg label or ``None``, message)."""
@@ -293,7 +303,7 @@ def audit_count(
             end_bar=b.bar,
             scale=endpoint_scale,
             remaining_depth=max_depth - 1,
-            wave_position=WavePosition(b.label),
+            wave_position=wave_position_for_label(b.label),
         )
         verified_structures: tuple[str, ...] = ()
         if diagnosis.verified_scale is not None:
@@ -391,6 +401,7 @@ def audit_gold_set(
 
 __all__ = [
     "DEFAULT_MAX_DEPTH",
+    "SECOND_X_LABEL",
     "AuditStatus",
     "AuditViolation",
     "CountAudit",
@@ -402,4 +413,5 @@ __all__ = [
     "audit_gold_set",
     "classify_frc3_cause",
     "frc3_cause_counts",
+    "wave_position_for_label",
 ]

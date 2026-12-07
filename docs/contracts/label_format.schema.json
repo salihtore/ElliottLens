@@ -1,13 +1,23 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://elliottlens.local/schemas/label_format.v1.json",
-  "title": "Elliott label file (schema_version 1)",
-  "description": "Hand-made Elliott wave counts exported by crypto-chart's labeling mode for import into ElliottLens. Pivots are identified by candle open time only; bar indices are never used.",
+  "$id": "https://elliottlens.local/schemas/label_format.v2.json",
+  "title": "Elliott label file (schema_version 2)",
+  "description": "Hand-made Elliott wave counts exported by crypto-chart's labeling mode for import into ElliottLens. Pivots are identified by candle open time only; bar indices are never used. Labels are plain (0, 1-5, A-E, W, X, Y, XX, Z); on-chart notation is derived from the degree. See docs/label_format.md for the v1 -> v2 differences.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "symbol", "interval", "candles_file", "labeler", "created_at", "counts"],
+  "required": [
+    "schema_version",
+    "symbol",
+    "interval",
+    "candles_file",
+    "labeler",
+    "created_at",
+    "counts"
+  ],
   "properties": {
-    "schema_version": { "const": 1 },
+    "schema_version": {
+      "const": 2
+    },
     "symbol": {
       "type": "string",
       "pattern": "^[A-Z0-9]+$",
@@ -23,11 +33,18 @@
       "pattern": "^[A-Z0-9]+_[0-9]+[mhdwM]_[0-9]{8}T[0-9]{4}Z_[0-9]{8}T[0-9]{4}Z\\.csv$",
       "description": "Name of the companion candle CSV: {SYMBOL}_{interval}_{start}_{end}.csv"
     },
-    "labeler": { "type": "string", "description": "Free-text name of the person who labeled." },
-    "created_at": { "$ref": "#/$defs/isoUtc" },
+    "labeler": {
+      "type": "string",
+      "description": "Free-text name of the person who labeled."
+    },
+    "created_at": {
+      "$ref": "#/$defs/isoUtc"
+    },
     "counts": {
       "type": "array",
-      "items": { "$ref": "#/$defs/count" }
+      "items": {
+        "$ref": "#/$defs/count"
+      }
     }
   },
   "$defs": {
@@ -51,84 +68,290 @@
         "note"
       ],
       "properties": {
-        "id": { "type": "string", "minLength": 1, "description": "Unique within the file, e.g. c1." },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Unique within the file, e.g. c1."
+        },
         "root_structure": {
           "enum": [
             "impulse",
-            "leading_diagonal",
-            "ending_diagonal",
+            "diagonal",
             "zigzag",
             "flat",
             "triangle",
-            "wxy"
+            "wxy",
+            "wxyxz"
           ]
         },
-        "degree": { "type": "string", "description": "Free text wave degree, e.g. minor." },
-        "confidence": { "enum": ["low", "mid", "high"] },
-        "is_primary": { "type": "boolean", "description": "true = primary count, false = alternative." },
+        "degree": {
+          "enum": [
+            "grand_supercycle",
+            "supercycle",
+            "cycle",
+            "primary",
+            "intermediate",
+            "minor",
+            "minute",
+            "minuette",
+            "subminuette",
+            "micro",
+            "submicro",
+            null
+          ],
+          "description": "Wave degree from largest to smallest, or null when unknown."
+        },
+        "confidence": {
+          "enum": [
+            "low",
+            "mid",
+            "high"
+          ]
+        },
+        "is_primary": {
+          "type": "boolean",
+          "description": "true = primary count, false = alternative."
+        },
         "parent_id": {
-          "type": ["string", "null"],
+          "type": [
+            "string",
+            "null"
+          ],
           "description": "id of the higher-degree count this count subdivides, or null."
         },
         "parent_label": {
-          "type": ["string", "null"],
-          "description": "Label of the parent leg this count subdivides (the leg ending at that pivot), e.g. \"3\" or \"C\". null when parent_id is null."
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Label of the parent leg this count subdivides (the leg ending at that pivot), e.g. \"3\", \"C\" or \"XX\". null when parent_id is null."
         },
         "pivots": {
           "type": "array",
-          "items": { "$ref": "#/$defs/pivot" },
+          "items": {
+            "$ref": "#/$defs/pivot"
+          },
           "description": "Chronological; labels follow the root_structure sequence starting at \"0\"."
         },
-        "note": { "type": "string" }
+        "note": {
+          "type": "string"
+        }
       },
       "allOf": [
         {
-          "if": { "properties": { "root_structure": { "enum": ["impulse", "leading_diagonal", "ending_diagonal"] } } },
+          "if": {
+            "properties": {
+              "root_structure": {
+                "enum": [
+                  "impulse",
+                  "diagonal"
+                ]
+              }
+            }
+          },
           "then": {
             "properties": {
-              "pivots": { "maxItems": 6, "items": { "properties": { "label": { "enum": ["0", "1", "2", "3", "4", "5"] } } } }
+              "pivots": {
+                "type": "array",
+                "maxItems": 6,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "enum": [
+                        "0",
+                        "1",
+                        "2",
+                        "3",
+                        "4",
+                        "5"
+                      ]
+                    }
+                  }
+                }
+              }
             }
           }
         },
         {
-          "if": { "properties": { "root_structure": { "enum": ["zigzag", "flat"] } } },
+          "if": {
+            "properties": {
+              "root_structure": {
+                "enum": [
+                  "zigzag",
+                  "flat"
+                ]
+              }
+            }
+          },
           "then": {
             "properties": {
-              "pivots": { "maxItems": 4, "items": { "properties": { "label": { "enum": ["0", "A", "B", "C"] } } } }
+              "pivots": {
+                "type": "array",
+                "maxItems": 4,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "enum": [
+                        "0",
+                        "A",
+                        "B",
+                        "C"
+                      ]
+                    }
+                  }
+                }
+              }
             }
           }
         },
         {
-          "if": { "properties": { "root_structure": { "const": "triangle" } } },
+          "if": {
+            "properties": {
+              "root_structure": {
+                "const": "triangle"
+              }
+            }
+          },
           "then": {
             "properties": {
-              "pivots": { "maxItems": 6, "items": { "properties": { "label": { "enum": ["0", "A", "B", "C", "D", "E"] } } } }
+              "pivots": {
+                "type": "array",
+                "maxItems": 6,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "enum": [
+                        "0",
+                        "A",
+                        "B",
+                        "C",
+                        "D",
+                        "E"
+                      ]
+                    }
+                  }
+                }
+              }
             }
           }
         },
         {
-          "if": { "properties": { "root_structure": { "const": "wxy" } } },
+          "if": {
+            "properties": {
+              "root_structure": {
+                "const": "wxy"
+              }
+            }
+          },
           "then": {
             "properties": {
-              "pivots": { "maxItems": 4, "items": { "properties": { "label": { "enum": ["0", "W", "X", "Y"] } } } }
+              "pivots": {
+                "type": "array",
+                "maxItems": 4,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "enum": [
+                        "0",
+                        "W",
+                        "X",
+                        "Y"
+                      ]
+                    }
+                  }
+                }
+              }
             }
           }
         },
         {
-          "if": { "properties": { "parent_id": { "type": "null" } } },
-          "then": { "properties": { "parent_label": { "type": "null" } } }
+          "if": {
+            "properties": {
+              "root_structure": {
+                "const": "wxyxz"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "pivots": {
+                "type": "array",
+                "maxItems": 6,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "enum": [
+                        "0",
+                        "W",
+                        "X",
+                        "Y",
+                        "XX",
+                        "Z"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "parent_id": {
+                "type": "null"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "parent_label": {
+                "type": "null"
+              }
+            }
+          }
         }
       ]
     },
     "pivot": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["time", "price", "kind", "label"],
+      "required": [
+        "time",
+        "price",
+        "kind",
+        "label"
+      ],
       "properties": {
-        "time": { "$ref": "#/$defs/isoUtc", "description": "Open time (UTC) of the pivot candle." },
-        "price": { "type": "number", "exclusiveMinimum": 0, "description": "The candle's high (kind H) or low (kind L)." },
-        "kind": { "enum": ["H", "L"] },
-        "label": { "type": "string", "minLength": 1 }
+        "time": {
+          "$ref": "#/$defs/isoUtc",
+          "description": "Open time (UTC) of the pivot candle."
+        },
+        "price": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "The candle's high (kind H) or low (kind L)."
+        },
+        "kind": {
+          "enum": [
+            "H",
+            "L"
+          ]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        }
       }
     }
   }

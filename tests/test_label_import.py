@@ -75,9 +75,10 @@ def test_schema_violation_reports_count_and_pivot(tmp_path: Path) -> None:
     assert "bar_index" in issue.message
 
 
-def test_schema_version_must_be_one(tmp_path: Path) -> None:
+def test_schema_version_must_be_supported(tmp_path: Path) -> None:
+    # P18.3: the contract reads versions 1 and 2 (tests/test_label_format_v2.py); 3 is unknown.
     doc = _base_doc()
-    doc["schema_version"] = 2
+    doc["schema_version"] = 3
     issues = validate_label_file(_write(tmp_path, doc))
     assert "LBL-SCHEMA" in _codes(issues)
     with pytest.raises(LabelImportError) as exc:

@@ -6,23 +6,25 @@
 .venv312/Scripts/python.exe scripts/gold_report.py --out docs/quality/P17_gold_report.md
 ```
 
-Altın küme: `data/labels` (biçim: `docs/contracts/label_format.md`, schema_version 1). Kural belgesi değiştirilmedi; tablolar yalnızca raporlar.
+Altın küme: `data/labels` (biçim: `docs/contracts/label_format.md`, schema_version 1 ve 2; v1 içe aktarımda v2'ye dönüştürülür). Kural belgesi değiştirilmedi; tablolar yalnızca raporlar.
 
 ## Özet
 
-- Etiket dosyası: 3 (3 geçerli); altın sayım: 5.
-- P17.3 sonuç: geçersiz 2, geçersiz (pivot ölçekte yok) 3.
-- R-FRC-3 nedenleri (doğrulanamayan bacak): (a) çözünürlük sınırı 9, (b) R-PIV-6 dış mum 2, (c) gerçek yapı uyumsuzluğu 0, diğer: uç pivotlar ortak ölçekte yok 3, diğer: alt ölçekte uç yok / bütçe 0.
-- P17.3 ihlal edilen kurallar (sayım adedi): R-DIA-3 1, R-FRC-3 5.
-- P17.4: 20 analiz (altın sayım × N); geçerli sayım bulunan 3; birebir eşleşme 0; ±2 bar eşleşme 0; analiz hatası 0.
+- Etiket dosyası: 5 (5 geçerli); altın sayım: 9.
+- P17.3 sonuç: geçersiz 5, geçersiz (pivot ölçekte yok) 4.
+- R-FRC-3 nedenleri (doğrulanamayan bacak): (a) çözünürlük sınırı 27, (b) R-PIV-6 dış mum 2, (c) gerçek yapı uyumsuzluğu 0, diğer: uç pivotlar ortak ölçekte yok 4, diğer: alt ölçekte uç yok / bütçe 0.
+- P17.3 ihlal edilen kurallar (sayım adedi): R-DIA-3 1, R-FRC-3 9.
+- P17.4: 36 analiz (altın sayım × N); geçerli sayım bulunan 13; birebir eşleşme 0; ±2 bar eşleşme 0; analiz hatası 0.
 
 ## Altın küme
 
 | JSON | CSV | Durum | Sembol | Aralık | Mum | Sayım |
 | --- | --- | --- | --- | --- | --- | --- |
 | AVAXUSDT_1h_20261202T2100Z_20261206T1700Z.json | AVAXUSDT_1h_20261202T2100Z_20261206T1700Z.csv | geçerli | AVAXUSDT | 1h | 93 | 1 |
+| SOLUSDT_15m_20261203T1330Z_20261207T0115Z.json | SOLUSDT_15m_20261203T1330Z_20261207T0115Z.csv | geçerli | SOLUSDT | 15m | 336 | 1 |
 | SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1).json | SOLUSDT_1m_20261206T1545Z_20261206T1952Z.csv | geçerli | SOLUSDT | 1m | 248 | 3 |
 | SOLUSDT_1m_20261206T1830Z_20261206T1952Z.json | SOLUSDT_1m_20261206T1830Z_20261206T1952Z.csv | geçerli | SOLUSDT | 1m | 83 | 1 |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z.json | SOLUSDT_5m_20261205T1535Z_20261206T2320Z.csv | geçerli | SOLUSDT | 5m | 382 | 3 |
 
 ## P17.3 — İnsan sayımlarının kural denetimi
 
@@ -33,10 +35,14 @@ Her altın sayım kendi mumlarında, aracın gördüğü ölçeklerde (R-PIV-5 o
 | Altın sayım | Yapı | N | Sayım ölçeği | Sonuç | İhlaller (kural (bacak)) | Yalnız fiyat kuralları | Bacak: doğrulama ölçeği |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | AVAXUSDT_1h_20261202T2100Z_20261206T1700Z#c1 | flat | 7 (oto) | — | geçersiz (pivot ölçekte yok) | R-FRC-3 (A, B, C) | yok | A: —, B: —, C: — |
-| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1 | leading_diagonal | 17 (oto) | 8 | geçersiz | R-FRC-3 (1, 3, 4, 5) | yok | 1: —, 2: 4, 3: —, 4: —, 5: — |
-| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c2 | leading_diagonal | 17 (oto) | 17 | geçersiz | R-FRC-3 (4, 5); R-DIA-3 | yok | 1: 8, 2: 8, 3: 8, 4: —, 5: — |
-| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c3 | ending_diagonal | 17 (oto) | — | geçersiz (pivot ölçekte yok) | R-FRC-3 (1, 4, 5) | yok | 1: —, 2: 8, 3: 8, 4: —, 5: — |
+| SOLUSDT_15m_20261203T1330Z_20261207T0115Z#c1 | diagonal | 9 (oto) | — | geçersiz (pivot ölçekte yok) | R-FRC-3 (1, 2, 3, 4, 5) | yok | 1: —, 2: —, 3: —, 4: —, 5: — |
+| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1 | diagonal | 17 (oto) | 8 | geçersiz | R-FRC-3 (1, 3, 4, 5) | yok | 1: —, 2: 4, 3: —, 4: —, 5: — |
+| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c2 | diagonal | 17 (oto) | 17 | geçersiz | R-FRC-3 (4, 5); R-DIA-3 | yok | 1: 8, 2: 8, 3: 8, 4: —, 5: — |
+| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c3 | diagonal | 17 (oto) | — | geçersiz (pivot ölçekte yok) | R-FRC-3 (1, 4, 5) | yok | 1: —, 2: 8, 3: 8, 4: —, 5: — |
 | SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | wxy | 18 (oto) | — | geçersiz (pivot ölçekte yok) | R-FRC-3 (W, Y) | yok | W: —, X: 4, Y: — |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1 | diagonal | 7 (oto) | 3 | geçersiz | R-FRC-3 (2, 3, 4, 5) | yok | 1: 2, 2: —, 3: —, 4: —, 5: — |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2 | diagonal | 7 (oto) | 2 | geçersiz | R-FRC-3 (1, 2, 3, 4, 5) | yok | 1: —, 2: —, 3: —, 4: —, 5: — |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c3 | wxyxz | 7 (oto) | 3 | geçersiz | R-FRC-3 (W, X, Y, XX, Z) | yok | W: —, X: —, Y: —, XX: —, Z: — |
 
 ### Bacaklar (R-FRC-3/4)
 
@@ -45,6 +51,11 @@ Her altın sayım kendi mumlarında, aracın gördüğü ölçeklerde (R-PIV-5 o
 | AVAXUSDT_1h_20261202T2100Z_20261206T1700Z#c1 | A | 50→59 | 7 | — | — | (a) çözünürlük sınırı | atomik (ölçek 2 dahil hiçbir ölçekte iç pivot yok) |
 | AVAXUSDT_1h_20261202T2100Z_20261206T1700Z#c1 | B | 59→64 | 7 | — | — | (a) çözünürlük sınırı | atomik (ölçek 2 dahil hiçbir ölçekte iç pivot yok) |
 | AVAXUSDT_1h_20261202T2100Z_20261206T1700Z#c1 | C | 64→91 | — | — | — | diğer: uç pivotlar ortak ölçekte yok | uç pivotlar hiçbir ölçekte birlikte yok |
+| SOLUSDT_15m_20261203T1330Z_20261207T0115Z#c1 | 1 | 300→311 | 9 | — | — | (a) çözünürlük sınırı | atomik (ölçek 2 dahil hiçbir ölçekte iç pivot yok) |
+| SOLUSDT_15m_20261203T1330Z_20261207T0115Z#c1 | 2 | 311→316 | 9 | — | — | (a) çözünürlük sınırı | atomik (ölçek 2 dahil hiçbir ölçekte iç pivot yok) |
+| SOLUSDT_15m_20261203T1330Z_20261207T0115Z#c1 | 3 | 316→325 | 4 | — | — | (a) çözünürlük sınırı | atomik (ölçek 2 dahil hiçbir ölçekte iç pivot yok) |
+| SOLUSDT_15m_20261203T1330Z_20261207T0115Z#c1 | 4 | 325→331 | 4 | — | — | (a) çözünürlük sınırı | atomik (ölçek 2 dahil hiçbir ölçekte iç pivot yok) |
+| SOLUSDT_15m_20261203T1330Z_20261207T0115Z#c1 | 5 | 331→334 | — | — | — | diğer: uç pivotlar ortak ölçekte yok | uç pivotlar hiçbir ölçekte birlikte yok |
 | SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1 | 1 | 50→70 | 8 | — | — | (a) çözünürlük sınırı | atomik (ölçek 4 dahil hiçbir ölçekte iç pivot yok) |
 | SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1 | 2 | 70→81 | 8 | 4 | corrective | — | — |
 | SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1 | 3 | 81→98 | 8 | — | — | (a) çözünürlük sınırı | atomik (ölçek 4 dahil hiçbir ölçekte iç pivot yok) |
@@ -63,6 +74,21 @@ Her altın sayım kendi mumlarında, aracın gördüğü ölçeklerde (R-PIV-5 o
 | SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | W | 50→61 | 18 | — | — | (a) çözünürlük sınırı | atomik (ölçek 4 dahil hiçbir ölçekte iç pivot yok) |
 | SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | X | 61→77 | 4 | 4 | corrective | — | — |
 | SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | Y | 77→82 | — | — | — | diğer: uç pivotlar ortak ölçekte yok | uç pivotlar hiçbir ölçekte birlikte yok |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1 | 1 | 300→314 | 3 | 2 | diagonal | — | — |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1 | 2 | 314→318 | 3 | — | — | (a) çözünürlük sınırı | atomik (ölçek 2 dahil hiçbir ölçekte iç pivot yok) |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1 | 3 | 318→326 | 3 | — | — | (a) çözünürlük sınırı | atomik (ölçek 2 dahil hiçbir ölçekte iç pivot yok) |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1 | 4 | 326→329 | 3 | — | — | (a) çözünürlük sınırı | atomik (ölçek 2 dahil hiçbir ölçekte iç pivot yok) |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1 | 5 | 329→333 | 3 | — | — | (a) çözünürlük sınırı | atomik (ölçek 2 dahil hiçbir ölçekte iç pivot yok) |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2 | 1 | 300→304 | 2 | — | — | (a) çözünürlük sınırı | atomik (ölçek 2 dahil hiçbir ölçekte iç pivot yok) |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2 | 2 | 304→306 | 2 | — | — | (a) çözünürlük sınırı | atomik (ölçek 2 dahil hiçbir ölçekte iç pivot yok) |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2 | 3 | 306→309 | 2 | — | — | (a) çözünürlük sınırı | atomik (ölçek 2 dahil hiçbir ölçekte iç pivot yok) |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2 | 4 | 309→310 | 2 | — | — | (a) çözünürlük sınırı | atomik (ölçek 2 dahil hiçbir ölçekte iç pivot yok) |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2 | 5 | 310→314 | 2 | — | — | (a) çözünürlük sınırı | atomik (ölçek 2 dahil hiçbir ölçekte iç pivot yok) |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c3 | W | 333→335 | 3 | — | — | (a) çözünürlük sınırı | atomik (ölçek 2 dahil hiçbir ölçekte iç pivot yok) |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c3 | X | 335→338 | 3 | — | — | (a) çözünürlük sınırı | atomik (ölçek 2 dahil hiçbir ölçekte iç pivot yok) |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c3 | Y | 338→341 | 3 | — | — | (a) çözünürlük sınırı | atomik (ölçek 2 dahil hiçbir ölçekte iç pivot yok) |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c3 | XX | 341→346 | 3 | — | — | (a) çözünürlük sınırı | atomik (ölçek 2 dahil hiçbir ölçekte iç pivot yok) |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c3 | Z | 346→348 | 3 | — | — | (a) çözünürlük sınırı | atomik (ölçek 2 dahil hiçbir ölçekte iç pivot yok) |
 
 ### R-FRC-3 nedenleri (P18.5)
 
@@ -70,22 +96,26 @@ Doğrulanamayan her bacak tek bir nedene ayrılır (yalnızca raporlama; kural d
 
 | Neden | Bacak sayısı | Anlamı |
 | --- | --- | --- |
-| (a) çözünürlük sınırı | 9 | bacak en ince R-FRC-4 ölçeğine kadar her ölçekte atomik (iç pivot yok) |
+| (a) çözünürlük sınırı | 27 | bacak en ince R-FRC-4 ölçeğine kadar her ölçekte atomik (iç pivot yok) |
 | (b) R-PIV-6 dış mum | 2 | iç yapı hiçbir ölçekte aranamadı; en az bir ölçekte bacak R-PIV-6 dış mumuna dokunuyor (başladığı, bittiği ya da içerdiği mum) |
 | (c) gerçek yapı uyumsuzluğu | 0 | en az bir ölçekte iç pivot var ve alt sayım arandı, ama 3'lü/5'li olarak doğrulanmadı |
-| diğer: uç pivotlar ortak ölçekte yok | 3 | bacağın iki ucu aynı ölçekte (aynı türde) pivot değil |
+| diğer: uç pivotlar ortak ölçekte yok | 4 | bacağın iki ucu aynı ölçekte (aynı türde) pivot değil |
 | diğer: alt ölçekte uç yok / bütçe | 0 | iniş, ince ölçekte eksik uç, derinlik bütçesi ya da arama sınırıyla durdu |
-| toplam doğrulanamayan bacak | 14 | |
+| toplam doğrulanamayan bacak | 33 | |
 
 ### El pivotlarının ölçeklerdeki karşılığı
 
 | Altın sayım | Ölçekler | Pivotlar (etiket@bar tür: ölçekler) |
 | --- | --- | --- |
 | AVAXUSDT_1h_20261202T2100Z_20261206T1700Z#c1 | 2, 3, 7, 14, 28 | 0@50 L: 2, 3, 7, 14, 28; A@59 H: 2, 3, 7; B@64 L: 2, 3, 7; C@91 H: yok (veri sonuna 1 mum) |
+| SOLUSDT_15m_20261203T1330Z_20261207T0115Z#c1 | 2, 4, 9, 18, 36 | 0@300 H: 2, 4, 9, 18; 1@311 L: 2, 4, 9; 2@316 H: 2, 4, 9; 3@325 L: 2, 4; 4@331 H: 2, 4; 5@334 L: yok (veri sonuna 1 mum) |
 | SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1 | 4, 8, 17, 34, 68 | 0@50 H: 4, 8, 17, 34; 1@70 L: 4, 8; 2@81 H: 4, 8; 3@98 L: 4, 8; 4@104 H: 4, 8; 5@121 L: 4, 8, 17, 34 |
 | SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c2 | 4, 8, 17, 34, 68 | 0@50 H: 4, 8, 17, 34; 1@121 L: 4, 8, 17, 34; 2@142 H: 4, 8, 17, 34; 3@180 L: 4, 8, 17, 34; 4@197 H: 4, 8, 17; 5@215 L: 4, 8, 17 |
 | SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c3 | 4, 8, 17, 34, 68 | 0@106 H: yok; 1@121 L: 4, 8, 17, 34; 2@142 H: 4, 8, 17, 34; 3@181 L: 4, 8, 17; 4@197 H: 4, 8, 17; 5@215 L: 4, 8, 17 |
 | SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | 4, 9, 18, 36, 72 | 0@50 L: 4, 9, 18; W@61 H: 4, 9, 18; X@77 L: 4; Y@82 H: yok (veri sonuna 0 mum) |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1 | 2, 3, 7, 14, 28 | 0@300 H: 2, 3, 7, 14, 28; 1@314 L: 2, 3; 2@318 H: 2, 3; 3@326 L: 2, 3; 4@329 H: 2, 3; 5@333 L: 2, 3, 7, 14, 28 |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2 | 2, 3, 7, 14, 28 | 0@300 H: 2, 3, 7, 14, 28; 1@304 L: 2; 2@306 H: 2; 3@309 L: 2; 4@310 H: 2; 5@314 L: 2, 3 |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c3 | 2, 3, 7, 14, 28 | 0@333 L: 2, 3, 7, 14, 28; W@335 H: 2, 3; X@338 L: 2, 3; Y@341 H: 2, 3; XX@346 L: 2, 3; Z@348 H: 2, 3, 7, 14, 28 |
 
 ## P17.4 — Araçla karşılaştırma
 
@@ -97,6 +127,10 @@ Analiz `/analyze` varsayılanıyla aynıdır (recent, derinlik 2) ama tüm geçe
 | AVAXUSDT_1h_20261202T2100Z_20261206T1700Z#c1 | 10 | 0 | — | — | — | — | geçerli sayım ve aday yok |
 | AVAXUSDT_1h_20261202T2100Z_20261206T1700Z#c1 | 15 | 0 | — | — | — | — | geçerli sayım ve aday yok |
 | AVAXUSDT_1h_20261202T2100Z_20261206T1700Z#c1 | 20 | 0 | — | — | — | — | geçerli sayım ve aday yok |
+| SOLUSDT_15m_20261203T1330Z_20261207T0115Z#c1 | oto → 9 | 2 | — | — | — | — | #1 zigzag (yapı zigzag): 0 -110, 5 -34 |
+| SOLUSDT_15m_20261203T1330Z_20261207T0115Z#c1 | 10 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday diagonal (ölçek 10, bar 230-248-262-300-311-316): 0 -70, 1 -63, 2 -54, 3 -25, 4 -20, 5 -18; ihlaller R-FRC-3 (4), R-FRC-3 (5), R-DIA-3 |
+| SOLUSDT_15m_20261203T1330Z_20261207T0115Z#c1 | 15 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday diagonal (ölçek 15, bar 134-168-190-248-262-300): 0 -166, 1 -143, 2 -126, 3 -77, 4 -69, 5 -34; ihlaller R-FRC-3 (1), R-FRC-3 (2), R-FRC-3 (3), R-FRC-3 (4) |
+| SOLUSDT_15m_20261203T1330Z_20261207T0115Z#c1 | 20 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday diagonal (ölçek 20, bar 134-168-190-248-262-300): 0 -166, 1 -143, 2 -126, 3 -77, 4 -69, 5 -34; ihlaller R-FRC-3 (1), R-FRC-3 (2), R-FRC-3 (4), R-DIA-3 |
 | SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1 | oto → 17 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday diagonal (ölçek 17, bar 121-142-180-197-215-226): 0 +71, 1 +72, 2 +99, 3 +99, 4 +111, 5 +105; ihlaller R-FRC-3 (3), R-FRC-3 (4), R-FRC-3 (5), R-DIA-1 (3), R-DIA-6 (2), R-DIA-2 |
 | SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1 | 10 | 16 | — | — | — | — | #1 zigzag (yapı zigzag): 0 +0, 5 +94 |
 | SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1 | 15 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday diagonal (ölçek 15, bar 98-104-121-142-215-226): 0 +48, 1 +34, 2 +40, 3 +44, 4 +111, 5 +105; ihlaller R-FRC-3 (1), R-FRC-3 (2), R-DIA-6 (2), R-DIA-2 |
@@ -113,6 +147,18 @@ Analiz `/analyze` varsayılanıyla aynıdır (recent, derinlik 2) ama tüm geçe
 | SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | 10 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday wxy (ölçek 10, bar 15-32-50-61): 0 -35, W -29, X -27, Y -21; ihlaller R-FRC-3 (W), R-FRC-3 (X), R-WXY-2 (Y), R-WXY-3 (X) |
 | SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | 15 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday wxy (ölçek 15, bar 15-32-50-61): 0 -35, W -29, X -27, Y -21; ihlaller R-FRC-3 (W), R-WXY-2 (Y), R-WXY-3 (X) |
 | SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | 20 | 0 | — | — | — | — | geçerli sayım ve aday yok |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1 | oto → 7 | 39 | — | — | — | — | #34 diagonal: 0 -211, 1 -170, 2 -131, 3 -73, 4 -64, 5 +15 |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1 | 10 | 20 | — | — | — | — | #17 diagonal: 0 -211, 1 -170, 2 -131, 3 -73, 4 +4, 5 +15 |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1 | 15 | 4 | — | — | — | — | #1 zigzag (yapı zigzag): 0 -251, 5 +15 |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1 | 20 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday diagonal (ölçek 20, bar 89-144-185-300-333-348): 0 -211, 1 -170, 2 -133, 3 -26, 4 +4, 5 +15; ihlaller R-FRC-3 (4), R-DIA-3 |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2 | oto → 7 | 39 | — | — | — | — | #34 diagonal: 0 -211, 1 -160, 2 -119, 3 -56, 4 -45, 5 +34 |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2 | 10 | 20 | — | — | — | — | #17 diagonal: 0 -211, 1 -160, 2 -119, 3 -56, 4 +23, 5 +34 |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2 | 15 | 4 | — | — | — | — | #1 zigzag (yapı zigzag): 0 -251, 5 +34 |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2 | 20 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday diagonal (ölçek 20, bar 89-144-185-300-333-348): 0 -211, 1 -160, 2 -121, 3 -9, 4 +23, 5 +34; ihlaller R-FRC-3 (4), R-DIA-3 |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c3 | oto → 7 | 39 | — | — | — | — | #34 diagonal (yapı diagonal): 0 -244, W -191, X -151, Y -88, XX -81, Z +0 |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c3 | 10 | 20 | — | — | — | — | #17 diagonal (yapı diagonal): 0 -244, W -191, X -151, Y -88, XX -13, Z +0 |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c3 | 15 | 4 | — | — | — | — | #1 zigzag (yapı zigzag): 0 -284, Z +0 |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c3 | 20 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday wxyxz (ölçek 20, bar 89-144-185-300-333-348): 0 -244, W -191, X -153, Y -41, XX -13, Z +0; ihlaller R-FRC-3 (XX), R-WXY-2 (W), R-WXY-2 (Y), R-WXY-2 (Z) |
 
 ## P17.6 — `data/xrp_c_5m.csv`
 

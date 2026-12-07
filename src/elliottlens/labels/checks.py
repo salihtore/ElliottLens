@@ -1,4 +1,4 @@
-"""Pure contract checks for label files (docs/contracts/label_format.md, schema_version 1).
+"""Pure contract checks for label files (docs/contracts/label_format.md, schema_version 1 and 2).
 
 These checks bind hand-made pivots to candles and counts to each other. They never apply
 Elliott rules (that is P17.3, via the existing validators).
