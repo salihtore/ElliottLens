@@ -1,0 +1,373 @@
+"""In-memory live analysis sessions for crypto-chart (P20.1).
+
+ElliottLens does not fetch market data: the client creates a session with its closed candles
+and then appends each newly closed candle. A candle is accepted only when it is closed
+(``closed`` is not false and its open time + interval is not after the server clock) and it
+continues the session without a gap (``validate_ohlcv`` codes). A refused batch leaves the
+session unchanged. Sessions live in memory, expire after ``ttl_seconds`` without access and
+their number and size are capped.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import threading
+import uuid
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from typing import Literal
+
+from elliottlens.api.models import (
+    AnalyzeRequest,
+    AnalyzeResponse,
+    CandleIn,
+    LiveCandleIn,
+    SessionCreateRequest,
+    SessionOut,
+)
+from elliottlens.api.service import run_analysis
+from elliottlens.data.schema import Candle, OHLCVSeries
+from elliottlens.data.validation import (
+    TIMEFRAME_UNIT_SECONDS,
+    DataIssue,
+    OHLCVValidationError,
+    validate_ohlcv,
+)
+
+#: Defaults of ``SessionConfig`` (overridable with the ``ENV_*`` environment variables).
+DEFAULT_SESSION_TTL_SECONDS: int = 1800
+DEFAULT_MAX_SESSIONS: int = 32
+DEFAULT_SESSION_MAX_CANDLES: int = 5000
+ENV_SESSION_TTL_SECONDS = "ELLIOTTLENS_SESSION_TTL_SECONDS"
+ENV_MAX_SESSIONS = "ELLIOTTLENS_MAX_SESSIONS"
+ENV_SESSION_MAX_CANDLES = "ELLIOTTLENS_SESSION_MAX_CANDLES"
+
+# Case-sensitive on purpose: "1M" (month) is not "1m" (minute) and is not supported.
+INTERVAL_RE = re.compile(r"^([1-9]\d*)([smhdw])$")
+
+#: ``validate_ohlcv`` codes that are a conflict with the session's sequence (HTTP 409), most
+#: telling first: the error's top-level code is the first one present.
+SEQUENCE_CODES: tuple[str, ...] = (
+    "OUT_OF_ORDER",
+    "DUPLICATE_TIMESTAMP",
+    "MISSING_CANDLE",
+    "IRREGULAR_INTERVAL",
+)
+
+Clock = Callable[[], datetime]
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _utc(ts: datetime) -> datetime:
+    return ts.replace(tzinfo=UTC) if ts.tzinfo is None else ts.astimezone(UTC)
+
+
+@dataclass(frozen=True, slots=True)
+class SessionConfig:
+    """Session limits: TTL without access, number of sessions, candles per session."""
+
+    ttl_seconds: int = DEFAULT_SESSION_TTL_SECONDS
+    max_sessions: int = DEFAULT_MAX_SESSIONS
+    max_candles: int = DEFAULT_SESSION_MAX_CANDLES
+
+    @classmethod
+    def from_env(cls) -> SessionConfig:
+        """Read the limits from the environment; unset variables keep the defaults."""
+
+        def read(name: str, default: int) -> int:
+            value = os.environ.get(name)
+            return int(value) if value else default
+
+        return cls(
+            ttl_seconds=read(ENV_SESSION_TTL_SECONDS, DEFAULT_SESSION_TTL_SECONDS),
+            max_sessions=read(ENV_MAX_SESSIONS, DEFAULT_MAX_SESSIONS),
+            max_candles=read(ENV_SESSION_MAX_CANDLES, DEFAULT_SESSION_MAX_CANDLES),
+        )
+
+
+class SessionError(Exception):
+    """A refused session request: HTTP status, machine-readable code and per-candle issues."""
+
+    def __init__(
+        self,
+        status: int,
+        code: str,
+        message: str,
+        issues: Sequence[DataIssue] = (),
+    ) -> None:
+        super().__init__(f"[{code}] {message}")
+        self.status = status
+        self.code = code
+        self.message = message
+        self.issues = tuple(issues)
+
+    def detail(self) -> dict[str, object]:
+        """JSON ``detail`` body of the HTTP error."""
+        return {
+            "code": self.code,
+            "message": self.message,
+            "issues": [
+                {"code": i.code, "index": i.index, "message": i.message} for i in self.issues
+            ],
+        }
+
+
+def parse_interval(interval: str) -> timedelta:
+    """Candle interval (``"5m"``, ``"1h"``, ``"1d"``...) as a duration.
+
+    Raises:
+        SessionError: ``INVALID_INTERVAL`` (422) for anything else.
+    """
+    match = INTERVAL_RE.match(interval)
+    if match is None:
+        raise SessionError(
+            422,
+            "INVALID_INTERVAL",
+            f"interval {interval!r} is not <count><s|m|h|d|w> (e.g. 5m, 1h, 1d)",
+        )
+    return timedelta(seconds=int(match.group(1)) * TIMEFRAME_UNIT_SECONDS[match.group(2)])
+
+
+def _candle(c: CandleIn) -> Candle:
+    return Candle(
+        timestamp=_utc(c.timestamp),
+        open=c.open,
+        high=c.high,
+        low=c.low,
+        close=c.close,
+        volume=c.volume,
+    )
+
+
+def check_closed(candles: Sequence[LiveCandleIn], step: timedelta, now: datetime) -> None:
+    """Refuse candles that are not closed: ``closed`` false or open time + interval > now.
+
+    Raises:
+        SessionError: ``CANDLE_NOT_CLOSED`` (422), issue index = position in ``candles``.
+    """
+    issues = [
+        DataIssue(
+            code="CANDLE_NOT_CLOSED",
+            index=i,
+            message=(
+                f"candle {_utc(c.timestamp).isoformat()} is not closed"
+                + (" (closed=false)" if not c.closed else f" before {(_utc(c.timestamp) + step).isoformat()}")
+            ),
+        )
+        for i, c in enumerate(candles)
+        if not c.closed or _utc(c.timestamp) + step > now
+    ]
+    if issues:
+        raise SessionError(422, "CANDLE_NOT_CLOSED", "only closed candles are accepted", issues)
+
+
+def check_sequence(
+    previous: Candle | None, candles: Sequence[CandleIn], interval: str, step: timedelta
+) -> None:
+    """Validate ``candles`` (after ``previous``, the session's last candle) with ``validate_ohlcv``.
+
+    Issue indexes are positions in ``candles``.
+
+    Raises:
+        SessionError: 409 with the first ``SEQUENCE_CODES`` code present (out of order,
+            duplicate, gap), else ``INVALID_CANDLE`` (422) for bad OHLC values.
+    """
+    head = () if previous is None else (previous,)
+    series = OHLCVSeries(candles=(*head, *map(_candle, candles)), timeframe=interval)
+    try:
+        validate_ohlcv(series, expected_interval=step, check_gaps=True)
+    except OHLCVValidationError as exc:
+        shift = len(head)
+        issues = [
+            DataIssue(i.code, None if i.index is None else i.index - shift, i.message)
+            for i in exc.issues
+        ]
+        codes = {i.code for i in issues}
+        for code in SEQUENCE_CODES:
+            if code in codes:
+                raise SessionError(409, code, "candles do not continue the session", issues) from exc
+        raise SessionError(422, "INVALID_CANDLE", "invalid OHLC values", issues) from exc
+
+
+@dataclass(slots=True)
+class LiveSession:
+    """One client's candle stream and its analysis options."""
+
+    session_id: str
+    symbol: str
+    interval: str
+    step: timedelta
+    pivot_scale: int | None
+    analysis_mode: Literal["recent", "full"]
+    max_depth: int
+    top_k: int
+    candles: list[CandleIn]
+    last_access: datetime
+    lock: threading.Lock = field(default_factory=threading.Lock)
+    _analysis: tuple[int, AnalyzeResponse] | None = None
+
+    def analyze_request(self) -> AnalyzeRequest:
+        """The ``POST /analyze`` request equivalent to the session's current candles."""
+        return AnalyzeRequest(
+            candles=list(self.candles),
+            symbol=self.symbol,
+            timeframe=self.interval,
+            analysis_mode=self.analysis_mode,
+            pivot_scale=self.pivot_scale,
+            max_depth=self.max_depth,
+            top_k=self.top_k,
+        )
+
+    def analysis(self) -> AnalyzeResponse:
+        """Analysis of the current candles (same result as ``POST /analyze``); memoized."""
+        count = len(self.candles)
+        if self._analysis is None or self._analysis[0] != count:
+            self._analysis = (count, run_analysis(self.analyze_request()))
+        return self._analysis[1]
+
+
+def _plain(c: LiveCandleIn) -> CandleIn:
+    return CandleIn.model_validate(c.model_dump(exclude={"closed"}))
+
+
+class SessionStore:
+    """Thread-safe in-memory sessions with TTL and size limits."""
+
+    def __init__(self, config: SessionConfig | None = None, *, clock: Clock = _utc_now) -> None:
+        self.config = config or SessionConfig()
+        self._clock = clock
+        self._sessions: dict[str, LiveSession] = {}
+        self._lock = threading.Lock()
+
+    def _now(self) -> datetime:
+        return _utc(self._clock())
+
+    def _expired(self, session: LiveSession, now: datetime) -> bool:
+        return now - session.last_access > timedelta(seconds=self.config.ttl_seconds)
+
+    def _sweep(self, now: datetime) -> None:
+        for sid in [s for s, v in self._sessions.items() if self._expired(v, now)]:
+            del self._sessions[sid]
+
+    def _check_size(self, count: int) -> None:
+        if count > self.config.max_candles:
+            raise SessionError(
+                422,
+                "SESSION_CANDLE_LIMIT",
+                f"a session holds at most {self.config.max_candles} candles, got {count}",
+            )
+
+    def out(self, session: LiveSession) -> SessionOut:
+        """Public state of ``session``."""
+        return SessionOut(
+            session_id=session.session_id,
+            symbol=session.symbol,
+            interval=session.interval,
+            pivot_scale="auto" if session.pivot_scale is None else session.pivot_scale,
+            analysis_mode=session.analysis_mode,
+            candle_count=len(session.candles),
+            last_timestamp=_utc(session.candles[-1].timestamp),
+            expires_at=session.last_access + timedelta(seconds=self.config.ttl_seconds),
+        )
+
+    def create(self, request: SessionCreateRequest) -> LiveSession:
+        """Validate the initial candles and open a session.
+
+        Raises:
+            SessionError: interval, unclosed/out-of-order/invalid candles, size or count limit.
+        """
+        now = self._now()
+        step = parse_interval(request.interval)
+        self._check_size(len(request.candles))
+        check_closed(request.candles, step, now)
+        candles = [_plain(c) for c in request.candles]
+        check_sequence(None, candles, request.interval, step)
+        session = LiveSession(
+            session_id=uuid.uuid4().hex,
+            symbol=request.symbol,
+            interval=request.interval,
+            step=step,
+            pivot_scale=None if request.pivot_scale == "auto" else request.pivot_scale,
+            analysis_mode=request.analysis_mode,
+            max_depth=request.max_depth,
+            top_k=request.top_k,
+            candles=candles,
+            last_access=now,
+        )
+        with self._lock:
+            self._sweep(now)
+            if len(self._sessions) >= self.config.max_sessions:
+                raise SessionError(
+                    429,
+                    "SESSION_LIMIT_REACHED",
+                    f"at most {self.config.max_sessions} sessions; delete one or wait for expiry",
+                )
+            self._sessions[session.session_id] = session
+        return session
+
+    def get(self, session_id: str) -> LiveSession:
+        """The live session ``session_id`` (access refreshes its TTL).
+
+        Raises:
+            SessionError: ``SESSION_NOT_FOUND`` (404), also for an expired session.
+        """
+        now = self._now()
+        with self._lock:
+            self._sweep(now)
+            session = self._sessions.get(session_id)
+            if session is None:
+                raise SessionError(
+                    404, "SESSION_NOT_FOUND", f"session {session_id!r} not found or expired"
+                )
+            session.last_access = now
+            return session
+
+    def append(self, session_id: str, candles: Sequence[LiveCandleIn]) -> LiveSession:
+        """Append closed candles that continue the session; all-or-nothing.
+
+        Raises:
+            SessionError: unknown session, unclosed/out-of-order/invalid candles, size limit.
+        """
+        session = self.get(session_id)
+        with session.lock:
+            self._check_size(len(session.candles) + len(candles))
+            check_closed(candles, session.step, self._now())
+            plain = [_plain(c) for c in candles]
+            check_sequence(_candle(session.candles[-1]), plain, session.interval, session.step)
+            session.candles.extend(plain)
+        return session
+
+    def analysis(self, session_id: str) -> AnalyzeResponse:
+        """Analysis of the session's current candles (``POST /analyze`` result)."""
+        session = self.get(session_id)
+        with session.lock:
+            return session.analysis()
+
+    def delete(self, session_id: str) -> None:
+        """Close the session.
+
+        Raises:
+            SessionError: ``SESSION_NOT_FOUND`` (404).
+        """
+        self.get(session_id)
+        with self._lock:
+            self._sessions.pop(session_id, None)
+
+
+__all__ = [
+    "DEFAULT_MAX_SESSIONS",
+    "DEFAULT_SESSION_MAX_CANDLES",
+    "DEFAULT_SESSION_TTL_SECONDS",
+    "LiveSession",
+    "SessionConfig",
+    "SessionError",
+    "SessionStore",
+    "check_closed",
+    "check_sequence",
+    "parse_interval",
+]

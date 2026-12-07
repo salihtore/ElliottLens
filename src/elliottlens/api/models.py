@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -198,6 +198,51 @@ class AnalyzeResponse(BaseModel):
     diagnostics: AnalysisDiagnostics
 
 
+class LiveCandleIn(CandleIn):
+    """Candle sent to a live session (P20.1): only closed candles are accepted.
+
+    ``timestamp`` is the candle's open time; ``closed: false`` (e.g. a still-forming kline)
+    is refused with ``CANDLE_NOT_CLOSED``.
+    """
+
+    closed: bool = True
+
+
+class SessionCreateRequest(BaseModel):
+    """Input payload for ``POST /sessions`` (P20.1)."""
+
+    symbol: str = Field(min_length=1)
+    # Candle interval: <count><s|m|h|d|w>, e.g. "5m", "1h" (case-sensitive; "1M" refused).
+    interval: str
+    # R-PIV-5: "auto" -> the base scale N is selected for every analysis.
+    pivot_scale: Annotated[int, Field(ge=1, strict=True)] | Literal["auto"] = "auto"
+    candles: list[LiveCandleIn] = Field(min_length=1)
+    analysis_mode: Literal["recent", "full"] = "recent"
+    max_depth: int = Field(default=2, ge=1, le=4)
+    top_k: int = Field(default=DEFAULT_TOP_K, ge=1, le=10)
+
+
+class CandlesAppendRequest(BaseModel):
+    """Input payload for ``POST /sessions/{id}/candles`` (P20.1): newly closed candles."""
+
+    candles: list[LiveCandleIn] = Field(min_length=1)
+
+
+class SessionOut(BaseModel):
+    """Public state of a live session (P20.1)."""
+
+    api_schema_version: str = API_SCHEMA_VERSION
+    session_id: str
+    symbol: str
+    interval: str
+    pivot_scale: int | Literal["auto"]
+    analysis_mode: Literal["recent", "full"]
+    candle_count: int
+    last_timestamp: datetime
+    # Last access + TTL: the session is dropped if not used before this time.
+    expires_at: datetime
+
+
 class HealthResponse(BaseModel):
     """Service liveness payload."""
 
@@ -234,13 +279,17 @@ __all__ = [
     "AnalyzeRequest",
     "AnalyzeResponse",
     "CandleIn",
+    "CandlesAppendRequest",
     "HealthResponse",
     "InProgressWaveOut",
     "InvalidationOut",
+    "LiveCandleIn",
     "PivotOut",
     "RankedCountOut",
     "ReviewDecisionRequest",
     "ReviewDecisionResponse",
     "RuleRejectionDiagnostic",
     "ScoreBreakdownOut",
+    "SessionCreateRequest",
+    "SessionOut",
 ]

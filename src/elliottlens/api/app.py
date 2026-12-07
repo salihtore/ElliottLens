@@ -7,18 +7,22 @@ import threading
 import uuid
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI, HTTPException, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 
 from elliottlens.api.models import (
     API_SCHEMA_VERSION,
     AnalyzeRequest,
     AnalyzeResponse,
+    CandlesAppendRequest,
     HealthResponse,
     ReviewDecisionRequest,
     ReviewDecisionResponse,
+    SessionCreateRequest,
+    SessionOut,
 )
 from elliottlens.api.service import run_analysis
+from elliottlens.api.sessions import SessionConfig, SessionError, SessionStore
 from elliottlens.api.store import CountStore, InMemoryCountStore, JsonFileCountStore
 from elliottlens.data.validation import OHLCVValidationError
 from elliottlens.labeling import SQLiteLabelStore
@@ -42,10 +46,16 @@ def create_app(
     *,
     store: CountStore | None = None,
     review_store: SQLiteLabelStore | None = None,
+    sessions: SessionStore | None = None,
 ) -> FastAPI:
-    """Create and configure the FastAPI application instance."""
+    """Create and configure the FastAPI application instance.
+
+    ``sessions`` holds the live analysis sessions (P20.1); by default an in-memory store with
+    limits from the environment (``SessionConfig.from_env``).
+    """
     active_store = store if store is not None else _default_store()
     active_review_store = review_store if review_store is not None else _default_label_store()
+    live = sessions if sessions is not None else SessionStore(SessionConfig.from_env())
     jobs: dict[str, dict[str, object]] = {}
     jobs_lock = threading.Lock()
 
@@ -175,6 +185,42 @@ def create_app(
             reason=decision.reason,
             created_at=decision.created_at,
         )
+
+    # --- P20.1 live sessions (crypto-chart sends closed candles only) -----------------------
+
+    def _session_http_error(exc: SessionError) -> HTTPException:
+        return HTTPException(status_code=exc.status, detail=exc.detail())
+
+    @application.post(
+        "/sessions", response_model=SessionOut, status_code=status.HTTP_201_CREATED
+    )
+    def create_session(request: SessionCreateRequest) -> SessionOut:
+        try:
+            return live.out(live.create(request))
+        except SessionError as exc:
+            raise _session_http_error(exc) from exc
+
+    @application.post("/sessions/{session_id}/candles", response_model=SessionOut)
+    def append_candles(session_id: str, request: CandlesAppendRequest) -> SessionOut:
+        try:
+            return live.out(live.append(session_id, request.candles))
+        except SessionError as exc:
+            raise _session_http_error(exc) from exc
+
+    @application.get("/sessions/{session_id}/analysis", response_model=AnalyzeResponse)
+    def session_analysis(session_id: str) -> AnalyzeResponse:
+        try:
+            return live.analysis(session_id)
+        except SessionError as exc:
+            raise _session_http_error(exc) from exc
+
+    @application.delete("/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
+    def delete_session(session_id: str) -> Response:
+        try:
+            live.delete(session_id)
+        except SessionError as exc:
+            raise _session_http_error(exc) from exc
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
 
     return application
 
