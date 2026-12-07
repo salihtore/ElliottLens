@@ -44,7 +44,7 @@ def test_p17_report_is_unchanged_by_the_phase_option(report) -> None:  # type: i
     text = report.render_report(FIXTURES)
     assert text == report.render_report(FIXTURES, phase="P17")
     assert "## P18.3" not in text
-    assert "scripts/gold_report.py --out docs/quality/P17_gold_report.md" in text
+    assert "scripts/gold_report.py --phase P17 --out docs/quality/P17_gold_report.md" in text
 
 
 def test_import_table_lists_version_and_warnings(report) -> None:  # type: ignore[no-untyped-def]

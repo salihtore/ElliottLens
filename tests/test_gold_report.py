@@ -99,15 +99,9 @@ def test_full_report_has_every_section(report) -> None:
         "## P17.6 — `data/xrp_c_5m.csv`",
     ):
         assert heading in text
-    assert "scripts/gold_report.py --out docs/quality/P17_gold_report.md" in text
+    assert "scripts/gold_report.py --phase P17 --out docs/quality/P17_gold_report.md" in text
     assert f"{STEM}#c1" in text
 
 
-def test_committed_report_is_reproducible(report) -> None:
-    labels = ROOT / "data" / "labels"
-    if not labels.is_dir() or not any(labels.glob("*.json")):
-        pytest.skip("data/labels/ not present (data/ is git-ignored).")
-    committed = (ROOT / "docs" / "quality" / "P17_gold_report.md").read_text(encoding="utf-8")
-    assert committed == report.render_report(labels), (
-        "regenerate: scripts/gold_report.py --out docs/quality/P17_gold_report.md"
-    )
+# P19.1: the committed P17 report is the approved 4a94be5 version (history), no longer a
+# regeneration target; ``tests/test_report_history.py`` pins it byte for byte (sha256).

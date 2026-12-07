@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """Gold label set report (P17.3 rule audit, P17.4 comparison with the tool; P18 additions).
 
-    .venv312/Scripts/python.exe scripts/gold_report.py [--dir data/labels] [--phase P17|P18]
+    .venv312/Scripts/python.exe scripts/gold_report.py --phase P17|P18 [--dir data/labels]
         [--out FILE]
+
+P19.1: phase reports are history. ``--phase`` is required; ``--out`` never writes another
+phase's report (``<Pn>_gold_report.md`` with Pn != ``--phase``) nor overwrites the existing
+report of a phase approved in PROGRESS.md (``APPROVED: Pn``).
 
 ``--phase P18`` renders ``docs/quality/P18_gold_report.md``: the P17 format plus the P18.3
 import table (schema_version 1/2, v1 -> v2 warnings); the P18.4/P18.5 sections are in both.
@@ -18,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from collections import Counter
 from collections.abc import Sequence
@@ -566,11 +571,10 @@ def render_report(directory: Path, root: Path = ROOT, *, phase: str = "P17") -> 
     audits = audit_gold_set(gold)
     rows = compare_gold_set(gold)
     p18 = phase == "P18"
-    option = "--phase P18 " if p18 else ""
     intro = (
         "Üretim (yeniden üretilebilir, elle düzenlenmez):\n\n"
         "```\n.venv312/Scripts/python.exe scripts/gold_report.py "
-        f"{option}--out docs/quality/{phase}_gold_report.md\n```\n\n"
+        f"--phase {phase} --out docs/quality/{phase}_gold_report.md\n```\n\n"
         f"Altın küme: `{_display(directory)}` (biçim: `docs/contracts/label_format.md`, "
         "schema_version 1 ve 2; v1 içe aktarımda v2'ye dönüştürülür). Kural belgesi "
         "değiştirilmedi; tablolar yalnızca raporlar."
@@ -650,13 +654,49 @@ def render_report(directory: Path, root: Path = ROOT, *, phase: str = "P17") -> 
     return "\n\n".join(parts) + "\n"
 
 
+REPORT_NAME_RE = re.compile(r"^(P\d+)_gold_report\.md$")
+APPROVED_RE = re.compile(r"^APPROVED:\s*(P\d+)\s*$")
+DEFAULT_PROGRESS = ROOT / "PROGRESS.md"
+
+
+def approved_phases(progress: Path) -> frozenset[str]:
+    """Phases with an ``APPROVED: Pn`` line in ``progress`` (empty if the file is absent)."""
+    if not progress.is_file():
+        return frozenset()
+    lines = progress.read_text(encoding="utf-8").splitlines()
+    return frozenset(m.group(1) for line in lines if (m := APPROVED_RE.match(line.strip())))
+
+
+def output_refusal(out: Path, phase: str, approved: frozenset[str]) -> str | None:
+    """Why ``--phase phase --out out`` must not be written (P19.1), or ``None`` if it may.
+
+    A file named ``<Pn>_gold_report.md`` belongs to phase Pn: another phase never writes it,
+    and once Pn is approved its existing report is history and is not overwritten.
+    """
+    m = REPORT_NAME_RE.match(out.name)
+    if m is None:
+        return None
+    owner = m.group(1)
+    if owner != phase:
+        return f"{out} is the {owner} report; --phase {phase} writes {phase}_gold_report.md"
+    if phase in approved and out.exists():
+        return f"{out} is the report of approved phase {phase} (history); not overwritten"
+    return None
+
+
 def main(argv: Sequence[str] | None = None) -> int:
-    """Print (or write) the gold report."""
+    """Print (or write) the gold report of one phase (``--phase`` is required)."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dir", type=Path, default=DEFAULT_DIR)
-    parser.add_argument("--phase", choices=REPORT_PHASES, default="P17")
+    parser.add_argument("--phase", choices=REPORT_PHASES, required=True)
     parser.add_argument("--out", type=Path, default=None)
+    parser.add_argument("--progress", type=Path, default=DEFAULT_PROGRESS)
     args = parser.parse_args(argv)
+    if args.out is not None:
+        refusal = output_refusal(args.out, args.phase, approved_phases(args.progress))
+        if refusal is not None:
+            sys.stderr.write(f"gold_report: refused: {refusal}\n")
+            return 1
     text = render_report(args.dir, phase=args.phase)
     if args.out is None:
         if hasattr(sys.stdout, "reconfigure"):
