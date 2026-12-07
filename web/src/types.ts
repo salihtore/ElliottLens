@@ -1,6 +1,9 @@
 export type PivotKind = "H" | "L";
 export type ReviewDecision = "approve" | "reject" | "correct";
 
+/** API schema version these types describe (P23.4; `api_schema_version` in responses). */
+export const API_SCHEMA_VERSION = "1.4";
+
 export interface CandleDto {
   timestamp: string;
   open: number;
@@ -61,6 +64,10 @@ export interface RankedCountDto {
   in_progress: InProgressWaveDto | null;
   /** R-DEC-5: later price already exceeded the invalidation level (ranked last). */
   invalidated_by_price?: boolean;
+  /** R-FRC-4 (P11.4/P14.3): verified legs / attempted legs of the tree; reporting only. */
+  verified_ratio?: number;
+  /** P14.3: legs not attempted because of the depth budget (excluded from verified_ratio). */
+  out_of_budget?: number;
   /** P15.6: shared id of counts with equal pivots and scores (rank of the first member). */
   tie_group?: number | null;
   /** R-DEC-5 geçici bitiş (P16.3): end pivot passed later in the count's direction; last wave open. */
@@ -75,9 +82,41 @@ export interface InProgressWaveDto {
   start_price: number;
   current_price: number;
   rule_id: "R-DEC-5";
+  /** P20.3 (schema 1.3): next pivot candidate after the start pivot; information only. */
+  tentative_extreme?: TentativeExtremeDto | null;
+  /** P22.1 (schema 1.4): extreme in the count's direction; null unless end_provisional. */
+  overshoot_extreme?: OvershootExtremeDto | null;
+}
+
+/**
+ * P20.3 (R-DEC-5): unconfirmed extreme of the in_progress tail: the lowest low after a High
+ * start pivot, the highest high after a Low one (earliest bar on ties). Not a pivot, never
+ * labeled, no effect on the ranking.
+ */
+export interface TentativeExtremeDto {
+  bar: number;
+  timestamp: string;
+  price: number;
+  kind: PivotKind;
+  rule_id: "R-DEC-5";
+}
+
+/**
+ * P22.1 (R-DEC-5 geçici bitiş): how far price passed an end_provisional count's end: the
+ * highest high after a High end pivot, the lowest low after a Low one (earliest bar on ties).
+ * Information only.
+ */
+export interface OvershootExtremeDto {
+  bar: number;
+  timestamp: string;
+  price: number;
+  kind: PivotKind;
+  rule_id: "R-DEC-5";
 }
 
 export interface AnalyzeResponseDto {
+  /** API schema version of the response ("1.4", see API_SCHEMA_VERSION). */
+  api_schema_version?: string;
   count_id: string;
   symbol: string | null;
   timeframe: string | null;
@@ -99,6 +138,7 @@ export interface AnalyzeResponseDto {
   near_misses_truncated?: boolean;
   /** P15.5: "step_budget" (deterministic) or "clock_ceiling" (safety ceiling). */
   near_misses_truncated_reason?: "step_budget" | "clock_ceiling" | null;
+  /** Analyzed candles; [] when requested with include_candles=false (P22.2). */
   candles: CandleDto[];
   diagnostics: AnalysisDiagnosticsDto;
 }
@@ -155,4 +195,95 @@ export interface AnalysisJobDto {
   progress_percent: number;
   result: AnalyzeResponseDto | null;
   error: string | null;
+}
+
+/**
+ * P22.2 query parameters of `POST /analyze` and `GET /sessions/{session_id}/analysis`.
+ * include_candles (default true): false -> the response carries `candles: []`, every other
+ * field unchanged.
+ */
+export interface AnalysisQueryDto {
+  include_candles?: boolean;
+}
+
+// Live sessions (P20.1, docs/contracts/analysis_api.md):
+//   POST   /sessions                      SessionCreateRequestDto -> 201 SessionDto
+//   POST   /sessions/{session_id}/candles CandlesAppendRequestDto -> 200 SessionDto
+//   GET    /sessions/{session_id}/analysis[?include_candles]     -> 200 AnalyzeResponseDto
+//   DELETE /sessions/{session_id}                                -> 204
+// Errors: SessionErrorResponseDto with the HTTP status of SessionErrorCode.
+
+/** A candle sent to a live session; only closed candles are accepted (timestamp = open time). */
+export interface LiveCandleDto {
+  timestamp: string;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume?: number;
+  /** false (a still-forming candle) is refused with CANDLE_NOT_CLOSED. */
+  closed?: boolean;
+}
+
+/** Body of `POST /sessions`. */
+export interface SessionCreateRequestDto {
+  symbol: string;
+  /** <count><s|m|h|d|w>, e.g. "5m", "1h" (case-sensitive). */
+  interval: string;
+  /** R-PIV-5: "auto" (default) selects the base scale N at every analysis. */
+  pivot_scale?: number | "auto";
+  candles: LiveCandleDto[];
+  analysis_mode?: "recent" | "full";
+  max_depth?: number;
+  top_k?: number;
+}
+
+/** Body of `POST /sessions/{session_id}/candles`: newly closed candles, in order. */
+export interface CandlesAppendRequestDto {
+  candles: LiveCandleDto[];
+}
+
+/** Public state of a live session (response of create and append). */
+export interface SessionDto {
+  api_schema_version: string;
+  session_id: string;
+  symbol: string;
+  interval: string;
+  pivot_scale: number | "auto";
+  analysis_mode: "recent" | "full";
+  candle_count: number;
+  last_timestamp: string;
+  /** Last access + TTL: the session is dropped if not used before this time. */
+  expires_at: string;
+}
+
+/** Session error codes (HTTP status in docs/contracts/analysis_api.md). */
+export type SessionErrorCode =
+  | "INVALID_INTERVAL"
+  | "CANDLE_NOT_CLOSED"
+  | "INVALID_CANDLE"
+  | "SESSION_CANDLE_LIMIT"
+  | "OUT_OF_ORDER"
+  | "DUPLICATE_TIMESTAMP"
+  | "MISSING_CANDLE"
+  | "IRREGULAR_INTERVAL"
+  | "SESSION_NOT_FOUND"
+  | "SESSION_LIMIT_REACHED";
+
+export interface SessionErrorIssueDto {
+  code: string;
+  /** Index of the offending candle in the request, null when not candle-specific. */
+  index: number | null;
+  message: string;
+}
+
+export interface SessionErrorDetailDto {
+  code: SessionErrorCode;
+  message: string;
+  issues: SessionErrorIssueDto[];
+}
+
+/** Error body of the session endpoints. */
+export interface SessionErrorResponseDto {
+  detail: SessionErrorDetailDto;
 }

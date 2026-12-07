@@ -1,0 +1,110 @@
+"""P23.4: ``web/src/types.ts`` matches API schema 1.4 (fields, session endpoints, query).
+
+The TypeScript interfaces are parsed with a small regex (one ``key?: type;`` per line, as the
+file is written) and compared with the pydantic models. UI code is not touched; this only keeps
+the client types from drifting from the API.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+from pydantic import BaseModel
+
+from elliottlens.api.models import (
+    API_SCHEMA_VERSION,
+    AnalyzeResponse,
+    CandlesAppendRequest,
+    InProgressWaveOut,
+    LiveCandleIn,
+    OvershootExtremeOut,
+    RankedCountOut,
+    SessionCreateRequest,
+    SessionOut,
+    TentativeExtremeOut,
+)
+from elliottlens.api.sessions import SESSION_ERROR_CODES
+
+ROOT = Path(__file__).resolve().parent.parent
+#: LF-normalized (a CRLF checkout would break the ``$`` anchors).
+TYPES_TS = (ROOT / "web" / "src" / "types.ts").read_text(encoding="utf-8").replace("\r\n", "\n")
+
+INTERFACE_RE = re.compile(r"^export interface (\w+) \{\n(.*?)^\}", re.MULTILINE | re.DOTALL)
+FIELD_RE = re.compile(r"^  (\w+)(\??): (.+);$", re.MULTILINE)
+
+
+def _interfaces() -> dict[str, dict[str, tuple[bool, str]]]:
+    """``{interface: {field: (optional, type)}}`` of every exported interface."""
+    return {
+        name: {f: (opt == "?", typ) for f, opt, typ in FIELD_RE.findall(body)}
+        for name, body in INTERFACE_RE.findall(TYPES_TS)
+    }
+
+
+#: Response DTOs: the TS keys are exactly the model's fields.
+RESPONSES: dict[str, type[BaseModel]] = {
+    "TentativeExtremeDto": TentativeExtremeOut,
+    "OvershootExtremeDto": OvershootExtremeOut,
+    "InProgressWaveDto": InProgressWaveOut,
+    "RankedCountDto": RankedCountOut,
+    "AnalyzeResponseDto": AnalyzeResponse,
+    "SessionDto": SessionOut,
+}
+#: Request DTOs: same keys, and ``?`` exactly where the model has a default.
+REQUESTS: dict[str, type[BaseModel]] = {
+    "LiveCandleDto": LiveCandleIn,
+    "SessionCreateRequestDto": SessionCreateRequest,
+    "CandlesAppendRequestDto": CandlesAppendRequest,
+}
+
+
+@pytest.mark.parametrize("name", sorted(RESPONSES | REQUESTS))
+def test_interface_keys_match_the_model(name: str) -> None:
+    fields = _interfaces().get(name)
+    assert fields is not None, f"web/src/types.ts has no interface {name}"
+    model = (RESPONSES | REQUESTS)[name]
+    assert set(fields) == set(model.model_fields), name
+
+
+@pytest.mark.parametrize("name", sorted(REQUESTS))
+def test_request_optional_fields_are_the_ones_with_defaults(name: str) -> None:
+    fields = _interfaces()[name]
+    model = REQUESTS[name]
+    for key, info in model.model_fields.items():
+        assert fields[key][0] == (not info.is_required()), f"{name}.{key}"
+
+
+def test_in_progress_carries_both_extremes_as_nullable() -> None:
+    fields = _interfaces()["InProgressWaveDto"]
+    assert fields["tentative_extreme"][1] == "TentativeExtremeDto | null"
+    assert fields["overshoot_extreme"][1] == "OvershootExtremeDto | null"
+    for name in ("TentativeExtremeDto", "OvershootExtremeDto"):
+        ext = _interfaces()[name]
+        assert ext["kind"] == (False, "PivotKind")
+        assert ext["rule_id"] == (False, '"R-DEC-5"')
+
+
+def test_include_candles_query_parameter() -> None:
+    assert _interfaces()["AnalysisQueryDto"] == {"include_candles": (True, "boolean")}
+
+
+def test_session_error_codes_match_the_server() -> None:
+    m = re.search(
+        r"^export type SessionErrorCode =\n?(.*?);$", TYPES_TS, re.MULTILINE | re.DOTALL
+    )
+    assert m is not None
+    codes = set(re.findall(r'"([A-Z_]+)"', m.group(1)))
+    assert codes == set(SESSION_ERROR_CODES)
+    error = _interfaces()["SessionErrorDetailDto"]
+    assert set(error) == {"code", "message", "issues"}
+    assert error["code"][1] == "SessionErrorCode"
+    assert set(_interfaces()["SessionErrorIssueDto"]) == {"code", "index", "message"}
+    assert _interfaces()["SessionErrorResponseDto"] == {"detail": (False, "SessionErrorDetailDto")}
+
+
+def test_schema_version_constant_matches_the_api() -> None:
+    m = re.search(r'^export const API_SCHEMA_VERSION = "([\d.]+)";$', TYPES_TS, re.MULTILINE)
+    assert m is not None
+    assert m.group(1) == API_SCHEMA_VERSION == "1.4"

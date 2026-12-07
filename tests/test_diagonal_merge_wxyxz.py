@@ -204,7 +204,10 @@ def test_tree_json_accepts_old_diagonal_names() -> None:
 def test_schema_versions_are_bumped() -> None:
     """P18.2: count-tree schema (``diagonal_variant``) and API schema version increase."""
     assert SCHEMA_VERSION == "1.3"
-    assert API_SCHEMA_VERSION == "1.2"
+    # 1.2 (P18.2); 1.3 (P20.3, in_progress.tentative_extreme) and 1.4 (P22.3,
+    # in_progress.overshoot_extreme + include_candles) keep the P18.2 fields. The count-tree
+    # SCHEMA_VERSION above is a separate version and did not change in P20/P22.
+    assert API_SCHEMA_VERSION == "1.4"
     outcome = analyze_pivots(pivots_from_prices(DIAGONAL_535), max_depth=2)
 
     validate_count_tree_dict(outcome_to_dict(outcome))

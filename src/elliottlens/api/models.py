@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -15,7 +15,10 @@ from elliottlens.scoring.ranking import DEFAULT_TOP_K
 # /analyze response schema. 1.0: implicit (no field, OpenAPI "0.0.1"); 1.1 (P16.2/P16.3):
 # ``score_breakdown.diagonal_overlap`` (G-DIA-1), ``ranked_counts[].end_provisional`` (R-DEC-5).
 # 1.2 (P18.2): single ``diagonal`` + ``diagonal_variant`` (R-DIA-2/3), ``wxyxz`` (R-WXY-5).
-API_SCHEMA_VERSION: str = "1.2"
+# 1.3 (P20.3): ``ranked_counts[].in_progress.tentative_extreme`` (R-DEC-5, information only).
+# 1.4 (P22.3): ``ranked_counts[].in_progress.overshoot_extreme`` (R-DEC-5, information only;
+# P22.1) and the ``include_candles`` query parameter (P22.2; false -> ``candles: []``).
+API_SCHEMA_VERSION: str = "1.4"
 
 
 class CandleIn(BaseModel):
@@ -74,6 +77,36 @@ class InvalidationOut(BaseModel):
     reason: str
 
 
+class TentativeExtremeOut(BaseModel):
+    """P20.3 (R-DEC-5): unconfirmed extreme of the ``in_progress`` tail — information only.
+
+    The candidate for the next pivot: the lowest low after a High start pivot, the highest
+    high after a Low one (earliest bar on equal prices). Not a pivot, never labeled, not in
+    any count and no effect on the ranking.
+    """
+
+    bar: int
+    timestamp: datetime
+    price: float
+    kind: PivotKind
+    rule_id: Literal["R-DEC-5"] = "R-DEC-5"
+
+
+class OvershootExtremeOut(BaseModel):
+    """P22.1 (R-DEC-5 geçici bitiş): the tail's extreme in the count's direction — info only.
+
+    Set only on an ``end_provisional`` count: the highest high after a High end pivot, the
+    lowest low after a Low one (earliest bar on equal prices), i.e. how far price passed the
+    end. Not a pivot, never labeled, not in any count and no effect on the ranking.
+    """
+
+    bar: int
+    timestamp: datetime
+    price: float
+    kind: PivotKind
+    rule_id: Literal["R-DEC-5"] = "R-DEC-5"
+
+
 class InProgressWaveOut(BaseModel):
     """R-DEC-5 ``in_progress`` tail: the swing after the count's end, up to the last candle.
 
@@ -87,6 +120,10 @@ class InProgressWaveOut(BaseModel):
     start_price: float
     current_price: float
     rule_id: Literal["R-DEC-5"] = "R-DEC-5"
+    # P20.3: unconfirmed extreme since the start pivot (information only).
+    tentative_extreme: TentativeExtremeOut | None = None
+    # P22.1: extreme in the count's direction; null unless the count is end_provisional.
+    overshoot_extreme: OvershootExtremeOut | None = None
 
 
 class RankedCountOut(BaseModel):
@@ -198,6 +235,51 @@ class AnalyzeResponse(BaseModel):
     diagnostics: AnalysisDiagnostics
 
 
+class LiveCandleIn(CandleIn):
+    """Candle sent to a live session (P20.1): only closed candles are accepted.
+
+    ``timestamp`` is the candle's open time; ``closed: false`` (e.g. a still-forming kline)
+    is refused with ``CANDLE_NOT_CLOSED``.
+    """
+
+    closed: bool = True
+
+
+class SessionCreateRequest(BaseModel):
+    """Input payload for ``POST /sessions`` (P20.1)."""
+
+    symbol: str = Field(min_length=1)
+    # Candle interval: <count><s|m|h|d|w>, e.g. "5m", "1h" (case-sensitive; "1M" refused).
+    interval: str
+    # R-PIV-5: "auto" -> the base scale N is selected for every analysis.
+    pivot_scale: Annotated[int, Field(ge=1, strict=True)] | Literal["auto"] = "auto"
+    candles: list[LiveCandleIn] = Field(min_length=1)
+    analysis_mode: Literal["recent", "full"] = "recent"
+    max_depth: int = Field(default=2, ge=1, le=4)
+    top_k: int = Field(default=DEFAULT_TOP_K, ge=1, le=10)
+
+
+class CandlesAppendRequest(BaseModel):
+    """Input payload for ``POST /sessions/{id}/candles`` (P20.1): newly closed candles."""
+
+    candles: list[LiveCandleIn] = Field(min_length=1)
+
+
+class SessionOut(BaseModel):
+    """Public state of a live session (P20.1)."""
+
+    api_schema_version: str = API_SCHEMA_VERSION
+    session_id: str
+    symbol: str
+    interval: str
+    pivot_scale: int | Literal["auto"]
+    analysis_mode: Literal["recent", "full"]
+    candle_count: int
+    last_timestamp: datetime
+    # Last access + TTL: the session is dropped if not used before this time.
+    expires_at: datetime
+
+
 class HealthResponse(BaseModel):
     """Service liveness payload."""
 
@@ -234,13 +316,19 @@ __all__ = [
     "AnalyzeRequest",
     "AnalyzeResponse",
     "CandleIn",
+    "CandlesAppendRequest",
     "HealthResponse",
     "InProgressWaveOut",
     "InvalidationOut",
+    "LiveCandleIn",
+    "OvershootExtremeOut",
     "PivotOut",
     "RankedCountOut",
     "ReviewDecisionRequest",
     "ReviewDecisionResponse",
     "RuleRejectionDiagnostic",
     "ScoreBreakdownOut",
+    "SessionCreateRequest",
+    "SessionOut",
+    "TentativeExtremeOut",
 ]

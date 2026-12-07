@@ -6,7 +6,7 @@ import hashlib
 import json
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Literal
 
@@ -20,10 +20,12 @@ from elliottlens.api.models import (
     NearMissLegOut,
     NearMissOut,
     NearMissViolationOut,
+    OvershootExtremeOut,
     PivotOut,
     RankedCountOut,
     RuleRejectionDiagnostic,
     ScoreBreakdownOut,
+    TentativeExtremeOut,
 )
 from elliottlens.data.schema import Candle, OHLCVSeries
 from elliottlens.data.validation import validate_ohlcv
@@ -43,7 +45,7 @@ from elliottlens.pivots.multiscale import (
     fine_verification_scales,
 )
 from elliottlens.pivots.scale_selection import select_pivot_scale
-from elliottlens.pivots.types import Pivot
+from elliottlens.pivots.types import Pivot, PivotKind
 from elliottlens.quality.report import verification_summary
 from elliottlens.rules import RuleId
 from elliottlens.scoring.ranking import RankingOutcome, rank_counts
@@ -76,6 +78,29 @@ class AnalysisLevels:
         levels.update(self.fine_levels)
         return levels
 
+    @property
+    def last_count_pivot_bar(self) -> int:
+        """Bar of the latest pivot on any count scale (-1 without one)."""
+        return max(
+            (level[-1].index for level in map(self.hierarchy.at_scale, self.count_scales) if level),
+            default=-1,
+        )
+
+    def structural(self) -> AnalysisLevels:
+        """These levels as the structural analysis reads them (P20.2).
+
+        R-FRC-4 fine pivots only verify legs, and every leg ends at a count pivot, so fine
+        pivots after the last count pivot are never verification material. They are dropped
+        here, which keeps the structure unchanged while a new candle confirms only such
+        fine pivots (a full and an incremental analysis read the same levels).
+        """
+        last = self.last_count_pivot_bar
+        fine = {
+            scale: tuple(p for p in pivots if p.index <= last)
+            for scale, pivots in self.fine_levels.items()
+        }
+        return replace(self, fine_levels=fine)
+
 
 def analysis_levels(
     series: OHLCVSeries,
@@ -102,33 +127,19 @@ def analysis_levels(
     return AnalysisLevels(base_scale, scales, hierarchy, fine_scales, fine_levels)
 
 
-def rank_levels(
-    series: OHLCVSeries,
+def parse_levels(
     levels: AnalysisLevels,
     *,
     mode: Literal["recent", "full"],
     max_depth: int,
     truncated_start: bool = False,
-    top_k: int | None,
-) -> tuple[ParseOutcome, RankingOutcome]:
-    """Parse every count scale and rank the valid counts exactly as ``run_analysis``.
+) -> ParseOutcome:
+    """Parse every count scale of ``levels`` (pivots only; no candle is read).
 
     R-FRC-4: legs atomic on one scale are verified with the finer scales, down to the fine
-    verification scales; count levels stay N, 2N, 4N. R-DEC-6: equal coverage and score ->
-    the count ending at its scale's last pivot first (recent mode). Ranking is before the
-    R-DEC-7 deepening of the returned trees.
-
-    Args:
-        series: Validated candles.
-        levels: ``analysis_levels`` of the base scale.
-        mode: ``"recent"`` or ``"full"``.
-        max_depth: Parser depth budget.
-        truncated_start: R-DEC-4 tentative marking.
-        top_k: Counts kept; ``None`` keeps every valid count (P17.4 comparisons).
-
-    Returns:
-        The combined parse outcome and the ranking.
+    verification scales; count levels stay N, 2N, 4N. Reads ``levels.structural()``.
     """
+    levels = levels.structural()
     scales, hierarchy = levels.count_scales, levels.hierarchy
     fine_descending = tuple(levels.fine_levels[s] for s in reversed(levels.fine_scales))
     outcomes = [
@@ -144,11 +155,27 @@ def rank_levels(
         )
         for position, scale in enumerate(scales)
     ]
-    outcome = _combine_outcomes(outcomes)
+    return _combine_outcomes(outcomes)
+
+
+def rank_parsed(
+    series: OHLCVSeries,
+    levels: AnalysisLevels,
+    outcome: ParseOutcome,
+    *,
+    mode: Literal["recent", "full"],
+    top_k: int | None,
+) -> RankingOutcome:
+    """Rank the parsed counts on ``series`` (R-DEC-5 price checks read the candles).
+
+    R-DEC-6: equal coverage and score -> the count ending at its scale's last pivot first
+    (recent mode). Ranking is before the R-DEC-7 deepening of the returned trees.
+    """
+    scales, hierarchy = levels.count_scales, levels.hierarchy
     last_pivot_bars = frozenset(
         level[-1].index for level in map(hierarchy.at_scale, scales) if level
     )
-    ranking = rank_counts(
+    return rank_counts(
         outcome,
         hierarchy.highest_scale_pivots(),
         top_k=max(len(outcome.counts), 1) if top_k is None else top_k,
@@ -156,7 +183,161 @@ def rank_levels(
         last_pivot_bars=last_pivot_bars if mode == "recent" else frozenset(),
         sub_pivots=_all_scale_pivots(hierarchy, scales, levels.fine_levels),
     )
-    return outcome, ranking
+
+
+def rank_levels(
+    series: OHLCVSeries,
+    levels: AnalysisLevels,
+    *,
+    mode: Literal["recent", "full"],
+    max_depth: int,
+    truncated_start: bool = False,
+    top_k: int | None,
+) -> tuple[ParseOutcome, RankingOutcome]:
+    """Parse every count scale and rank the valid counts exactly as ``run_analysis``.
+
+    ``parse_levels`` then ``rank_parsed``.
+
+    Args:
+        series: Validated candles.
+        levels: ``analysis_levels`` of the base scale.
+        mode: ``"recent"`` or ``"full"``.
+        max_depth: Parser depth budget.
+        truncated_start: R-DEC-4 tentative marking.
+        top_k: Counts kept; ``None`` keeps every valid count (P17.4 comparisons).
+
+    Returns:
+        The combined parse outcome and the ranking.
+    """
+    outcome = parse_levels(
+        levels, mode=mode, max_depth=max_depth, truncated_start=truncated_start
+    )
+    return outcome, rank_parsed(series, levels, outcome, mode=mode, top_k=top_k)
+
+
+LevelsSignature = tuple[object, ...]
+
+
+def levels_signature(levels: AnalysisLevels) -> LevelsSignature:
+    """Everything of ``levels`` the structural analysis reads: N and every scale's pivots.
+
+    Two prefixes with the same signature have the same parse, deepening and near-miss result
+    (P20.2): a new candle that confirms no pivot on any count scale, keeps N and changes no
+    fine pivot up to the last count pivot (``AnalysisLevels.structural``) leaves it unchanged.
+    """
+    levels = levels.structural()
+    return (
+        levels.base_scale,
+        levels.count_scales,
+        levels.fine_scales,
+        tuple(levels.hierarchy.at_scale(scale) for scale in levels.count_scales),
+        tuple(levels.fine_levels[scale] for scale in levels.fine_scales),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class StructuralAnalysis:
+    """The part of an analysis that depends only on the pivot levels (P20.2).
+
+    Parse outcome, near-miss search and the R-DEC-7 deepening of counts; never reads a
+    candle, so it is reused while no new pivot is confirmed. The R-DEC-5 price checks, the
+    ranking and ``in_progress`` are recomputed on the candles (``assemble_analysis``).
+    """
+
+    levels: AnalysisLevels
+    mode: Literal["recent", "full"]
+    max_depth: int
+    truncated_start: bool
+    outcome: ParseOutcome
+    near_misses: tuple[NearMiss, ...]
+    near_misses_truncated: bool
+    near_misses_truncated_reason: TruncatedReason | None
+    # Memo of ``deepen`` (pure in the node and the levels), keyed by ``id`` of a node of
+    # ``outcome.counts`` (kept alive by ``outcome``; hashing a whole tree per lookup is slow).
+    _deepened: dict[int, WaveNode] = field(default_factory=dict)
+
+    @property
+    def signature(self) -> tuple[object, ...]:
+        """``levels_signature`` plus the options the structure depends on."""
+        return (levels_signature(self.levels), self.mode, self.max_depth, self.truncated_start)
+
+    @property
+    def pivots_by_scale(self) -> dict[int, tuple[Pivot, ...]]:
+        """Count and fine scale pivots."""
+        return self.levels.pivots_by_scale
+
+    def deepen(self, node: WaveNode) -> WaveNode:
+        """R-DEC-7 (P11.2): ``node`` with every leg's verified lower-degree count."""
+        found = self._deepened.get(id(node))
+        if found is None:
+            found = deepen_count(node, self.pivots_by_scale, max_depth=self.max_depth)
+            self._deepened[id(node)] = found
+        return found
+
+
+def structural_analysis(
+    levels: AnalysisLevels,
+    *,
+    mode: Literal["recent", "full"],
+    max_depth: int,
+    truncated_start: bool = False,
+) -> StructuralAnalysis:
+    """Parse ``levels`` and, without a valid count, search the near misses (P13.2, R-DEC-2).
+
+    Reads only ``levels.structural()`` (kept as ``StructuralAnalysis.levels``).
+    """
+    levels = levels.structural()
+    outcome = parse_levels(
+        levels, mode=mode, max_depth=max_depth, truncated_start=truncated_start
+    )
+    near_misses: tuple[NearMiss, ...] = ()
+    truncated = False
+    reason: TruncatedReason | None = None
+    # ``rank_counts`` returns no count exactly when this holds (top_k >= 1).
+    if outcome.status != "counted" or not outcome.counts:
+        scales, hierarchy = levels.count_scales, levels.hierarchy
+        search = search_near_misses(
+            levels.pivots_by_scale,
+            max_depth=max_depth,
+            count_scales=scales,
+            start_bars=(
+                None
+                if mode == "recent"
+                else tuple(level[0].index for level in map(hierarchy.at_scale, scales) if level)
+            ),
+        )
+        near_misses, truncated, reason = search.candidates, search.truncated, search.truncated_reason
+    return StructuralAnalysis(
+        levels, mode, max_depth, truncated_start, outcome, near_misses, truncated, reason
+    )
+
+
+def prepare_series(request: AnalyzeRequest) -> OHLCVSeries:
+    """Validated candles of ``request`` (UTC timestamps).
+
+    Raises:
+        OHLCVValidationError: integrity problems (``validate_ohlcv``).
+    """
+    candles = tuple(
+        Candle(
+            timestamp=_ensure_utc(c.timestamp),
+            open=c.open,
+            high=c.high,
+            low=c.low,
+            close=c.close,
+            volume=c.volume,
+        )
+        for c in request.candles
+    )
+    return validate_ohlcv(
+        OHLCVSeries(candles=candles, symbol=request.symbol, timeframe=request.timeframe),
+        check_gaps=request.check_gaps,
+    )
+
+
+def base_scale_for(request: AnalyzeRequest, series: OHLCVSeries) -> int:
+    """R-PIV-5: the automatic base scale only when the user gave no N."""
+    return select_pivot_scale(series) if request.pivot_scale is None else request.pivot_scale
 
 
 def _ensure_utc(ts: datetime) -> datetime:
@@ -207,28 +388,13 @@ def run_analysis(
     quality report can reproduce the pre-P11.3 pipeline for comparison. Likewise
     ``fine_verification`` (R-FRC-4 fine scales N/2, N/4) is on for every API call; ``False``
     reproduces the pre-P13.1 pipeline for comparison reports.
-    """
-    candles = tuple(
-        Candle(
-            timestamp=_ensure_utc(c.timestamp),
-            open=c.open,
-            high=c.high,
-            low=c.low,
-            close=c.close,
-            volume=c.volume,
-        )
-        for c in request.candles
-    )
-    series = validate_ohlcv(
-        OHLCVSeries(candles=candles, symbol=request.symbol, timeframe=request.timeframe),
-        check_gaps=request.check_gaps,
-    )
 
-    # R-PIV-5: automatic base scale only when the user gave no N.
-    pivot_scale_auto = request.pivot_scale is None
-    base_scale = (
-        select_pivot_scale(series) if request.pivot_scale is None else request.pivot_scale
-    )
+    P20.2: ``prepare_series`` -> ``analysis_levels`` -> ``structural_analysis`` (pivots only)
+    -> ``assemble_analysis`` (candles); the live sessions reuse the structural part while no
+    new pivot is confirmed.
+    """
+    series = prepare_series(request)
+    base_scale = base_scale_for(request, series)
     # R-PIV-4 (2N, 4N filtered) and R-FRC-4 fine scales: see ``analysis_levels``.
     levels = analysis_levels(
         series,
@@ -236,6 +402,35 @@ def run_analysis(
         significance_filter=significance_filter,
         fine_verification=fine_verification,
     )
+    if progress_callback is not None:
+        progress_callback(len(series), len(series), "mumları_tarama")
+        progress_callback(len(series), len(series), "dalga_sayımı")
+    structure = structural_analysis(
+        levels,
+        mode=request.analysis_mode,
+        max_depth=request.max_depth,
+        truncated_start=request.truncated_start,
+    )
+    return assemble_analysis(request, series, levels, structure)
+
+
+def assemble_analysis(
+    request: AnalyzeRequest,
+    series: OHLCVSeries,
+    levels: AnalysisLevels,
+    structure: StructuralAnalysis,
+) -> AnalyzeResponse:
+    """Rank ``structure``'s counts on ``series`` and build the response (P20.2).
+
+    Everything that reads candles is here: R-DEC-5 invalidation by price and end_provisional
+    (``rank_counts``), the ranking they affect and the ``in_progress`` tail. ``levels`` are
+    the current levels of ``series``; ``structure`` must have been built from levels with the
+    same ``levels_signature``.
+    """
+    candles = series.candles
+    outcome = structure.outcome
+    pivot_scale_auto = request.pivot_scale is None
+    base_scale = levels.base_scale
     scales, hierarchy = levels.count_scales, levels.hierarchy
     fine_scales, fine_levels = levels.fine_scales, dict(levels.fine_levels)
     # R-PIV-6: a count scale's outside bars are no count boundaries and never enter the map
@@ -245,50 +440,23 @@ def run_analysis(
         for scale in scales
         for pivot in without_outside_bars(hierarchy.at_scale(scale))
     }
-    if progress_callback is not None:
-        progress_callback(len(series), len(series), "mumları_tarama")
-        progress_callback(len(series), len(series), "dalga_sayımı")
-
     pivots = hierarchy.highest_scale_pivots()
-    outcome, ranking = rank_levels(
-        series,
-        levels,
-        mode=request.analysis_mode,
-        max_depth=request.max_depth,
-        truncated_start=request.truncated_start,
-        top_k=request.top_k,
+    ranking = rank_parsed(
+        series, levels, outcome, mode=request.analysis_mode, top_k=request.top_k
     )
     # R-DEC-7 (P11.2): every leg of a returned count gets its verified lower-degree count.
-    pivots_by_scale = {scale: hierarchy.at_scale(scale) for scale in scales}
-    pivots_by_scale.update(fine_levels)
+    pivots_by_scale = structure.pivots_by_scale
     ranking = replace(
         ranking,
         ranked_counts=tuple(
-            replace(
-                item,
-                count=deepen_count(item.count, pivots_by_scale, max_depth=request.max_depth),
-            )
-            for item in ranking.ranked_counts
+            replace(item, count=structure.deepen(item.count)) for item in ranking.ranked_counts
         ),
     )
     # R-DEC-6 (coverage, then score) and R-DEC-5 ordering come from rank_counts.
-    # P13.2 (R-DEC-2): no valid count -> explain the best rejected candidates (all violations).
-    near_misses: tuple[NearMiss, ...] = ()
-    near_misses_truncated = False
-    near_misses_truncated_reason: TruncatedReason | None = None
-    if not ranking.ranked_counts:
-        search = search_near_misses(
-            pivots_by_scale,
-            max_depth=request.max_depth,
-            count_scales=scales,
-            start_bars=(
-                None
-                if request.analysis_mode == "recent"
-                else tuple(levels[0].index for levels in map(hierarchy.at_scale, scales) if levels)
-            ),
-        )
-        near_misses, near_misses_truncated = search.candidates, search.truncated
-        near_misses_truncated_reason = search.truncated_reason
+    # P13.2 (R-DEC-2): no valid count -> the best rejected candidates (structural part).
+    near_misses = structure.near_misses
+    near_misses_truncated = structure.near_misses_truncated
+    near_misses_truncated_reason = structure.near_misses_truncated_reason
     verification_pivots = _verification_pivots(
         (
             *(item.count for item in ranking.ranked_counts),
@@ -352,6 +520,8 @@ def run_analysis(
                     candles[-1].close,
                     len(candles) - 1,
                     {**pivots_by_index, **{p.index: p for p in verification_pivots}},
+                    candles=candles,
+                    end_provisional=rc.end_provisional,
                 ),
             )
             for rc in ranking.ranked_counts
@@ -456,23 +626,89 @@ def _verification_pivots(
     return tuple(found[bar] for bar in sorted(found))
 
 
+def tentative_extreme(
+    candles: Sequence[Candle],
+    *,
+    start_bar: int,
+    start_kind: PivotKind,
+) -> TentativeExtremeOut | None:
+    """P20.3 (R-DEC-5): unconfirmed extreme of the bars after ``start_bar`` (information only).
+
+    After a High start pivot the lowest low, after a Low one the highest high (the candidate
+    for the next pivot); equal prices -> the earliest bar. ``None`` without a later bar.
+    """
+    after = range(start_bar + 1, len(candles))
+    if not after:
+        return None
+    if start_kind == "H":
+        bar = min(after, key=lambda i: (candles[i].low, i))
+        price, kind = candles[bar].low, "L"
+    else:
+        bar = min(after, key=lambda i: (-candles[i].high, i))
+        price, kind = candles[bar].high, "H"
+    return TentativeExtremeOut(
+        bar=bar, timestamp=candles[bar].timestamp, price=price, kind=kind
+    )
+
+
+def overshoot_extreme(
+    candles: Sequence[Candle],
+    *,
+    start_bar: int,
+    start_kind: PivotKind,
+) -> OvershootExtremeOut | None:
+    """P22.1 (R-DEC-5 geçici bitiş): extreme in the count's direction after ``start_bar``.
+
+    After a High end pivot the highest high, after a Low one the lowest low (how far price
+    went past the end); equal prices -> the earliest bar. ``None`` without a later bar.
+    Information only; the caller sets it only on an ``end_provisional`` count.
+    """
+    after = range(start_bar + 1, len(candles))
+    if not after:
+        return None
+    if start_kind == "H":
+        bar = min(after, key=lambda i: (-candles[i].high, i))
+        price = candles[bar].high
+    else:
+        bar = min(after, key=lambda i: (candles[i].low, i))
+        price = candles[bar].low
+    return OvershootExtremeOut(
+        bar=bar, timestamp=candles[bar].timestamp, price=price, kind=start_kind
+    )
+
+
 def _in_progress_wave(
     count: WaveNode,
     current_price: float,
     last_bar: int,
     pivots_by_index: Mapping[int, Pivot],
+    *,
+    candles: Sequence[Candle] = (),
+    end_provisional: bool = False,
 ) -> InProgressWaveOut | None:
     """R-DEC-5 tail from the count's end to the last candle, without a synthetic pivot.
 
     ``None`` when the count ends at the last candle. The tail is never labeled or verified;
     its direction is its net price move (count-end pivot price -> last close); an unchanged
-    price reads as the swing after the end, i.e. against the count's last move.
+    price reads as the swing after the end, i.e. against the count's last move. P20.3: with
+    ``candles`` the tail's unconfirmed extreme is attached as information. P22.1: on an
+    ``end_provisional`` count the extreme in the count's direction is attached as well.
     """
     start_bar = count.end_pivot_index
     pivot = pivots_by_index.get(start_bar)
     if start_bar >= last_bar or pivot is None:
         return None
     return InProgressWaveOut(
+        tentative_extreme=(
+            tentative_extreme(candles, start_bar=start_bar, start_kind=pivot.kind)
+            if candles
+            else None
+        ),
+        overshoot_extreme=(
+            overshoot_extreme(candles, start_bar=start_bar, start_kind=pivot.kind)
+            if candles and end_provisional
+            else None
+        ),
         start_bar=start_bar,
         end_bar=last_bar,
         direction=(
@@ -541,7 +777,17 @@ def _combine_outcomes(outcomes: list[ParseOutcome]) -> ParseOutcome:
 __all__ = [
     "RECENT_SCALE_MULTIPLIERS",
     "AnalysisLevels",
+    "StructuralAnalysis",
     "analysis_levels",
+    "assemble_analysis",
+    "base_scale_for",
+    "levels_signature",
+    "overshoot_extreme",
+    "parse_levels",
+    "prepare_series",
     "rank_levels",
+    "rank_parsed",
     "run_analysis",
+    "structural_analysis",
+    "tentative_extreme",
 ]

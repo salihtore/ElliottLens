@@ -5,23 +5,56 @@ from __future__ import annotations
 import os
 import threading
 import uuid
+from collections.abc import Sequence
 from pathlib import Path
+from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI, HTTPException, Query, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 
 from elliottlens.api.models import (
     API_SCHEMA_VERSION,
     AnalyzeRequest,
     AnalyzeResponse,
+    CandlesAppendRequest,
     HealthResponse,
     ReviewDecisionRequest,
     ReviewDecisionResponse,
+    SessionCreateRequest,
+    SessionOut,
 )
 from elliottlens.api.service import run_analysis
+from elliottlens.api.sessions import SessionConfig, SessionError, SessionStore
 from elliottlens.api.store import CountStore, InMemoryCountStore, JsonFileCountStore
 from elliottlens.data.validation import OHLCVValidationError
 from elliottlens.labeling import SQLiteLabelStore
+
+#: CORS origins allowed to call the API (P20.6): comma-separated list, "*" = any origin.
+ENV_CORS_ORIGINS = "ELLIOTTLENS_CORS_ORIGINS"
+DEFAULT_CORS_ORIGINS = "*"
+
+#: P22.2: ``?include_candles=false`` returns ``candles: []`` (every other field unchanged).
+IncludeCandles = Annotated[
+    bool,
+    Query(
+        description=(
+            "false: the response carries `candles: []` (the client already holds its candles); "
+            "every other field is identical to `true`. Default true."
+        ),
+    ),
+]
+
+
+def with_candles(result: AnalyzeResponse, include_candles: bool) -> AnalyzeResponse:
+    """P22.2: ``result`` as is, or a copy with ``candles: []`` (``result`` is never changed)."""
+    return result if include_candles else result.model_copy(update={"candles": []})
+
+
+def cors_origins_from_env() -> list[str]:
+    """Allowed CORS origins from ``ELLIOTTLENS_CORS_ORIGINS`` (default ``["*"]``)."""
+    raw = os.environ.get(ENV_CORS_ORIGINS) or DEFAULT_CORS_ORIGINS
+    origins = [origin.strip() for origin in raw.split(",") if origin.strip()]
+    return origins or [DEFAULT_CORS_ORIGINS]
 
 
 def _default_store() -> CountStore:
@@ -42,10 +75,18 @@ def create_app(
     *,
     store: CountStore | None = None,
     review_store: SQLiteLabelStore | None = None,
+    sessions: SessionStore | None = None,
+    cors_origins: Sequence[str] | None = None,
 ) -> FastAPI:
-    """Create and configure the FastAPI application instance."""
+    """Create and configure the FastAPI application instance.
+
+    ``sessions`` holds the live analysis sessions (P20.1); by default an in-memory store with
+    limits from the environment (``SessionConfig.from_env``). ``cors_origins`` defaults to
+    ``cors_origins_from_env()`` (P20.6).
+    """
     active_store = store if store is not None else _default_store()
     active_review_store = review_store if review_store is not None else _default_label_store()
+    live = sessions if sessions is not None else SessionStore(SessionConfig.from_env())
     jobs: dict[str, dict[str, object]] = {}
     jobs_lock = threading.Lock()
 
@@ -56,7 +97,7 @@ def create_app(
     )
     application.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
+        allow_origins=list(cors_origins) if cors_origins is not None else cors_origins_from_env(),
         allow_credentials=False,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -67,7 +108,7 @@ def create_app(
         return HealthResponse(status="ok")
 
     @application.post("/analyze", response_model=AnalyzeResponse)
-    def analyze(request: AnalyzeRequest) -> AnalyzeResponse:
+    def analyze(request: AnalyzeRequest, include_candles: IncludeCandles = True) -> AnalyzeResponse:
         try:
             result = run_analysis(request)
         except OHLCVValidationError as exc:
@@ -83,7 +124,7 @@ def create_app(
             ) from exc
         active_store.save(result)
         active_review_store.save_count(result.count_id, result.model_dump_json())
-        return result
+        return with_candles(result, include_candles)
 
     @application.post("/analysis-jobs", status_code=status.HTTP_202_ACCEPTED)
     def start_analysis_job(request: AnalyzeRequest) -> dict[str, str]:
@@ -176,9 +217,51 @@ def create_app(
             created_at=decision.created_at,
         )
 
+    # --- P20.1 live sessions (crypto-chart sends closed candles only) -----------------------
+
+    def _session_http_error(exc: SessionError) -> HTTPException:
+        return HTTPException(status_code=exc.status, detail=exc.detail())
+
+    @application.post(
+        "/sessions", response_model=SessionOut, status_code=status.HTTP_201_CREATED
+    )
+    def create_session(request: SessionCreateRequest) -> SessionOut:
+        try:
+            return live.out(live.create(request))
+        except SessionError as exc:
+            raise _session_http_error(exc) from exc
+
+    @application.post("/sessions/{session_id}/candles", response_model=SessionOut)
+    def append_candles(session_id: str, request: CandlesAppendRequest) -> SessionOut:
+        try:
+            return live.out(live.append(session_id, request.candles))
+        except SessionError as exc:
+            raise _session_http_error(exc) from exc
+
+    @application.get("/sessions/{session_id}/analysis", response_model=AnalyzeResponse)
+    def session_analysis(session_id: str, include_candles: IncludeCandles = True) -> AnalyzeResponse:
+        try:
+            return with_candles(live.analysis(session_id), include_candles)
+        except SessionError as exc:
+            raise _session_http_error(exc) from exc
+
+    @application.delete("/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
+    def delete_session(session_id: str) -> Response:
+        try:
+            live.delete(session_id)
+        except SessionError as exc:
+            raise _session_http_error(exc) from exc
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
     return application
 
 
 app = create_app()
 
-__all__ = ["app", "create_app"]
+__all__ = [
+    "DEFAULT_CORS_ORIGINS",
+    "ENV_CORS_ORIGINS",
+    "app",
+    "cors_origins_from_env",
+    "create_app",
+]

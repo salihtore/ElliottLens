@@ -152,8 +152,9 @@ def test_without_candles_end_provisional_is_false() -> None:
 
 
 def test_api_schema_version_is_bumped_and_exposed() -> None:
-    # 1.1 (P16.3); 1.2 (P18.2, single diagonal + wxyxz) keeps end_provisional.
-    assert API_SCHEMA_VERSION == "1.2"
+    # 1.1 (P16.3); 1.2 (P18.2, single diagonal + wxyxz), 1.3 (P20.3, tentative_extreme) and
+    # 1.4 (P22.3, overshoot_extreme + include_candles) keep end_provisional.
+    assert API_SCHEMA_VERSION == "1.4"
     assert AnalyzeResponse.model_fields["api_schema_version"].default == API_SCHEMA_VERSION
     client = TestClient(create_app())
     assert client.get("/openapi.json").json()["info"]["version"] == API_SCHEMA_VERSION

@@ -1,0 +1,48 @@
+"""P20.2 on real data: incremental = full analysis on XRP 5m (sampled steps).
+
+Own file so ``--dist loadfile`` runs it on its own xdist worker. Candles 300..360 (verify time
+budget): every step runs incrementally; the full analysis is compared on every step of the
+first 20 and then every 5th step. The every-step comparison of the whole replay (300..1000)
+is in ``scripts/live_replay.py`` (P20.5).
+
+P22.4: marked ``slow`` (~20–27 s): left out of the default ``scripts/verify.py`` and run by
+``scripts/verify.py --full``, which is required at every phase gate.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from elliottlens.api.incremental import IncrementalAnalyzer
+from elliottlens.api.models import AnalyzeRequest, CandleIn
+from elliottlens.api.service import run_analysis
+from elliottlens.data.loader import load_ohlcv
+
+ROOT = Path(__file__).resolve().parent.parent
+XRP = ROOT / "data" / "xrpusdt_5m.csv"
+TOP_K = 10
+
+pytestmark = pytest.mark.slow
+
+
+def test_real_xrp_incremental_equals_full_analysis_on_sampled_steps() -> None:
+    if not XRP.is_file():
+        pytest.skip("data/xrpusdt_5m.csv not present (data/ is git-ignored).")
+    candles = [
+        CandleIn(
+            timestamp=c.timestamp, open=c.open, high=c.high, low=c.low, close=c.close,
+            volume=c.volume,
+        )
+        for c in load_ohlcv(XRP)
+    ]
+    analyzer = IncrementalAnalyzer(symbol="X", interval="5m", pivot_scale=None, top_k=TOP_K)
+    for end in range(300, 361):
+        got = analyzer.analyze(candles[:end])
+        if end < 320 or end % 5 == 0:
+            want = run_analysis(
+                AnalyzeRequest(candles=candles[:end], symbol="X", timeframe="5m", top_k=TOP_K)
+            )
+            assert got.model_dump(mode="json") == want.model_dump(mode="json"), f"step {end}"
+    assert analyzer.stats.incremental_updates > analyzer.stats.full_analyses

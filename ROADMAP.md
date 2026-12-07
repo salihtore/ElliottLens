@@ -167,6 +167,43 @@ Kısıtlar (insan): test gevşetme yok, test atlama yok, git push yok.
 - [x] P19.7 Alt sayım teşhisi: SOL 5m c2 (c1'in 1. bacağı, 300→314) araç ağacında neden hiçbir derinlikte düğüm değil (max_depth, ölçek, çözünürlük)? Kısa teşhis; kural değişmez — kabul: teşhis notu.
 Kabul testi (insan): `docs/gates/P19.md` ve `docs/quality/P19_gold_report.md`'yi oku; verify yeşil ve < 120 sn.
 
+## Faz 20 — Canlı analiz servisi (crypto-chart bağlantısı)
+Amaç: ElliottLens'i crypto-chart'a canlı analiz servisi olarak bağlamak. Veriyi ElliottLens çekmez; crypto-chart yalnızca KAPANMIŞ mumları gönderir. Kurallar: R-DEC-5, R-PIV-1, R-PIV-5. Kural belgesi değişmez.
+Kısıtlar (insan): kural belgesine dokunma, test gevşetme yok, git push yok, kural belirsizliğinde tahmin yok.
+P19 kararları (insan, 2026-12-07): etiketleme kuralı son pivottan sonra en az 30 mum; P19 rapor testi `test_gold_regression.py`'ye taşınır; onaylı faz raporları onay anında sha256 ile dondurulur; P19.3 tanımları onaylı; check_label süresi kabul.
+
+- [x] P20.0 Küçük işler: P19 rapor testini `tests/test_gold_regression.py`'ye taşı (süre önce/sonra); onaylı faz raporlarını onay anında sha256 ile donduran mekanizma, P18 ve P19 raporlarına uygulanır — kabul: test + ölçüm.
+- [x] P20.1 Artımlı API: oturum tabanlı uç noktalar (POST /sessions {symbol, interval, pivot_scale|auto, candles}, POST /sessions/{id}/candles {kapanmış mumlar}, GET /sessions/{id}/analysis). Kapanmamış ya da sırası bozuk mum açık hata koduyla reddedilir. Durum bellekte; oturum zaman aşımı ve üst sınır — kabul: test.
+- [x] P20.2 Artımlı hesap: yeni mum hiçbir sayım ölçeğinde yeni pivot onaylatmıyorsa tam analiz yapılmaz; yalnızca R-DEC-5 fiyat geçersizleşmesi, end_provisional ve in_progress güncellenir; yeni pivot onaylanırsa yeniden analiz. Değişmez: her adımda artımlı sonuç, aynı önek üzerinde tam analizle birebir aynı (ilk 10, puanlar, tie_group) — kabul: eşitlik testi zorunlu.
+- [x] P20.3 Onaylanmamış uç: in_progress'e son onaylı pivottan bu yana en uç fiyat ve barı (tentative_extreme) ekle; sayımlara girmez, etiketlenmez (R-DEC-5), yalnızca bilgi — kabul: test.
+- [x] P20.4 Önbellek: (sembol, aralık, N, son onaylı pivota kadar mum içeriğinin özeti) anahtarlı LRU; bellek sınırı yapılandırılabilir — kabul: test.
+- [x] P20.5 Tekrar oynatma ve kararlılık: `data/xrpusdt_5m.csv` ilk 300 mumdan başlayarak mum mum oynatılır. Ölçüm: adım başına süre (yeni pivotsuz / yeni pivotlu, p50/p95), #1 sayımın kaç kez değiştiği ve değişim anları, tam analiz sayısı. Hedef: yeni pivotsuz adım < 200 ms. Rapor: `docs/quality/P20_live_report.md` — kabul: test + rapor.
+- [x] P20.6 Sözleşme: `docs/contracts/analysis_api.md` (crypto-chart için): uç noktalar, istek/yanıt örnekleri, hata kodları, sürümleme, CORS ayarı; OpenAPI ile tutarlılığını sınayan test — kabul: test + belge.
+Kabul testi (insan): `docs/gates/P20.md` ve `docs/quality/P20_live_report.md`'yi oku; verify yeşil ve < 120 sn.
+
+## Faz 22 — Canlı API v1.4
+Amaç: P20 kapısındaki açık maddeleri kapatmak: kuyrukta sayım yönündeki uç (`overshoot_extreme`), mumsuz yanıt (`include_candles`), şema 1.4, verify süresi.
+Sıra (insan): bu faz P21'den (kural ayarı) önce yürütülür. Numara 21 kural ayarına ayrıldığı için bu faz 22'dir; dosya sırası iş sırasıdır (Faz 13–20'nin Faz 12'den önce gelmesi gibi).
+Kısıtlar (insan): kural belgesine dokunma, test gevşetme yok, git push yok, kural belirsizliğinde tahmin yok.
+P20 kararları (insan, 2026-12-07): `tentative_extreme` mevcut yorumuyla kalır (son sayım pivotunun karşı türünün ucu; eşitlikte en erken bar). Kuyrukta fiyat bitiş pivotunu aştığında sayım yönündeki uç ayrı alanda verilir (P22.1). Analiz yanıtında mumlar isteğe bağlı olur (P22.2).
+
+- [x] P22.1 `in_progress.overshoot_extreme` (R-DEC-5): yalnızca `end_provisional` true iken dolu, aksi halde null. Sayımın son pivotundan sonra sayım yönündeki en uç fiyat (son pivot H ise en yüksek high, L ise en düşük low); eşitlikte en erken bar. Alanlar `tentative_extreme` ile aynı (bar, zaman, fiyat, tür, kural kimliği). Yalnızca bilgi; sıralamayı ve etiketleri etkilemez — kabul: provisional olan/olmayan sentetik test, XRP N=10 beklenen değer (bar ≈ 991), artımlı = tam eşitliği alanı kapsar.
+- [x] P22.2 `include_candles` (varsayılan true): `GET /sessions/{id}/analysis` ve `POST /analyze`; false iken `candles` yanıtta yok ya da boş (seçim sözleşmede gerekçeli); diğer her alan true ile birebir aynı — kabul: test; XRP 1000 mumda iki modda yanıt boyutu raporda.
+- [x] P22.3 Şema 1.4: `API_SCHEMA_VERSION` 1.3 → 1.4 (alan ekleme = küçük sürüm); `docs/contracts/analysis_api.md` iki yeni alan ve parametre, örnekler gerçek çıktıdan; sürüm sabitini kullanan testler geçmiş yorumuyla güncellenir — kabul: OpenAPI tutarlılık testi yeşil.
+- [x] P22.4 verify süresi: gerçek XRP örnekleme testi `slow` işaretiyle varsayılan verify dışına; `scripts/verify.py --full` slow dahil her şeyi çalıştırır; faz kapısında `--full` zorunlu (kapı prosedürüne yazılır). Sentetik her-adım eşitlik testleri kapsam kaybetmeden hızlandırılabiliyorsa hızlandırılır, değilse raporlanır — kabul: varsayılan verify ≤ 80 sn (iki ölçüm, makine boşta).
+Kabul testi (insan): `docs/gates/P22.md`'yi oku; `scripts/verify.py` ≤ 80 sn ve `scripts/verify.py --full` yeşil.
+
+## Faz 23 — Bakım
+Amaç: P22 kapısındaki açık maddeler: dondurulmuş raporların betiklerce ezilmesine karşı koruma, xdist iç API'sine bağımlılığın güvenli hale getirilmesi, `--full` kuralı, web tiplerinin şema 1.4'e getirilmesi.
+Sıra (insan): Faz 22'nin ardından, P21'den (kural ayarı) önce yürütülür; dosya sırası iş sırasıdır.
+Kısıtlar (insan): kural belgesine dokunma, test gevşetme yok, dosya düzenlemesi yalnızca Edit/Write ile, kural belirsizliğinde PROGRESS "Kural soruları"na yaz. Her görev ayrı commit, dal `feat/p20-live-analysis`.
+
+- [x] P23.1 Dondurulmuş dosya koruması: ortak yardımcı, hedef yol `docs/quality/frozen_reports.json`'da kayıtlıysa yazmayı reddeder (çıkış 1, açık mesaj). Rapor yazan tüm betikler (live_replay, gold_report ve diğerleri) bu yardımcıyı kullanır. `live_replay.py`'de `--out` zorunlu (varsayılan yok) — kabul: her betik dondurulmuş bir yola yazmayı reddeder (test).
+- [x] P23.2 xdist: `pytest-xdist>=3.6,<4` sabitlenir. `tests/conftest.py` dağıtımı, beklenen iç API (`LoadFileScheduling._reschedule`, `_pending_of`, `workqueue`) yoksa tek bir uyarı verip varsayılan dağıtıma döner; test düşmez — kabul: iç API yokmuş gibi yapılınca (monkeypatch) uyarı ve dönüş testi.
+- [x] P23.3 `--full` kuralı: `src/elliottlens` altında canlı, artımlı ya da analiz hattına dokunan görevde commit'ten önce `scripts/verify.py --full` zorunlu; `.claude/commands/autopilot.md`, `phase-gate.md` ve README'de yazılı. `verify.py`, main'e göre değişen dosyalar bu yollardaysa uyarı basar ve `--full` önerir; yol listesi tek yerde — kabul: test.
+- [x] P23.4 Web tipleri: `web/src/types.ts`'e şema 1.4 alanları (`tentative_extreme`, `overshoot_extreme`), `include_candles` parametresi ve oturum uç noktalarının tipleri. UI değişikliği yok — kabul: web testleri, tip denetimi ve e2e yeşil.
+Kabul testi (insan): `docs/gates/P23.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil; PR taslağı (`docs/gates/P22_pr_description.md`) P22 ve P23'ü kapsar.
+
 ## Faz 12 — Profesyonel arayüz
 
 Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başlamadan önce dosyayı tamamen oku.
@@ -179,7 +216,7 @@ Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başla
 - [x] P12.6 Responsive, erişilebilirlik ve görsel regresyon (Playwright ekran görüntüleri) — kabul: CI'da ekran görüntüsü testi geçer. (P16.5: CI `e2e` işi Playwright imajında; push yapılmadığı için GitHub'da çalıştırılmadı, aynı imajla yerelde geçti) Kabul testi (insan): uygulamayı aç ve şartnamedeki "kabul kontrol listesi"ni tek tek işaretle.
 - [x] P12.7 Arayüze 'Oto N' seçeneği (R-PIV-5) (P16.5)
 
-Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 12, 9, 8.
+Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 12, 9, 8.
 ## Faz 9 — Yayın
 - [ ] P9.1 Tüm altın testler CI'da regresyon olarak çalışır — kabul: CI yeşil.
 - [ ] P9.2 Dockerfile — kabul: container ayağa kalkar.

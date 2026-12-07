@@ -23,6 +23,10 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from frozen_guard import refuse_if_frozen
+
 DEFAULT_CSV = ROOT / "data" / "xrpusdt_5m.csv"
 SUMMARY_NS: tuple[int | None, ...] = (10, 15, 20, None)
 TOP_K = 10
@@ -111,6 +115,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--csv", default=str(DEFAULT_CSV))
     parser.add_argument("--out", required=True)
     args = parser.parse_args(argv)
+    if refuse_if_frozen(Path(args.out), "run_summary"):
+        return 1
     sys.path.insert(0, str(Path(args.src).resolve()))
     from elliottlens.data.loader import load_csv
 

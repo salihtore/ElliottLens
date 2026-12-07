@@ -30,6 +30,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from frozen_guard import refuse_if_frozen
 
 from elliottlens.data.loader import load_csv
 from elliottlens.data.schema import OHLCVSeries
@@ -950,6 +953,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         refusal = output_refusal(args.out, args.phase, approved_phases(args.progress))
         if refusal is not None:
             sys.stderr.write(f"gold_report: refused: {refusal}\n")
+            return 1
+        if refuse_if_frozen(args.out, "gold_report"):
             return 1
     text = render_report(args.dir, phase=args.phase)
     if args.out is None:

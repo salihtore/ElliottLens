@@ -84,9 +84,6 @@ def test_p18_report_has_no_p19_sections(report) -> None:  # type: ignore[no-unty
     assert "P19" not in text
 
 
-def test_committed_p19_report_is_reproducible(report) -> None:  # type: ignore[no-untyped-def]
-    labels = ROOT / "data" / "labels"
-    if not labels.is_dir() or not any(labels.glob("*.json")):
-        pytest.skip("data/labels/ not present (data/ is git-ignored).")
-    committed = (ROOT / "docs" / "quality" / "P19_gold_report.md").read_text(encoding="utf-8")
-    assert committed == report.render_report(labels, phase="P19"), f"regenerate: {COMMAND}"
+# P20.0: the real-set reproducibility test of the committed P19 report lives in
+# ``tests/test_gold_regression.py`` so it shares the N_label analyses with the regression test
+# on one xdist worker (``--dist loadfile``).
