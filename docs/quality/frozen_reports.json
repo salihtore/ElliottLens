@@ -12,6 +12,10 @@
       "docs/gates/P19.md": "aac42a3493a3f30159c0d85cf4dcd48141298c9aeac1a9a76c2dcb9260e0b08f",
       "docs/quality/P19_gold_report.md": "236ac1de9c0cfd38c628875de29b681b9b26e8c016c3237bbac5252e3821e153",
       "docs/quality/P19_subcount_diagnosis.md": "170f9303b6d274543646ef4ccb00eee86044d9a9142c197ed7c455084860b37b"
+    },
+    "P20": {
+      "docs/gates/P20.md": "dcbfedacc0d05c77d83d5d47100c298a72acfcc787a891aa77bff30107000e5a",
+      "docs/quality/P20_live_report.md": "651b3b219d46d408fc8ceef06639756797e258d2a57cea90b0bd210c5911b2d0"
     }
   }
 }
