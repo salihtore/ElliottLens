@@ -359,11 +359,14 @@ def _visible_cell(res: CountResolution) -> str:
 
 
 def render_resolution_table(
-    gold: GoldSet, scales: Mapping[str, LabelScale] | None = None
+    gold: GoldSet,
+    scales: Mapping[str, LabelScale] | None = None,
+    resolved: Resolved | None = None,
 ) -> str:
     """P19.3: shortest leg in candles and whether its inner structure is visible on the
     finest scale (at least 2 interior pivots, R-FRC-4), for Oto N and N_label."""
     scales = label_scales(gold) if scales is None else scales
+    resolved = count_resolutions(gold, scales) if resolved is None else resolved
     lines = [
         (
             "| Altın sayım | Yapı | En kısa bacak (mum) | Oto N | Oto N en ince ölçek "
@@ -372,11 +375,10 @@ def render_resolution_table(
         ),
         "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
-    for key, label_file, count in gold.gold_counts():
-        auto = count_resolution(label_file.series, count, key=key)
+    for key, _, count in gold.gold_counts():
+        auto, fit = resolved[key]
         short = auto.shortest
         n = scales[key].n
-        fit = None if n is None else count_resolution(label_file.series, count, key=key, base_scale=n)
         cells = [
             key,
             count.root_structure,
@@ -665,7 +667,113 @@ def render_summary(gold: GoldSet, audits: Sequence[CountAudit], rows: Sequence[C
     return "\n".join(lines)
 
 
-REPORT_PHASES: tuple[str, ...] = ("P17", "P18")
+def render_frc3_cause_comparison(
+    audits: Sequence[CountAudit], label_audits: Mapping[str, CountAudit]
+) -> str:
+    """P19.5: unverified legs per R-FRC-3 cause with Oto N (all counts, and the counts that have
+    an N_label) and with N_label."""
+    auto = frc3_cause_counts(audits)
+    same = frc3_cause_counts([a for a in audits if a.key in label_audits])
+    fit = frc3_cause_counts(list(label_audits.values()))
+    n_all, n_fit = len(audits), len(label_audits)
+    lines = [
+        "| Neden | Oto N (tüm sayımlar) | Oto N (N_label'lı sayımlar) | N_label | Anlamı |",
+        "| --- | --- | --- | --- | --- |",
+        f"| sayım | {n_all} | {n_fit} | {n_fit} | denetlenen altın sayım |",
+    ]
+    lines.extend(
+        f"| {FRC3_CAUSE_TEXT[cause]} | {auto[cause]} | {same[cause]} | {fit[cause]} "
+        f"| {FRC3_CAUSE_MEANING[cause]} |"
+        for cause in Frc3Cause
+    )
+    lines.append(
+        f"| toplam doğrulanamayan bacak | {sum(auto.values())} | {sum(same.values())} "
+        f"| {sum(fit.values())} | |"
+    )
+    return "\n".join(lines)
+
+
+Resolved = dict[str, tuple[CountResolution, CountResolution | None]]
+
+
+def count_resolutions(gold: GoldSet, scales: Mapping[str, LabelScale]) -> Resolved:
+    """P19.3 resolution of every gold count with Oto N and (if any) with N_label."""
+    out: Resolved = {}
+    for key, label_file, count in gold.gold_counts():
+        n = scales[key].n
+        out[key] = (
+            count_resolution(label_file.series, count, key=key),
+            None
+            if n is None
+            else count_resolution(label_file.series, count, key=key, base_scale=n),
+        )
+    return out
+
+
+def render_p19_summary(
+    scales: Mapping[str, LabelScale],
+    label_audits: Mapping[str, CountAudit],
+    label_rows: Sequence[Comparison],
+    resolved: Resolved,
+) -> str:
+    """P19 headline lines (N_label, its audit and comparison, resolution)."""
+    with_n = {k: s.n for k, s in scales.items() if s.n is not None}
+    statuses = Counter(STATUS_TEXT[a.status] for a in label_audits.values())
+    secondary = [r.secondary for r in label_rows if r.secondary is not None]
+    fit_visible = [fit.shortest.visible for _, fit in resolved.values() if fit is not None]
+    lines = [
+        (
+            f"- P19.2 N_label: {len(with_n)}/{len(scales)} sayımda var ("
+            + (", ".join(f"{k} {n}" for k, n in with_n.items()) or NONE)
+            + f"); yok {len(scales) - len(with_n)} (neden tabloda)."
+        ),
+        "- N_label denetimi: "
+        + (", ".join(f"{text} {n}" for text, n in sorted(statuses.items())) or NONE)
+        + "; R-FRC-3 nedenleri: "
+        + ", ".join(
+            f"{FRC3_CAUSE_TEXT[c]} {n}"
+            for c, n in frc3_cause_counts(list(label_audits.values())).items()
+        )
+        + ".",
+        (
+            f"- N_label karşılaştırma (full esas): {len(label_rows)} analiz; geçerli sayım "
+            f"bulunan {sum(r.total_valid_counts > 0 for r in label_rows)}; birebir "
+            f"{sum(r.exact is not None for r in label_rows)}; ±{BAR_TOLERANCE} bar "
+            f"{sum(r.tolerant is not None for r in label_rows)}; analiz hatası "
+            f"{sum(r.error is not None for r in label_rows)}. recent: geçerli sayım bulunan "
+            f"{sum(r.total_valid_counts > 0 for r in secondary)}; birebir "
+            f"{sum(r.exact is not None for r in secondary)}; ±{BAR_TOLERANCE} bar "
+            f"{sum(r.tolerant is not None for r in secondary)}."
+        ),
+        (
+            "- P19.3 en kısa bacağın iç yapısı en ince ölçekte görülebilir: oto N "
+            f"{sum(auto.shortest.visible for auto, _ in resolved.values())}/{len(resolved)}, "
+            f"N_label {sum(fit_visible)}/{len(fit_visible)}."
+        ),
+    ]
+    return "\n".join(lines)
+
+
+REPORT_PHASES: tuple[str, ...] = ("P17", "P18", "P19")
+P19_ADDITIONS = (
+    "P19 ekleri (P18 biçimine): P19.2 etiket-uyumlu N (N_label: 2..30 içinde sayımın tüm "
+    "pivotlarının pivot olduğu en büyük N; ölçüm seçeneği, kural değil) ile denetim ve "
+    "karşılaştırma oto N'nin yanında, P19.3 çözünürlük göstergesi ve R-FRC-3 neden dağılımı "
+    "her iki N için."
+)
+P19_LABEL_SCALE_TEXT = (
+    "N_label: 2..30 tam sayılarından, sayımın tüm pivotlarının aynı bar ve türde ölçek-N "
+    "pivotu olduğu (R-PIV-1 N-mum fitil ucu, R-PIV-3 dönüşüm) en büyük N. Denetimde sayım "
+    "ölçeği N_label, doğrulama ölçekleri N_label/2, N_label/4 (en az 2); karşılaştırmada taban "
+    "N = N_label (full esas, recent ikincil). Böyle bir N yoksa nedeni 'Not' sütunundadır. "
+    "Kural değişmez; bu bir ölçüm seçeneğidir."
+)
+P19_RESOLUTION_TEXT = (
+    "Bacak uzunluğu mum sayısıdır (iki uç mum dahil). 'Görülebilir': en kısa bacağın içinde, "
+    "analiz seviyelerinin en ince ölçeğinde (R-FRC-4: N/2, N/4, en az 2) en az 2 pivot var, "
+    "yani alt ölçekte en az 3 bacak görünebilir (R-FRC-1, R-FRC-4). Parantezde en kısa "
+    "bacaktaki iç pivot sayısı ve iç yapısı görülebilen bacak sayısı."
+)
 P18_ADDITIONS = (
     "P18 ekleri (P17 biçimine): P18.3 içe aktarım tablosu (schema_version 1 ve 2, v1 → v2 "
     "uyarıları), P18.4 karşılaştırması (`full` esas, `recent` ikincil sütun, derece, alt "
@@ -680,8 +788,10 @@ def render_report(directory: Path, root: Path = ROOT, *, phase: str = "P17") -> 
         raise ValueError(f"phase must be one of {REPORT_PHASES}, got {phase!r}")
     gold = discover_label_set(directory)
     audits = audit_gold_set(gold)
-    rows = compare_gold_set(gold)
-    p18 = phase == "P18"
+    cache = ComparisonCache()
+    rows = compare_gold_set(gold, cache=cache)
+    p19 = phase == "P19"
+    p18 = phase == "P18" or p19  # P19 is the P18 report plus the P19 additions
     intro = (
         "Üretim (yeniden üretilebilir, elle düzenlenmez):\n\n"
         "```\n.venv312/Scripts/python.exe scripts/gold_report.py "
@@ -692,6 +802,43 @@ def render_report(directory: Path, root: Path = ROOT, *, phase: str = "P17") -> 
     )
     if p18:
         intro += "\n\n" + P18_ADDITIONS
+    summary = render_summary(gold, audits, rows)
+    p19_sections: list[str] = []
+    cause_section = [
+        "### R-FRC-3 nedenleri (P18.5)",
+        (
+            "Doğrulanamayan her bacak tek bir nedene ayrılır (yalnızca raporlama; kural "
+            "değişmedi). Öncelik: alt sayım arandıysa (c); aranmadıysa ve R-PIV-6 engeli "
+            "varsa (b); en ince ölçeğe kadar atomikse (a); kalanlar 'diğer'."
+        ),
+        render_frc3_cause_table(audits),
+    ]
+    if p19:
+        intro += "\n\n" + P19_ADDITIONS
+        scales = label_scales(gold)
+        label_audits = audit_gold_set_at_scales(gold, {k: s.n for k, s in scales.items()})
+        label_rows = compare_gold_set_at_label_scale(gold, scales, cache=cache)
+        resolved = count_resolutions(gold, scales)
+        summary += "\n" + render_p19_summary(scales, label_audits, label_rows, resolved)
+        p19_sections = [
+            "## P19.2 — Etiket-uyumlu N: oto N ve N_label yan yana",
+            P19_LABEL_SCALE_TEXT,
+            render_label_scale_table(audits, scales, label_audits, label_rows),
+            "## P19.3 — Çözünürlük göstergesi",
+            P19_RESOLUTION_TEXT,
+            render_resolution_table(gold, scales, resolved),
+        ]
+        cause_section = [
+            "### R-FRC-3 nedenleri: oto N ve N_label (P19.5)",
+            (
+                "Doğrulanamayan her bacak tek bir nedene ayrılır (P18.5; yalnızca raporlama, "
+                "kural değişmedi). Öncelik: alt sayım arandıysa (c); aranmadıysa ve R-PIV-6 "
+                "engeli varsa (b); en ince ölçeğe kadar atomikse (a); kalanlar 'diğer'. "
+                "N_label sütunu yalnızca N_label'ı olan sayımları içerir; aynı sayımların oto N "
+                "değerleri ayrı sütundadır."
+            ),
+            render_frc3_cause_comparison(audits, label_audits),
+        ]
     import_section = (
         [
             "## P18.3 — İçe aktarım (schema_version 1 ve 2)",
@@ -710,10 +857,11 @@ def render_report(directory: Path, root: Path = ROOT, *, phase: str = "P17") -> 
         f"# {phase} — Altın etiket kümesi raporu",
         intro,
         "## Özet",
-        render_summary(gold, audits, rows),
+        summary,
         "## Altın küme",
         render_gold_set_table(gold),
         *import_section,
+        *p19_sections,
         "## P17.3 — İnsan sayımlarının kural denetimi",
         (
             "Her altın sayım kendi mumlarında, aracın gördüğü ölçeklerde (R-PIV-5 oto N; sayım "
@@ -729,13 +877,7 @@ def render_report(directory: Path, root: Path = ROOT, *, phase: str = "P17") -> 
         render_audit_table(audits),
         "### Bacaklar (R-FRC-3/4)",
         render_leg_table(audits),
-        "### R-FRC-3 nedenleri (P18.5)",
-        (
-            "Doğrulanamayan her bacak tek bir nedene ayrılır (yalnızca raporlama; kural "
-            "değişmedi). Öncelik: alt sayım arandıysa (c); aranmadıysa ve R-PIV-6 engeli "
-            "varsa (b); en ince ölçeğe kadar atomikse (a); kalanlar 'diğer'."
-        ),
-        render_frc3_cause_table(audits),
+        *cause_section,
         "### El pivotlarının ölçeklerdeki karşılığı",
         render_pivot_table(audits),
         "## P17.4 — Araçla karşılaştırma",
