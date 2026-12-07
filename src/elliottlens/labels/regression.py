@@ -23,6 +23,7 @@ from elliottlens.labels.compare import (
     ComparisonCache,
     compare_gold_set,
     compare_gold_set_at_label_scale,
+    shared_comparison_cache,
 )
 from elliottlens.labels.goldset import GoldSet
 from elliottlens.labels.label_scale import LabelScale, label_scales
@@ -112,7 +113,7 @@ def baseline_comparisons(
     gold: GoldSet, *, cache: ComparisonCache | None = None
 ) -> BaselineComparisons:
     """Per-N comparisons (``COMPARE_SCALES``) and N_label comparisons sharing one cache."""
-    cache = ComparisonCache() if cache is None else cache
+    cache = shared_comparison_cache() if cache is None else cache
     scales = label_scales(gold)
     return BaselineComparisons(
         compare_gold_set(gold, cache=cache),

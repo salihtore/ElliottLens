@@ -36,9 +36,9 @@ from elliottlens.labels.audit import CountAudit, audit_count
 from elliottlens.labels.compare import (
     BAR_TOLERANCE,
     Comparison,
-    ComparisonCache,
     compare_gold_set,
     compare_gold_set_at_label_scale,
+    shared_comparison_cache,
 )
 from elliottlens.labels.goldset import label_set_of_file
 from elliottlens.labels.label_scale import label_scales
@@ -112,7 +112,7 @@ def check_label(json_path: Path) -> tuple[str, bool]:
     )
     lines.append(f"  CSV: {entry.csv_name}, {len(label_file.series)} mum")
     scales = label_scales(gold)
-    cache = ComparisonCache()
+    cache = shared_comparison_cache()
     auto_rows = {row.key: row for row in compare_gold_set(gold, scales=(None,), cache=cache)}
     fit_rows = {
         row.key: row for row in compare_gold_set_at_label_scale(gold, scales, cache=cache)

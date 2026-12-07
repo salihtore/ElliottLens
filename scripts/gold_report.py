@@ -51,6 +51,7 @@ from elliottlens.labels.compare import (
     SubCountMatch,
     compare_gold_set,
     compare_gold_set_at_label_scale,
+    shared_comparison_cache,
 )
 from elliottlens.labels.goldset import GoldSet, discover_label_set
 from elliottlens.labels.label_scale import LabelScale, label_scales
@@ -788,7 +789,7 @@ def render_report(directory: Path, root: Path = ROOT, *, phase: str = "P17") -> 
         raise ValueError(f"phase must be one of {REPORT_PHASES}, got {phase!r}")
     gold = discover_label_set(directory)
     audits = audit_gold_set(gold)
-    cache = ComparisonCache()
+    cache = shared_comparison_cache()  # P19.6: analyses shared within the process
     rows = compare_gold_set(gold, cache=cache)
     p19 = phase == "P19"
     p18 = phase == "P18" or p19  # P19 is the P18 report plus the P19 additions

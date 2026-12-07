@@ -163,7 +163,7 @@ Kısıtlar (insan): test gevşetme yok, test atlama yok, git push yok.
 - [x] P19.3 Çözünürlük göstergesi: her altın sayım için en kısa bacağın mum sayısı ve "en ince ölçekte iç yapısı görülebilir mi" raporda. `scripts/check_label.py <json>`: tek etiket dosyası için içe aktarma + denetim + karşılaştırma özeti (oto N ve N_label) — kabul: test + betik çıktısı.
 - [x] P19.4 Baseline: P19.2 sonrası `tests/gold/baseline.json` N_label dahil yeniden üretilir (bu seferlik insan onaylı; PROGRESS notu) — kabul: test.
 - [x] P19.5 Rapor: `docs/quality/P19_gold_report.md` (oto N ve N_label yan yana; R-FRC-3 neden dağılımı her iki N için), betikle yeniden üretilebilir — kabul: rapor.
-- [ ] P19.6 Süre: verify < 120 sn kalmalı, hedef < 90 sn. P19.2'nin ek analizleri önbellekten gelir; en yavaş 10 test önce/sonra ölçülür. Hiçbir test atlanmaz ve gevşetilmez — kabul: ölçüm.
+- [x] P19.6 Süre: verify < 120 sn kalmalı, hedef < 90 sn. P19.2'nin ek analizleri önbellekten gelir; en yavaş 10 test önce/sonra ölçülür. Hiçbir test atlanmaz ve gevşetilmez — kabul: ölçüm.
 - [ ] P19.7 Alt sayım teşhisi: SOL 5m c2 (c1'in 1. bacağı, 300→314) araç ağacında neden hiçbir derinlikte düğüm değil (max_depth, ölçek, çözünürlük)? Kısa teşhis; kural değişmez — kabul: teşhis notu.
 Kabul testi (insan): `docs/gates/P19.md` ve `docs/quality/P19_gold_report.md`'yi oku; verify yeşil ve < 120 sn.
 

@@ -47,6 +47,8 @@ SECONDARY_MODE: CompareMode = "recent"
 COMPARE_MODE: CompareMode = SECONDARY_MODE
 
 BarDiffs = tuple[tuple[str, int], ...]
+# Analysis cache key (P19.6): candle content, requested N (None = R-PIV-5), mode, depth.
+AnalysisKey = tuple[OHLCVSeries, int | None, CompareMode, int]
 
 
 @dataclass(frozen=True, slots=True)
@@ -272,6 +274,11 @@ class _Analysis:
     total_valid_counts: int
     error: str | None
 
+    @property
+    def key(self) -> AnalysisKey:
+        """Cache key: candle content, N as requested (``None`` = automatic), mode, depth."""
+        return (self.series, self.pivot_scale, self.mode, self.max_depth)
+
     def rejected(self) -> tuple[NearMiss, ...]:
         """P13.2 near-miss candidates, searched as ``/analyze`` does for an empty result."""
         levels = analysis_levels(self.series, self.base)
@@ -321,7 +328,7 @@ def _compare(
     *,
     key: str,
     parent: tuple[str, LabelCount] | None,
-    rejected_cache: dict[int, tuple[NearMiss, ...]] | None = None,
+    rejected_cache: dict[AnalysisKey, tuple[NearMiss, ...]] | None = None,
 ) -> Comparison:
     gold = tuple(p.bar for p in count.pivots)
     common = {
@@ -355,9 +362,9 @@ def _compare(
     nearest_rejected: RejectedMatch | None = None
     if not matches:
         cache = {} if rejected_cache is None else rejected_cache
-        candidates = cache.get(id(analysis))
+        candidates = cache.get(analysis.key)
         if candidates is None:
-            candidates = cache[id(analysis)] = analysis.rejected()
+            candidates = cache[analysis.key] = analysis.rejected()
         rejected = [_rejected(item, count) for item in candidates]
         if rejected:
             nearest_rejected = min(
@@ -417,27 +424,35 @@ def compare_count(
 
 @dataclass
 class ComparisonCache:
-    """Analyses shared between comparisons of one gold set (P19.2, P19.6).
+    """Analyses shared between comparisons (P19.2, P19.6).
 
-    Keyed by the candle series (identity), N (``None`` = R-PIV-5 automatic) and mode, so the
-    per-N comparison and the N_label comparison run each analysis once. The near-miss search
-    of an empty analysis is cached as well. Only use one cache with one loaded gold set.
+    Keyed by the candle content (``OHLCVSeries`` is a frozen value), N (``None`` = R-PIV-5
+    automatic), mode and depth: the per-N comparison, the N_label comparison, a re-loaded gold
+    set and every other caller in the process run each analysis once. An analysis is a pure
+    function of that key, so a hit is identical to a recomputation. The near-miss search of
+    an empty analysis is cached as well (keyed by the cached analysis, which stays alive here).
     """
 
-    analyses: dict[tuple[int, int | None, CompareMode, int], _Analysis] = field(
-        default_factory=dict
-    )
-    rejected: dict[int, tuple[NearMiss, ...]] = field(default_factory=dict)
+    analyses: dict[AnalysisKey, _Analysis] = field(default_factory=dict)
+    rejected: dict[AnalysisKey, tuple[NearMiss, ...]] = field(default_factory=dict)
 
     def analysis(
         self, series: OHLCVSeries, n: int | None, mode: CompareMode, max_depth: int
     ) -> _Analysis:
         """The analysis of ``series`` with base N ``n`` in ``mode`` (computed once)."""
-        cache_key = (id(series), n, mode, max_depth)
+        cache_key = (series, n, mode, max_depth)
         found = self.analyses.get(cache_key)
         if found is None:
             found = self.analyses[cache_key] = _analyze(series, n, mode, max_depth)
         return found
+
+
+_SHARED_CACHE = ComparisonCache()
+
+
+def shared_comparison_cache() -> ComparisonCache:
+    """The process-wide cache used when no ``cache`` is passed (P19.6)."""
+    return _SHARED_CACHE
 
 
 def _parent(
@@ -484,7 +499,7 @@ def compare_gold_set(
     Rows are ``PRIMARY_MODE`` (full) comparisons whose ``secondary`` is the same comparison in
     ``SECONDARY_MODE`` (recent). Each analysis runs once per file, N and mode (``cache``).
     """
-    cache = ComparisonCache() if cache is None else cache
+    cache = shared_comparison_cache() if cache is None else cache
     rows: list[Comparison] = []
     for key, label_file, count in gold.gold_counts():
         parent = _parent(gold, label_file, count)
@@ -509,7 +524,7 @@ def compare_gold_set_at_label_scale(
     Counts without an N_label are left out (``label_scales[key].reason`` says why); gold-set
     order. Analyses are shared through ``cache`` with ``compare_gold_set``.
     """
-    cache = ComparisonCache() if cache is None else cache
+    cache = shared_comparison_cache() if cache is None else cache
     rows: list[Comparison] = []
     for key, label_file, count in gold.gold_counts():
         n = label_scales[key].n
@@ -541,4 +556,5 @@ __all__ = [
     "compare_gold_set_at_label_scale",
     "match_sub_count",
     "parent_leg_bars",
+    "shared_comparison_cache",
 ]
