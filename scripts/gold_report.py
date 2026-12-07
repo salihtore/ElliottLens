@@ -37,6 +37,7 @@ from elliottlens.labels.compare import (
     BAR_TOLERANCE,
     Comparison,
     CountMatch,
+    SubCountMatch,
     compare_gold_set,
 )
 from elliottlens.labels.goldset import GoldSet, discover_label_set
@@ -239,46 +240,119 @@ def _flag(match: CountMatch | None, field: str) -> str:
     return NONE if value is None else str(value)
 
 
+def _n_cell(row: Comparison) -> str:
+    return f"oto → {row.base_scale}" if row.base_scale_auto else str(row.base_scale)
+
+
+def _nearest_cell(row: Comparison) -> str:
+    if row.error is not None:
+        return f"analiz hatası: {row.error}"
+    if (row.exact or row.tolerant) is not None:
+        return NONE
+    if row.nearest is not None:
+        near = row.nearest
+        other = "" if near.same_structure else f" (yapı {near.structure})"
+        return f"#{near.rank} {near.structure}{other}: {_diffs(near.bar_diffs)}"
+    if row.nearest_rejected is not None:
+        rej = row.nearest_rejected
+        return (
+            f"geçerli sayım yok; en yakın reddedilen aday {rej.structure} "
+            f"(ölçek {rej.scale}, bar {'-'.join(map(str, rej.bars))}): "
+            f"{_diffs(rej.bar_diffs)}; ihlaller {', '.join(rej.violations)}"
+        )
+    return "geçerli sayım ve aday yok"
+
+
+def _secondary_cells(row: Comparison) -> list[str]:
+    second = row.secondary
+    if second is None:
+        return [NONE, NONE, NONE]
+    if second.error is not None:
+        return ["hata", NONE, NONE]
+    return [str(second.total_valid_counts), _match_cell(second.exact), _match_cell(second.tolerant)]
+
+
 def render_compare_table(rows: Sequence[Comparison]) -> str:
-    """P17.4: rank of the gold count in the tool's full ranking, per N."""
+    """P17.4/P18.4: rank of the gold count in the tool's full ranking, per N.
+
+    ``full`` (whole CSV) is the primary result; ``recent`` is the secondary column.
+    """
     lines = [
         (
-            f"| Altın sayım | N | Geçerli sayım | Birebir sıra | ±{BAR_TOLERANCE} bar sıra "
-            "| tie_group | end_provisional | En yakın (eşleşme yoksa) |"
+            f"| Altın sayım | N | Derece | full geçerli | full birebir sıra "
+            f"| full ±{BAR_TOLERANCE} bar sıra | tie_group | end_provisional | recent geçerli "
+            f"| recent birebir sıra | recent ±{BAR_TOLERANCE} bar sıra "
+            "| En yakın (full, eşleşme yoksa) |"
         ),
-        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for row in rows:
-        n = f"oto → {row.base_scale}" if row.base_scale_auto else str(row.base_scale)
         matched = row.exact or row.tolerant
-        if row.error is not None:
-            nearest = f"analiz hatası: {row.error}"
-        elif matched is not None:
-            nearest = NONE
-        elif row.nearest is not None:
-            near = row.nearest
-            other = "" if near.same_structure else f" (yapı {near.structure})"
-            nearest = f"#{near.rank} {near.structure}{other}: {_diffs(near.bar_diffs)}"
-        elif row.nearest_rejected is not None:
-            rej = row.nearest_rejected
-            nearest = (
-                f"geçerli sayım yok; en yakın reddedilen aday {rej.structure} "
-                f"(ölçek {rej.scale}, bar {'-'.join(map(str, rej.bars))}): "
-                f"{_diffs(rej.bar_diffs)}; ihlaller {', '.join(rej.violations)}"
-            )
-        else:
-            nearest = "geçerli sayım ve aday yok"
         cells = [
             row.key,
-            n,
+            _n_cell(row),
+            row.degree or NONE,
             str(row.total_valid_counts),
             _match_cell(row.exact),
             _match_cell(row.tolerant),
             _flag(matched, "tie_group"),
             _flag(matched, "end_provisional"),
+            *_secondary_cells(row),
+            _nearest_cell(row),
+        ]
+        lines.append("| " + " | ".join(_cell(c) for c in cells) + " |")
+    return "\n".join(lines)
+
+
+def _sub_nearest_cell(sub: SubCountMatch) -> str:
+    if (sub.exact or sub.tolerant) is not None:
+        return NONE
+    if sub.nearest is None:
+        return "araçta bu bacak yok"
+    near = sub.nearest
+    return (
+        f"#{near.rank} {near.structure} ({'-'.join(map(str, near.bars))}): "
+        f"{_diffs(near.bar_diffs)}"
+    )
+
+
+def render_sub_count_table(rows: Sequence[Comparison]) -> str:
+    """P18.4: gold sub-counts (``parent_id``) as the sub-structure of the same leg in the tool.
+
+    A tool node matches when it is the non-root node with the parent leg's label whose ends
+    are within the bar tolerance of that leg; the rank is that of its root count.
+    """
+    lines = [
+        (
+            f"| Alt sayım | Üst sayım | Bacak | Derece | N | Yapı | full birebir sıra "
+            f"| full ±{BAR_TOLERANCE} bar sıra | recent birebir sıra "
+            f"| recent ±{BAR_TOLERANCE} bar sıra | Araçtaki bacağın alt yapısı "
+            "(full, eşleşme yoksa) |"
+        ),
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for row in rows:
+        sub = row.sub
+        if sub is None:
+            continue
+        second = row.secondary.sub if row.secondary is not None else None
+        nearest = f"analiz hatası: {row.error}" if row.error is not None else _sub_nearest_cell(sub)
+        cells = [
+            row.key,
+            sub.parent_key,
+            f"{sub.parent_label} ({sub.leg_bars[0]}→{sub.leg_bars[1]})",
+            row.degree or NONE,
+            _n_cell(row),
+            row.gold_structure,
+            _match_cell(sub.exact),
+            _match_cell(sub.tolerant),
+            NONE if second is None else _match_cell(second.exact),
+            NONE if second is None else _match_cell(second.tolerant),
             nearest,
         ]
         lines.append("| " + " | ".join(_cell(c) for c in cells) + " |")
+    if len(lines) == 2:
+        lines.append("| " + " | ".join(["alt sayım yok", *[NONE] * 10]) + " |")
     return "\n".join(lines)
 
 
@@ -420,13 +494,30 @@ def render_summary(gold: GoldSet, audits: Sequence[CountAudit], rows: Sequence[C
         + (", ".join(f"{rule} {n}" for rule, n in sorted(rules.items())) or "yok")
         + ".",
         (
-            f"- P17.4: {len(rows)} analiz (altın sayım × N); geçerli sayım bulunan "
-            f"{sum(r.total_valid_counts > 0 for r in rows)}; birebir eşleşme "
+            f"- P17.4/P18.4 (full esas): {len(rows)} analiz (altın sayım × N); geçerli sayım "
+            f"bulunan {sum(r.total_valid_counts > 0 for r in rows)}; birebir eşleşme "
             f"{sum(r.exact is not None for r in rows)}; ±{BAR_TOLERANCE} bar eşleşme "
             f"{sum(r.tolerant is not None for r in rows)}; analiz hatası "
             f"{sum(r.error is not None for r in rows)}."
         ),
     ]
+    secondary = [r.secondary for r in rows if r.secondary is not None]
+    if secondary:
+        lines.append(
+            f"- recent (ikincil): geçerli sayım bulunan "
+            f"{sum(r.total_valid_counts > 0 for r in secondary)}; birebir eşleşme "
+            f"{sum(r.exact is not None for r in secondary)}; ±{BAR_TOLERANCE} bar eşleşme "
+            f"{sum(r.tolerant is not None for r in secondary)}; analiz hatası "
+            f"{sum(r.error is not None for r in secondary)}."
+        )
+    subs = [r.sub for r in rows if r.sub is not None]
+    if subs:
+        lines.append(
+            f"- Alt sayımlar (P18.4, full): {len(subs)} analiz; araç ağacında aynı bacakta "
+            f"birebir {sum(s.exact is not None for s in subs)}, ±{BAR_TOLERANCE} bar "
+            f"{sum(s.tolerant is not None for s in subs)}."
+        )
+    errors = sorted({*errors, *(r.error for r in secondary if r.error is not None)})
     lines.extend(f"  - Analiz hatası: `{error}`" for error in errors)
     return "\n".join(lines)
 
@@ -476,14 +567,25 @@ def render_report(directory: Path, root: Path = ROOT) -> str:
         render_pivot_table(audits),
         "## P17.4 — Araçla karşılaştırma",
         (
-            "Analiz `/analyze` varsayılanıyla aynıdır (recent, derinlik 2) ama tüm geçerli sayımlar "
+            "P18.4 (insan kararı): esas sonuç `full` (tüm CSV), `recent` ikincil sütundur. Analiz "
+            "`/analyze` ile aynıdır (derinlik 2) ama tüm geçerli sayımlar "
             "sıralanır (`/analyze` en fazla 10 döndürür). Birebir: aynı kök yapı ve tüm pivot "
             f"barları aynı. ±{BAR_TOLERANCE} bar: aynı kök yapı, aynı pivot adedi, her pivot en "
             f"fazla {BAR_TOLERANCE} bar farklı. Sıra, eşleşen en iyi sayımın sırasıdır. Eşleşme "
             "yoksa en yakın sayım ve bar farkları (araç − insan); hiç geçerli sayım yoksa en "
-            "yakın reddedilen aday (P13.2 yakın-ıska araması) ve tüm ihlalleri verilir."
+            "yakın reddedilen aday (P13.2 yakın-ıska araması) ve tüm ihlalleri verilir. "
+            "tie_group, end_provisional ve en yakın sütunu full sonucuna aittir."
         ),
         render_compare_table(rows),
+        "### Alt sayımlar (P18.4)",
+        (
+            "`parent_id` dolu her altın sayım, kök olarak karşılaştırılmasının yanında aracın "
+            "ağacında da aranır: aynı üst bacağın (`parent_label`) alt yapısı, yani o etiketi "
+            f"taşıyan, uçları üst bacağın uçlarına ±{BAR_TOLERANCE} bar içinde olan kök olmayan "
+            "düğüm (her derinlikte). Birebir / ±2 bar ölçütleri kökteki gibidir; sıra, düğümü "
+            "içeren kök sayımın sırasıdır."
+        ),
+        render_sub_count_table(rows),
         "## P17.6 — `data/xrp_c_5m.csv`",
         render_xrp_section(root),
     ]

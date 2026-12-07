@@ -14,7 +14,12 @@ import pytest
 
 from elliottlens.labels.compare import Comparison, CountMatch, compare_gold_set
 from elliottlens.labels.goldset import discover_label_set
-from elliottlens.labels.regression import BASELINE_SETS, baseline_entries, regressions
+from elliottlens.labels.regression import (
+    BASELINE_SETS,
+    baseline_entries,
+    baseline_mode,
+    regressions,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 BASELINE = ROOT / "tests" / "gold" / "baseline.json"
@@ -88,5 +93,7 @@ def test_gold_ranks_do_not_get_worse(set_name: str) -> None:
     if not directory.is_dir() or not any(directory.glob("*.json")):
         pytest.skip(f"{set_name} not present (data/ is git-ignored).")
     rows = compare_gold_set(discover_label_set(directory))
-    found = regressions(_baseline()["sets"][set_name], rows)
+    # P18.4: checked in the mode the baseline was recorded in (P17.5: recent).
+    data = _baseline()
+    found = regressions(data["sets"][set_name], rows, mode=baseline_mode(data))
     assert not found, "\n".join(message for _, message in found)

@@ -14,7 +14,9 @@ Altın küme: `data/labels` (biçim: `docs/contracts/label_format.md`, schema_ve
 - P17.3 sonuç: geçersiz 5, geçersiz (pivot ölçekte yok) 4.
 - R-FRC-3 nedenleri (doğrulanamayan bacak): (a) çözünürlük sınırı 27, (b) R-PIV-6 dış mum 2, (c) gerçek yapı uyumsuzluğu 0, diğer: uç pivotlar ortak ölçekte yok 4, diğer: alt ölçekte uç yok / bütçe 0.
 - P17.3 ihlal edilen kurallar (sayım adedi): R-DIA-3 1, R-FRC-3 9.
-- P17.4: 36 analiz (altın sayım × N); geçerli sayım bulunan 13; birebir eşleşme 0; ±2 bar eşleşme 0; analiz hatası 0.
+- P17.4/P18.4 (full esas): 36 analiz (altın sayım × N); geçerli sayım bulunan 3; birebir eşleşme 0; ±2 bar eşleşme 0; analiz hatası 0.
+- recent (ikincil): geçerli sayım bulunan 13; birebir eşleşme 0; ±2 bar eşleşme 0; analiz hatası 0.
+- Alt sayımlar (P18.4, full): 4 analiz; araç ağacında aynı bacakta birebir 0, ±2 bar 0.
 
 ## Altın küme
 
@@ -119,46 +121,57 @@ Doğrulanamayan her bacak tek bir nedene ayrılır (yalnızca raporlama; kural d
 
 ## P17.4 — Araçla karşılaştırma
 
-Analiz `/analyze` varsayılanıyla aynıdır (recent, derinlik 2) ama tüm geçerli sayımlar sıralanır (`/analyze` en fazla 10 döndürür). Birebir: aynı kök yapı ve tüm pivot barları aynı. ±2 bar: aynı kök yapı, aynı pivot adedi, her pivot en fazla 2 bar farklı. Sıra, eşleşen en iyi sayımın sırasıdır. Eşleşme yoksa en yakın sayım ve bar farkları (araç − insan); hiç geçerli sayım yoksa en yakın reddedilen aday (P13.2 yakın-ıska araması) ve tüm ihlalleri verilir.
+P18.4 (insan kararı): esas sonuç `full` (tüm CSV), `recent` ikincil sütundur. Analiz `/analyze` ile aynıdır (derinlik 2) ama tüm geçerli sayımlar sıralanır (`/analyze` en fazla 10 döndürür). Birebir: aynı kök yapı ve tüm pivot barları aynı. ±2 bar: aynı kök yapı, aynı pivot adedi, her pivot en fazla 2 bar farklı. Sıra, eşleşen en iyi sayımın sırasıdır. Eşleşme yoksa en yakın sayım ve bar farkları (araç − insan); hiç geçerli sayım yoksa en yakın reddedilen aday (P13.2 yakın-ıska araması) ve tüm ihlalleri verilir. tie_group, end_provisional ve en yakın sütunu full sonucuna aittir.
 
-| Altın sayım | N | Geçerli sayım | Birebir sıra | ±2 bar sıra | tie_group | end_provisional | En yakın (eşleşme yoksa) |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| AVAXUSDT_1h_20261202T2100Z_20261206T1700Z#c1 | oto → 7 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday flat (ölçek 7, bar 24-50-59-64): 0 -26, A -9, B -5, C -27; ihlaller R-FRC-3 (B), R-FRC-3 (C), R-FLT-2 (B) |
-| AVAXUSDT_1h_20261202T2100Z_20261206T1700Z#c1 | 10 | 0 | — | — | — | — | geçerli sayım ve aday yok |
-| AVAXUSDT_1h_20261202T2100Z_20261206T1700Z#c1 | 15 | 0 | — | — | — | — | geçerli sayım ve aday yok |
-| AVAXUSDT_1h_20261202T2100Z_20261206T1700Z#c1 | 20 | 0 | — | — | — | — | geçerli sayım ve aday yok |
-| SOLUSDT_15m_20261203T1330Z_20261207T0115Z#c1 | oto → 9 | 2 | — | — | — | — | #1 zigzag (yapı zigzag): 0 -110, 5 -34 |
-| SOLUSDT_15m_20261203T1330Z_20261207T0115Z#c1 | 10 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday diagonal (ölçek 10, bar 230-248-262-300-311-316): 0 -70, 1 -63, 2 -54, 3 -25, 4 -20, 5 -18; ihlaller R-FRC-3 (4), R-FRC-3 (5), R-DIA-3 |
-| SOLUSDT_15m_20261203T1330Z_20261207T0115Z#c1 | 15 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday diagonal (ölçek 15, bar 134-168-190-248-262-300): 0 -166, 1 -143, 2 -126, 3 -77, 4 -69, 5 -34; ihlaller R-FRC-3 (1), R-FRC-3 (2), R-FRC-3 (3), R-FRC-3 (4) |
-| SOLUSDT_15m_20261203T1330Z_20261207T0115Z#c1 | 20 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday diagonal (ölçek 20, bar 134-168-190-248-262-300): 0 -166, 1 -143, 2 -126, 3 -77, 4 -69, 5 -34; ihlaller R-FRC-3 (1), R-FRC-3 (2), R-FRC-3 (4), R-DIA-3 |
-| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1 | oto → 17 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday diagonal (ölçek 17, bar 121-142-180-197-215-226): 0 +71, 1 +72, 2 +99, 3 +99, 4 +111, 5 +105; ihlaller R-FRC-3 (3), R-FRC-3 (4), R-FRC-3 (5), R-DIA-1 (3), R-DIA-6 (2), R-DIA-2 |
-| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1 | 10 | 16 | — | — | — | — | #1 zigzag (yapı zigzag): 0 +0, 5 +94 |
-| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1 | 15 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday diagonal (ölçek 15, bar 98-104-121-142-215-226): 0 +48, 1 +34, 2 +40, 3 +44, 4 +111, 5 +105; ihlaller R-FRC-3 (1), R-FRC-3 (2), R-DIA-6 (2), R-DIA-2 |
-| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1 | 20 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday diagonal (ölçek 20, bar 50-121-142-180-197-215): 0 +0, 1 +51, 2 +61, 3 +82, 4 +93, 5 +94; ihlaller R-FRC-3 (3), R-FRC-3 (4), R-FRC-3 (5) |
-| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c2 | oto → 17 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday diagonal (ölçek 17, bar 121-142-180-197-215-226): 0 +71, 1 +21, 2 +38, 3 +17, 4 +18, 5 +11; ihlaller R-FRC-3 (3), R-FRC-3 (4), R-FRC-3 (5), R-DIA-1 (3), R-DIA-6 (2), R-DIA-2 |
-| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c2 | 10 | 16 | — | — | — | — | #1 zigzag (yapı zigzag): 0 +0, 5 +0 |
-| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c2 | 15 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday diagonal (ölçek 15, bar 98-104-121-142-215-226): 0 +48, 1 -17, 2 -21, 3 -38, 4 +18, 5 +11; ihlaller R-FRC-3 (1), R-FRC-3 (2), R-DIA-6 (2), R-DIA-2 |
-| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c2 | 20 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday diagonal (ölçek 20, bar 50-121-142-180-197-215): 0 +0, 1 +0, 2 +0, 3 +0, 4 +0, 5 +0; ihlaller R-FRC-3 (3), R-FRC-3 (4), R-FRC-3 (5) |
-| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c3 | oto → 17 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday diagonal (ölçek 17, bar 121-142-180-197-215-226): 0 +15, 1 +21, 2 +38, 3 +16, 4 +18, 5 +11; ihlaller R-FRC-3 (3), R-FRC-3 (4), R-FRC-3 (5), R-DIA-1 (3), R-DIA-6 (2), R-DIA-2 |
-| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c3 | 10 | 16 | — | — | — | — | #1 zigzag (yapı zigzag): 0 -56, 5 +0 |
-| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c3 | 15 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday diagonal (ölçek 15, bar 98-104-121-142-215-226): 0 -8, 1 -17, 2 -21, 3 -39, 4 +18, 5 +11; ihlaller R-FRC-3 (1), R-FRC-3 (2), R-DIA-6 (2), R-DIA-2 |
-| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c3 | 20 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday diagonal (ölçek 20, bar 50-121-142-180-197-215): 0 -56, 1 +0, 2 +0, 3 -1, 4 +0, 5 +0; ihlaller R-FRC-3 (3), R-FRC-3 (4), R-FRC-3 (5) |
-| SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | oto → 18 | 0 | — | — | — | — | geçerli sayım ve aday yok |
-| SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | 10 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday wxy (ölçek 10, bar 15-32-50-61): 0 -35, W -29, X -27, Y -21; ihlaller R-FRC-3 (W), R-FRC-3 (X), R-WXY-2 (Y), R-WXY-3 (X) |
-| SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | 15 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday wxy (ölçek 15, bar 15-32-50-61): 0 -35, W -29, X -27, Y -21; ihlaller R-FRC-3 (W), R-WXY-2 (Y), R-WXY-3 (X) |
-| SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | 20 | 0 | — | — | — | — | geçerli sayım ve aday yok |
-| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1 | oto → 7 | 39 | — | — | — | — | #34 diagonal: 0 -211, 1 -170, 2 -131, 3 -73, 4 -64, 5 +15 |
-| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1 | 10 | 20 | — | — | — | — | #17 diagonal: 0 -211, 1 -170, 2 -131, 3 -73, 4 +4, 5 +15 |
-| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1 | 15 | 4 | — | — | — | — | #1 zigzag (yapı zigzag): 0 -251, 5 +15 |
-| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1 | 20 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday diagonal (ölçek 20, bar 89-144-185-300-333-348): 0 -211, 1 -170, 2 -133, 3 -26, 4 +4, 5 +15; ihlaller R-FRC-3 (4), R-DIA-3 |
-| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2 | oto → 7 | 39 | — | — | — | — | #34 diagonal: 0 -211, 1 -160, 2 -119, 3 -56, 4 -45, 5 +34 |
-| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2 | 10 | 20 | — | — | — | — | #17 diagonal: 0 -211, 1 -160, 2 -119, 3 -56, 4 +23, 5 +34 |
-| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2 | 15 | 4 | — | — | — | — | #1 zigzag (yapı zigzag): 0 -251, 5 +34 |
-| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2 | 20 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday diagonal (ölçek 20, bar 89-144-185-300-333-348): 0 -211, 1 -160, 2 -121, 3 -9, 4 +23, 5 +34; ihlaller R-FRC-3 (4), R-DIA-3 |
-| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c3 | oto → 7 | 39 | — | — | — | — | #34 diagonal (yapı diagonal): 0 -244, W -191, X -151, Y -88, XX -81, Z +0 |
-| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c3 | 10 | 20 | — | — | — | — | #17 diagonal (yapı diagonal): 0 -244, W -191, X -151, Y -88, XX -13, Z +0 |
-| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c3 | 15 | 4 | — | — | — | — | #1 zigzag (yapı zigzag): 0 -284, Z +0 |
-| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c3 | 20 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday wxyxz (ölçek 20, bar 89-144-185-300-333-348): 0 -244, W -191, X -153, Y -41, XX -13, Z +0; ihlaller R-FRC-3 (XX), R-WXY-2 (W), R-WXY-2 (Y), R-WXY-2 (Z) |
+| Altın sayım | N | Derece | full geçerli | full birebir sıra | full ±2 bar sıra | tie_group | end_provisional | recent geçerli | recent birebir sıra | recent ±2 bar sıra | En yakın (full, eşleşme yoksa) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| AVAXUSDT_1h_20261202T2100Z_20261206T1700Z#c1 | oto → 7 | — | 0 | — | — | — | — | 0 | — | — | geçerli sayım ve aday yok |
+| AVAXUSDT_1h_20261202T2100Z_20261206T1700Z#c1 | 10 | — | 0 | — | — | — | — | 0 | — | — | geçerli sayım ve aday yok |
+| AVAXUSDT_1h_20261202T2100Z_20261206T1700Z#c1 | 15 | — | 0 | — | — | — | — | 0 | — | — | geçerli sayım ve aday yok |
+| AVAXUSDT_1h_20261202T2100Z_20261206T1700Z#c1 | 20 | — | 0 | — | — | — | — | 0 | — | — | geçerli sayım ve aday yok |
+| SOLUSDT_15m_20261203T1330Z_20261207T0115Z#c1 | oto → 9 | minor | 0 | — | — | — | — | 2 | — | — | geçerli sayım ve aday yok |
+| SOLUSDT_15m_20261203T1330Z_20261207T0115Z#c1 | 10 | minor | 0 | — | — | — | — | 0 | — | — | geçerli sayım yok; en yakın reddedilen aday diagonal (ölçek 10, bar 134-168-190-248-262-316): 0 -166, 1 -143, 2 -126, 3 -77, 4 -69, 5 -18; ihlaller R-FRC-3 (1), R-FRC-3 (2) |
+| SOLUSDT_15m_20261203T1330Z_20261207T0115Z#c1 | 15 | minor | 0 | — | — | — | — | 0 | — | — | geçerli sayım yok; en yakın reddedilen aday diagonal (ölçek 15, bar 134-168-190-248-262-300): 0 -166, 1 -143, 2 -126, 3 -77, 4 -69, 5 -34; ihlaller R-FRC-3 (1), R-FRC-3 (2), R-FRC-3 (3), R-FRC-3 (4) |
+| SOLUSDT_15m_20261203T1330Z_20261207T0115Z#c1 | 20 | minor | 0 | — | — | — | — | 0 | — | — | geçerli sayım yok; en yakın reddedilen aday diagonal (ölçek 20, bar 134-168-190-248-262-300): 0 -166, 1 -143, 2 -126, 3 -77, 4 -69, 5 -34; ihlaller R-FRC-3 (1), R-FRC-3 (2), R-FRC-3 (4), R-DIA-3 |
+| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1 | oto → 17 | — | 0 | — | — | — | — | 0 | — | — | geçerli sayım yok; en yakın reddedilen aday zigzag (ölçek 34, bar 50-121-142-180): 0 +0, 5 +59; ihlaller R-ZZ-1 (C) |
+| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1 | 10 | — | 0 | — | — | — | — | 16 | — | — | geçerli sayım yok; en yakın reddedilen aday diagonal (ölçek 20, bar 50-121-142-180-197-215): 0 +0, 1 +51, 2 +61, 3 +82, 4 +93, 5 +94; ihlaller R-FRC-3 (3), R-FRC-3 (4), R-FRC-3 (5) |
+| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1 | 15 | — | 0 | — | — | — | — | 0 | — | — | geçerli sayım yok; en yakın reddedilen aday zigzag (ölçek 30, bar 50-121-142-215): 0 +0, 5 +94; ihlaller R-ZZ-1 (C) |
+| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1 | 20 | — | 0 | — | — | — | — | 0 | — | — | geçerli sayım yok; en yakın reddedilen aday diagonal (ölçek 20, bar 50-121-142-180-197-215): 0 +0, 1 +51, 2 +61, 3 +82, 4 +93, 5 +94; ihlaller R-FRC-3 (3), R-FRC-3 (4), R-FRC-3 (5) |
+| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c2 | oto → 17 | — | 0 | — | — | — | — | 0 | — | — | geçerli sayım yok; en yakın reddedilen aday zigzag (ölçek 34, bar 50-121-142-180): 0 +0, 5 -35; ihlaller R-ZZ-1 (C) |
+| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c2 | 10 | — | 0 | — | — | — | — | 16 | — | — | geçerli sayım yok; en yakın reddedilen aday diagonal (ölçek 20, bar 50-121-142-180-197-215): 0 +0, 1 +0, 2 +0, 3 +0, 4 +0, 5 +0; ihlaller R-FRC-3 (3), R-FRC-3 (4), R-FRC-3 (5) |
+| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c2 | 15 | — | 0 | — | — | — | — | 0 | — | — | geçerli sayım yok; en yakın reddedilen aday zigzag (ölçek 30, bar 50-121-142-215): 0 +0, 5 +0; ihlaller R-ZZ-1 (C) |
+| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c2 | 20 | — | 0 | — | — | — | — | 0 | — | — | geçerli sayım yok; en yakın reddedilen aday diagonal (ölçek 20, bar 50-121-142-180-197-215): 0 +0, 1 +0, 2 +0, 3 +0, 4 +0, 5 +0; ihlaller R-FRC-3 (3), R-FRC-3 (4), R-FRC-3 (5) |
+| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c3 | oto → 17 | — | 0 | — | — | — | — | 0 | — | — | geçerli sayım yok; en yakın reddedilen aday zigzag (ölçek 34, bar 50-121-142-180): 0 -56, 5 -35; ihlaller R-ZZ-1 (C) |
+| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c3 | 10 | — | 0 | — | — | — | — | 16 | — | — | geçerli sayım yok; en yakın reddedilen aday diagonal (ölçek 20, bar 50-121-142-180-197-215): 0 -56, 1 +0, 2 +0, 3 -1, 4 +0, 5 +0; ihlaller R-FRC-3 (3), R-FRC-3 (4), R-FRC-3 (5) |
+| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c3 | 15 | — | 0 | — | — | — | — | 0 | — | — | geçerli sayım yok; en yakın reddedilen aday zigzag (ölçek 30, bar 50-121-142-215): 0 -56, 5 +0; ihlaller R-ZZ-1 (C) |
+| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c3 | 20 | — | 0 | — | — | — | — | 0 | — | — | geçerli sayım yok; en yakın reddedilen aday diagonal (ölçek 20, bar 50-121-142-180-197-215): 0 -56, 1 +0, 2 +0, 3 -1, 4 +0, 5 +0; ihlaller R-FRC-3 (3), R-FRC-3 (4), R-FRC-3 (5) |
+| SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | oto → 18 | — | 0 | — | — | — | — | 0 | — | — | geçerli sayım ve aday yok |
+| SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | 10 | — | 0 | — | — | — | — | 0 | — | — | geçerli sayım yok; en yakın reddedilen aday wxy (ölçek 10, bar 15-32-50-61): 0 -35, W -29, X -27, Y -21; ihlaller R-FRC-3 (W), R-FRC-3 (X), R-WXY-2 (Y), R-WXY-3 (X) |
+| SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | 15 | — | 0 | — | — | — | — | 0 | — | — | geçerli sayım yok; en yakın reddedilen aday wxy (ölçek 15, bar 15-32-50-61): 0 -35, W -29, X -27, Y -21; ihlaller R-FRC-3 (W), R-WXY-2 (Y), R-WXY-3 (X) |
+| SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | 20 | — | 0 | — | — | — | — | 0 | — | — | geçerli sayım ve aday yok |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1 | oto → 7 | micro | 6 | — | — | — | — | 39 | — | — | #4 diagonal: 0 -251, 1 -236, 2 -229, 3 -182, 4 -142, 5 +15 |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1 | 10 | micro | 0 | — | — | — | — | 20 | — | — | geçerli sayım ve aday yok |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1 | 15 | micro | 0 | — | — | — | — | 4 | — | — | geçerli sayım ve aday yok |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1 | 20 | micro | 0 | — | — | — | — | 0 | — | — | geçerli sayım ve aday yok |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2 | oto → 7 | submicro | 6 | — | — | — | — | 39 | — | — | #4 diagonal: 0 -251, 1 -226, 2 -217, 3 -165, 4 -123, 5 +34 |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2 | 10 | submicro | 0 | — | — | — | — | 20 | — | — | geçerli sayım ve aday yok |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2 | 15 | submicro | 0 | — | — | — | — | 4 | — | — | geçerli sayım ve aday yok |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2 | 20 | submicro | 0 | — | — | — | — | 0 | — | — | geçerli sayım ve aday yok |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c3 | oto → 7 | micro | 6 | — | — | — | — | 39 | — | — | #4 diagonal (yapı diagonal): 0 -284, W -257, X -249, Y -197, XX -159, Z +0 |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c3 | 10 | micro | 0 | — | — | — | — | 20 | — | — | geçerli sayım ve aday yok |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c3 | 15 | micro | 0 | — | — | — | — | 4 | — | — | geçerli sayım ve aday yok |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c3 | 20 | micro | 0 | — | — | — | — | 0 | — | — | geçerli sayım ve aday yok |
+
+### Alt sayımlar (P18.4)
+
+`parent_id` dolu her altın sayım, kök olarak karşılaştırılmasının yanında aracın ağacında da aranır: aynı üst bacağın (`parent_label`) alt yapısı, yani o etiketi taşıyan, uçları üst bacağın uçlarına ±2 bar içinde olan kök olmayan düğüm (her derinlikte). Birebir / ±2 bar ölçütleri kökteki gibidir; sıra, düğümü içeren kök sayımın sırasıdır.
+
+| Alt sayım | Üst sayım | Bacak | Derece | N | Yapı | full birebir sıra | full ±2 bar sıra | recent birebir sıra | recent ±2 bar sıra | Araçtaki bacağın alt yapısı (full, eşleşme yoksa) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2 | SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1 | 1 (300→314) | submicro | oto → 7 | diagonal | — | — | — | — | araçta bu bacak yok |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2 | SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1 | 1 (300→314) | submicro | 10 | diagonal | — | — | — | — | araçta bu bacak yok |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2 | SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1 | 1 (300→314) | submicro | 15 | diagonal | — | — | — | — | araçta bu bacak yok |
+| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2 | SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1 | 1 (300→314) | submicro | 20 | diagonal | — | — | — | — | araçta bu bacak yok |
 
 ## P17.6 — `data/xrp_c_5m.csv`
 
