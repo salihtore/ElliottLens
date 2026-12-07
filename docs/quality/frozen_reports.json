@@ -16,6 +16,9 @@
     "P20": {
       "docs/gates/P20.md": "dcbfedacc0d05c77d83d5d47100c298a72acfcc787a891aa77bff30107000e5a",
       "docs/quality/P20_live_report.md": "651b3b219d46d408fc8ceef06639756797e258d2a57cea90b0bd210c5911b2d0"
+    },
+    "P22": {
+      "docs/gates/P22.md": "f6e87a34f84781853d3e6f4275e2bc5a76e8046f5677958d5cbb30e59687d5e1"
     }
   }
 }
