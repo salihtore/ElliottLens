@@ -283,6 +283,17 @@ def render_compare_table(rows: Sequence[Comparison]) -> str:
 
 
 GOLDEN_XRP = ROOT / "tests" / "golden" / "xrp_c_5m_pixel_pivots_N25.json"
+XRP_REPLACEMENT_TESTS: tuple[str, ...] = (
+    "tests/test_golden_xrp_pivots.py::test_gold_counts_are_reproduced_by_their_count_scale_pivots",
+    (
+        "tests/test_fractal_verification.py::"
+        "test_invariant_5_real_xrp_has_no_zigzag_with_three_leg_impulses (data/xrpusdt_5m.csv)"
+    ),
+    (
+        "tests/test_fractal_verification.py::"
+        "test_invariant_5_gold_set_has_no_zigzag_with_three_leg_impulses"
+    ),
+)
 XRP_SKIPPED_TESTS: tuple[str, ...] = (
     "tests/test_golden_xrp_pivots.py::test_golden_xrp_real_ohlcv_when_provided_in_data_dir",
     (
@@ -326,11 +337,16 @@ def render_xrp_section(root: Path = ROOT) -> str:
     """P17.6: can ``data/xrp_c_5m.csv`` be produced for the two skipped tests?"""
     target = root / "data" / "xrp_c_5m.csv"
     source = root / "data" / "xrpusdt_5m.csv"
-    lines = ["Atlanan testler:"]
+    lines = ["P17'de atlanan testler (P18.6'da kaldırıldı):"]
     lines.extend(f"- `{name}`" for name in XRP_SKIPPED_TESTS)
+    lines.append("")
+    lines.append(
+        "P18.6: aynı değişmezler kaynağı bilinen veriyle sınanıyor (atlanan test yok):"
+    )
+    lines.extend(f"- `{name}`" for name in XRP_REPLACEMENT_TESTS)
     if target.is_file():
         lines.append("")
-        lines.append("`data/xrp_c_5m.csv` mevcut; iki test atlanmadan çalışır.")
+        lines.append("`data/xrp_c_5m.csv` mevcut.")
         return "\n".join(lines)
     lines.append("")
     lines.append("`data/xrp_c_5m.csv` yok.")

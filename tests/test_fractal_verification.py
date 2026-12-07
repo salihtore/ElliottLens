@@ -3,7 +3,8 @@
 End-to-end invariants covered here:
     1. Six atomic pivots never yield an ``impulse``; the result is corrective/uncertain.
     2. Every node of every returned count tree passes ``check_wave_fractal``.
-    5. Real XRP 5m data: no zigzag whose A/C "impulse" legs only have 3 sub-legs.
+    5. Real XRP 5m data and the gold-set CSVs: no zigzag whose A/C "impulse" legs only have
+       3 sub-legs (P18.6: replaces the data/xrp_c_5m.csv test).
 """
 
 from __future__ import annotations
@@ -29,7 +30,6 @@ from elliottlens.validators import StructureKind, check_wave_fractal
 from elliottlens.validators.types import MOTIVE_STRUCTURES
 
 ROOT = Path(__file__).resolve().parent.parent
-XRP_CSV = ROOT / "data" / "xrp_c_5m.csv"
 
 # 5-3-5-3-5 bullish impulse, majors 100 -> 120 -> 110 -> 155 -> 135 -> 165.
 FRACTAL_IMPULSE_PRICES: tuple[float, ...] = (
@@ -236,46 +236,76 @@ def test_count_tree_json_carries_verification_fields() -> None:
 # --- Invariant 5 ------------------------------------------------------------------------------
 
 
-@pytest.mark.skipif(
-    not XRP_CSV.exists(),
-    reason="data/xrp_c_5m.csv yok (ham veri git dışı); gerçek XRP değişmezi atlandı",
-)
-def test_invariant_5_real_xrp_has_no_zigzag_with_three_leg_impulses() -> None:
-    """Real XRP 5m (N=10, recent): no zigzag whose A or C 'impulse' has only 3 sub-legs."""
-    from elliottlens.api.models import AnalyzeRequest, CandleIn
-    from elliottlens.api.service import run_analysis
-    from elliottlens.data.loader import load_csv
+# P18.6: the skipped invariant-5 test needed data/xrp_c_5m.csv (unknown source, P17.6). The
+# same invariant runs on the real XRP 5m data (``real_xrp_series``) and on every gold-set CSV.
+LABELS_DIR = ROOT / "data" / "labels"
+MAX_TOP_K = 10  # ``AnalyzeRequest.top_k`` upper bound: every returned count is checked
 
-    series = load_csv(XRP_CSV)
-    request = AnalyzeRequest(
-        candles=[
-            CandleIn(
-                timestamp=c.timestamp,
-                open=c.open,
-                high=c.high,
-                low=c.low,
-                close=c.close,
-                volume=c.volume,
-            )
-            for c in series
-        ],
-        analysis_mode="recent",
-        pivot_scale=10,
-        check_gaps=False,
-    )
-    response = run_analysis(request)
+
+def _zigzag_impulse_legs_have_five(response: object) -> int:
+    """Assert invariant 5 on one /analyze response; return the zigzag nodes checked."""
 
     def _dict_nodes(data: dict[str, object]) -> Iterator[dict[str, object]]:
         yield data
         for child in data["children"]:  # type: ignore[union-attr]
             yield from _dict_nodes(child)  # type: ignore[arg-type]
 
-    trees = [rc.tree for rc in response.ranked_counts] + list(response.verified_substructures)
+    trees = [rc.tree for rc in response.ranked_counts]  # type: ignore[attr-defined]
+    trees += list(response.verified_substructures)  # type: ignore[attr-defined]
+    checked = 0
     for tree in trees:
         for node in _dict_nodes(tree):
             if node["structure"] != "zigzag":
                 continue
+            checked += 1
             a_leg, _, c_leg = node["children"]  # type: ignore[misc]
             for leg in (a_leg, c_leg):
                 if leg["structure"] == "impulse":
                     assert len(leg["children"]) == 5, node["pivot_indices"]
+    return checked
+
+
+def _analyze(series: object, n: int | None) -> object:
+    from elliottlens.api.models import AnalyzeRequest, CandleIn
+    from elliottlens.api.service import run_analysis
+
+    return run_analysis(
+        AnalyzeRequest(
+            candles=[
+                CandleIn(
+                    timestamp=c.timestamp,
+                    open=c.open,
+                    high=c.high,
+                    low=c.low,
+                    close=c.close,
+                    volume=c.volume,
+                )
+                for c in series  # type: ignore[attr-defined]
+            ],
+            analysis_mode="recent",
+            pivot_scale=n,
+            top_k=MAX_TOP_K,
+            check_gaps=False,
+        )
+    )
+
+
+def test_invariant_5_real_xrp_has_no_zigzag_with_three_leg_impulses(
+    real_xrp_series: object,
+) -> None:
+    """Real XRP 5m (N=10/15/20, recent): no zigzag whose A or C 'impulse' has 3 sub-legs."""
+    checked = sum(_zigzag_impulse_legs_have_five(_analyze(real_xrp_series, n)) for n in (10, 15, 20))
+    assert checked > 0  # N=15 and N=20 hold zigzags (P18.2 report), so it is not vacuous
+
+
+def test_invariant_5_gold_set_has_no_zigzag_with_three_leg_impulses() -> None:
+    """Every gold-set CSV (N oto and 10, recent): A/C 'impulse' of a zigzag has 5 sub-legs."""
+    from elliottlens.labels.goldset import discover_label_set
+
+    if not LABELS_DIR.is_dir() or not any(LABELS_DIR.glob("*.json")):
+        pytest.skip("data/labels/ not present (data/ is git-ignored).")
+    entries = [e for e in discover_label_set(LABELS_DIR).entries if e.label_file is not None]
+    assert entries
+    for entry in entries:
+        for n in (None, 10):
+            _zigzag_impulse_legs_have_five(_analyze(entry.label_file.series, n))

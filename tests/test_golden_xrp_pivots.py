@@ -3,21 +3,16 @@
 from __future__ import annotations
 
 import json
-import os
 from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
 
-from elliottlens.data import OHLCVSeries, generate_synthetic_ohlcv, load_ohlcv
+from elliottlens.data import OHLCVSeries, generate_synthetic_ohlcv
 from elliottlens.pivots import Pivot, extract_multiscale_pivots, extract_pivots
 
 ROOT = Path(__file__).resolve().parent.parent
 GOLDEN_PATH = ROOT / "tests" / "golden" / "xrp_c_5m_pixel_pivots_N25.json"
-DEFAULT_REAL_DATA_CANDIDATES: tuple[Path, ...] = (
-    ROOT / "data" / "xrp_c_5m.csv",
-    ROOT / "data" / "xrp_c_5m.parquet",
-)
 PIXELS_PER_BAR: int = 3
 PIXEL_PRICE_CEILING: float = 1000.0
 BOUNDARY_PAD_MARGIN: float = 100.0
@@ -149,26 +144,37 @@ def test_golden_structure_matcher_rejects_broken_order() -> None:
     assert not _matches_golden_structure(pivots, expected_kinds, broken_prices)
 
 
-def test_golden_xrp_real_ohlcv_when_provided_in_data_dir() -> None:
-    """When real XRP 5m OHLCV is supplied in data/, N=25 pivots match the golden structure."""
-    env_path = os.environ.get("ELLIOTTLENS_XRP_GOLDEN_OHLCV")
-    candidate: Path | None = Path(env_path) if env_path else None
-    if candidate is None:
-        for path in DEFAULT_REAL_DATA_CANDIDATES:
-            if path.is_file():
-                candidate = path
-                break
+# P18.6: the skipped ``test_golden_xrp_real_ohlcv_when_provided_in_data_dir`` needed
+# data/xrp_c_5m.csv, whose source (the screenshot window) is unknown and cannot be produced
+# from local data (P17.6). Its invariant -- a hand-identified structure is reproduced by the
+# detector's N-pivots: same kinds, same relative price order, exact wicks (R-PIV-1, R-MEAS-1)
+# -- is checked on the gold label set instead. A gold count's pivots need not be consecutive
+# pivots of its scale (legs hold interior pivots, R-PIV-2 tie pairs), so the hand pivots are
+# looked up by bar and kind and the structure matcher runs on that selection.
+LABELS_DIR = ROOT / "data" / "labels"
 
-    if candidate is None or not candidate.is_file():
-        pytest.skip(
-            "Real XRP OHLCV fixture not present; place data/xrp_c_5m.csv (or .parquet) "
-            "or set ELLIOTTLENS_XRP_GOLDEN_OHLCV to run against live market data."
-        )
 
-    n, entries = _load_golden()
-    series = load_ohlcv(candidate, symbol="XRPUSDT", timeframe="5m")
-    pivots = extract_pivots(series, n=n)
+def test_gold_counts_are_reproduced_by_their_count_scale_pivots() -> None:
+    """Every gold count on a count scale: its pivots are that scale's pivots, in order."""
+    from elliottlens.labels.audit import audit_count
+    from elliottlens.labels.goldset import discover_label_set
 
-    expected_kinds = [kind for _, kind, _ in entries]
-    expected_prices = [price for _, _, price in entries]
-    assert _matches_golden_structure(pivots, expected_kinds, expected_prices)
+    if not LABELS_DIR.is_dir() or not any(LABELS_DIR.glob("*.json")):
+        pytest.skip("data/labels/ not present (data/ is git-ignored).")
+    from elliottlens.api.service import analysis_levels
+
+    checked = 0
+    for key, label_file, count in discover_label_set(LABELS_DIR).gold_counts():
+        audit = audit_count(label_file.series, count, key=key)
+        if audit.count_scale is None:
+            continue  # some hand pivot is no detector pivot there: reported by P17.3, not here
+        levels = analysis_levels(label_file.series, audit.base_scale).pivots_by_scale
+        by_key = {(p.index, p.kind): p for p in levels[audit.count_scale]}
+        selected = [by_key[(p.bar, p.kind)] for p in count.pivots]
+        kinds = [p.kind for p in count.pivots]
+        prices = [p.price for p in count.pivots]
+        assert [p.price for p in selected] == prices, key  # exact wicks, R-MEAS-1
+        assert [p.index for p in selected] == sorted({p.index for p in selected}), key
+        assert _matches_golden_structure(selected, kinds, prices), key
+        checked += 1
+    assert checked > 0

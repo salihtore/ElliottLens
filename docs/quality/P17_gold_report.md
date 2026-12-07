@@ -116,9 +116,14 @@ Analiz `/analyze` varsayılanıyla aynıdır (recent, derinlik 2) ama tüm geçe
 
 ## P17.6 — `data/xrp_c_5m.csv`
 
-Atlanan testler:
+P17'de atlanan testler (P18.6'da kaldırıldı):
 - `tests/test_golden_xrp_pivots.py::test_golden_xrp_real_ohlcv_when_provided_in_data_dir`
 - `tests/test_fractal_verification.py::test_invariant_5_real_xrp_has_no_zigzag_with_three_leg_impulses`
+
+P18.6: aynı değişmezler kaynağı bilinen veriyle sınanıyor (atlanan test yok):
+- `tests/test_golden_xrp_pivots.py::test_gold_counts_are_reproduced_by_their_count_scale_pivots`
+- `tests/test_fractal_verification.py::test_invariant_5_real_xrp_has_no_zigzag_with_three_leg_impulses (data/xrpusdt_5m.csv)`
+- `tests/test_fractal_verification.py::test_invariant_5_gold_set_has_no_zigzag_with_three_leg_impulses`
 
 `data/xrp_c_5m.csv` yok.
 Elde tek XRP 5m verisi `data/xrpusdt_5m.csv`: 1000 mum, 2026-12-01 12:30 – 2026-12-04 23:45 UTC. N=25 pivotlarında ekran görüntüsünden çıkarılan altın yapı (14 pivot, tür dizisi + göreli fiyat sırası): **bulunamadı** (hiçbir alt pencerede).
