@@ -141,6 +141,12 @@ export interface AnalyzeResponseDto {
   /** Analyzed candles; [] when requested with include_candles=false (P22.2). */
   candles: CandleDto[];
   diagnostics: AnalysisDiagnosticsDto;
+  /** P24.3 (1.5): analyzed candle count (bar n = n-th candle), also with include_candles=false. */
+  candle_count?: number;
+  /** P24.3 (1.5): open time of the first analyzed candle (UTC, ISO 8601). */
+  first_timestamp?: string;
+  /** P24.3 (1.5): open time of the last analyzed candle (UTC, ISO 8601). */
+  last_timestamp?: string;
 }
 
 export interface NearMissViolationDto {

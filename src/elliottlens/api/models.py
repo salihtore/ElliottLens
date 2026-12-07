@@ -233,6 +233,29 @@ class AnalyzeResponse(BaseModel):
     near_misses_truncated_reason: Literal["step_budget", "clock_ceiling"] | None = None
     candles: list[CandleIn]
     diagnostics: AnalysisDiagnostics
+    # P24.3 (1.5): the analyzed candle sequence (bar n = its n-th candle), also with
+    # ``include_candles=false``: its length and first/last open times (UTC).
+    candle_count: int = Field(ge=0)
+    first_timestamp: datetime
+    last_timestamp: datetime
+
+    @model_validator(mode="before")
+    @classmethod
+    def range_from_candles(cls, data: Any) -> Any:
+        """A response stored before 1.5 has no range fields: read them from its ``candles``."""
+        if isinstance(data, dict) and "candle_count" not in data and data.get("candles"):
+            candles = data["candles"]
+
+            def stamp(c: Any) -> Any:
+                return c["timestamp"] if isinstance(c, dict) else c.timestamp
+
+            return {
+                **data,
+                "candle_count": len(candles),
+                "first_timestamp": stamp(candles[0]),
+                "last_timestamp": stamp(candles[-1]),
+            }
+        return data
 
 
 class LiveCandleIn(CandleIn):

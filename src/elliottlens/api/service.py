@@ -543,6 +543,10 @@ def assemble_analysis(
             )
             for c in series
         ],
+        # P24.3: the analyzed sequence (kept when include_candles=false drops ``candles``).
+        candle_count=len(candles),
+        first_timestamp=candles[0].timestamp,
+        last_timestamp=candles[-1].timestamp,
         diagnostics=AnalysisDiagnostics(
             pivot_counts_by_scale={
                 scale: len(hierarchy.at_scale(scale)) for scale in scales

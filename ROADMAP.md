@@ -211,7 +211,7 @@ Kısıtlar (insan): kural belgesine dokunma, test gevşetme yok, dosya düzenlem
 
 - [x] P24.1 Yinelenen mum idempotent (istek 3, yüksek öncelik): `POST /sessions/{id}/candles`'ta oturumda zaten olan aynı timestamp ve aynı OHLCV'li mum 200 döner, hiçbir şey eklenmez. Aynı timestamp, farklı değer: `409 DUPLICATE_TIMESTAMP` (değişmez). Karışık parti (önce zaten var olan aynı mumlar, sonra yeniler): aynılar atlanır, yeniler eklenir. Parti atomik kalır: biri bile hatalıysa hiçbir şey değişmez — kabul: tüm durumlar için test.
 - [x] P24.2 `POST /sessions/{id}/close` (istek 4): gövdesiz, `204`; bilinmeyen oturum da `204` (idempotent, `sendBeacon` için). `DELETE` aynen kalır — kabul: test.
-- [ ] P24.3 Yanıt kapsamı (istek 2): `AnalyzeResponse`'a `candle_count`, `first_timestamp`, `last_timestamp`; `/analyze` ve oturum analizinde aynı (`include_candles`'tan bağımsız) — kabul: test.
+- [x] P24.3 Yanıt kapsamı (istek 2): `AnalyzeResponse`'a `candle_count`, `first_timestamp`, `last_timestamp`; `/analyze` ve oturum analizinde aynı (`include_candles`'tan bağımsız) — kabul: test.
 - [ ] P24.4 Ağaç pivot garantisi (istek 1): sözleşmede "`ranked_counts[].tree` içindeki her `pivot_indices` barı `pivots` ∪ `verification_pivots` içinde bulunur" — kabul: sentetik veri ve XRP üzerinde artımlı oynatmanın her adımında test.
 - [ ] P24.5 `structure_changed` (istek 5): mum ekleme yanıtında (`SessionOut`) `structure_changed: bool`; yapısal imza değiştiyse (bir sonraki analiz tam analiz) true — kabul: XRP kısa oynatmada yeni pivotlu adımlarla birebir örtüşme testi.
 - [ ] P24.6 Şema 1.5 ve sözleşme: `API_SCHEMA_VERSION` 1.4 → 1.5; sözleşme ve örnekler gerçek çıktıdan; istek 6 ve 7 "planlanmadı" (gerekçeli) — kabul: OpenAPI ve `web/src/types.ts` tutarlılık testleri yeşil.

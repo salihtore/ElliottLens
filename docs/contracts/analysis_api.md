@@ -138,6 +138,7 @@ Grafik için önemli alanlar:
 - `status`: `counted` ya da `corrective_or_uncertain`. İkincisinde sayım yoktur ve `near_misses` en iyi reddedilen adayları kuralları ile açıklar; bunlar sayım olarak çizilmez.
 - `pivots`, `verification_pivots`, `pivot_scale`, `pivot_scale_auto`, `diagnostics`.
 - `candles`: analiz edilen mumların tamamı (sunucunun gördüğü haliyle). `include_candles=false` ise `[]`.
+- `candle_count`, `first_timestamp`, `last_timestamp` (1.5): analiz edilen mum dizisinin uzunluğu ve ilk/son mumun açılış zamanı (UTC). `include_candles`'tan bağımsızdır; `/analyze` ve oturum analizinde aynıdır. Bar n, bu dizinin n'inci mumudur (0'dan). İstemci her analizde kendi kopyasıyla eşlemeyi doğrulayabilir: `candle_count` ve `last_timestamp`, mum ekleme yanıtındaki (`SessionOut`) değerlerle aynıdır.
 
 Kısaltılmış örnek: gerçek bir yanıttan alındı (XRPUSDT 5m, 1000 mum, `pivot_scale` 10, `GET /sessions/{id}/analysis?include_candles=false`). `pivots`, `ranked_counts` ve `tree.children` kısaltıldı. #1 sayım bar 960'taki L (0,761) pivotunda bitiyor. Fiyat sonra bu dibin altına indi, bu yüzden `end_provisional: true`. `overshoot_extreme` en düşük low'u gösteriyor (bar 991, 0,6461). `tentative_extreme` ise sonraki pivot adayı olan en yüksek high'ı gösteriyor (bar 967, 0,7828).
 
