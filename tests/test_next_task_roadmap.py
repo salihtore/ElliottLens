@@ -60,12 +60,13 @@ def test_roadmap_phase_15_tasks_are_parseable() -> None:
 
 
 def test_roadmap_phase_order_is_preserved() -> None:
-    # Faz 13-20 are worked before Faz 12. Faz 22 (live API v1.4) follows Faz 20 and precedes
-    # P21 (rule tuning, not yet in the file); number 21 is reserved for it.
+    # Faz 13-20 are worked before Faz 12. Faz 22 (live API v1.4) follows Faz 20; Faz 23
+    # (maintenance) follows Faz 22. Both precede P21 (rule tuning, not yet in the file);
+    # number 21 is reserved for it.
     order = [pid for pid, _ in nt.parse_roadmap(ROADMAP)]
     assert order == [
         "P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P10", "P11", "P13", "P14", "P15",
-        "P16", "P17", "P18", "P19", "P20", "P22", "P12", "P9", "P8",
+        "P16", "P17", "P18", "P19", "P20", "P22", "P23", "P12", "P9", "P8",
     ]
 
 
@@ -193,3 +194,17 @@ def test_after_p20_approval_next_step_is_in_p22() -> None:
         assert out.startswith(f"TASK {open_p22[0]} ")
     else:
         assert (out, code) == ("GATE P22", 2)
+
+
+def test_roadmap_phase_23_tasks_are_parseable() -> None:
+    assert [tid for _, tid, _ in _phases()["P23"]] == [f"P23.{i}" for i in range(1, 5)]
+
+
+def test_after_p22_approval_next_step_is_in_p23() -> None:
+    out, code = nt.decide(ROADMAP, _approvals_before("P23"))
+    open_p23 = [tid for done, tid, _ in _phases()["P23"] if not done]
+    if open_p23:
+        assert code == 0
+        assert out.startswith(f"TASK {open_p23[0]} ")
+    else:
+        assert (out, code) == ("GATE P23", 2)

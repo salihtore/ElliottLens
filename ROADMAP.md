@@ -193,6 +193,17 @@ P20 kararları (insan, 2026-12-07): `tentative_extreme` mevcut yorumuyla kalır 
 - [x] P22.4 verify süresi: gerçek XRP örnekleme testi `slow` işaretiyle varsayılan verify dışına; `scripts/verify.py --full` slow dahil her şeyi çalıştırır; faz kapısında `--full` zorunlu (kapı prosedürüne yazılır). Sentetik her-adım eşitlik testleri kapsam kaybetmeden hızlandırılabiliyorsa hızlandırılır, değilse raporlanır — kabul: varsayılan verify ≤ 80 sn (iki ölçüm, makine boşta).
 Kabul testi (insan): `docs/gates/P22.md`'yi oku; `scripts/verify.py` ≤ 80 sn ve `scripts/verify.py --full` yeşil.
 
+## Faz 23 — Bakım
+Amaç: P22 kapısındaki açık maddeler: dondurulmuş raporların betiklerce ezilmesine karşı koruma, xdist iç API'sine bağımlılığın güvenli hale getirilmesi, `--full` kuralı, web tiplerinin şema 1.4'e getirilmesi.
+Sıra (insan): Faz 22'nin ardından, P21'den (kural ayarı) önce yürütülür; dosya sırası iş sırasıdır.
+Kısıtlar (insan): kural belgesine dokunma, test gevşetme yok, dosya düzenlemesi yalnızca Edit/Write ile, kural belirsizliğinde PROGRESS "Kural soruları"na yaz. Her görev ayrı commit, dal `feat/p20-live-analysis`.
+
+- [ ] P23.1 Dondurulmuş dosya koruması: ortak yardımcı, hedef yol `docs/quality/frozen_reports.json`'da kayıtlıysa yazmayı reddeder (çıkış 1, açık mesaj). Rapor yazan tüm betikler (live_replay, gold_report ve diğerleri) bu yardımcıyı kullanır. `live_replay.py`'de `--out` zorunlu (varsayılan yok) — kabul: her betik dondurulmuş bir yola yazmayı reddeder (test).
+- [ ] P23.2 xdist: `pytest-xdist>=3.6,<4` sabitlenir. `tests/conftest.py` dağıtımı, beklenen iç API (`LoadFileScheduling._reschedule`, `_pending_of`, `workqueue`) yoksa tek bir uyarı verip varsayılan dağıtıma döner; test düşmez — kabul: iç API yokmuş gibi yapılınca (monkeypatch) uyarı ve dönüş testi.
+- [ ] P23.3 `--full` kuralı: `src/elliottlens` altında canlı, artımlı ya da analiz hattına dokunan görevde commit'ten önce `scripts/verify.py --full` zorunlu; `.claude/commands/autopilot.md`, `phase-gate.md` ve README'de yazılı. `verify.py`, main'e göre değişen dosyalar bu yollardaysa uyarı basar ve `--full` önerir; yol listesi tek yerde — kabul: test.
+- [ ] P23.4 Web tipleri: `web/src/types.ts`'e şema 1.4 alanları (`tentative_extreme`, `overshoot_extreme`), `include_candles` parametresi ve oturum uç noktalarının tipleri. UI değişikliği yok — kabul: web testleri, tip denetimi ve e2e yeşil.
+Kabul testi (insan): `docs/gates/P23.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil; PR taslağı (`docs/gates/P22_pr_description.md`) P22 ve P23'ü kapsar.
+
 ## Faz 12 — Profesyonel arayüz
 
 Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başlamadan önce dosyayı tamamen oku.
