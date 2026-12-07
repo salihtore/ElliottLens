@@ -19,7 +19,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
-from elliottlens.api.incremental import IncrementalAnalyzer
+from elliottlens.api.cache import StructureCache
+from elliottlens.api.incremental import IncrementalAnalyzer, new_structure_cache
 from elliottlens.api.models import (
     AnalyzeResponse,
     CandleIn,
@@ -27,6 +28,7 @@ from elliottlens.api.models import (
     SessionCreateRequest,
     SessionOut,
 )
+from elliottlens.api.service import StructuralAnalysis
 from elliottlens.data.schema import Candle, OHLCVSeries
 from elliottlens.data.validation import (
     TIMEFRAME_UNIT_SECONDS,
@@ -211,9 +213,11 @@ class LiveSession:
     _analyzer: IncrementalAnalyzer | None = None
     _analysis: tuple[int, AnalyzeResponse] | None = None
 
+    cache: StructureCache[StructuralAnalysis] | None = None
+
     @property
     def analyzer(self) -> IncrementalAnalyzer:
-        """P20.2: reuses the structure while no new pivot is confirmed."""
+        """P20.2: reuses the structure while no new pivot is confirmed (P20.4: shared cache)."""
         if self._analyzer is None:
             self._analyzer = IncrementalAnalyzer(
                 symbol=self.symbol,
@@ -222,6 +226,7 @@ class LiveSession:
                 analysis_mode=self.analysis_mode,
                 max_depth=self.max_depth,
                 top_k=self.top_k,
+                cache=self.cache,
             )
         return self._analyzer
 
@@ -240,9 +245,17 @@ def _plain(c: LiveCandleIn) -> CandleIn:
 class SessionStore:
     """Thread-safe in-memory sessions with TTL and size limits."""
 
-    def __init__(self, config: SessionConfig | None = None, *, clock: Clock = _utc_now) -> None:
+    def __init__(
+        self,
+        config: SessionConfig | None = None,
+        *,
+        clock: Clock = _utc_now,
+        cache: StructureCache[StructuralAnalysis] | None = None,
+    ) -> None:
         self.config = config or SessionConfig()
         self._clock = clock
+        # P20.4: structural analyses shared by every session (limit ELLIOTTLENS_CACHE_MAX_MB).
+        self.cache = cache if cache is not None else new_structure_cache()
         self._sessions: dict[str, LiveSession] = {}
         self._lock = threading.Lock()
 
@@ -300,6 +313,7 @@ class SessionStore:
             top_k=request.top_k,
             candles=candles,
             last_access=now,
+            cache=self.cache,
         )
         with self._lock:
             self._sweep(now)

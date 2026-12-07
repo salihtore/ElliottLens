@@ -18,6 +18,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
+from elliottlens.api.cache import StructureCache, content_digest, pickled_size
 from elliottlens.api.models import AnalyzeRequest, AnalyzeResponse, CandleIn
 from elliottlens.api.service import (
     StructuralAnalysis,
@@ -31,17 +32,31 @@ from elliottlens.api.service import (
 from elliottlens.scoring.ranking import DEFAULT_TOP_K
 
 
+def structure_size(structure: StructuralAnalysis) -> int:
+    """Estimated bytes of a cached structure (P20.4): parse outcome, near misses, pivots."""
+    return pickled_size(
+        (structure.outcome, structure.near_misses, levels_signature(structure.levels))
+    )
+
+
+def new_structure_cache(max_bytes: int | None = None) -> StructureCache[StructuralAnalysis]:
+    """A ``StructureCache`` for structural analyses (limit from the environment if ``None``)."""
+    limit = StructureCache.from_env().max_bytes if max_bytes is None else max_bytes
+    return StructureCache(limit, size_of=structure_size)
+
+
 @dataclass(slots=True)
 class IncrementalStats:
-    """How each step was computed."""
+    """How each step was computed: parsed, taken from the shared cache, or reused."""
 
     full_analyses: int = 0
     incremental_updates: int = 0
+    cache_hits: int = 0
 
 
 @dataclass(frozen=True, slots=True)
 class StepInfo:
-    """What the last ``analyze`` call did (P20.5 measurements)."""
+    """What the last ``analyze`` call did (P20.5 measurements); ``full``: parser ran."""
 
     full: bool
     candle_count: int
@@ -60,7 +75,9 @@ class IncrementalAnalyzer:
         analysis_mode: Literal["recent", "full"] = "recent",
         max_depth: int = 2,
         top_k: int = DEFAULT_TOP_K,
+        cache: StructureCache[StructuralAnalysis] | None = None,
     ) -> None:
+        self.cache = cache
         self.symbol = symbol
         self.interval = interval
         self.pivot_scale = pivot_scale
@@ -100,16 +117,33 @@ class IncrementalAnalyzer:
             self.max_depth,
             request.truncated_start,
         )
-        full = self._structure is None or signature != self._signature
-        if full:
-            self._structure = structural_analysis(
-                levels,
-                mode=self.analysis_mode,
-                max_depth=self.max_depth,
-                truncated_start=request.truncated_start,
+        changed = self._structure is None or signature != self._signature
+        full = False
+        if changed:
+            # P20.4: (symbol, interval, N, content up to the last count pivot) + signature.
+            key = (
+                self.symbol,
+                self.interval,
+                base_scale,
+                content_digest(candles, levels.last_count_pivot_bar),
+                signature,
             )
+            cached = self.cache.get(key) if self.cache is not None else None
+            if cached is not None:
+                self._structure = cached
+                self.stats.cache_hits += 1
+            else:
+                self._structure = structural_analysis(
+                    levels,
+                    mode=self.analysis_mode,
+                    max_depth=self.max_depth,
+                    truncated_start=request.truncated_start,
+                )
+                if self.cache is not None:
+                    self.cache.put(key, self._structure)
+                self.stats.full_analyses += 1
+                full = True
             self._signature = signature
-            self.stats.full_analyses += 1
         else:
             self.stats.incremental_updates += 1
         assert self._structure is not None
@@ -117,4 +151,10 @@ class IncrementalAnalyzer:
         return assemble_analysis(request, series, levels, self._structure)
 
 
-__all__ = ["IncrementalAnalyzer", "IncrementalStats", "StepInfo"]
+__all__ = [
+    "IncrementalAnalyzer",
+    "IncrementalStats",
+    "StepInfo",
+    "new_structure_cache",
+    "structure_size",
+]
