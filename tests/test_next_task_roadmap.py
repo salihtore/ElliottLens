@@ -60,12 +60,29 @@ def test_roadmap_phase_15_tasks_are_parseable() -> None:
 
 
 def test_roadmap_phase_order_is_preserved() -> None:
-    # Faz 13, 14, 15, 16 and 17 are worked before Faz 12.
+    # Faz 13, 14, 15, 16, 17 and 18 are worked before Faz 12.
     order = [pid for pid, _ in nt.parse_roadmap(ROADMAP)]
     assert order == [
         "P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P10", "P11", "P13", "P14", "P15",
-        "P16", "P17", "P12", "P9", "P8",
+        "P16", "P17", "P18", "P12", "P9", "P8",
     ]
+
+
+def test_roadmap_phase_18_tasks_are_in_human_execution_order() -> None:
+    # Human order: contract-independent tasks first; P18.3 waits for the v2 contract.
+    assert [tid for _, tid, _ in _phases()["P18"]] == [
+        "P18.1", "P18.2", "P18.5", "P18.6", "P18.3", "P18.4", "P18.7", "P18.8",
+    ]
+
+
+def test_after_p17_approval_next_step_is_in_p18() -> None:
+    out, code = nt.decide(ROADMAP, _approvals_before("P18"))
+    open_p18 = [tid for done, tid, _ in _phases()["P18"] if not done]
+    if open_p18:
+        assert code == 0
+        assert out.startswith(f"TASK {open_p18[0]} ")
+    else:
+        assert (out, code) == ("GATE P18", 2)
 
 
 def test_roadmap_phase_17_tasks_are_parseable() -> None:

@@ -139,6 +139,21 @@ Sorun: elle Elliott etiketleri crypto-chart projesinden `docs/contracts/label_fo
 - [x] P17.7 Rapor: `docs/quality/P17_gold_report.md` (P17.3 ve P17.4 tabloları), betikle yeniden üretilebilir — kabul: rapor.
 Kabul testi (insan): `docs/gates/P17.md` ve `docs/quality/P17_gold_report.md`'yi oku.
 
+## Faz 18 — Hata düzeltme, diyagonal birleştirmesi, WXYXZ, etiket formatı v2, karşılaştırma ve teşhis
+Sorun: P17 açık soruları — aynı mumda tepe+dip olan veride `/analyze` 500 dönüyor; öncü/bitiş diyagonali ayrı yapılar olduğu için 1. dalgada eşit puanlı ikizler oluşuyor; WXYXZ yok; etiket formatı v2'ye geçiyor; karşılaştırma recent moda dayalı; R-FRC-3 nedenleri ayrışmıyor; iki test kaynağı bilinmeyen veriye bağlı. Kurallar: R-DIA (tümü), G-DIA-1, R-WXY 1–4 (+ WXYXZ genişlemesi), R-TRI-2, R-FRC-3/4, R-PIV-6. Kural belgesine yalnızca insanın verdiği diyagonal birleştirmesi ve WXYXZ metni eklenir (geçici izin; koruma kaldır → ekle → metin testleri → geri koy → sha256 bayt kontrolü).
+Kararlar (insan): karşılaştırmada `full` esas, `recent` ikincil; ince ölçek sınırı kural davranışı olarak kalır, raporda ayrı kategori; xrp_c_5m testleri değiştirilir.
+Sıra (insan): görev satırları yürütme sırasındadır. P18.3, `docs/contracts/label_format.schema.json` içinde `"schema_version": {"const": 2}` olana kadar başlamaz (değilse PROGRESS'e yazılır, beklenir); P18.4, P18.7, P18.8 P18.3'ten sonra gelir.
+
+- [ ] P18.1 Hata düzeltme: aynı mumda tepe+dip olduğunda bar→pivot eşlemesi türü kaybetmesin; "Leg must have non-zero price movement" ve "end.index must be > start.index" hataları giderilsin. SOL 1545Z ve 1830Z CSV'leri `tests/fixtures/` altına kopyalanır, regresyon testi; `/analyze` bu verilerle 500 değil geçerli yanıt döner; değişmezler 1–5 yeşil — kabul: test.
+- [ ] P18.2 Diyagonal birleştirmesi ve WXYXZ: kural metni (izinle) + uygulama + testler; `leading_diagonal`/`ending_diagonal` → tek yapı `diagonal` (iç yapı 5-3-5-3-5 ya da 3-3-3-3-3, karışık değil; bilgi `diagonal_535`/`diagonal_333`; konum 1., 5., A, C; 3. dalga değil; eski adlar API'de ve içe aktarımda takma ad). WXYXZ (W X Y XX Z): R-WXY 1–4 aynı mantıkla; X ve XX W başlangıcını geçemez; geçersizleşme W başlangıcı; üçgen yalnızca Z (R-TRI-2). Ek hüküm gerekirse soru yazılır, wxyxz yalnızca içe aktarılır ve fiyat denetimiyle raporlanır. API şema sürümü artar — kabul: test; N=10/15/20 XRP ilk 10 sayımın önce/sonra tablosu ve `tie_group` değişimleri.
+- [ ] P18.5 Denetim raporunda R-FRC-3 nedenleri: (a) çözünürlük sınırı (bacak en ince R-FRC-4 ölçeğinde atomik), (b) R-PIV-6 dış mum, (c) gerçek yapı uyumsuzluğu (iç pivot var ama 3/5 doğrulanmıyor); özet tabloda üç kategori ayrı sayılır. Kural değişmez — kabul: test + tablo.
+- [ ] P18.6 `data/xrp_c_5m.csv` isteyen iki atlanan test, aynı değişmezi `data/xrpusdt_5m.csv` ve altın küme üzerinde sınayan testlerle değiştirilir; eskiler kaldırılır; gerekçe PROGRESS'te — kabul: atlanan test sayısı 0.
+- [ ] P18.3 Etiket formatı v2: `docs/contracts/` v2 sözleşmesine göre içe aktarıcı v1 ve v2 okur (v1 şeması git geçmişinden `docs/contracts/label_format.v1.schema.json`); degree enum, "XX" etiketi, `diagonal`, `wxyxz`; `data/labels_v2/` → `data/labels/`, tüm küme doğrulanır — kabul: test + betik çıktısı.
+- [ ] P18.4 Karşılaştırma: esas sonuç `full` (tüm CSV), `recent` ikincil sütun; alt sayımlar (parent_id) da karşılaştırılır (aracın ağacında aynı bacağın alt yapısı); derece bilgisi raporda — kabul: test + tablo.
+- [ ] P18.7 Baseline: v2 küme içe aktarıldıktan ve P18.1–P18.4 bittikten sonra `tests/gold/baseline.json` yeniden üretilir (bu seferlik insan onaylı; PROGRESS notu) — kabul: test.
+- [ ] P18.8 Rapor: `docs/quality/P18_gold_report.md` (P17 raporu formatı + P18.4/P18.5 ekleri), betikle yeniden üretilebilir — kabul: rapor.
+Kabul testi (insan): `docs/gates/P18.md` ve `docs/quality/P18_gold_report.md`'yi oku; verify yeşil ve < 120 sn.
+
 ## Faz 12 — Profesyonel arayüz
 
 Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başlamadan önce dosyayı tamamen oku.
@@ -151,7 +166,7 @@ Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başla
 - [x] P12.6 Responsive, erişilebilirlik ve görsel regresyon (Playwright ekran görüntüleri) — kabul: CI'da ekran görüntüsü testi geçer. (P16.5: CI `e2e` işi Playwright imajında; push yapılmadığı için GitHub'da çalıştırılmadı, aynı imajla yerelde geçti) Kabul testi (insan): uygulamayı aç ve şartnamedeki "kabul kontrol listesi"ni tek tek işaretle.
 - [x] P12.7 Arayüze 'Oto N' seçeneği (R-PIV-5) (P16.5)
 
-Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 12, 9, 8.
+Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 12, 9, 8.
 ## Faz 9 — Yayın
 - [ ] P9.1 Tüm altın testler CI'da regresyon olarak çalışır — kabul: CI yeşil.
 - [ ] P9.2 Dockerfile — kabul: container ayağa kalkar.
