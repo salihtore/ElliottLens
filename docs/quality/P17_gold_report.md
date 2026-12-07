@@ -13,9 +13,7 @@ Altın küme: `data/labels` (biçim: `docs/contracts/label_format.md`, schema_ve
 - Etiket dosyası: 3 (3 geçerli); altın sayım: 5.
 - P17.3 sonuç: geçersiz 2, geçersiz (pivot ölçekte yok) 3.
 - P17.3 ihlal edilen kurallar (sayım adedi): R-DIA-3 1, R-FRC-3 5.
-- P17.4: 20 analiz (altın sayım × N); geçerli sayım bulunan 0; birebir eşleşme 0; ±2 bar eşleşme 0; analiz hatası 4.
-  - Analiz hatası: `ValueError: Leg end.index (17) must be > start.index (17)`
-  - Analiz hatası: `ValueError: Leg must have non-zero price movement (both 61.45)`
+- P17.4: 20 analiz (altın sayım × N); geçerli sayım bulunan 3; birebir eşleşme 0; ±2 bar eşleşme 0; analiz hatası 0.
 
 ## Altın küme
 
@@ -86,19 +84,19 @@ Analiz `/analyze` varsayılanıyla aynıdır (recent, derinlik 2) ama tüm geçe
 | AVAXUSDT_1h_20261202T2100Z_20261206T1700Z#c1 | 15 | 0 | — | — | — | — | geçerli sayım ve aday yok |
 | AVAXUSDT_1h_20261202T2100Z_20261206T1700Z#c1 | 20 | 0 | — | — | — | — | geçerli sayım ve aday yok |
 | SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1 | oto → 17 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday leading_diagonal (ölçek 17, bar 121-142-180-197-215-226): 0 +71, 1 +72, 2 +99, 3 +99, 4 +111, 5 +105; ihlaller R-FRC-3 (3), R-FRC-3 (4), R-FRC-3 (5), R-DIA-1 (3), R-DIA-6 (2), R-DIA-3 |
-| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1 | 10 | 0 | — | — | — | — | analiz hatası: ValueError: Leg must have non-zero price movement (both 61.45) |
+| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1 | 10 | 16 | — | — | — | — | #1 zigzag (yapı zigzag): 0 +0, 5 +94 |
 | SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1 | 15 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday leading_diagonal (ölçek 15, bar 98-104-121-142-215-226): 0 +48, 1 +34, 2 +40, 3 +44, 4 +111, 5 +105; ihlaller R-FRC-3 (1), R-FRC-3 (2), R-DIA-6 (2), R-DIA-3 |
 | SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1 | 20 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday leading_diagonal (ölçek 20, bar 50-121-142-180-197-215): 0 +0, 1 +51, 2 +61, 3 +82, 4 +93, 5 +94; ihlaller R-FRC-3 (3), R-FRC-3 (4), R-FRC-3 (5) |
 | SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c2 | oto → 17 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday leading_diagonal (ölçek 17, bar 121-142-180-197-215-226): 0 +71, 1 +21, 2 +38, 3 +17, 4 +18, 5 +11; ihlaller R-FRC-3 (3), R-FRC-3 (4), R-FRC-3 (5), R-DIA-1 (3), R-DIA-6 (2), R-DIA-3 |
-| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c2 | 10 | 0 | — | — | — | — | analiz hatası: ValueError: Leg must have non-zero price movement (both 61.45) |
+| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c2 | 10 | 16 | — | — | — | — | #1 zigzag (yapı zigzag): 0 +0, 5 +0 |
 | SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c2 | 15 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday leading_diagonal (ölçek 15, bar 98-104-121-142-215-226): 0 +48, 1 -17, 2 -21, 3 -38, 4 +18, 5 +11; ihlaller R-FRC-3 (1), R-FRC-3 (2), R-DIA-6 (2), R-DIA-3 |
 | SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c2 | 20 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday leading_diagonal (ölçek 20, bar 50-121-142-180-197-215): 0 +0, 1 +0, 2 +0, 3 +0, 4 +0, 5 +0; ihlaller R-FRC-3 (3), R-FRC-3 (4), R-FRC-3 (5) |
 | SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c3 | oto → 17 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday ending_diagonal (ölçek 17, bar 121-142-180-197-215-226): 0 +15, 1 +21, 2 +38, 3 +16, 4 +18, 5 +11; ihlaller R-FRC-3 (3), R-FRC-3 (4), R-FRC-3 (5), R-DIA-1 (3), R-DIA-6 (2), R-DIA-2 |
-| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c3 | 10 | 0 | — | — | — | — | analiz hatası: ValueError: Leg must have non-zero price movement (both 61.45) |
+| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c3 | 10 | 16 | — | — | — | — | #1 zigzag (yapı zigzag): 0 -56, 5 +0 |
 | SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c3 | 15 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday ending_diagonal (ölçek 15, bar 98-104-121-142-215-226): 0 -8, 1 -17, 2 -21, 3 -39, 4 +18, 5 +11; ihlaller R-FRC-3 (1), R-FRC-3 (2), R-DIA-6 (2), R-DIA-2 |
 | SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c3 | 20 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday ending_diagonal (ölçek 20, bar 50-121-142-180-197-215): 0 -56, 1 +0, 2 +0, 3 -1, 4 +0, 5 +0; ihlaller R-FRC-3 (3), R-FRC-3 (4), R-FRC-3 (5), R-DIA-2 (1) |
 | SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | oto → 18 | 0 | — | — | — | — | geçerli sayım ve aday yok |
-| SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | 10 | 0 | — | — | — | — | analiz hatası: ValueError: Leg end.index (17) must be > start.index (17) |
+| SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | 10 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday wxy (ölçek 10, bar 15-32-50-61): 0 -35, W -29, X -27, Y -21; ihlaller R-FRC-3 (W), R-FRC-3 (X), R-WXY-2 (Y), R-WXY-3 (X) |
 | SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | 15 | 0 | — | — | — | — | geçerli sayım yok; en yakın reddedilen aday wxy (ölçek 15, bar 15-32-50-61): 0 -35, W -29, X -27, Y -21; ihlaller R-FRC-3 (W), R-WXY-2 (Y), R-WXY-3 (X) |
 | SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | 20 | 0 | — | — | — | — | geçerli sayım ve aday yok |
 

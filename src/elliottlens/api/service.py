@@ -34,6 +34,7 @@ from elliottlens.parser.recursive import (
     RuleRejectionStat,
     WaveNode,
     same_bar_high_low_bars,
+    without_outside_bars,
 )
 from elliottlens.parser.schema import wave_node_to_dict
 from elliottlens.pivots.multiscale import (
@@ -237,10 +238,12 @@ def run_analysis(
     )
     scales, hierarchy = levels.count_scales, levels.hierarchy
     fine_scales, fine_levels = levels.fine_scales, dict(levels.fine_levels)
+    # R-PIV-6: a count scale's outside bars are no count boundaries and never enter the map
+    # (one bar would otherwise resolve to only one of its two pivots).
     pivots_by_index = {
         pivot.index: pivot
         for scale in scales
-        for pivot in hierarchy.at_scale(scale)
+        for pivot in without_outside_bars(hierarchy.at_scale(scale))
     }
     if progress_callback is not None:
         progress_callback(len(series), len(series), "mumları_tarama")

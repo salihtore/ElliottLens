@@ -300,6 +300,21 @@ def same_bar_high_low_bars(pivots: Sequence[Pivot]) -> frozenset[int]:
     return frozenset(bar for bar, kinds in kinds_by_bar.items() if len(kinds) > 1)
 
 
+def without_outside_bars(pivots: Sequence[Pivot]) -> tuple[Pivot, ...]:
+    """Count-scale pivots usable as count boundaries: outside bars dropped (R-PIV-6).
+
+    A bar carrying both a high and a low pivot has an unknown intra-bar order, so no leg of
+    this scale starts or ends at it (the same rule the near-miss search and the R-DEC-7
+    deepening apply). The pivots themselves are never changed (R-DEC-3); only the boundary
+    candidates of this scale exclude them. Bar -> pivot maps never hold such a bar, so a
+    bar index always resolves to the one pivot (and kind) the count used.
+    """
+    outside = same_bar_high_low_bars(pivots)
+    if not outside:
+        return tuple(pivots)
+    return tuple(p for p in pivots if p.index not in outside)
+
+
 def _sanitize_ties(pivots: Sequence[Pivot], keep: frozenset[int]) -> tuple[Pivot, ...]:
     """Collapse consecutive same-kind tie runs (R-PIV-2) of a verifying scale.
 
@@ -450,7 +465,9 @@ class RecursiveParser:
             self._finer_pos = {}
             self._finer_outside_bars = frozenset()
             self._all_by_bar = {}
-        self._all_by_bar.update({p.index: p for p in pivots})
+        # R-PIV-6: an outside bar of this scale would map to only one of its two pivots.
+        own_outside = same_bar_high_low_bars(pivots)
+        self._all_by_bar.update({p.index: p for p in pivots if p.index not in own_outside})
 
     def _verified_roots(self, raw: tuple[WaveNode, ...]) -> tuple[WaveNode, ...]:
         """Keep only counts whose labeled legs are all verified (R-FRC-3, R-FRC-4, R-DEC-7)."""
@@ -471,8 +488,11 @@ class RecursiveParser:
         *,
         position: WavePosition | None = None,
     ) -> tuple[WaveNode, ...]:
-        """Parse ``pivots`` top-down into all valid deterministic ``WaveNode`` trees."""
-        pivot_tuple = tuple(pivots)
+        """Parse ``pivots`` top-down into all valid deterministic ``WaveNode`` trees.
+
+        R-PIV-6: outside bars of this scale are never count boundaries (``without_outside_bars``).
+        """
+        pivot_tuple = without_outside_bars(pivots)
         self._reset(pivot_tuple)
         if len(pivot_tuple) < 2:
             return ()
@@ -498,9 +518,10 @@ class RecursiveParser:
         R-DEC-5: a count ends at the last pivot or at the one before it, and only when the end
         pivot's kind matches its last move (down -> L, up -> H); the swing after its end is the
         ``in_progress`` tail and never part of the tree. R-DEC-6: wider ranges come first;
-        shorter valid sub-ranges stay as alternatives.
+        shorter valid sub-ranges stay as alternatives. R-PIV-6: outside bars of this scale are
+        never count boundaries (``without_outside_bars``).
         """
-        pivot_tuple = tuple(pivots)
+        pivot_tuple = without_outside_bars(pivots)
         self._reset(pivot_tuple)
         if len(pivot_tuple) < FOUR_PIVOT_COUNT:
             return ()
@@ -1206,4 +1227,5 @@ __all__ = [
     "leg_kinds_match",
     "parse_pivots",
     "wave_node_to_wave",
+    "without_outside_bars",
 ]

@@ -15,6 +15,7 @@ from elliottlens.parser.recursive import (
     RuleRejectionStat,
     WaveNode,
     _node_sort_key,
+    without_outside_bars,
 )
 from elliottlens.pivots.types import Pivot
 from elliottlens.rules import RuleId
@@ -126,7 +127,9 @@ def analyze_pivots(
     if mode not in {"recent", "full"}:
         raise ValueError(f"mode must be 'recent' or 'full', got {mode!r}")
 
-    variants = resolve_tie_variants(pivots)
+    # R-PIV-6: an outside bar is no count boundary on this scale; its high and low would
+    # otherwise become a zero-length leg inside a tie variant.
+    variants = resolve_tie_variants(without_outside_bars(pivots))
     parser = RecursiveParser(
         max_depth=max_depth,
         max_counts_per_span=max_counts_per_span,
