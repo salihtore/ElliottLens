@@ -145,6 +145,48 @@ def test_version_limits_and_settings_match_the_code() -> None:
         assert f"| `{env}` | `{value}` |" in TEXT, env
 
 
+def test_examples_carry_the_current_schema_version() -> None:
+    """P22.3: every example with ``api_schema_version`` shows the code's version."""
+    versions = [data["api_schema_version"] for _, _, data in _examples() if "api_schema_version" in data]
+    assert versions
+    assert set(versions) == {models.API_SCHEMA_VERSION}
+
+
+def test_analysis_example_shows_every_in_progress_field() -> None:
+    """P22.3: the analysis example's tail carries every ``in_progress`` field (both extremes)."""
+    (data,) = [d for _, name, d in _examples() if name == "AnalyzeResponse"]
+    tail = data["ranked_counts"][0]["in_progress"]
+    assert set(tail) == set(models.InProgressWaveOut.model_fields)
+    assert set(tail["tentative_extreme"]) == set(models.TentativeExtremeOut.model_fields)
+    assert set(tail["overshoot_extreme"]) == set(models.OvershootExtremeOut.model_fields)
+    # The example is an end_provisional count (overshoot set) returned without candles.
+    assert data["ranked_counts"][0]["end_provisional"] is True
+    assert data["candles"] == []
+
+
+QUERY_ROW = re.compile(r"^\| `([a-z_]+)` \| `([^`]+)` \| (.+?) \|", re.MULTILINE)
+QUERY_ENDPOINT = re.compile(r"`(GET|POST) ([^`]+)`")
+
+
+def test_query_parameter_table_equals_openapi() -> None:
+    """P22.3: documented query parameters (name, default, endpoints) equal the OpenAPI ones."""
+    documented = {
+        (name, default, method, path)
+        for name, default, endpoints in QUERY_ROW.findall(TEXT)
+        for method, path in QUERY_ENDPOINT.findall(endpoints)
+    }
+    spec = create_app(store=InMemoryCountStore()).openapi()
+    actual = {
+        (p["name"], json.dumps(p["schema"]["default"]), method.upper(), path)
+        for path in ("/analyze", "/sessions/{session_id}/analysis")
+        for method, op in spec["paths"][path].items()
+        for p in op.get("parameters", [])
+        if p["in"] == "query"
+    }
+    assert documented == actual
+    assert ("include_candles", "true", "GET", "/sessions/{session_id}/analysis") in documented
+
+
 def test_openapi_version_is_the_schema_version(tmp_path: Path) -> None:
     spec = _client(tmp_path).get("/openapi.json").json()
     assert spec["info"]["version"] == models.API_SCHEMA_VERSION

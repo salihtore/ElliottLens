@@ -27,7 +27,7 @@ Analiz yeni mum yeni bir pivot onaylatmadığında hızlıdır (XRP 5m, 1000 mum
 | `GET` | `/health` | Canlılık: `{"status": "ok"}` |
 | `POST` | `/sessions` | Oturum aç: `201 Created`, gövde `SessionOut` |
 | `POST` | `/sessions/{session_id}/candles` | Kapanmış mum ekle (hepsi ya da hiçbiri): `200`, gövde `SessionOut` |
-| `GET` | `/sessions/{session_id}/analysis` | Güncel mumların analizi: `200`, gövde `AnalyzeResponse` |
+| `GET` | `/sessions/{session_id}/analysis` | Güncel mumların analizi: `200`, gövde `AnalyzeResponse` (`?include_candles=false`: mumsuz) |
 | `DELETE` | `/sessions/{session_id}` | Oturumu kapat: `204 No Content` |
 
 Her istek oturumun süresini yeniler (`expires_at`).
@@ -63,7 +63,7 @@ Yanıt (`201 Created`):
 <!-- example: SessionOut -->
 ```json
 {
-  "api_schema_version": "1.3",
+  "api_schema_version": "1.4",
   "session_id": "6f1c2d0a9b8e4f3a8c7d6e5f4a3b2c1d",
   "symbol": "XRPUSDT",
   "interval": "5m",
@@ -90,7 +90,22 @@ Yanıt: `SessionOut` (`candle_count` artmış). Partide tek bir mum bile reddedi
 
 ### `GET /sessions/{session_id}/analysis`
 
-Yanıt `POST /analyze` ile aynı şemadadır (`AnalyzeResponse`). Grafik için önemli alanlar:
+Yanıt `POST /analyze` ile aynı şemadadır (`AnalyzeResponse`).
+
+#### Sorgu parametreleri
+
+| Parametre | Varsayılan | Uç noktalar | Anlam |
+| --- | --- | --- | --- |
+| `include_candles` | `true` | `GET /sessions/{session_id}/analysis`, `POST /analyze` | `false`: yanıtta `candles: []`. Diğer her alan `true` ile birebir aynıdır. |
+
+`include_candles=false` neden alanı atmıyor da boş liste döndürüyor:
+- Yanıt şeması değişmez. `candles` zorunlu bir liste olarak kalır; tipli istemciler (ör. TypeScript arayüzü) değişmeden çalışır, parametreyi hiç göndermeyen istemci hiçbir fark görmez.
+- Boş liste yalnızca istemci açıkça istediğinde gelir. Bar numaraları (`tree`, `pivots`, `in_progress`) her zaman sunucunun gördüğü mum dizisindeki sıradır; istemci bu diziyi zaten tutar (oturuma kendisi göndermiştir).
+- Sunucuda saklanan analiz (`GET /counts/{count_id}`) ve oturumun önbelleği her zaman mumların tamamını içerir; parametre yalnızca bu yanıtı küçültür. `count_id` parametreden bağımsızdır.
+
+Boyut (XRP 5m, 1000 mum, N=10, 3 sayım, sıkıştırmasız JSON): `true` 172 636 bayt, `false` 61 883 bayt (−%64).
+
+Grafik için önemli alanlar:
 
 - `ranked_counts[]`: sıralı sayımlar (`rank` 1 en iyisi). Her birinde:
   - `tree`: etiketli dalga ağacı. Bar numaraları `candles` dizisindeki sıradır.
@@ -99,61 +114,64 @@ Yanıt `POST /analyze` ile aynı şemadadır (`AnalyzeResponse`). Grafik için �
   - `end_provisional`: R-DEC-5 geçici bitiş; son dalga açıktır ("5?", "C?" gibi çizilir).
   - `tie_group`: aynı pivotlara ve aynı puanlara sahip sayımların ortak kimliği.
 - `ranked_counts[].in_progress`: sayım sonundan son muma kadar süren kuyruk. Kesikli ve etiketsiz çizilir.
-  - `tentative_extreme`: bu kuyruğun henüz onaylanmamış ucu. H başlangıçtan sonra en düşük low, L'den sonra en yüksek high. Yalnızca bilgidir: pivot değildir, sayıma girmez, sıralamayı etkilemez.
+  - `tentative_extreme`: bu kuyruğun henüz onaylanmamış ucu, yani bir sonraki pivotun adayı. Sayımın son pivotunun karşı türündedir: H'den sonra en düşük low, L'den sonra en yüksek high. Eşit fiyatta en erken bar seçilir. Sonraki bar yoksa `null`.
+  - `overshoot_extreme` (1.4): yalnızca `end_provisional: true` iken dolu, aksi halde `null`. Sayımın son pivotundan sonra **sayım yönündeki** en uç fiyattır: son pivot H ise en yüksek high, L ise en düşük low. Eşit fiyatta en erken bar seçilir. Fiyatın son pivotu ne kadar aştığını gösterir (açık son dalganın şimdiye kadarki ucu).
+  - İki alanın biçimi aynıdır: `bar`, `timestamp`, `price`, `kind`, `rule_id` (`R-DEC-5`). İkisi de yalnızca bilgidir: pivot değildir, etiketlenmez, sayıma girmez, sıralamayı etkilemez.
 - `status`: `counted` ya da `corrective_or_uncertain`. İkincisinde sayım yoktur ve `near_misses` en iyi reddedilen adayları kuralları ile açıklar; bunlar sayım olarak çizilmez.
 - `pivots`, `verification_pivots`, `pivot_scale`, `pivot_scale_auto`, `diagnostics`.
-- `candles`: analiz edilen mumların tamamı (sunucunun gördüğü haliyle).
+- `candles`: analiz edilen mumların tamamı (sunucunun gördüğü haliyle). `include_candles=false` ise `[]`.
 
-Kısaltılmış örnek (gerçek bir yanıttan; `tree.children` ve listeler kısaltıldı):
+Kısaltılmış örnek: gerçek bir yanıttan alındı (XRPUSDT 5m, 1000 mum, `pivot_scale` 10, `GET /sessions/{id}/analysis?include_candles=false`). `pivots`, `ranked_counts` ve `tree.children` kısaltıldı. #1 sayım bar 960'taki L (0,761) pivotunda bitiyor. Fiyat sonra bu dibin altına indi, bu yüzden `end_provisional: true`. `overshoot_extreme` en düşük low'u gösteriyor (bar 991, 0,6461). `tentative_extreme` ise sonraki pivot adayı olan en yüksek high'ı gösteriyor (bar 967, 0,7828).
 
 <!-- example-partial: AnalyzeResponse -->
 ```json
 {
-  "api_schema_version": "1.3",
-  "count_id": "f216fe1021f11638",
+  "api_schema_version": "1.4",
+  "count_id": "0f07f8278968fec5",
   "symbol": "XRPUSDT",
   "timeframe": "5m",
   "analysis_mode": "recent",
-  "pivot_scale": 4,
+  "pivot_scale": 10,
   "pivot_scale_auto": false,
   "status": "counted",
   "fallback_label": null,
   "tentative": false,
-  "total_valid_counts": 6,
+  "total_valid_counts": 93,
   "pivots": [
-    {"index": 134, "timestamp": "2026-01-01T11:10:00Z", "price": 165.0, "kind": "H", "scale": 8, "tie_group": null}
+    {"index": 960, "timestamp": "2026-12-04T20:30:00Z", "price": 0.761, "kind": "L", "scale": 20, "tie_group": null}
   ],
   "ranked_counts": [
     {
       "rank": 1,
-      "confidence": 0.7398,
-      "score_breakdown": {"total": 0.7398, "fibonacci": 0.9036, "alternation": 0.12, "time_ratio": 1.0, "diagonal_overlap": 1.0},
-      "invalidation": {"price": 100.0, "rule_id": "R-IMP-1", "reason": "Break beyond Wave 1 origin (100.0) invalidates impulse count"},
+      "confidence": 0.5741951792506296,
+      "score_breakdown": {"total": 0.5741951792506296, "fibonacci": 0.6526464985613877, "alternation": 0.2618825269488634, "time_ratio": 0.9207310386770127, "diagonal_overlap": 0.5},
+      "invalidation": {"price": 0.9621, "rule_id": "R-IMP-1", "reason": "Break beyond Wave 1 origin (0.9621) invalidates impulse count"},
       "tree": {
         "degree": 0, "label": "root", "structure": "impulse",
-        "start_pivot_index": 8, "end_pivot_index": 134,
-        "pivot_indices": [8, 38, 56, 86, 104, 134],
+        "start_pivot_index": 99, "end_pivot_index": 960,
+        "pivot_indices": [99, 360, 386, 572, 619, 960],
         "rules_used": ["R-MEAS-1", "R-IMP-1", "R-IMP-2", "R-IMP-3", "R-IMP-4", "R-DIA-5"],
-        "tentative": false, "verified": true, "verification_scale": 4, "verified_scale": 4,
+        "tentative": false, "verified": true, "verification_scale": 20, "verified_scale": 20,
         "diagonal_variant": null,
         "children": []
       },
       "in_progress": {
-        "start_bar": 134, "end_bar": 142, "direction": "down",
-        "start_price": 165.0, "current_price": 158.21875, "rule_id": "R-DEC-5",
-        "tentative_extreme": {"bar": 142, "timestamp": "2026-01-01T11:50:00Z", "price": 158.0, "kind": "L", "rule_id": "R-DEC-5"}
+        "start_bar": 960, "end_bar": 999, "direction": "down",
+        "start_price": 0.761, "current_price": 0.7349, "rule_id": "R-DEC-5",
+        "tentative_extreme": {"bar": 967, "timestamp": "2026-12-04T21:05:00Z", "price": 0.7828, "kind": "H", "rule_id": "R-DEC-5"},
+        "overshoot_extreme": {"bar": 991, "timestamp": "2026-12-04T23:05:00Z", "price": 0.6461, "kind": "L", "rule_id": "R-DEC-5"}
       },
       "invalidated_by_price": false,
-      "verified_ratio": 0.1923,
-      "out_of_budget": 0,
-      "tie_group": 1,
-      "end_provisional": false
+      "verified_ratio": 0.5,
+      "out_of_budget": 26,
+      "tie_group": null,
+      "end_provisional": true
     }
   ],
   "near_misses": [],
-  "candles": [
-    {"timestamp": "2026-01-01T11:50:00Z", "open": 158.13125, "high": 158.30625, "low": 158.0, "close": 158.21875, "volume": 1000.0}
-  ]
+  "near_misses_truncated": false,
+  "near_misses_truncated_reason": null,
+  "candles": []
 }
 ```
 
@@ -191,8 +209,10 @@ Oturum hataları tek biçimdedir. `issues[].index`, gönderilen `candles` dizisi
 
 ## Sürümleme
 
-- Yanıt şeması sürümü: `api_schema_version` = `1.3`. Aynı değer OpenAPI `info.version` alanındadır (`GET /openapi.json`).
-- Yeni alan eklemek küçük sürüm artışıdır (1.2 → 1.3: `in_progress.tentative_extreme`). İstemci bilmediği alanları yok saymalıdır.
+- Yanıt şeması sürümü: `api_schema_version` = `1.4`. Aynı değer OpenAPI `info.version` alanındadır (`GET /openapi.json`).
+- Yeni alan eklemek küçük sürüm artışıdır. İstemci bilmediği alanları yok saymalıdır.
+  - 1.2 → 1.3: `in_progress.tentative_extreme`.
+  - 1.3 → 1.4: `in_progress.overshoot_extreme` ve isteğe bağlı `include_candles` sorgu parametresi (varsayılan `true`; göndermeyen istemci için yanıt değişmez).
 - Alan kaldırmak ya da bir alanın anlamını değiştirmek büyük sürüm artışıdır (2.0).
 - Oturum uç noktaları (`/sessions`) 1.3 ile eklendi.
 

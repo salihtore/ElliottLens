@@ -16,7 +16,9 @@ from elliottlens.scoring.ranking import DEFAULT_TOP_K
 # ``score_breakdown.diagonal_overlap`` (G-DIA-1), ``ranked_counts[].end_provisional`` (R-DEC-5).
 # 1.2 (P18.2): single ``diagonal`` + ``diagonal_variant`` (R-DIA-2/3), ``wxyxz`` (R-WXY-5).
 # 1.3 (P20.3): ``ranked_counts[].in_progress.tentative_extreme`` (R-DEC-5, information only).
-API_SCHEMA_VERSION: str = "1.3"
+# 1.4 (P22.3): ``ranked_counts[].in_progress.overshoot_extreme`` (R-DEC-5, information only;
+# P22.1) and the ``include_candles`` query parameter (P22.2; false -> ``candles: []``).
+API_SCHEMA_VERSION: str = "1.4"
 
 
 class CandleIn(BaseModel):

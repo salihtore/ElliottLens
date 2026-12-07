@@ -100,9 +100,11 @@ def _tree_bars(tree: dict) -> set[int]:
     return bars
 
 
-def test_api_schema_version_is_1_3_and_openapi_lists_the_field() -> None:
-    assert API_SCHEMA_VERSION == "1.3"
+def test_api_schema_version_and_openapi_list_the_field() -> None:
+    # The field came with 1.3 (P20.3); 1.4 (P22.3, overshoot_extreme + include_candles) keeps
+    # it unchanged (P20 gate decision).
+    assert API_SCHEMA_VERSION == "1.4"
     spec = TestClient(create_app()).get("/openapi.json").json()
-    assert spec["info"]["version"] == "1.3"
+    assert spec["info"]["version"] == "1.4"
     props = spec["components"]["schemas"]["InProgressWaveOut"]["properties"]
     assert "tentative_extreme" in props

@@ -14,10 +14,11 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
 from fractal_fixtures import fractal_prices
 
-from elliottlens.api import service
-from elliottlens.api.models import AnalyzeRequest, AnalyzeResponse, CandleIn
+from elliottlens.api import create_app, service
+from elliottlens.api.models import API_SCHEMA_VERSION, AnalyzeRequest, AnalyzeResponse, CandleIn
 from elliottlens.api.service import overshoot_extreme, run_analysis
 from elliottlens.data import generate_synthetic_ohlcv
 from elliottlens.data.schema import Candle, OHLCVSeries
@@ -148,6 +149,18 @@ def test_overshoot_does_not_change_the_ranking_or_labels(monkeypatch: pytest.Mon
         if rc["in_progress"]:
             rc["in_progress"]["overshoot_extreme"] = None
     assert with_field == without_field
+
+
+def test_api_schema_version_is_1_4_and_openapi_lists_the_field() -> None:
+    """P22.3: adding the field is a minor version step (1.3 -> 1.4)."""
+    assert API_SCHEMA_VERSION == "1.4"
+    spec = TestClient(create_app()).get("/openapi.json").json()
+    assert spec["info"]["version"] == "1.4"
+    props = spec["components"]["schemas"]["InProgressWaveOut"]["properties"]
+    assert "overshoot_extreme" in props
+    assert set(spec["components"]["schemas"]["OvershootExtremeOut"]["properties"]) == {
+        "bar", "timestamp", "price", "kind", "rule_id",
+    }
 
 
 def test_real_xrp_n10_rank1_overshoot(real_xrp_series: OHLCVSeries) -> None:
