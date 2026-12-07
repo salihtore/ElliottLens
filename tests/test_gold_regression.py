@@ -12,10 +12,11 @@ from pathlib import Path
 
 import pytest
 
-from elliottlens.labels.compare import Comparison, CountMatch, compare_gold_set
+from elliottlens.labels.compare import Comparison, CountMatch
 from elliottlens.labels.goldset import discover_label_set
 from elliottlens.labels.regression import (
     BASELINE_SETS,
+    baseline_comparisons,
     baseline_entries,
     baseline_mode,
     regressions,
@@ -92,10 +93,11 @@ def test_gold_ranks_do_not_get_worse(set_name: str) -> None:
     directory = ROOT / set_name
     if not directory.is_dir() or not any(directory.glob("*.json")):
         pytest.skip(f"{set_name} not present (data/ is git-ignored).")
-    rows = compare_gold_set(discover_label_set(directory))
+    # P19.4: per-N rows and the N_label rows (and N_label itself) are checked.
+    comparisons = baseline_comparisons(discover_label_set(directory))
     # P18.4: checked in the mode the baseline was recorded in (P17.5: recent).
     data = _baseline()
-    found = regressions(data["sets"][set_name], rows, mode=baseline_mode(data))
+    found = comparisons.regressions(data["sets"][set_name], mode=baseline_mode(data))
     assert not found, "\n".join(message for _, message in found)
 
 

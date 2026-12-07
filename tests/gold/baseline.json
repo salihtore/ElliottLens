@@ -22,6 +22,12 @@
           "tolerant": null,
           "error": null
         },
+        "N_label": {
+          "base_scale": null,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
         "oto": {
           "base_scale": 7,
           "exact": null,
@@ -44,6 +50,12 @@
         },
         "20": {
           "base_scale": 20,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "N_label": {
+          "base_scale": null,
           "exact": null,
           "tolerant": null,
           "error": null
@@ -74,6 +86,12 @@
           "tolerant": null,
           "error": null
         },
+        "N_label": {
+          "base_scale": 16,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
         "oto": {
           "base_scale": 17,
           "exact": null,
@@ -96,6 +114,12 @@
         },
         "20": {
           "base_scale": 20,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "N_label": {
+          "base_scale": 28,
           "exact": null,
           "tolerant": null,
           "error": null
@@ -126,6 +150,12 @@
           "tolerant": null,
           "error": null
         },
+        "N_label": {
+          "base_scale": null,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
         "oto": {
           "base_scale": 17,
           "exact": null,
@@ -148,6 +178,12 @@
         },
         "20": {
           "base_scale": 20,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "N_label": {
+          "base_scale": null,
           "exact": null,
           "tolerant": null,
           "error": null
@@ -178,6 +214,12 @@
           "tolerant": null,
           "error": null
         },
+        "N_label": {
+          "base_scale": 5,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
         "oto": {
           "base_scale": 7,
           "exact": null,
@@ -200,6 +242,12 @@
         },
         "20": {
           "base_scale": 20,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "N_label": {
+          "base_scale": 2,
           "exact": null,
           "tolerant": null,
           "error": null
@@ -230,6 +278,12 @@
           "tolerant": null,
           "error": null
         },
+        "N_label": {
+          "base_scale": 3,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
         "oto": {
           "base_scale": 7,
           "exact": null,
@@ -256,6 +310,12 @@
           "base_scale": 20,
           "exact": null,
           "tolerant": null,
+          "error": null
+        },
+        "N_label": {
+          "base_scale": 10,
+          "exact": 1,
+          "tolerant": 1,
           "error": null
         },
         "oto": {

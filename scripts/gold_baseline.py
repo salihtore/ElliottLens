@@ -21,9 +21,9 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from elliottlens.labels.compare import PRIMARY_MODE, compare_gold_set
+from elliottlens.labels.compare import PRIMARY_MODE
 from elliottlens.labels.goldset import discover_label_set
-from elliottlens.labels.regression import BASELINE_SETS, baseline_entries
+from elliottlens.labels.regression import BASELINE_SETS, baseline_comparisons
 
 BASELINE = ROOT / "tests" / "gold" / "baseline.json"
 NOTE = (
@@ -35,13 +35,14 @@ NOTE = (
 def build(existing: dict[str, Any] | None = None) -> dict[str, Any]:
     """Baseline document from the current ranks; absent sets keep ``existing`` entries.
 
-    P18.4: ranks are recorded in the primary (full) mode, named by ``"mode"``.
+    P18.4: ranks are recorded in the primary (full) mode, named by ``"mode"``. P19.4: each
+    gold count also has an ``"N_label"`` entry (label-fit N, ``base_scale`` null without one).
     """
     sets: dict[str, Any] = {}
     for name in BASELINE_SETS:
         directory = ROOT / name
         if directory.is_dir() and any(directory.glob("*.json")):
-            sets[name] = baseline_entries(compare_gold_set(discover_label_set(directory)))
+            sets[name] = baseline_comparisons(discover_label_set(directory)).entries()
         else:
             sets[name] = (existing or {}).get("sets", {}).get(name, {})
     return {"note": NOTE, "mode": PRIMARY_MODE, "sets": sets}
