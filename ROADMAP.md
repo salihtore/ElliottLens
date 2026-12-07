@@ -154,6 +154,19 @@ Sıra (insan): görev satırları yürütme sırasındadır. P18.3, `docs/contra
 - [x] P18.8 Rapor: `docs/quality/P18_gold_report.md` (P17 raporu formatı + P18.4/P18.5 ekleri), betikle yeniden üretilebilir — kabul: rapor.
 Kabul testi (insan): `docs/gates/P18.md` ve `docs/quality/P18_gold_report.md`'yi oku; verify yeşil ve < 120 sn.
 
+## Faz 19 — Rapor geçmişi, etiket-uyumlu N, çözünürlük göstergesi, süre ve alt sayım teşhisi
+Sorun: P18 raporu üretilirken P17 raporu yeniden üretilerek değişti (geçmiş kayboldu); oto N altın sayımların pivotlarını taşımadığından denetim ve karşılaştırma çoğunlukla çözünürlük sınırına takılıyor; yeni etiketi tek komutla denetlemenin yolu yok; verify 120 sn sınırına yaklaşıyor; SOL 5m c2 alt sayımı araç ağacında yok. Kurallar: R-PIV-1, R-PIV-5, R-FRC-3/4, R-PIV-6, R-DEC-3. Kural belgesi değişmez; N_label bir ölçüm seçeneğidir, kural değildir.
+Kısıtlar (insan): test gevşetme yok, test atlama yok, git push yok.
+
+- [ ] P19.1 Rapor geçmişi: `docs/quality/P17_gold_report.md` 4a94be5'teki haline geri getirilir. `scripts/gold_report.py` eski faz raporlarının üzerine yazmaz: `--phase` zorunlu, mevcut başka bir fazın dosyasına yazmayı reddeder; her faz kendi dosyası — kabul: test.
+- [ ] P19.2 Etiket-uyumlu N: her altın sayım için N_label = 2..30 tam sayılarından sayımın tüm pivotlarının pivot olduğu en büyük N. Denetim (P17.3) ve karşılaştırma (P18.4, full ve recent) N_label ile de çalışır (sayım ölçeği N_label, doğrulama ölçekleri N_label/2, N_label/4, en az 2). Raporda oto N'nin yanında ayrı sütun; böyle bir N yoksa nedeni yazılır — kabul: test + tablo.
+- [ ] P19.3 Çözünürlük göstergesi: her altın sayım için en kısa bacağın mum sayısı ve "en ince ölçekte iç yapısı görülebilir mi" raporda. `scripts/check_label.py <json>`: tek etiket dosyası için içe aktarma + denetim + karşılaştırma özeti (oto N ve N_label) — kabul: test + betik çıktısı.
+- [ ] P19.4 Baseline: P19.2 sonrası `tests/gold/baseline.json` N_label dahil yeniden üretilir (bu seferlik insan onaylı; PROGRESS notu) — kabul: test.
+- [ ] P19.5 Rapor: `docs/quality/P19_gold_report.md` (oto N ve N_label yan yana; R-FRC-3 neden dağılımı her iki N için), betikle yeniden üretilebilir — kabul: rapor.
+- [ ] P19.6 Süre: verify < 120 sn kalmalı, hedef < 90 sn. P19.2'nin ek analizleri önbellekten gelir; en yavaş 10 test önce/sonra ölçülür. Hiçbir test atlanmaz ve gevşetilmez — kabul: ölçüm.
+- [ ] P19.7 Alt sayım teşhisi: SOL 5m c2 (c1'in 1. bacağı, 300→314) araç ağacında neden hiçbir derinlikte düğüm değil (max_depth, ölçek, çözünürlük)? Kısa teşhis; kural değişmez — kabul: teşhis notu.
+Kabul testi (insan): `docs/gates/P19.md` ve `docs/quality/P19_gold_report.md`'yi oku; verify yeşil ve < 120 sn.
+
 ## Faz 12 — Profesyonel arayüz
 
 Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başlamadan önce dosyayı tamamen oku.
@@ -166,7 +179,7 @@ Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başla
 - [x] P12.6 Responsive, erişilebilirlik ve görsel regresyon (Playwright ekran görüntüleri) — kabul: CI'da ekran görüntüsü testi geçer. (P16.5: CI `e2e` işi Playwright imajında; push yapılmadığı için GitHub'da çalıştırılmadı, aynı imajla yerelde geçti) Kabul testi (insan): uygulamayı aç ve şartnamedeki "kabul kontrol listesi"ni tek tek işaretle.
 - [x] P12.7 Arayüze 'Oto N' seçeneği (R-PIV-5) (P16.5)
 
-Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 12, 9, 8.
+Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 12, 9, 8.
 ## Faz 9 — Yayın
 - [ ] P9.1 Tüm altın testler CI'da regresyon olarak çalışır — kabul: CI yeşil.
 - [ ] P9.2 Dockerfile — kabul: container ayağa kalkar.

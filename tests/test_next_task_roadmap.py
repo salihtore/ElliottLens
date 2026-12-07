@@ -60,12 +60,26 @@ def test_roadmap_phase_15_tasks_are_parseable() -> None:
 
 
 def test_roadmap_phase_order_is_preserved() -> None:
-    # Faz 13, 14, 15, 16, 17 and 18 are worked before Faz 12.
+    # Faz 13-19 are worked before Faz 12.
     order = [pid for pid, _ in nt.parse_roadmap(ROADMAP)]
     assert order == [
         "P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P10", "P11", "P13", "P14", "P15",
-        "P16", "P17", "P18", "P12", "P9", "P8",
+        "P16", "P17", "P18", "P19", "P12", "P9", "P8",
     ]
+
+
+def test_roadmap_phase_19_tasks_are_parseable() -> None:
+    assert [tid for _, tid, _ in _phases()["P19"]] == [f"P19.{i}" for i in range(1, 8)]
+
+
+def test_after_p18_approval_next_step_is_in_p19() -> None:
+    out, code = nt.decide(ROADMAP, _approvals_before("P19"))
+    open_p19 = [tid for done, tid, _ in _phases()["P19"] if not done]
+    if open_p19:
+        assert code == 0
+        assert out.startswith(f"TASK {open_p19[0]} ")
+    else:
+        assert (out, code) == ("GATE P19", 2)
 
 
 def test_roadmap_phase_18_tasks_are_in_human_execution_order() -> None:

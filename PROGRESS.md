@@ -20,6 +20,7 @@ APPROVED: P14
 APPROVED: P15
 APPROVED: P16
 APPROVED: P17
+APPROVED: P18
 ## Güncel görev
 ## Engeller
 - [x] Faz 8 koşulu karşılanmıyor (0 etiket). Cevap: Faz 8 ertelendi; ROADMAP.md'de en sona alındı. Önce Faz 10 ve Faz 9 yapılacak, etiketler birikince Faz 8'e dönülecek.
@@ -155,4 +156,4 @@ APPROVED: P17
 - 2026-12-07 | P18.7 | P18.7 baseline yeniden üretimi kullanıcı onaylı. `tests/gold/baseline.json` `scripts/gold_baseline.py --write` ile v2 küme içe aktarıldıktan ve P18.1–P18.4 bittikten sonra yeniden üretildi; artık `"mode": "full"` (P18.4 esas mod). Değişim: `data/labels` 5 → 9 altın sayım (SOL 15m c1, SOL 5m c1–c3 yeni); eski 4 analiz hatası (SOL 1545Z c1–c3 N=10 "non-zero price movement", 1830Z c1 N=10 "end.index must be > start.index") → hata yok (P18.1); birebir/±2 bar sıralarında kötüleşme yok (önce ve sonra hepsi boş); sentetik regresyon kümesi değişmedi (N=10 birebir 1). Test: `test_gold_regression.py::test_baseline_is_recorded_in_the_primary_full_mode` (mod full; anahtarlar altın kümeyle aynı). verify: 668 geçti, 0 atlandı, 64 sn. | feat(P18.7)
 - 2026-12-07 | P18.8 | `docs/quality/P18_gold_report.md`: `scripts/gold_report.py --phase P18 --out docs/quality/P18_gold_report.md` ile yeniden üretilebilir (test `tests/test_p18_report.py`; P17 raporu `--phase` olmadan bayt bayt aynı kalır). P17 biçimi + P18 ekleri: P18.3 içe aktarım tablosu (sürüm, yapılar, dereceler, v1 → v2 uyarıları), P18.4 (full esas / recent ikincil, derece, alt sayım tablosu), P18.5 (R-FRC-3 nedenleri). Özet: 5 dosya (3 v1, 2 v2), 9 altın sayım; denetim: geçersiz 5, geçersiz (pivot ölçekte yok) 4 (ihlaller R-FRC-3 9 sayımda, R-DIA-3 1); yalnız fiyat kuralları 9/9 ihlalsiz (wxyxz dahil); R-FRC-3 nedenleri (a) 27, (b) 2, (c) 0, ortak ölçek yok 4; full 36 analizde geçerli sayım bulunan 3, birebir 0, ±2 bar 0, hata 0; recent 13 / 0 / 0 / 0; alt sayım 4 analiz, ağaçta eşleşme 0. verify: 674 geçti, 0 atlandı, 65 sn. | feat(P18.8)
 - 2026-12-07 | GATE P18 | Kapı raporu `docs/gates/P18.md`. verify: 674 geçti, 0 atlandı, 84 sn; P18 raporu ve baseline betik çıktısıyla aynı. İnsan kararları: XX için ek sınır yok (R-WXY-5 metni yeterli); v1 → v2 dönüşüm uyarıları kabul; iki test değişikliği (P18.3 `test_schema_version_must_be_supported`, P18.4 `test_gold_regression` modu baseline'dan okur) kabul. | docs(gate)
-GATE: P18 insan onayı bekliyor
+- 2026-12-07 | roadmap | P18 insan tarafından onaylandı. Faz 19 eklendi (P19.1–P19.7; Faz 18'den sonra, Faz 12'den önce). İnsan kısıtları: kural belgesi değişmez, test gevşetme/atlama yok, git push yok. P19.4 baseline yeniden üretimi için insan onayı bu talimatla verildi. `tests/test_next_task_roadmap.py` faz sırası güncellendi | docs(roadmap)
