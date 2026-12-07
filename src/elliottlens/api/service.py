@@ -24,6 +24,7 @@ from elliottlens.api.models import (
     RankedCountOut,
     RuleRejectionDiagnostic,
     ScoreBreakdownOut,
+    TentativeExtremeOut,
 )
 from elliottlens.data.schema import Candle, OHLCVSeries
 from elliottlens.data.validation import validate_ohlcv
@@ -43,7 +44,7 @@ from elliottlens.pivots.multiscale import (
     fine_verification_scales,
 )
 from elliottlens.pivots.scale_selection import select_pivot_scale
-from elliottlens.pivots.types import Pivot
+from elliottlens.pivots.types import Pivot, PivotKind
 from elliottlens.quality.report import verification_summary
 from elliottlens.rules import RuleId
 from elliottlens.scoring.ranking import RankingOutcome, rank_counts
@@ -518,6 +519,7 @@ def assemble_analysis(
                     candles[-1].close,
                     len(candles) - 1,
                     {**pivots_by_index, **{p.index: p for p in verification_pivots}},
+                    candles=candles,
                 ),
             )
             for rc in ranking.ranked_counts
@@ -622,23 +624,56 @@ def _verification_pivots(
     return tuple(found[bar] for bar in sorted(found))
 
 
+def tentative_extreme(
+    candles: Sequence[Candle],
+    *,
+    start_bar: int,
+    start_kind: PivotKind,
+) -> TentativeExtremeOut | None:
+    """P20.3 (R-DEC-5): unconfirmed extreme of the bars after ``start_bar`` (information only).
+
+    After a High start pivot the lowest low, after a Low one the highest high (the candidate
+    for the next pivot); equal prices -> the earliest bar. ``None`` without a later bar.
+    """
+    after = range(start_bar + 1, len(candles))
+    if not after:
+        return None
+    if start_kind == "H":
+        bar = min(after, key=lambda i: (candles[i].low, i))
+        price, kind = candles[bar].low, "L"
+    else:
+        bar = min(after, key=lambda i: (-candles[i].high, i))
+        price, kind = candles[bar].high, "H"
+    return TentativeExtremeOut(
+        bar=bar, timestamp=candles[bar].timestamp, price=price, kind=kind
+    )
+
+
 def _in_progress_wave(
     count: WaveNode,
     current_price: float,
     last_bar: int,
     pivots_by_index: Mapping[int, Pivot],
+    *,
+    candles: Sequence[Candle] = (),
 ) -> InProgressWaveOut | None:
     """R-DEC-5 tail from the count's end to the last candle, without a synthetic pivot.
 
     ``None`` when the count ends at the last candle. The tail is never labeled or verified;
     its direction is its net price move (count-end pivot price -> last close); an unchanged
-    price reads as the swing after the end, i.e. against the count's last move.
+    price reads as the swing after the end, i.e. against the count's last move. P20.3: with
+    ``candles`` the tail's unconfirmed extreme is attached as information.
     """
     start_bar = count.end_pivot_index
     pivot = pivots_by_index.get(start_bar)
     if start_bar >= last_bar or pivot is None:
         return None
     return InProgressWaveOut(
+        tentative_extreme=(
+            tentative_extreme(candles, start_bar=start_bar, start_kind=pivot.kind)
+            if candles
+            else None
+        ),
         start_bar=start_bar,
         end_bar=last_bar,
         direction=(
@@ -718,4 +753,5 @@ __all__ = [
     "rank_parsed",
     "run_analysis",
     "structural_analysis",
+    "tentative_extreme",
 ]

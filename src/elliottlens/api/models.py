@@ -15,7 +15,8 @@ from elliottlens.scoring.ranking import DEFAULT_TOP_K
 # /analyze response schema. 1.0: implicit (no field, OpenAPI "0.0.1"); 1.1 (P16.2/P16.3):
 # ``score_breakdown.diagonal_overlap`` (G-DIA-1), ``ranked_counts[].end_provisional`` (R-DEC-5).
 # 1.2 (P18.2): single ``diagonal`` + ``diagonal_variant`` (R-DIA-2/3), ``wxyxz`` (R-WXY-5).
-API_SCHEMA_VERSION: str = "1.2"
+# 1.3 (P20.3): ``ranked_counts[].in_progress.tentative_extreme`` (R-DEC-5, information only).
+API_SCHEMA_VERSION: str = "1.3"
 
 
 class CandleIn(BaseModel):
@@ -74,6 +75,21 @@ class InvalidationOut(BaseModel):
     reason: str
 
 
+class TentativeExtremeOut(BaseModel):
+    """P20.3 (R-DEC-5): unconfirmed extreme of the ``in_progress`` tail — information only.
+
+    The candidate for the next pivot: the lowest low after a High start pivot, the highest
+    high after a Low one (earliest bar on equal prices). Not a pivot, never labeled, not in
+    any count and no effect on the ranking.
+    """
+
+    bar: int
+    timestamp: datetime
+    price: float
+    kind: PivotKind
+    rule_id: Literal["R-DEC-5"] = "R-DEC-5"
+
+
 class InProgressWaveOut(BaseModel):
     """R-DEC-5 ``in_progress`` tail: the swing after the count's end, up to the last candle.
 
@@ -87,6 +103,8 @@ class InProgressWaveOut(BaseModel):
     start_price: float
     current_price: float
     rule_id: Literal["R-DEC-5"] = "R-DEC-5"
+    # P20.3: unconfirmed extreme since the start pivot (information only).
+    tentative_extreme: TentativeExtremeOut | None = None
 
 
 class RankedCountOut(BaseModel):
@@ -292,4 +310,5 @@ __all__ = [
     "ScoreBreakdownOut",
     "SessionCreateRequest",
     "SessionOut",
+    "TentativeExtremeOut",
 ]

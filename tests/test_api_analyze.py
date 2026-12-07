@@ -94,6 +94,14 @@ def test_post_analyze_returns_ranked_impulse_count_json() -> None:
         ),
         "current_price": body["candles"][-1]["close"],
         "rule_id": "R-DEC-5",
+        # P20.3: lowest low after the High end (the tail runs down to the last bar).
+        "tentative_extreme": {
+            "bar": len(body["candles"]) - 1,
+            "timestamp": body["candles"][-1]["timestamp"],
+            "price": min(c["low"] for c in body["candles"][top["tree"]["end_pivot_index"] + 1 :]),
+            "kind": "L",
+            "rule_id": "R-DEC-5",
+        },
     }
 
 
