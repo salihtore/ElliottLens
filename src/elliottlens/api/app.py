@@ -7,8 +7,9 @@ import threading
 import uuid
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Response, status
+from fastapi import FastAPI, HTTPException, Query, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 
 from elliottlens.api.models import (
@@ -31,6 +32,22 @@ from elliottlens.labeling import SQLiteLabelStore
 #: CORS origins allowed to call the API (P20.6): comma-separated list, "*" = any origin.
 ENV_CORS_ORIGINS = "ELLIOTTLENS_CORS_ORIGINS"
 DEFAULT_CORS_ORIGINS = "*"
+
+#: P22.2: ``?include_candles=false`` returns ``candles: []`` (every other field unchanged).
+IncludeCandles = Annotated[
+    bool,
+    Query(
+        description=(
+            "false: the response carries `candles: []` (the client already holds its candles); "
+            "every other field is identical to `true`. Default true."
+        ),
+    ),
+]
+
+
+def with_candles(result: AnalyzeResponse, include_candles: bool) -> AnalyzeResponse:
+    """P22.2: ``result`` as is, or a copy with ``candles: []`` (``result`` is never changed)."""
+    return result if include_candles else result.model_copy(update={"candles": []})
 
 
 def cors_origins_from_env() -> list[str]:
@@ -91,7 +108,7 @@ def create_app(
         return HealthResponse(status="ok")
 
     @application.post("/analyze", response_model=AnalyzeResponse)
-    def analyze(request: AnalyzeRequest) -> AnalyzeResponse:
+    def analyze(request: AnalyzeRequest, include_candles: IncludeCandles = True) -> AnalyzeResponse:
         try:
             result = run_analysis(request)
         except OHLCVValidationError as exc:
@@ -107,7 +124,7 @@ def create_app(
             ) from exc
         active_store.save(result)
         active_review_store.save_count(result.count_id, result.model_dump_json())
-        return result
+        return with_candles(result, include_candles)
 
     @application.post("/analysis-jobs", status_code=status.HTTP_202_ACCEPTED)
     def start_analysis_job(request: AnalyzeRequest) -> dict[str, str]:
@@ -222,9 +239,9 @@ def create_app(
             raise _session_http_error(exc) from exc
 
     @application.get("/sessions/{session_id}/analysis", response_model=AnalyzeResponse)
-    def session_analysis(session_id: str) -> AnalyzeResponse:
+    def session_analysis(session_id: str, include_candles: IncludeCandles = True) -> AnalyzeResponse:
         try:
-            return live.analysis(session_id)
+            return with_candles(live.analysis(session_id), include_candles)
         except SessionError as exc:
             raise _session_http_error(exc) from exc
 
