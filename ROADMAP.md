@@ -181,6 +181,18 @@ P19 kararları (insan, 2026-12-07): etiketleme kuralı son pivottan sonra en az 
 - [x] P20.6 Sözleşme: `docs/contracts/analysis_api.md` (crypto-chart için): uç noktalar, istek/yanıt örnekleri, hata kodları, sürümleme, CORS ayarı; OpenAPI ile tutarlılığını sınayan test — kabul: test + belge.
 Kabul testi (insan): `docs/gates/P20.md` ve `docs/quality/P20_live_report.md`'yi oku; verify yeşil ve < 120 sn.
 
+## Faz 22 — Canlı API v1.4
+Amaç: P20 kapısındaki açık maddeleri kapatmak: kuyrukta sayım yönündeki uç (`overshoot_extreme`), mumsuz yanıt (`include_candles`), şema 1.4, verify süresi.
+Sıra (insan): bu faz P21'den (kural ayarı) önce yürütülür. Numara 21 kural ayarına ayrıldığı için bu faz 22'dir; dosya sırası iş sırasıdır (Faz 13–20'nin Faz 12'den önce gelmesi gibi).
+Kısıtlar (insan): kural belgesine dokunma, test gevşetme yok, git push yok, kural belirsizliğinde tahmin yok.
+P20 kararları (insan, 2026-12-07): `tentative_extreme` mevcut yorumuyla kalır (son sayım pivotunun karşı türünün ucu; eşitlikte en erken bar). Kuyrukta fiyat bitiş pivotunu aştığında sayım yönündeki uç ayrı alanda verilir (P22.1). Analiz yanıtında mumlar isteğe bağlı olur (P22.2).
+
+- [ ] P22.1 `in_progress.overshoot_extreme` (R-DEC-5): yalnızca `end_provisional` true iken dolu, aksi halde null. Sayımın son pivotundan sonra sayım yönündeki en uç fiyat (son pivot H ise en yüksek high, L ise en düşük low); eşitlikte en erken bar. Alanlar `tentative_extreme` ile aynı (bar, zaman, fiyat, tür, kural kimliği). Yalnızca bilgi; sıralamayı ve etiketleri etkilemez — kabul: provisional olan/olmayan sentetik test, XRP N=10 beklenen değer (bar ≈ 991), artımlı = tam eşitliği alanı kapsar.
+- [ ] P22.2 `include_candles` (varsayılan true): `GET /sessions/{id}/analysis` ve `POST /analyze`; false iken `candles` yanıtta yok ya da boş (seçim sözleşmede gerekçeli); diğer her alan true ile birebir aynı — kabul: test; XRP 1000 mumda iki modda yanıt boyutu raporda.
+- [ ] P22.3 Şema 1.4: `API_SCHEMA_VERSION` 1.3 → 1.4 (alan ekleme = küçük sürüm); `docs/contracts/analysis_api.md` iki yeni alan ve parametre, örnekler gerçek çıktıdan; sürüm sabitini kullanan testler geçmiş yorumuyla güncellenir — kabul: OpenAPI tutarlılık testi yeşil.
+- [ ] P22.4 verify süresi: gerçek XRP örnekleme testi `slow` işaretiyle varsayılan verify dışına; `scripts/verify.py --full` slow dahil her şeyi çalıştırır; faz kapısında `--full` zorunlu (kapı prosedürüne yazılır). Sentetik her-adım eşitlik testleri kapsam kaybetmeden hızlandırılabiliyorsa hızlandırılır, değilse raporlanır — kabul: varsayılan verify ≤ 80 sn (iki ölçüm, makine boşta).
+Kabul testi (insan): `docs/gates/P22.md`'yi oku; `scripts/verify.py` ≤ 80 sn ve `scripts/verify.py --full` yeşil.
+
 ## Faz 12 — Profesyonel arayüz
 
 Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başlamadan önce dosyayı tamamen oku.
