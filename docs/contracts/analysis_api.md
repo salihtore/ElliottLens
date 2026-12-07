@@ -75,7 +75,7 @@ Yanıt (`201 Created`):
 <!-- example: SessionOut -->
 ```json
 {
-  "api_schema_version": "1.4",
+  "api_schema_version": "1.5",
   "session_id": "6f1c2d0a9b8e4f3a8c7d6e5f4a3b2c1d",
   "symbol": "XRPUSDT",
   "interval": "5m",
@@ -124,7 +124,7 @@ Yanıt `POST /analyze` ile aynı şemadadır (`AnalyzeResponse`).
 - Boş liste yalnızca istemci açıkça istediğinde gelir. Bar numaraları (`tree`, `pivots`, `in_progress`) her zaman sunucunun gördüğü mum dizisindeki sıradır; istemci bu diziyi zaten tutar (oturuma kendisi göndermiştir).
 - Sunucuda saklanan analiz (`GET /counts/{count_id}`) ve oturumun önbelleği her zaman mumların tamamını içerir; parametre yalnızca bu yanıtı küçültür. `count_id` parametreden bağımsızdır.
 
-Boyut (XRP 5m, 1000 mum, N=10, 3 sayım, sıkıştırmasız JSON): `true` 172 636 bayt, `false` 61 883 bayt (−%64).
+Boyut (XRP 5m, 1000 mum, N=10, 3 sayım, sıkıştırmasız JSON, şema 1.5): `true` 172 737 bayt, `false` 61 984 bayt (−%64).
 
 Grafik için önemli alanlar:
 
@@ -144,12 +144,12 @@ Grafik için önemli alanlar:
 - `candles`: analiz edilen mumların tamamı (sunucunun gördüğü haliyle). `include_candles=false` ise `[]`.
 - `candle_count`, `first_timestamp`, `last_timestamp` (1.5): analiz edilen mum dizisinin uzunluğu ve ilk/son mumun açılış zamanı (UTC). `include_candles`'tan bağımsızdır; `/analyze` ve oturum analizinde aynıdır. Bar n, bu dizinin n'inci mumudur (0'dan). İstemci her analizde kendi kopyasıyla eşlemeyi doğrulayabilir: `candle_count` ve `last_timestamp`, mum ekleme yanıtındaki (`SessionOut`) değerlerle aynıdır.
 
-Kısaltılmış örnek: gerçek bir yanıttan alındı (XRPUSDT 5m, 1000 mum, `pivot_scale` 10, `GET /sessions/{id}/analysis?include_candles=false`). `pivots`, `ranked_counts` ve `tree.children` kısaltıldı. #1 sayım bar 960'taki L (0,761) pivotunda bitiyor. Fiyat sonra bu dibin altına indi, bu yüzden `end_provisional: true`. `overshoot_extreme` en düşük low'u gösteriyor (bar 991, 0,6461). `tentative_extreme` ise sonraki pivot adayı olan en yüksek high'ı gösteriyor (bar 967, 0,7828).
+Kısaltılmış örnek: gerçek bir yanıttan alındı (XRPUSDT 5m, 1000 mum, `pivot_scale` 10, `GET /sessions/{id}/analysis?include_candles=false`). `pivots`, `ranked_counts` ve `tree.children` kısaltıldı. #1 sayım bar 960'taki L (0,761) pivotunda bitiyor. Fiyat sonra bu dibin altına indi, bu yüzden `end_provisional: true`. `overshoot_extreme` en düşük low'u gösteriyor (bar 991, 0,6461). `tentative_extreme` ise sonraki pivot adayı olan en yüksek high'ı gösteriyor (bar 967, 0,7828). `candles` boş olsa da `candle_count`, `first_timestamp` ve `last_timestamp` analiz edilen 1000 mumu tanımlıyor.
 
 <!-- example-partial: AnalyzeResponse -->
 ```json
 {
-  "api_schema_version": "1.4",
+  "api_schema_version": "1.5",
   "count_id": "0f07f8278968fec5",
   "symbol": "XRPUSDT",
   "timeframe": "5m",
@@ -194,7 +194,10 @@ Kısaltılmış örnek: gerçek bir yanıttan alındı (XRPUSDT 5m, 1000 mum, `p
   "near_misses": [],
   "near_misses_truncated": false,
   "near_misses_truncated_reason": null,
-  "candles": []
+  "candles": [],
+  "candle_count": 1000,
+  "first_timestamp": "2026-12-01T12:30:00Z",
+  "last_timestamp": "2026-12-04T23:45:00Z"
 }
 ```
 
@@ -232,12 +235,20 @@ Oturum hataları tek biçimdedir. `issues[].index`, gönderilen `candles` dizisi
 
 ## Sürümleme
 
-- Yanıt şeması sürümü: `api_schema_version` = `1.4`. Aynı değer OpenAPI `info.version` alanındadır (`GET /openapi.json`).
+- Yanıt şeması sürümü: `api_schema_version` = `1.5`. Aynı değer OpenAPI `info.version` alanındadır (`GET /openapi.json`).
 - Yeni alan eklemek küçük sürüm artışıdır. İstemci bilmediği alanları yok saymalıdır.
   - 1.2 → 1.3: `in_progress.tentative_extreme`.
   - 1.3 → 1.4: `in_progress.overshoot_extreme` ve isteğe bağlı `include_candles` sorgu parametresi (varsayılan `true`; göndermeyen istemci için yanıt değişmez).
+  - 1.4 → 1.5: `AnalyzeResponse.candle_count` / `first_timestamp` / `last_timestamp`, `SessionOut.structure_changed`, `POST /sessions/{session_id}/close`; aynı değerli mumun yeniden gönderimi `409` yerine `200` (idempotent; yalnızca daha önce hata olan bir durumu kabul eder); ağaç pivotlarının `pivots` ∪ `verification_pivots` içinde bulunması sözleşmede garanti.
 - Alan kaldırmak ya da bir alanın anlamını değiştirmek büyük sürüm artışıdır (2.0).
 - Oturum uç noktaları (`/sessions`) 1.3 ile eklendi.
+
+## Planlanmayan istekler
+
+crypto-chart isteklerinden (`docs/elliottlens_requests.md`, crypto-chart reposu) 1–5 şema 1.5 ile karşılandı. Aşağıdakiler **planlanmadı**:
+
+- **6. Derece önerisi** (ağaç düğümlerinde Minor, Minute… gibi Elliott derecesi): planlanmadı. Kural belgesi (`docs/elliott_rules.md`) dereceyi zaman dilimine ya da `pivot_scale`'a bağlayan bir kural tanımlamıyor; ElliottLens kimliği olmayan kural uydurmaz. Ağaçtaki `degree` göreli kalır (0 = kök, her alt seviye +1). Mutlak derece adı istemcinin seçimidir (crypto-chart'ın kullanıcı seçimi ve "alt dalga bir alt derece" yaklaşımı bununla tutarlıdır).
+- **7. Aylık aralık (`1M`)**: planlanmadı. Aylık mumun süresi sabit değildir (28–31 gün); oturumun sıra denetimi (`MISSING_CANDLE`, `IRREGULAR_INTERVAL`) ve kapanış denetimi (`timestamp + interval` ≤ sunucu saati) sabit bir `interval` süresine dayanır. `1M` desteği takvim aritmetiği gerektirir ve analiz kalitesine katkısı (aylık grafikte az mum) bu değişikliği şu an gerekçelendirmiyor. `interval` biçimi değişmez: `1M` `422 INVALID_INTERVAL` ile reddedilir; `1w` ve daha kısa aralıklar desteklenir.
 
 ## Yapılandırma (sunucu ortam değişkenleri)
 

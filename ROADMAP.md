@@ -214,7 +214,7 @@ Kısıtlar (insan): kural belgesine dokunma, test gevşetme yok, dosya düzenlem
 - [x] P24.3 Yanıt kapsamı (istek 2): `AnalyzeResponse`'a `candle_count`, `first_timestamp`, `last_timestamp`; `/analyze` ve oturum analizinde aynı (`include_candles`'tan bağımsız) — kabul: test.
 - [x] P24.4 Ağaç pivot garantisi (istek 1): sözleşmede "`ranked_counts[].tree` içindeki her `pivot_indices` barı `pivots` ∪ `verification_pivots` içinde bulunur" — kabul: sentetik veri ve XRP üzerinde artımlı oynatmanın her adımında test.
 - [x] P24.5 `structure_changed` (istek 5): mum ekleme yanıtında (`SessionOut`) `structure_changed: bool`; yapısal imza değiştiyse (bir sonraki analiz tam analiz) true — kabul: XRP kısa oynatmada yeni pivotlu adımlarla birebir örtüşme testi.
-- [ ] P24.6 Şema 1.5 ve sözleşme: `API_SCHEMA_VERSION` 1.4 → 1.5; sözleşme ve örnekler gerçek çıktıdan; istek 6 ve 7 "planlanmadı" (gerekçeli) — kabul: OpenAPI ve `web/src/types.ts` tutarlılık testleri yeşil.
+- [x] P24.6 Şema 1.5 ve sözleşme: `API_SCHEMA_VERSION` 1.4 → 1.5; sözleşme ve örnekler gerçek çıktıdan; istek 6 ve 7 "planlanmadı" (gerekçeli) — kabul: OpenAPI ve `web/src/types.ts` tutarlılık testleri yeşil.
 Kabul testi (insan): `docs/gates/P24.md`'yi oku (verify ve `--full` test sayısı ve süre; kısa oynatmada artımlı = tam, yeni alanlar dahil; uvicorn ile gerçek HTTP denemesi: yinelenen mum, close, structure_changed); PR main'e açık, merge edilmemiş.
 
 ## Faz 12 — Profesyonel arayüz

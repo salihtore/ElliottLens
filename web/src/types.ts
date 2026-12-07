@@ -1,8 +1,8 @@
 export type PivotKind = "H" | "L";
 export type ReviewDecision = "approve" | "reject" | "correct";
 
-/** API schema version these types describe (P23.4; `api_schema_version` in responses). */
-export const API_SCHEMA_VERSION = "1.4";
+/** API schema version these types describe (P23.4, P24.6; `api_schema_version` in responses). */
+export const API_SCHEMA_VERSION = "1.5";
 
 export interface CandleDto {
   timestamp: string;
@@ -115,7 +115,7 @@ export interface OvershootExtremeDto {
 }
 
 export interface AnalyzeResponseDto {
-  /** API schema version of the response ("1.4", see API_SCHEMA_VERSION). */
+  /** API schema version of the response ("1.5", see API_SCHEMA_VERSION). */
   api_schema_version?: string;
   count_id: string;
   symbol: string | null;

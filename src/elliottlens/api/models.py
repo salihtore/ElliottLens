@@ -18,7 +18,10 @@ from elliottlens.scoring.ranking import DEFAULT_TOP_K
 # 1.3 (P20.3): ``ranked_counts[].in_progress.tentative_extreme`` (R-DEC-5, information only).
 # 1.4 (P22.3): ``ranked_counts[].in_progress.overshoot_extreme`` (R-DEC-5, information only;
 # P22.1) and the ``include_candles`` query parameter (P22.2; false -> ``candles: []``).
-API_SCHEMA_VERSION: str = "1.4"
+# 1.5 (P24.6): ``candle_count`` / ``first_timestamp`` / ``last_timestamp`` (P24.3),
+# ``SessionOut.structure_changed`` (P24.5), ``POST /sessions/{id}/close`` (P24.2), idempotent
+# re-send of identical candles (P24.1), tree pivot guarantee in the contract (P24.4).
+API_SCHEMA_VERSION: str = "1.5"
 
 
 class CandleIn(BaseModel):

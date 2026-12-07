@@ -168,6 +168,36 @@ def test_analysis_example_shows_every_in_progress_field() -> None:
     assert data["candles"] == []
 
 
+def test_examples_show_the_1_5_fields() -> None:
+    """P24.6: the examples carry the 1.5 fields (candle range, structure_changed)."""
+    examples = {name: d for _, name, d in _examples()}
+    analysis = examples["AnalyzeResponse"]
+    assert {"candle_count", "first_timestamp", "last_timestamp"} <= set(analysis)
+    # The example is returned without candles; the range still describes the analyzed ones.
+    assert analysis["candles"] == [] and analysis["candle_count"] > 0
+    assert "structure_changed" in examples["SessionOut"]
+
+
+def test_openapi_lists_the_1_5_additions() -> None:
+    spec = create_app(store=InMemoryCountStore()).openapi()
+    schemas = spec["components"]["schemas"]
+    assert {"candle_count", "first_timestamp", "last_timestamp"} <= set(
+        schemas["AnalyzeResponse"]["properties"]
+    )
+    assert "structure_changed" in schemas["SessionOut"]["properties"]
+    assert "post" in spec["paths"]["/sessions/{session_id}/close"]
+
+
+def test_version_history_lists_1_5_and_the_unplanned_requests() -> None:
+    """P24.6: 1.4 -> 1.5 is in the history; crypto-chart requests 6 and 7 are "planlanmadı"."""
+    assert "1.4 → 1.5" in TEXT
+    unplanned = TEXT.split("## Planlanmayan istekler", 1)
+    assert len(unplanned) == 2
+    section = unplanned[1].split("\n## ", 1)[0]
+    assert section.count("planlanmadı") >= 2
+    assert "derece" in section.lower() and "`1M`" in section
+
+
 QUERY_ROW = re.compile(r"^\| `([a-z_]+)` \| `([^`]+)` \| (.+?) \|", re.MULTILINE)
 QUERY_ENDPOINT = re.compile(r"`(GET|POST) ([^`]+)`")
 

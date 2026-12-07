@@ -1,4 +1,4 @@
-"""P23.4: ``web/src/types.ts`` matches API schema 1.4 (fields, session endpoints, query).
+"""P23.4/P24.6: ``web/src/types.ts`` matches the API schema (fields, session endpoints, query).
 
 The TypeScript interfaces are parsed with a small regex (one ``key?: type;`` per line, as the
 file is written) and compared with the pydantic models. UI code is not touched; this only keeps
@@ -107,4 +107,5 @@ def test_session_error_codes_match_the_server() -> None:
 def test_schema_version_constant_matches_the_api() -> None:
     m = re.search(r'^export const API_SCHEMA_VERSION = "([\d.]+)";$', TYPES_TS, re.MULTILINE)
     assert m is not None
-    assert m.group(1) == API_SCHEMA_VERSION == "1.4"
+    # 1.4 (P23.4) -> 1.5 (P24.6: candle range, structure_changed, close endpoint).
+    assert m.group(1) == API_SCHEMA_VERSION == "1.5"
