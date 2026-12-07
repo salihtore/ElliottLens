@@ -19,15 +19,14 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
+from elliottlens.api.incremental import IncrementalAnalyzer
 from elliottlens.api.models import (
-    AnalyzeRequest,
     AnalyzeResponse,
     CandleIn,
     LiveCandleIn,
     SessionCreateRequest,
     SessionOut,
 )
-from elliottlens.api.service import run_analysis
 from elliottlens.data.schema import Candle, OHLCVSeries
 from elliottlens.data.validation import (
     TIMEFRAME_UNIT_SECONDS,
@@ -209,25 +208,28 @@ class LiveSession:
     candles: list[CandleIn]
     last_access: datetime
     lock: threading.Lock = field(default_factory=threading.Lock)
+    _analyzer: IncrementalAnalyzer | None = None
     _analysis: tuple[int, AnalyzeResponse] | None = None
 
-    def analyze_request(self) -> AnalyzeRequest:
-        """The ``POST /analyze`` request equivalent to the session's current candles."""
-        return AnalyzeRequest(
-            candles=list(self.candles),
-            symbol=self.symbol,
-            timeframe=self.interval,
-            analysis_mode=self.analysis_mode,
-            pivot_scale=self.pivot_scale,
-            max_depth=self.max_depth,
-            top_k=self.top_k,
-        )
+    @property
+    def analyzer(self) -> IncrementalAnalyzer:
+        """P20.2: reuses the structure while no new pivot is confirmed."""
+        if self._analyzer is None:
+            self._analyzer = IncrementalAnalyzer(
+                symbol=self.symbol,
+                interval=self.interval,
+                pivot_scale=self.pivot_scale,
+                analysis_mode=self.analysis_mode,
+                max_depth=self.max_depth,
+                top_k=self.top_k,
+            )
+        return self._analyzer
 
     def analysis(self) -> AnalyzeResponse:
-        """Analysis of the current candles (same result as ``POST /analyze``); memoized."""
+        """Analysis of the current candles (equal to ``POST /analyze``); memoized per length."""
         count = len(self.candles)
         if self._analysis is None or self._analysis[0] != count:
-            self._analysis = (count, run_analysis(self.analyze_request()))
+            self._analysis = (count, self.analyzer.analyze(self.candles))
         return self._analysis[1]
 
 
