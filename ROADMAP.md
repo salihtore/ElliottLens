@@ -167,6 +167,20 @@ Kısıtlar (insan): test gevşetme yok, test atlama yok, git push yok.
 - [x] P19.7 Alt sayım teşhisi: SOL 5m c2 (c1'in 1. bacağı, 300→314) araç ağacında neden hiçbir derinlikte düğüm değil (max_depth, ölçek, çözünürlük)? Kısa teşhis; kural değişmez — kabul: teşhis notu.
 Kabul testi (insan): `docs/gates/P19.md` ve `docs/quality/P19_gold_report.md`'yi oku; verify yeşil ve < 120 sn.
 
+## Faz 20 — Canlı analiz servisi (crypto-chart bağlantısı)
+Amaç: ElliottLens'i crypto-chart'a canlı analiz servisi olarak bağlamak. Veriyi ElliottLens çekmez; crypto-chart yalnızca KAPANMIŞ mumları gönderir. Kurallar: R-DEC-5, R-PIV-1, R-PIV-5. Kural belgesi değişmez.
+Kısıtlar (insan): kural belgesine dokunma, test gevşetme yok, git push yok, kural belirsizliğinde tahmin yok.
+P19 kararları (insan, 2026-12-07): etiketleme kuralı son pivottan sonra en az 30 mum; P19 rapor testi `test_gold_regression.py`'ye taşınır; onaylı faz raporları onay anında sha256 ile dondurulur; P19.3 tanımları onaylı; check_label süresi kabul.
+
+- [ ] P20.0 Küçük işler: P19 rapor testini `tests/test_gold_regression.py`'ye taşı (süre önce/sonra); onaylı faz raporlarını onay anında sha256 ile donduran mekanizma, P18 ve P19 raporlarına uygulanır — kabul: test + ölçüm.
+- [ ] P20.1 Artımlı API: oturum tabanlı uç noktalar (POST /sessions {symbol, interval, pivot_scale|auto, candles}, POST /sessions/{id}/candles {kapanmış mumlar}, GET /sessions/{id}/analysis). Kapanmamış ya da sırası bozuk mum açık hata koduyla reddedilir. Durum bellekte; oturum zaman aşımı ve üst sınır — kabul: test.
+- [ ] P20.2 Artımlı hesap: yeni mum hiçbir sayım ölçeğinde yeni pivot onaylatmıyorsa tam analiz yapılmaz; yalnızca R-DEC-5 fiyat geçersizleşmesi, end_provisional ve in_progress güncellenir; yeni pivot onaylanırsa yeniden analiz. Değişmez: her adımda artımlı sonuç, aynı önek üzerinde tam analizle birebir aynı (ilk 10, puanlar, tie_group) — kabul: eşitlik testi zorunlu.
+- [ ] P20.3 Onaylanmamış uç: in_progress'e son onaylı pivottan bu yana en uç fiyat ve barı (tentative_extreme) ekle; sayımlara girmez, etiketlenmez (R-DEC-5), yalnızca bilgi — kabul: test.
+- [ ] P20.4 Önbellek: (sembol, aralık, N, son onaylı pivota kadar mum içeriğinin özeti) anahtarlı LRU; bellek sınırı yapılandırılabilir — kabul: test.
+- [ ] P20.5 Tekrar oynatma ve kararlılık: `data/xrpusdt_5m.csv` ilk 300 mumdan başlayarak mum mum oynatılır. Ölçüm: adım başına süre (yeni pivotsuz / yeni pivotlu, p50/p95), #1 sayımın kaç kez değiştiği ve değişim anları, tam analiz sayısı. Hedef: yeni pivotsuz adım < 200 ms. Rapor: `docs/quality/P20_live_report.md` — kabul: test + rapor.
+- [ ] P20.6 Sözleşme: `docs/contracts/analysis_api.md` (crypto-chart için): uç noktalar, istek/yanıt örnekleri, hata kodları, sürümleme, CORS ayarı; OpenAPI ile tutarlılığını sınayan test — kabul: test + belge.
+Kabul testi (insan): `docs/gates/P20.md` ve `docs/quality/P20_live_report.md`'yi oku; verify yeşil ve < 120 sn.
+
 ## Faz 12 — Profesyonel arayüz
 
 Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başlamadan önce dosyayı tamamen oku.
@@ -179,7 +193,7 @@ Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başla
 - [x] P12.6 Responsive, erişilebilirlik ve görsel regresyon (Playwright ekran görüntüleri) — kabul: CI'da ekran görüntüsü testi geçer. (P16.5: CI `e2e` işi Playwright imajında; push yapılmadığı için GitHub'da çalıştırılmadı, aynı imajla yerelde geçti) Kabul testi (insan): uygulamayı aç ve şartnamedeki "kabul kontrol listesi"ni tek tek işaretle.
 - [x] P12.7 Arayüze 'Oto N' seçeneği (R-PIV-5) (P16.5)
 
-Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 12, 9, 8.
+Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 12, 9, 8.
 ## Faz 9 — Yayın
 - [ ] P9.1 Tüm altın testler CI'da regresyon olarak çalışır — kabul: CI yeşil.
 - [ ] P9.2 Dockerfile — kabul: container ayağa kalkar.

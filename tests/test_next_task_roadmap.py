@@ -60,11 +60,11 @@ def test_roadmap_phase_15_tasks_are_parseable() -> None:
 
 
 def test_roadmap_phase_order_is_preserved() -> None:
-    # Faz 13-19 are worked before Faz 12.
+    # Faz 13-20 are worked before Faz 12.
     order = [pid for pid, _ in nt.parse_roadmap(ROADMAP)]
     assert order == [
         "P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P10", "P11", "P13", "P14", "P15",
-        "P16", "P17", "P18", "P19", "P12", "P9", "P8",
+        "P16", "P17", "P18", "P19", "P20", "P12", "P9", "P8",
     ]
 
 
@@ -174,3 +174,7 @@ def test_with_nothing_done_in_p11_the_first_task_is_p11_5() -> None:
     out, code = nt.decide(fresh, _approvals_before("P11"))
     assert code == 0
     assert out.startswith("TASK P11.5 ")
+
+
+def test_roadmap_phase_20_tasks_are_parseable() -> None:
+    assert [tid for _, tid, _ in _phases()["P20"]] == [f"P20.{i}" for i in range(7)]
