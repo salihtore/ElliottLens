@@ -1,0 +1,17 @@
+{
+  "note": "P20.0: onaylı faz raporları onay anında dondurulur (sha256, LF-normalize). Elle düzenlenmez; scripts/freeze_reports.py --phase Pn ile yalnızca yeni faz eklenir.",
+  "phases": {
+    "P18": {
+      "docs/gates/P18.md": "796a07751b191e9e0d0710a64ec6d87c460aafb4cb33563a139ffe331b5b5fc1",
+      "docs/quality/P18_diagonal_after.json": "ac763f218a272913bb72a83607b6b1f9d4f8580c5de2bd2de5867509ddac7849",
+      "docs/quality/P18_diagonal_before.json": "6040c9d403e366838f5ee3081fa28e863339998b107fe93b1a3149990ba74abf",
+      "docs/quality/P18_diagonal_report.md": "62a5dca520642112ee7d8c4bd0daf6b23a7f9b145776b7d7365dd01aae66ced4",
+      "docs/quality/P18_gold_report.md": "7f6e1f8ffaece1e324abec50f356b92f7166df423e33fa0b7fcf835926d785fa"
+    },
+    "P19": {
+      "docs/gates/P19.md": "aac42a3493a3f30159c0d85cf4dcd48141298c9aeac1a9a76c2dcb9260e0b08f",
+      "docs/quality/P19_gold_report.md": "236ac1de9c0cfd38c628875de29b681b9b26e8c016c3237bbac5252e3821e153",
+      "docs/quality/P19_subcount_diagnosis.md": "170f9303b6d274543646ef4ccb00eee86044d9a9142c197ed7c455084860b37b"
+    }
+  }
+}
