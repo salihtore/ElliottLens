@@ -150,7 +150,7 @@ Sıra (insan): görev satırları yürütme sırasındadır. P18.3, `docs/contra
 - [x] P18.6 `data/xrp_c_5m.csv` isteyen iki atlanan test, aynı değişmezi `data/xrpusdt_5m.csv` ve altın küme üzerinde sınayan testlerle değiştirilir; eskiler kaldırılır; gerekçe PROGRESS'te — kabul: atlanan test sayısı 0.
 - [x] P18.3 Etiket formatı v2: `docs/contracts/` v2 sözleşmesine göre içe aktarıcı v1 ve v2 okur (v1 şeması git geçmişinden `docs/contracts/label_format.v1.schema.json`); degree enum, "XX" etiketi, `diagonal`, `wxyxz`; `data/labels_v2/` → `data/labels/`, tüm küme doğrulanır — kabul: test + betik çıktısı.
 - [x] P18.4 Karşılaştırma: esas sonuç `full` (tüm CSV), `recent` ikincil sütun; alt sayımlar (parent_id) da karşılaştırılır (aracın ağacında aynı bacağın alt yapısı); derece bilgisi raporda — kabul: test + tablo.
-- [ ] P18.7 Baseline: v2 küme içe aktarıldıktan ve P18.1–P18.4 bittikten sonra `tests/gold/baseline.json` yeniden üretilir (bu seferlik insan onaylı; PROGRESS notu) — kabul: test.
+- [x] P18.7 Baseline: v2 küme içe aktarıldıktan ve P18.1–P18.4 bittikten sonra `tests/gold/baseline.json` yeniden üretilir (bu seferlik insan onaylı; PROGRESS notu) — kabul: test.
 - [ ] P18.8 Rapor: `docs/quality/P18_gold_report.md` (P17 raporu formatı + P18.4/P18.5 ekleri), betikle yeniden üretilebilir — kabul: rapor.
 Kabul testi (insan): `docs/gates/P18.md` ve `docs/quality/P18_gold_report.md`'yi oku; verify yeşil ve < 120 sn.
 

@@ -1,5 +1,6 @@
 {
   "note": "P17.5 altın sayım eşleşme sıraları. Yalnızca insan onayıyla güncellenir (scripts/gold_baseline.py --write; PROGRESS.md'ye not). Testi geçirmek için düzenlenmez.",
+  "mode": "full",
   "sets": {
     "data/labels": {
       "AVAXUSDT_1h_20261202T2100Z_20261206T1700Z#c1": {
@@ -28,12 +29,38 @@
           "error": null
         }
       },
+      "SOLUSDT_15m_20261203T1330Z_20261207T0115Z#c1": {
+        "10": {
+          "base_scale": 10,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "15": {
+          "base_scale": 15,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "20": {
+          "base_scale": 20,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "oto": {
+          "base_scale": 9,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        }
+      },
       "SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1": {
         "10": {
           "base_scale": 10,
           "exact": null,
           "tolerant": null,
-          "error": "ValueError: Leg must have non-zero price movement (both 61.45)"
+          "error": null
         },
         "15": {
           "base_scale": 15,
@@ -59,7 +86,7 @@
           "base_scale": 10,
           "exact": null,
           "tolerant": null,
-          "error": "ValueError: Leg must have non-zero price movement (both 61.45)"
+          "error": null
         },
         "15": {
           "base_scale": 15,
@@ -85,7 +112,7 @@
           "base_scale": 10,
           "exact": null,
           "tolerant": null,
-          "error": "ValueError: Leg must have non-zero price movement (both 61.45)"
+          "error": null
         },
         "15": {
           "base_scale": 15,
@@ -111,7 +138,7 @@
           "base_scale": 10,
           "exact": null,
           "tolerant": null,
-          "error": "ValueError: Leg end.index (17) must be > start.index (17)"
+          "error": null
         },
         "15": {
           "base_scale": 15,
@@ -127,6 +154,84 @@
         },
         "oto": {
           "base_scale": 18,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        }
+      },
+      "SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1": {
+        "10": {
+          "base_scale": 10,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "15": {
+          "base_scale": 15,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "20": {
+          "base_scale": 20,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "oto": {
+          "base_scale": 7,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        }
+      },
+      "SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2": {
+        "10": {
+          "base_scale": 10,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "15": {
+          "base_scale": 15,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "20": {
+          "base_scale": 20,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "oto": {
+          "base_scale": 7,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        }
+      },
+      "SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c3": {
+        "10": {
+          "base_scale": 10,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "15": {
+          "base_scale": 15,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "20": {
+          "base_scale": 20,
+          "exact": null,
+          "tolerant": null,
+          "error": null
+        },
+        "oto": {
+          "base_scale": 7,
           "exact": null,
           "tolerant": null,
           "error": null

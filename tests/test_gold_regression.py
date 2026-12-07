@@ -97,3 +97,16 @@ def test_gold_ranks_do_not_get_worse(set_name: str) -> None:
     data = _baseline()
     found = regressions(data["sets"][set_name], rows, mode=baseline_mode(data))
     assert not found, "\n".join(message for _, message in found)
+
+
+def test_baseline_is_recorded_in_the_primary_full_mode() -> None:
+    """P18.7 (one-time human approval): regenerated after the v2 import and P18.1-P18.4."""
+    from elliottlens.labels.compare import PRIMARY_MODE
+
+    data = _baseline()
+    assert baseline_mode(data) == PRIMARY_MODE == "full"
+    labels = ROOT / "data" / "labels"
+    if not labels.is_dir() or not any(labels.glob("*.json")):
+        pytest.skip("data/labels/ not present (data/ is git-ignored).")
+    keys = {key for key, _, _ in discover_label_set(labels).gold_counts()}
+    assert set(data["sets"]["data/labels"]) == keys
