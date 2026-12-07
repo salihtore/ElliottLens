@@ -4,7 +4,7 @@ ElliottLens does not fetch market data: the client creates a session with its cl
 and then appends each newly closed candle. A candle is accepted only when it is closed
 (``closed`` is not false and its open time + interval is not after the server clock) and it
 continues the session without a gap (``validate_ohlcv`` codes). A refused batch leaves the
-session unchanged. Sessions live in memory, expire after ``ttl_seconds`` without access and
+session unchanged. P24.1: re-sent candles identical to the session's are skipped (idempotent). Sessions live in memory, expire after ``ttl_seconds`` without access and
 their number and size are capped.
 """
 
@@ -209,6 +209,49 @@ def check_sequence(
         raise SessionError(422, "INVALID_CANDLE", "invalid OHLC values", issues) from exc
 
 
+def replayed_count(
+    session_candles: Sequence[CandleIn], candles: Sequence[CandleIn], step: timedelta
+) -> tuple[int, Candle | None]:
+    """P24.1: how many leading ``candles`` the session already holds, identical (idempotent).
+
+    A batch whose first candle has the timestamp of a session candle is a replay (e.g. the
+    client re-sends after a lost response). Its leading candles up to the session's last one
+    must equal the session's candles (same timestamp and OHLCV); they are skipped and only the
+    rest is appended. Returns ``(count, previous)``: ``previous`` is the session candle before
+    the batch, the start of the batch's sequence check. A batch that is no replay returns
+    ``(0, last session candle)``, unchanged pre-1.5 behavior.
+
+    Raises:
+        SessionError: ``DUPLICATE_TIMESTAMP`` (409) when a replayed candle's values differ.
+    """
+    last = _candle(session_candles[-1])
+    first = _utc(candles[0].timestamp)
+    offset = first - _utc(session_candles[0].timestamp)
+    if first > last.timestamp or offset < timedelta(0) or offset % step:
+        return 0, last
+    start = offset // step
+    if _utc(session_candles[start].timestamp) != first:
+        return 0, last
+    overlap = min(len(candles), len(session_candles) - start)
+    issues = [
+        DataIssue(
+            code="DUPLICATE_TIMESTAMP",
+            index=i,
+            message=(
+                f"candle {_utc(candles[i].timestamp).isoformat()} is already in the session "
+                "with other values"
+            ),
+        )
+        for i in range(overlap)
+        if _candle(candles[i]) != _candle(session_candles[start + i])
+    ]
+    if issues:
+        raise SessionError(
+            409, "DUPLICATE_TIMESTAMP", "candles differ from the session's candles", issues
+        )
+    return overlap, None if start == 0 else _candle(session_candles[start - 1])
+
+
 @dataclass(slots=True)
 class LiveSession:
     """One client's candle stream and its analysis options."""
@@ -360,16 +403,23 @@ class SessionStore:
     def append(self, session_id: str, candles: Sequence[LiveCandleIn]) -> LiveSession:
         """Append closed candles that continue the session; all-or-nothing.
 
+        P24.1: leading candles identical to the session's (same timestamp and OHLCV) are
+        skipped, so re-sending a batch is idempotent; the whole batch is still validated as
+        one sequence and nothing changes if any candle is refused.
+
         Raises:
-            SessionError: unknown session, unclosed/out-of-order/invalid candles, size limit.
+            SessionError: unknown session, unclosed/out-of-order/invalid candles, a replayed
+                candle with other values (``DUPLICATE_TIMESTAMP``), size limit.
         """
         session = self.get(session_id)
         with session.lock:
-            self._check_size(len(session.candles) + len(candles))
             check_closed(candles, session.step, self._now())
             plain = [_plain(c) for c in candles]
-            check_sequence(_candle(session.candles[-1]), plain, session.interval, session.step)
-            session.candles.extend(plain)
+            replayed, previous = replayed_count(session.candles, plain, session.step)
+            new = plain[replayed:]
+            self._check_size(len(session.candles) + len(new))
+            check_sequence(previous, plain, session.interval, session.step)
+            session.candles.extend(new)
         return session
 
     def analysis(self, session_id: str) -> AnalyzeResponse:
@@ -401,4 +451,5 @@ __all__ = [
     "check_closed",
     "check_sequence",
     "parse_interval",
+    "replayed_count",
 ]

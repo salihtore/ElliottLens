@@ -88,6 +88,12 @@ Yanıt (`201 Created`):
 
 Yanıt: `SessionOut` (`candle_count` artmış). Partide tek bir mum bile reddedilirse hiçbiri eklenmez.
 
+**Yeniden gönderim idempotenttir (1.5).** İstek sunucuda başarılı olup yanıt istemciye ulaşmadıysa (zaman aşımı, ağ kopması) istemci aynı partiyi yeniden gönderebilir:
+- Oturumda zaten olan, aynı `timestamp` ve aynı OHLCV'li mum `200` ile kabul edilir, eklenmez.
+- Karışık parti (önce oturumda zaten olan aynı mumlar, sonra yeniler): aynılar atlanır, yeniler eklenir.
+- Aynı `timestamp`, farklı değer: `409 DUPLICATE_TIMESTAMP`.
+- Parti yine tek bir dizi olarak denetlenir ve atomiktir: tek bir mum bile reddedilirse (farklı değerli yineleme, sıra, boşluk, kapanmamış ya da geçersiz mum) hiçbir şey eklenmez. Mum sınırı (`SESSION_CANDLE_LIMIT`) yalnızca yeni mumları sayar.
+
 ### `GET /sessions/{session_id}/analysis`
 
 Yanıt `POST /analyze` ile aynı şemadadır (`AnalyzeResponse`).
@@ -198,8 +204,8 @@ Oturum hataları tek biçimdedir. `issues[].index`, gönderilen `candles` dizisi
 | `CANDLE_NOT_CLOSED` | 422 | Mum `closed: false` ya da `timestamp + interval` sunucu saatinden sonra. Mum kapanınca gönder. |
 | `INVALID_CANDLE` | 422 | OHLC tutarsız (`high < max(open, close)`, negatif fiyat ya da hacim, sonlu olmayan değer). |
 | `SESSION_CANDLE_LIMIT` | 422 | Oturumdaki mum sayısı üst sınırı aşar. Yeni oturumu daha kısa bir geçmişle aç. |
-| `OUT_OF_ORDER` | 409 | Mum, oturumdaki son mumdan önce. |
-| `DUPLICATE_TIMESTAMP` | 409 | Mum zaten var (ör. aynı mum iki kez gönderildi). Atla. |
+| `OUT_OF_ORDER` | 409 | Mum, oturumdaki son mumdan önce ve oturumdaki bir mumun yinelemesi değil (ör. oturumun ilk mumundan önce), ya da parti kendi içinde sırasız. |
+| `DUPLICATE_TIMESTAMP` | 409 | Aynı `timestamp` farklı değerlerle (oturumdaki mumdan ya da partide iki kez). Aynı değerli yineleme hata değildir (`200`). Oturumu yeniden aç. |
 | `MISSING_CANDLE` | 409 | Arada eksik mum var. Eksikleri sırayla gönder ya da oturumu yeniden aç. |
 | `IRREGULAR_INTERVAL` | 409 | Mum aralığı `interval`'dan kısa. |
 | `SESSION_NOT_FOUND` | 404 | Oturum yok ya da süresi doldu. Yeniden aç. |
