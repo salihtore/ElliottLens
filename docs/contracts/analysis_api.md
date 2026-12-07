@@ -83,9 +83,12 @@ Yanıt (`201 Created`):
   "analysis_mode": "recent",
   "candle_count": 2,
   "last_timestamp": "2026-12-01T12:35:00Z",
-  "expires_at": "2026-12-01T13:10:02Z"
+  "expires_at": "2026-12-01T13:10:02Z",
+  "structure_changed": true
 }
 ```
+
+`structure_changed` (1.5): bir sonraki `GET /sessions/{id}/analysis` yapıyı yeniden kuracak mı? `true`: oturumun **son analizinden** bu yana yeni bir pivot onaylandı, taban ölçek N değişti ya da henüz analiz yok (açılışta her zaman `true`); sonraki analiz tam analizdir (p50 ~2 sn; paylaşılan önbellekte varsa daha kısa). `false`: sonraki analiz yalnızca fiyata bağlı kısmı (R-DEC-5 geçersizleşmesi, `end_provisional`, `in_progress`) günceller ve hızlıdır. Karşılaştırma son eklemeyle değil son analizle yapılır: arada analiz istenmezse değişiklik analiz edilene kadar `true` kalır. İstemci `true` görünce "hesaplanıyor" göstergesini açabilir; `false` iken kuyruğu kendi mumlarıyla güncelleyip analizi ertelemesi de mümkündür (sayımlar, sıralama ve R-DEC-5 alanları yine de fiyata göre değişebilir).
 
 ### `POST /sessions/{session_id}/candles`
 

@@ -301,6 +301,10 @@ class SessionOut(BaseModel):
     last_timestamp: datetime
     # Last access + TTL: the session is dropped if not used before this time.
     expires_at: datetime
+    # P24.5 (1.5): the next analysis rebuilds the structure (a new pivot was confirmed, N
+    # changed, or nothing analyzed yet; compared with the session's last analysis). False:
+    # it only updates the price-dependent part (R-DEC-5, in_progress), fast.
+    structure_changed: bool
 
 
 class HealthResponse(BaseModel):

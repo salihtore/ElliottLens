@@ -287,6 +287,16 @@ class LiveSession:
             )
         return self._analyzer
 
+    def structure_changed(self) -> bool:
+        """P24.5: the next ``analysis()`` rebuilds the structure (new pivot, N or first call).
+
+        Compared with the session's last analysis, not its last append: a change stays
+        pending (true) until analyzed. Only the pivot levels are computed.
+        """
+        if self._analysis is not None and self._analysis[0] == len(self.candles):
+            return False  # the current candles are already analyzed (memoized)
+        return self.analyzer.structure_changed(self.candles)
+
     def analysis(self) -> AnalyzeResponse:
         """Analysis of the current candles (equal to ``POST /analyze``); memoized per length."""
         count = len(self.candles)
@@ -335,8 +345,11 @@ class SessionStore:
             )
 
     def out(self, session: LiveSession) -> SessionOut:
-        """Public state of ``session``."""
+        """Public state of ``session`` (P24.5: with ``structure_changed``)."""
+        with session.lock:
+            structure_changed = session.structure_changed()
         return SessionOut(
+            structure_changed=structure_changed,
             session_id=session.session_id,
             symbol=session.symbol,
             interval=session.interval,

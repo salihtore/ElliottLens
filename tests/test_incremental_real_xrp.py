@@ -8,16 +8,21 @@ is in ``scripts/live_replay.py`` (P20.5).
 P24.4: at every step, every ``ranked_counts[].tree`` pivot bar is in ``pivots`` ∪
 ``verification_pivots`` (contract guarantee for clients without candles).
 
+P24.5: a short live replay over HTTP (300..340): ``SessionOut.structure_changed`` of every
+append equals the steps with a new pivot (the parser ran).
+
 P22.4: marked ``slow`` (~20–27 s): left out of the default ``scripts/verify.py`` and run by
 ``scripts/verify.py --full``, which is required at every phase gate.
 """
 
 from __future__ import annotations
 
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
 from api_invariants import missing_tree_pivots, tree_bars
+from session_replay import replay_flags, session_client
 
 from elliottlens.api.incremental import IncrementalAnalyzer
 from elliottlens.api.models import AnalyzeRequest, CandleIn
@@ -55,3 +60,26 @@ def test_real_xrp_incremental_equals_full_analysis_on_sampled_steps() -> None:
             assert got.model_dump(mode="json") == want.model_dump(mode="json"), f"step {end}"
     assert analyzer.stats.incremental_updates > analyzer.stats.full_analyses
     assert referenced >= 10
+
+
+def _xrp_candles(count: int) -> list[CandleIn]:
+    if not XRP.is_file():
+        pytest.skip("data/xrpusdt_5m.csv not present (data/ is git-ignored).")
+    return [
+        CandleIn(
+            timestamp=c.timestamp, open=c.open, high=c.high, low=c.low, close=c.close,
+            volume=c.volume,
+        )
+        for c in load_ohlcv(XRP)
+    ][:count]
+
+
+def test_real_xrp_structure_changed_matches_the_new_pivot_steps(tmp_path: Path) -> None:
+    """P24.5: XRP 5m short live replay (300..340, N auto) over HTTP: ``structure_changed`` of
+    every append equals "the next analysis ran the parser" of an independent analyzer."""
+    candles = _xrp_candles(340)
+    client = session_client(tmp_path, candles[-1].timestamp + timedelta(days=1))
+    rows = replay_flags(client, candles, 300, "auto")
+    assert [(end, flag) for end, flag, _ in rows] == [(end, parsed) for end, _, parsed in rows]
+    assert any(flag for _, flag, _ in rows)
+    assert not all(flag for _, flag, _ in rows)

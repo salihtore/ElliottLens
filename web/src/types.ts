@@ -262,6 +262,11 @@ export interface SessionDto {
   last_timestamp: string;
   /** Last access + TTL: the session is dropped if not used before this time. */
   expires_at: string;
+  /**
+   * P24.5 (1.5): the next analysis rebuilds the structure (new pivot, N changed or nothing
+   * analyzed yet; compared with the last analysis). false: a fast price-only update.
+   */
+  structure_changed: boolean;
 }
 
 /** Session error codes (HTTP status in docs/contracts/analysis_api.md). */
