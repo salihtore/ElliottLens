@@ -61,6 +61,10 @@ def test_documented_status_codes_match_openapi() -> None:
     spec = create_app(store=InMemoryCountStore()).openapi()
     assert "201" in spec["paths"]["/sessions"]["post"]["responses"]
     assert "204" in spec["paths"]["/sessions/{session_id}"]["delete"]["responses"]
+    # P24.2: the sendBeacon close endpoint takes no body and answers 204.
+    close = spec["paths"]["/sessions/{session_id}/close"]["post"]
+    assert "204" in close["responses"]
+    assert "requestBody" not in close
     assert "`201 Created`" in TEXT and "`204 No Content`" in TEXT
 
 

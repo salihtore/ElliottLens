@@ -14,7 +14,7 @@ Bu belge, crypto-chart'ın ElliottLens'i canlı analiz servisi olarak nasıl kul
 1. Grafik açılınca: `POST /sessions` — sembol, aralık ve elde olan kapanmış mumlarla (ör. son 300–1000 mum).
 2. Her mum kapandığında: `POST /sessions/{id}/candles` — yalnızca yeni kapanan mum(lar).
 3. Ardından: `GET /sessions/{id}/analysis` — sayımları çiz.
-4. Grafik kapanınca ya da sembol/aralık değişince: `DELETE /sessions/{id}`; yeni sembol için yeni oturum aç.
+4. Grafik kapanınca ya da sembol/aralık değişince: `DELETE /sessions/{id}`; yeni sembol için yeni oturum aç. Sekme kapanırken: `navigator.sendBeacon` ile `POST /sessions/{id}/close`.
 5. `404 SESSION_NOT_FOUND` (süre doldu ya da sunucu yeniden başladı): 1. adıma dön.
 6. `409` (sıra hatası, ör. bağlantı kopması sonrası eksik mum): oturumu silip mumların tamamıyla yeniden aç.
 
@@ -29,8 +29,20 @@ Analiz yeni mum yeni bir pivot onaylatmadığında hızlıdır (XRP 5m, 1000 mum
 | `POST` | `/sessions/{session_id}/candles` | Kapanmış mum ekle (hepsi ya da hiçbiri): `200`, gövde `SessionOut` |
 | `GET` | `/sessions/{session_id}/analysis` | Güncel mumların analizi: `200`, gövde `AnalyzeResponse` (`?include_candles=false`: mumsuz) |
 | `DELETE` | `/sessions/{session_id}` | Oturumu kapat: `204 No Content` |
+| `POST` | `/sessions/{session_id}/close` | Oturumu kapat (`navigator.sendBeacon` için): gövdesiz, her zaman `204 No Content` |
 
 Her istek oturumun süresini yeniler (`expires_at`).
+
+### `POST /sessions/{session_id}/close` (1.5)
+
+Sekme kapanırken güvenilir tek istek `navigator.sendBeacon`'dır ve yalnızca `POST` gönderebilir; `DELETE` gönderemez. Bu uç nokta oturumu kapatır:
+- Gövde gerekmez; gönderilirse (ör. `text/plain`) yok sayılır.
+- Yanıt her zaman `204 No Content`: bilinmeyen ya da süresi dolmuş oturum da hata değildir (idempotent; beacon'ın yanıtını zaten kimse okumaz).
+- `DELETE /sessions/{session_id}` aynen kalır (bilinmeyen oturumda `404 SESSION_NOT_FOUND`).
+
+```js
+window.addEventListener("pagehide", () => navigator.sendBeacon(`${API}/sessions/${id}/close`));
+```
 
 ### Mum biçimi
 

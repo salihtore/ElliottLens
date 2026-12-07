@@ -211,6 +211,7 @@ export interface AnalysisQueryDto {
 //   POST   /sessions/{session_id}/candles CandlesAppendRequestDto -> 200 SessionDto
 //   GET    /sessions/{session_id}/analysis[?include_candles]     -> 200 AnalyzeResponseDto
 //   DELETE /sessions/{session_id}                                -> 204
+//   POST   /sessions/{session_id}/close  (no body; sendBeacon)   -> 204 (also unknown id)
 // Errors: SessionErrorResponseDto with the HTTP status of SessionErrorCode.
 
 /** A candle sent to a live session; only closed candles are accepted (timestamp = open time). */

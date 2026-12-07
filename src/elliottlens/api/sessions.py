@@ -438,6 +438,15 @@ class SessionStore:
         with self._lock:
             self._sessions.pop(session_id, None)
 
+    def close(self, session_id: str) -> None:
+        """P24.2: close the session if it exists; unknown or expired ids are no error.
+
+        Idempotent, for ``navigator.sendBeacon`` on tab close (the client sees no response).
+        """
+        with self._lock:
+            self._sweep(self._now())
+            self._sessions.pop(session_id, None)
+
 
 __all__ = [
     "DEFAULT_MAX_SESSIONS",

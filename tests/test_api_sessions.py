@@ -366,6 +366,47 @@ def test_delete_session(tmp_path: Path) -> None:
     assert client.get(f"/sessions/{sid}/analysis").status_code == 404
 
 
+def test_close_session_with_post(tmp_path: Path) -> None:
+    """P24.2: ``POST /sessions/{id}/close`` (navigator.sendBeacon can only POST): 204, no body."""
+    client, _ = _client(tmp_path)
+    sid = _create(client, CANDLES[:5]).json()["session_id"]
+    resp = client.post(f"/sessions/{sid}/close")
+    assert resp.status_code == 204
+    assert resp.content == b""
+    assert client.get(f"/sessions/{sid}/analysis").status_code == 404
+    assert client.delete(f"/sessions/{sid}").status_code == 404
+
+
+def test_close_is_idempotent_and_ignores_unknown_sessions(tmp_path: Path) -> None:
+    client, clock = _client(tmp_path, ttl_seconds=60)
+    assert client.post("/sessions/nope/close").status_code == 204
+    sid = _create(client, CANDLES[:5]).json()["session_id"]
+    assert client.post(f"/sessions/{sid}/close").status_code == 204
+    assert client.post(f"/sessions/{sid}/close").status_code == 204
+    expired = _create(client, CANDLES[:5]).json()["session_id"]
+    clock.advance(61)
+    assert client.post(f"/sessions/{expired}/close").status_code == 204
+
+
+def test_close_ignores_a_beacon_body(tmp_path: Path) -> None:
+    """sendBeacon may send a text/plain or JSON body; it is ignored."""
+    client, _ = _client(tmp_path)
+    sid = _create(client, CANDLES[:5]).json()["session_id"]
+    resp = client.post(
+        f"/sessions/{sid}/close", content=b"bye", headers={"Content-Type": "text/plain"}
+    )
+    assert resp.status_code == 204
+    assert client.get(f"/sessions/{sid}/analysis").status_code == 404
+
+
+def test_close_frees_the_session_slot(tmp_path: Path) -> None:
+    client, _ = _client(tmp_path, max_sessions=1)
+    sid = _create(client, CANDLES[:5]).json()["session_id"]
+    assert _create(client, CANDLES[:5]).status_code == 429
+    client.post(f"/sessions/{sid}/close")
+    assert _create(client, CANDLES[:5]).status_code == 201
+
+
 def test_session_expires_after_ttl_without_access(tmp_path: Path) -> None:
     client, clock = _client(tmp_path, ttl_seconds=60)
     sid = _create(client, CANDLES[:40]).json()["session_id"]

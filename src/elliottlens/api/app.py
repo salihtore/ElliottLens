@@ -253,6 +253,15 @@ def create_app(
             raise _session_http_error(exc) from exc
         return Response(status_code=status.HTTP_204_NO_CONTENT)
 
+    @application.post("/sessions/{session_id}/close", status_code=status.HTTP_204_NO_CONTENT)
+    def close_session(session_id: str) -> Response:
+        """P24.2: close for ``navigator.sendBeacon`` (POST only); any body is ignored.
+
+        Always 204, also for an unknown or expired session (idempotent).
+        """
+        live.close(session_id)
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
     return application
 
 
