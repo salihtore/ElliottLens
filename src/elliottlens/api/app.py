@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import threading
 import uuid
+from collections.abc import Sequence
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Response, status
@@ -27,6 +28,17 @@ from elliottlens.api.store import CountStore, InMemoryCountStore, JsonFileCountS
 from elliottlens.data.validation import OHLCVValidationError
 from elliottlens.labeling import SQLiteLabelStore
 
+#: CORS origins allowed to call the API (P20.6): comma-separated list, "*" = any origin.
+ENV_CORS_ORIGINS = "ELLIOTTLENS_CORS_ORIGINS"
+DEFAULT_CORS_ORIGINS = "*"
+
+
+def cors_origins_from_env() -> list[str]:
+    """Allowed CORS origins from ``ELLIOTTLENS_CORS_ORIGINS`` (default ``["*"]``)."""
+    raw = os.environ.get(ENV_CORS_ORIGINS) or DEFAULT_CORS_ORIGINS
+    origins = [origin.strip() for origin in raw.split(",") if origin.strip()]
+    return origins or [DEFAULT_CORS_ORIGINS]
+
 
 def _default_store() -> CountStore:
     counts_dir = os.environ.get("ELLIOTTLENS_COUNTS_DIR")
@@ -47,11 +59,13 @@ def create_app(
     store: CountStore | None = None,
     review_store: SQLiteLabelStore | None = None,
     sessions: SessionStore | None = None,
+    cors_origins: Sequence[str] | None = None,
 ) -> FastAPI:
     """Create and configure the FastAPI application instance.
 
     ``sessions`` holds the live analysis sessions (P20.1); by default an in-memory store with
-    limits from the environment (``SessionConfig.from_env``).
+    limits from the environment (``SessionConfig.from_env``). ``cors_origins`` defaults to
+    ``cors_origins_from_env()`` (P20.6).
     """
     active_store = store if store is not None else _default_store()
     active_review_store = review_store if review_store is not None else _default_label_store()
@@ -66,7 +80,7 @@ def create_app(
     )
     application.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
+        allow_origins=list(cors_origins) if cors_origins is not None else cors_origins_from_env(),
         allow_credentials=False,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -227,4 +241,10 @@ def create_app(
 
 app = create_app()
 
-__all__ = ["app", "create_app"]
+__all__ = [
+    "DEFAULT_CORS_ORIGINS",
+    "ENV_CORS_ORIGINS",
+    "app",
+    "cors_origins_from_env",
+    "create_app",
+]

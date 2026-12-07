@@ -178,7 +178,7 @@ P19 kararları (insan, 2026-12-07): etiketleme kuralı son pivottan sonra en az 
 - [x] P20.3 Onaylanmamış uç: in_progress'e son onaylı pivottan bu yana en uç fiyat ve barı (tentative_extreme) ekle; sayımlara girmez, etiketlenmez (R-DEC-5), yalnızca bilgi — kabul: test.
 - [x] P20.4 Önbellek: (sembol, aralık, N, son onaylı pivota kadar mum içeriğinin özeti) anahtarlı LRU; bellek sınırı yapılandırılabilir — kabul: test.
 - [x] P20.5 Tekrar oynatma ve kararlılık: `data/xrpusdt_5m.csv` ilk 300 mumdan başlayarak mum mum oynatılır. Ölçüm: adım başına süre (yeni pivotsuz / yeni pivotlu, p50/p95), #1 sayımın kaç kez değiştiği ve değişim anları, tam analiz sayısı. Hedef: yeni pivotsuz adım < 200 ms. Rapor: `docs/quality/P20_live_report.md` — kabul: test + rapor.
-- [ ] P20.6 Sözleşme: `docs/contracts/analysis_api.md` (crypto-chart için): uç noktalar, istek/yanıt örnekleri, hata kodları, sürümleme, CORS ayarı; OpenAPI ile tutarlılığını sınayan test — kabul: test + belge.
+- [x] P20.6 Sözleşme: `docs/contracts/analysis_api.md` (crypto-chart için): uç noktalar, istek/yanıt örnekleri, hata kodları, sürümleme, CORS ayarı; OpenAPI ile tutarlılığını sınayan test — kabul: test + belge.
 Kabul testi (insan): `docs/gates/P20.md` ve `docs/quality/P20_live_report.md`'yi oku; verify yeşil ve < 120 sn.
 
 ## Faz 12 — Profesyonel arayüz

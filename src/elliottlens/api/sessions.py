@@ -57,6 +57,20 @@ SEQUENCE_CODES: tuple[str, ...] = (
     "IRREGULAR_INTERVAL",
 )
 
+#: Every ``SessionError`` code and its HTTP status (P20.6 contract: docs/contracts/analysis_api.md).
+SESSION_ERROR_CODES: dict[str, int] = {
+    "INVALID_INTERVAL": 422,
+    "CANDLE_NOT_CLOSED": 422,
+    "INVALID_CANDLE": 422,
+    "SESSION_CANDLE_LIMIT": 422,
+    "OUT_OF_ORDER": 409,
+    "DUPLICATE_TIMESTAMP": 409,
+    "MISSING_CANDLE": 409,
+    "IRREGULAR_INTERVAL": 409,
+    "SESSION_NOT_FOUND": 404,
+    "SESSION_LIMIT_REACHED": 429,
+}
+
 Clock = Callable[[], datetime]
 
 
@@ -379,6 +393,7 @@ __all__ = [
     "DEFAULT_MAX_SESSIONS",
     "DEFAULT_SESSION_MAX_CANDLES",
     "DEFAULT_SESSION_TTL_SECONDS",
+    "SESSION_ERROR_CODES",
     "LiveSession",
     "SessionConfig",
     "SessionError",
