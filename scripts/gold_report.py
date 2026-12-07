@@ -25,7 +25,7 @@ import json
 import re
 import sys
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -40,16 +40,20 @@ from elliottlens.labels.audit import (
     Frc3Cause,
     LegAudit,
     audit_gold_set,
+    audit_gold_set_at_scales,
     frc3_cause_counts,
 )
 from elliottlens.labels.compare import (
     BAR_TOLERANCE,
     Comparison,
+    ComparisonCache,
     CountMatch,
     SubCountMatch,
     compare_gold_set,
+    compare_gold_set_at_label_scale,
 )
 from elliottlens.labels.goldset import GoldSet, discover_label_set
+from elliottlens.labels.label_scale import LabelScale, label_scales
 from elliottlens.pivots import extract_pivots
 from elliottlens.pivots.multiscale import MIN_FINE_SCALE
 
@@ -279,6 +283,72 @@ def _secondary_cells(row: Comparison) -> list[str]:
     if second.error is not None:
         return ["hata", NONE, NONE]
     return [str(second.total_valid_counts), _match_cell(second.exact), _match_cell(second.tolerant)]
+
+
+def _status_cell(audit: CountAudit | None) -> str:
+    return NONE if audit is None else STATUS_TEXT[audit.status]
+
+
+def render_label_scale_table(
+    audits: Sequence[CountAudit],
+    scales: Mapping[str, LabelScale],
+    label_audits: Mapping[str, CountAudit],
+    label_rows: Sequence[Comparison],
+) -> str:
+    """P19.2: Oto N and N_label side by side per gold count (audit and full/recent match)."""
+    lines = [
+        (
+            "| Altın sayım | Yapı | Oto N | Oto N sonuç | N_label | N_label adayları "
+            "| N_label sonuç | N_label ihlaller | full geçerli | full birebir sıra "
+            f"| full ±{BAR_TOLERANCE} bar sıra | recent geçerli | recent birebir sıra "
+            f"| recent ±{BAR_TOLERANCE} bar sıra | Not |"
+        ),
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    rows = {row.key: row for row in label_rows}
+    for audit in audits:
+        scale = scales[audit.key]
+        label_audit = label_audits.get(audit.key)
+        row = rows.get(audit.key)
+        if scale.n is None or row is None or label_audit is None:
+            match_cells = [NONE] * 6
+            note = scale.reason or NONE
+        else:
+            match_cells = [
+                "hata" if row.error else str(row.total_valid_counts),
+                _match_cell(row.exact),
+                _match_cell(row.tolerant),
+                *_secondary_cells(row),
+            ]
+            note = _nearest_cell(row)
+        cells = [
+            audit.key,
+            audit.root_structure,
+            str(audit.base_scale),
+            STATUS_TEXT[audit.status],
+            NONE if scale.n is None else str(scale.n),
+            ", ".join(map(str, scale.candidates)) or NONE,
+            _status_cell(label_audit),
+            NONE if label_audit is None else group_violations(label_audit.violations),
+            *match_cells,
+            note,
+        ]
+        lines.append("| " + " | ".join(_cell(c) for c in cells) + " |")
+    return "\n".join(lines)
+
+
+def render_label_scale_section(
+    gold: GoldSet,
+    *,
+    audits: Sequence[CountAudit] | None = None,
+    cache: ComparisonCache | None = None,
+) -> str:
+    """P19.2 section: N_label per gold count, its audit and comparison next to Oto N."""
+    audits = audit_gold_set(gold) if audits is None else audits
+    scales = label_scales(gold)
+    label_audits = audit_gold_set_at_scales(gold, {k: s.n for k, s in scales.items()})
+    label_rows = compare_gold_set_at_label_scale(gold, scales, cache=cache)
+    return render_label_scale_table(audits, scales, label_audits, label_rows)
 
 
 def render_compare_table(rows: Sequence[Comparison]) -> str:

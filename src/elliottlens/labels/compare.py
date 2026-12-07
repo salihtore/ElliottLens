@@ -19,15 +19,16 @@ Metrics:
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
-from dataclasses import dataclass, replace
+from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from typing import Literal, Protocol
 
 from elliottlens.api.service import analysis_levels, rank_levels
 from elliottlens.data.schema import OHLCVSeries
 from elliottlens.labels.audit import DEFAULT_MAX_DEPTH
 from elliottlens.labels.goldset import GoldSet
-from elliottlens.labels.types import STRUCTURE_LABELS, LabelCount
+from elliottlens.labels.label_scale import LabelScale
+from elliottlens.labels.types import STRUCTURE_LABELS, LabelCount, LabelFile
 from elliottlens.parser.near_miss import NearMiss, search_near_misses
 from elliottlens.parser.recursive import WaveNode
 from elliottlens.pivots.scale_selection import select_pivot_scale
@@ -414,40 +415,112 @@ def compare_count(
     return _compare(analysis, count, key=key, parent=parent)
 
 
+@dataclass
+class ComparisonCache:
+    """Analyses shared between comparisons of one gold set (P19.2, P19.6).
+
+    Keyed by the candle series (identity), N (``None`` = R-PIV-5 automatic) and mode, so the
+    per-N comparison and the N_label comparison run each analysis once. The near-miss search
+    of an empty analysis is cached as well. Only use one cache with one loaded gold set.
+    """
+
+    analyses: dict[tuple[int, int | None, CompareMode, int], _Analysis] = field(
+        default_factory=dict
+    )
+    rejected: dict[int, tuple[NearMiss, ...]] = field(default_factory=dict)
+
+    def analysis(
+        self, series: OHLCVSeries, n: int | None, mode: CompareMode, max_depth: int
+    ) -> _Analysis:
+        """The analysis of ``series`` with base N ``n`` in ``mode`` (computed once)."""
+        cache_key = (id(series), n, mode, max_depth)
+        found = self.analyses.get(cache_key)
+        if found is None:
+            found = self.analyses[cache_key] = _analyze(series, n, mode, max_depth)
+        return found
+
+
+def _parent(
+    gold: GoldSet, label_file: LabelFile, count: LabelCount
+) -> tuple[str, LabelCount] | None:
+    if count.parent_id is None:
+        return None
+    keys_by_count = {id(c): key for key, _, c in gold.gold_counts()}
+    parent_count = next(c for c in label_file.counts if c.id == count.parent_id)
+    return keys_by_count[id(parent_count)], parent_count
+
+
+def _compare_modes(
+    cache: ComparisonCache,
+    label_file: LabelFile,
+    count: LabelCount,
+    *,
+    key: str,
+    n: int | None,
+    parent: tuple[str, LabelCount] | None,
+    max_depth: int,
+) -> Comparison:
+    by_mode: dict[CompareMode, Comparison] = {}
+    for mode in (PRIMARY_MODE, SECONDARY_MODE):
+        by_mode[mode] = _compare(
+            cache.analysis(label_file.series, n, mode, max_depth),
+            count,
+            key=key,
+            parent=parent,
+            rejected_cache=cache.rejected,
+        )
+    return replace(by_mode[PRIMARY_MODE], secondary=by_mode[SECONDARY_MODE])
+
+
 def compare_gold_set(
     gold: GoldSet,
     *,
     scales: Sequence[int | None] = COMPARE_SCALES,
     max_depth: int = DEFAULT_MAX_DEPTH,
+    cache: ComparisonCache | None = None,
 ) -> tuple[Comparison, ...]:
     """Compare every gold count under every N of ``scales``; gold-set order, then N order.
 
     Rows are ``PRIMARY_MODE`` (full) comparisons whose ``secondary`` is the same comparison in
-    ``SECONDARY_MODE`` (recent). Each analysis runs once per file, N and mode.
+    ``SECONDARY_MODE`` (recent). Each analysis runs once per file, N and mode (``cache``).
     """
-    analyses: dict[tuple[int, int | None, CompareMode], _Analysis] = {}
-    rejected_cache: dict[int, tuple[NearMiss, ...]] = {}
-    keys_by_count = {id(count): key for key, _, count in gold.gold_counts()}
+    cache = ComparisonCache() if cache is None else cache
     rows: list[Comparison] = []
     for key, label_file, count in gold.gold_counts():
-        parent = None
-        if count.parent_id is not None:
-            parent_count = next(c for c in label_file.counts if c.id == count.parent_id)
-            parent = (keys_by_count[id(parent_count)], parent_count)
+        parent = _parent(gold, label_file, count)
         for n in scales:
-            by_mode: dict[CompareMode, Comparison] = {}
-            for mode in (PRIMARY_MODE, SECONDARY_MODE):
-                cache_key = (id(label_file), n, mode)
-                if cache_key not in analyses:
-                    analyses[cache_key] = _analyze(label_file.series, n, mode, max_depth)
-                by_mode[mode] = _compare(
-                    analyses[cache_key],
-                    count,
-                    key=key,
-                    parent=parent,
-                    rejected_cache=rejected_cache,
+            rows.append(
+                _compare_modes(
+                    cache, label_file, count, key=key, n=n, parent=parent, max_depth=max_depth
                 )
-            rows.append(replace(by_mode[PRIMARY_MODE], secondary=by_mode[SECONDARY_MODE]))
+            )
+    return tuple(rows)
+
+
+def compare_gold_set_at_label_scale(
+    gold: GoldSet,
+    label_scales: Mapping[str, LabelScale],
+    *,
+    max_depth: int = DEFAULT_MAX_DEPTH,
+    cache: ComparisonCache | None = None,
+) -> tuple[Comparison, ...]:
+    """P19.2: compare each gold count with base N = its N_label (full, recent secondary).
+
+    Counts without an N_label are left out (``label_scales[key].reason`` says why); gold-set
+    order. Analyses are shared through ``cache`` with ``compare_gold_set``.
+    """
+    cache = ComparisonCache() if cache is None else cache
+    rows: list[Comparison] = []
+    for key, label_file, count in gold.gold_counts():
+        n = label_scales[key].n
+        if n is None:
+            continue
+        parent = _parent(gold, label_file, count)
+        rows.append(
+            _compare_modes(
+                cache, label_file, count, key=key, n=n, parent=parent, max_depth=max_depth
+            )
+        )
     return tuple(rows)
 
 
@@ -459,11 +532,13 @@ __all__ = [
     "SECONDARY_MODE",
     "CompareMode",
     "Comparison",
+    "ComparisonCache",
     "CountMatch",
     "RejectedMatch",
     "SubCountMatch",
     "compare_count",
     "compare_gold_set",
+    "compare_gold_set_at_label_scale",
     "match_sub_count",
     "parent_leg_bars",
 ]

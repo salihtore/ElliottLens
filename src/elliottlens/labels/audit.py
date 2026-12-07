@@ -256,6 +256,7 @@ def audit_count(
     key: str,
     base_scale: int | None = None,
     max_depth: int = DEFAULT_MAX_DEPTH,
+    count_scale: int | None = None,
 ) -> CountAudit:
     """Audit one gold count; pure and deterministic.
 
@@ -265,6 +266,9 @@ def audit_count(
         key: Gold count key used in reports.
         base_scale: Base scale N; ``None`` = R-PIV-5 automatic N.
         max_depth: Parser depth budget (legs get ``max_depth - 1``).
+        count_scale: Evaluate the count on this scale only (P19.2 N_label); ``None`` = the
+            coarsest scale of the levels holding every pivot. A scale that does not hold the
+            count (missing pivot, R-PIV-6 outside bar) gives ``NOT_ON_SCALE``.
 
     Returns:
         The audit (status, violations with rule id and leg, per-leg verification scale).
@@ -367,23 +371,25 @@ def audit_count(
     human = tuple(Pivot(p.bar, p.time, p.price, p.kind, LABEL_PIVOT_SCALE) for p in count.pivots)
     price = tuple(_violation(v) for v in evaluate_prices(structure, human))
     bars = tuple(p.bar for p in count.pivots)
-    count_scale = next(
+    eligible = scales if count_scale is None else (count_scale,)
+    chosen = next(
         (
             s
-            for s in reversed(scales)
-            if all(_has(levels, s, p.bar, p.kind) for p in count.pivots)
+            for s in reversed(eligible)
+            if s in levels
+            and all(_has(levels, s, p.bar, p.kind) for p in count.pivots)
             and not set(bars) & same_bar_high_low_bars(levels[s])
         ),
         None,
     )
-    if count_scale is None:
+    if chosen is None:
         return result(AuditStatus.NOT_ON_SCALE, None, (*price, *unverified), price)
     evaluated = evaluate_pattern(
-        levels, scale=count_scale, structure=structure, bars=bars, max_depth=max_depth
+        levels, scale=chosen, structure=structure, bars=bars, max_depth=max_depth
     )
     violations = tuple(_violation(v) for v in evaluated.violations)
     status = AuditStatus.INVALID if violations else AuditStatus.VALID
-    return result(status, count_scale, violations, price)
+    return result(status, chosen, violations, price)
 
 
 def audit_gold_set(
@@ -399,6 +405,27 @@ def audit_gold_set(
     )
 
 
+def audit_gold_set_at_scales(
+    gold: GoldSet,
+    scales: Mapping[str, int | None],
+    *,
+    max_depth: int = DEFAULT_MAX_DEPTH,
+) -> dict[str, CountAudit]:
+    """P19.2: audit each gold count with base scale and count scale ``scales[key]`` (N_label).
+
+    Counts whose scale is ``None`` (no N_label) are left out; gold-set order.
+    """
+    out: dict[str, CountAudit] = {}
+    for key, label_file, count in gold.gold_counts():
+        n = scales.get(key)
+        if n is None:
+            continue
+        out[key] = audit_count(
+            label_file.series, count, key=key, base_scale=n, max_depth=max_depth, count_scale=n
+        )
+    return out
+
+
 __all__ = [
     "DEFAULT_MAX_DEPTH",
     "SECOND_X_LABEL",
@@ -411,6 +438,7 @@ __all__ = [
     "PivotPresence",
     "audit_count",
     "audit_gold_set",
+    "audit_gold_set_at_scales",
     "classify_frc3_cause",
     "frc3_cause_counts",
     "wave_position_for_label",
