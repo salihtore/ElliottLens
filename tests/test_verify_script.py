@@ -78,8 +78,9 @@ def test_phase_gate_requires_full_verify() -> None:
 
 
 def test_xdist_is_a_dev_dependency() -> None:
+    # P23.2: pinned to the 3.x line; tests/conftest.py relies on xdist internals.
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert '"pytest-xdist>=3.6"' in pyproject
+    assert '"pytest-xdist>=3.6,<4"' in pyproject
 
 
 def test_makefile_test_target_matches_verify_full() -> None:

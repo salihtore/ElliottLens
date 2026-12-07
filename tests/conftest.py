@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import warnings
 from pathlib import Path
 
 import pytest
@@ -39,6 +40,28 @@ LONG_FILES_FIRST: tuple[str, ...] = (
 )
 
 
+#: P23.2: xdist internals the idle-first scheduler relies on (pytest-xdist pinned >=3.6,<4).
+#: Methods of ``LoadFileScheduling`` (inherited from ``LoadScopeScheduling``) ...
+XDIST_INTERNAL_METHODS: tuple[str, ...] = ("_reschedule", "_pending_of", "_assign_work_unit")
+#: ... and attributes its ``__init__`` sets.
+XDIST_INTERNAL_ATTRS: tuple[str, ...] = ("workqueue", "assigned_work")
+_fallback_warned = False
+
+
+def _fall_back(missing: str) -> None:
+    """Warn (once per process) that xdist's default loadfile scheduling is used instead."""
+    global _fallback_warned
+    if _fallback_warned:
+        return
+    _fallback_warned = True
+    warnings.warn(
+        f"P23.2: pytest-xdist internal {missing} not found; idle-first scheduling disabled, "
+        "using xdist's default loadfile scheduling (same tests, only balance differs)",
+        pytest.PytestWarning,
+        stacklevel=2,
+    )
+
+
 @pytest.hookimpl(optionalhook=True)
 def pytest_xdist_make_scheduler(config: pytest.Config, log: object) -> object | None:
     """P22.4: ``--dist loadfile`` that starts long files first and feeds only idle workers.
@@ -50,10 +73,19 @@ def pytest_xdist_make_scheduler(config: pytest.Config, log: object) -> object | 
     file only when its held-back last test is all that is pending (xdist keeps one item back
     until it knows the next one). Same files, same tests, each file still on one worker; only
     the order and moment of the hand-out change.
+
+    P23.2: if an expected internal (``XDIST_INTERNAL_METHODS``, ``XDIST_INTERNAL_ATTRS``) is
+    missing, one warning is issued and ``None`` is returned: xdist then uses its own loadfile
+    scheduling and every test still runs.
     """
     if config.getoption("dist", None) != "loadfile":
         return None
     from xdist.scheduler import LoadFileScheduling
+
+    for name in XDIST_INTERNAL_METHODS:
+        if not callable(getattr(LoadFileScheduling, name, None)):
+            _fall_back(f"LoadFileScheduling.{name}")
+            return None
 
     class IdleFirstLoadFileScheduling(LoadFileScheduling):
         _ordered = False
@@ -76,7 +108,15 @@ def pytest_xdist_make_scheduler(config: pytest.Config, log: object) -> object | 
                 return
             self._assign_work_unit(node)  # type: ignore[arg-type]
 
-    return IdleFirstLoadFileScheduling(config, log)  # type: ignore[arg-type]
+    scheduler = IdleFirstLoadFileScheduling(config, log)  # type: ignore[arg-type]
+    for name in XDIST_INTERNAL_ATTRS:
+        if not hasattr(scheduler, name):
+            _fall_back(f"LoadFileScheduling.{name}")
+            return None
+    if not hasattr(scheduler.workqueue, "move_to_end"):
+        _fall_back("LoadFileScheduling.workqueue.move_to_end (OrderedDict)")
+        return None
+    return scheduler
 
 
 @pytest.fixture(scope="session")
