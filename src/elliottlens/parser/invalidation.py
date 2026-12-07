@@ -48,7 +48,7 @@ def compute_invalidation_level(
             reason=f"Break beyond Wave 1 origin ({origin}) invalidates impulse count",
         )
 
-    if node.structure in (StructureKind.LEADING_DIAGONAL, StructureKind.ENDING_DIAGONAL):
+    if node.structure is StructureKind.DIAGONAL:
         return InvalidationLevel(
             price=origin,
             rule_id=RuleId.R_DIA_6,
@@ -84,6 +84,7 @@ def compute_invalidation_level(
     return InvalidationLevel(
         price=origin,
         rule_id=RuleId.R_WXY_4,
+        # R-WXY-4 (W-X-Y) and R-WXY-5 (W-X-Y-XX-Z): the start of W.
         reason=f"Break beyond Wave W start ({origin}) invalidates combination",
     )
 

@@ -84,13 +84,12 @@ def test_children_positions_follow_parent_type_so_x_may_be_a_triangle() -> None:
 
     outcome = analyze_pivots(pivots, max_depth=2)
 
-    triples = [
-        c for c in outcome.counts if c.structure is StructureKind.WXY and len(c.children) == 5
-    ]
+    # R-WXY-5 (P18.2): the five-component combination is ``wxyxz``, connectors X and XX.
+    triples = [c for c in outcome.counts if c.structure is StructureKind.WXYXZ]
     assert triples
     assert any(c.children[1].structure is StructureKind.TRIANGLE for c in triples)
     for count in triples:
-        assert [child.label for child in count.children] == ["W", "X1", "Y", "X2", "Z"]
+        assert [child.label for child in count.children] == ["W", "X", "Y", "XX", "Z"]
 
 
 def test_invariant_4_invalidation_never_breached_by_own_legs() -> None:

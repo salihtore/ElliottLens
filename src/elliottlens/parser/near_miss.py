@@ -157,27 +157,25 @@ class _Family:
 _FAMILIES: tuple[_Family, ...] = (
     _Family(StructureKind.IMPULSE, IMPULSE_LABELS, IMPULSE_POSITIONS, ("M", "C", "M", "C", "M"),
             is_impulse),
-    _Family(StructureKind.LEADING_DIAGONAL, IMPULSE_LABELS, IMPULSE_POSITIONS,
-            ("M", "C", "M", "C", "M"), lambda w: is_diagonal(w, kind="leading")),
-    _Family(StructureKind.LEADING_DIAGONAL, IMPULSE_LABELS, IMPULSE_POSITIONS, ("C",) * 5,
-            lambda w: is_diagonal(w, kind="leading")),
-    _Family(StructureKind.ENDING_DIAGONAL, IMPULSE_LABELS, IMPULSE_POSITIONS, ("C",) * 5,
-            lambda w: is_diagonal(w, kind="ending")),
+    # R-DIA-2/3: one diagonal, internal 5-3-5-3-5 or 3-3-3-3-3 (two slot families).
+    _Family(StructureKind.DIAGONAL, IMPULSE_LABELS, IMPULSE_POSITIONS,
+            ("M", "C", "M", "C", "M"), is_diagonal),
+    _Family(StructureKind.DIAGONAL, IMPULSE_LABELS, IMPULSE_POSITIONS, ("C",) * 5, is_diagonal),
     _Family(StructureKind.TRIANGLE, TRIANGLE_LABELS, TRIANGLE_POSITIONS, ("C",) * 5, is_triangle),
-    _Family(StructureKind.WXY, WXY_5_LABELS, WXY_5_POSITIONS, ("C",) * 5, is_wxy),
+    _Family(StructureKind.WXYXZ, WXY_5_LABELS, WXY_5_POSITIONS, ("C",) * 5, is_wxy),
     _Family(StructureKind.ZIGZAG, ABC_LABELS, ABC_POSITIONS, ("M", "C", "M"), is_zigzag),
     _Family(StructureKind.FLAT, ABC_LABELS, ABC_POSITIONS, ("C", "C", "M"), is_flat),
     _Family(StructureKind.WXY, WXY_3_LABELS, WXY_3_POSITIONS, ("C",) * 3, is_wxy),
 )
 _FAMILY_ORDER: dict[StructureKind, int] = {
     StructureKind.IMPULSE: 0,
-    StructureKind.LEADING_DIAGONAL: 1,
-    StructureKind.ENDING_DIAGONAL: 2,
+    StructureKind.DIAGONAL: 1,
     StructureKind.ZIGZAG: 3,
     StructureKind.FLAT: 4,
     StructureKind.TRIANGLE: 5,
     StructureKind.WXY: 6,
-    StructureKind.CORRECTIVE: 7,  # geometric 3 sub-legs (leg diagnosis only, P14.1)
+    StructureKind.WXYXZ: 7,
+    StructureKind.CORRECTIVE: 8,  # geometric 3 sub-legs (leg diagnosis only, P14.1)
 }
 # Hypothetical structure of an unverified leg, so only its prices are judged.
 _HYPOTHETICAL: dict[str, StructureKind] = {
@@ -522,7 +520,7 @@ def evaluate_pattern(
     The same evaluation as a near-miss candidate: R-FRC-3 per leg whose internal structure is
     not verified on any finer scale (R-FRC-4), every violation of the structure's validator
     and, when every leg is verified, ``check_wave_fractal`` and the own-leg invalidation. For
-    structures with several leg-slot families (leading diagonal: 5-3-5-3-5 or 3-3-3-3-3) the
+    structures with several leg-slot families (diagonal: 5-3-5-3-5 or 3-3-3-3-3) the
     family with the fewest violations is returned. Pivots are never moved (R-DEC-3).
 
     Args:
@@ -572,7 +570,7 @@ def evaluate_prices(
 
     Every leg gets the hypothetical structure of its slot (motive -> impulse, corrective ->
     zigzag), exactly as an unverified leg in ``evaluate_pattern``, so no fractal rule fires;
-    the pivots need not belong to any scale. With several families (leading diagonal) the
+    the pivots need not belong to any scale. With several families (diagonal) the
     family with the fewest violations is returned.
 
     Raises:
@@ -731,16 +729,7 @@ def _geometric_candidates(
     found: list[NearMiss] = []
     for structure, kinds, validate in (
         (StructureKind.IMPULSE, _PRICE_ONLY_IMPULSE_LEGS, is_impulse),
-        (
-            StructureKind.LEADING_DIAGONAL,
-            _PRICE_ONLY_DIAGONAL_LEGS,
-            lambda w: is_diagonal(w, kind="leading"),
-        ),
-        (
-            StructureKind.ENDING_DIAGONAL,
-            _PRICE_ONLY_DIAGONAL_LEGS,
-            lambda w: is_diagonal(w, kind="ending"),
-        ),
+        (StructureKind.DIAGONAL, _PRICE_ONLY_DIAGONAL_LEGS, is_diagonal),
     ):
         violations = [] if direction_ok else [frc_1]
         violations.extend(

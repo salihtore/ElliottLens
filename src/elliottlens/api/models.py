@@ -14,7 +14,8 @@ from elliottlens.scoring.ranking import DEFAULT_TOP_K
 
 # /analyze response schema. 1.0: implicit (no field, OpenAPI "0.0.1"); 1.1 (P16.2/P16.3):
 # ``score_breakdown.diagonal_overlap`` (G-DIA-1), ``ranked_counts[].end_provisional`` (R-DEC-5).
-API_SCHEMA_VERSION: str = "1.1"
+# 1.2 (P18.2): single ``diagonal`` + ``diagonal_variant`` (R-DIA-2/3), ``wxyxz`` (R-WXY-5).
+API_SCHEMA_VERSION: str = "1.2"
 
 
 class CandleIn(BaseModel):

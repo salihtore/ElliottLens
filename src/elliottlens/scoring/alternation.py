@@ -18,6 +18,7 @@ SIDEWAYS_STRUCTURES: frozenset[StructureKind] = frozenset(
         StructureKind.FLAT,
         StructureKind.TRIANGLE,
         StructureKind.WXY,
+        StructureKind.WXYXZ,
     }
 )
 

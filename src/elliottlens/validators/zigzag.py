@@ -14,17 +14,17 @@ APPLIED_RULES: tuple[RuleId, ...] = (
 
 ZIGZAG_LEG_COUNT: int = 3
 MOTIVE_SUBWAVE_COUNT: int = 5
+# R-ZZ-1 / R-DIA-5: A and C are impulse or diagonal.
 ALLOWED_A_STRUCTURES: frozenset[StructureKind] = frozenset(
     {
         StructureKind.IMPULSE,
-        StructureKind.LEADING_DIAGONAL,
-        StructureKind.ENDING_DIAGONAL,
+        StructureKind.DIAGONAL,
     }
 )
 ALLOWED_C_STRUCTURES: frozenset[StructureKind] = frozenset(
     {
         StructureKind.IMPULSE,
-        StructureKind.ENDING_DIAGONAL,
+        StructureKind.DIAGONAL,
     }
 )
 
@@ -79,7 +79,7 @@ def is_zigzag(wave: Wave) -> Result:
         violations.append(
             Violation(
                 RuleId.R_ZZ_1,
-                f"Zigzag Wave C must be impulse or ending diagonal, got {wc.structure.value}",
+                f"Zigzag Wave C must be impulse or diagonal, got {wc.structure.value}",
             )
         )
 

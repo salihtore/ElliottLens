@@ -16,10 +16,12 @@ STRUCTURE_LABELS: dict[str, tuple[str, ...]] = {
     "impulse": ("0", "1", "2", "3", "4", "5"),
     "leading_diagonal": ("0", "1", "2", "3", "4", "5"),
     "ending_diagonal": ("0", "1", "2", "3", "4", "5"),
+    "diagonal": ("0", "1", "2", "3", "4", "5"),  # R-DIA-2 (old names above are aliases)
     "zigzag": ("0", "A", "B", "C"),
     "flat": ("0", "A", "B", "C"),
     "triangle": ("0", "A", "B", "C", "D", "E"),
     "wxy": ("0", "W", "X", "Y"),
+    "wxyxz": ("0", "W", "X", "Y", "XX", "Z"),  # R-WXY-5
 }
 
 

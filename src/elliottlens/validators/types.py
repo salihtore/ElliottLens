@@ -16,26 +16,47 @@ MIN_WAVE_LEGS: int = 1
 MIN_WAVE_PIVOTS: int = 2
 
 
+# R-DIA-2: the former leading/ending diagonal names are aliases of the single ``diagonal``.
+STRUCTURE_ALIASES: dict[str, str] = {
+    "leading_diagonal": "diagonal",
+    "ending_diagonal": "diagonal",
+}
+
+
 class StructureKind(StrEnum):
-    """Canonical internal or top-level Elliott Wave structure classifications."""
+    """Canonical internal or top-level Elliott Wave structure classifications.
+
+    ``DIAGONAL`` is the single diagonal structure (R-DIA-2; 5-3-5-3-5 or 3-3-3-3-3, R-DIA-3).
+    ``WXY`` is the double three W-X-Y, ``WXYXZ`` the triple three W-X-Y-XX-Z (R-WXY-5).
+    Old names in ``STRUCTURE_ALIASES`` resolve to their canonical member.
+    """
 
     IMPULSE = "impulse"
-    LEADING_DIAGONAL = "leading_diagonal"
-    ENDING_DIAGONAL = "ending_diagonal"
+    DIAGONAL = "diagonal"
     ZIGZAG = "zigzag"
     FLAT = "flat"
     TRIANGLE = "triangle"
     WXY = "wxy"
+    WXYXZ = "wxyxz"
     CORRECTIVE = "corrective"
     UNKNOWN = "unknown"
+
+    @classmethod
+    def _missing_(cls, value: object) -> StructureKind | None:
+        canonical = STRUCTURE_ALIASES.get(str(value))
+        return cls(canonical) if canonical is not None else None
 
 
 MOTIVE_STRUCTURES: frozenset[StructureKind] = frozenset(
     {
         StructureKind.IMPULSE,
-        StructureKind.LEADING_DIAGONAL,
-        StructureKind.ENDING_DIAGONAL,
+        StructureKind.DIAGONAL,
     }
+)
+
+# Double and triple combinations (R-WXY-1, R-WXY-5).
+COMBINATION_STRUCTURES: frozenset[StructureKind] = frozenset(
+    {StructureKind.WXY, StructureKind.WXYXZ}
 )
 
 CORRECTIVE_STRUCTURES: frozenset[StructureKind] = frozenset(
@@ -44,6 +65,7 @@ CORRECTIVE_STRUCTURES: frozenset[StructureKind] = frozenset(
         StructureKind.FLAT,
         StructureKind.TRIANGLE,
         StructureKind.WXY,
+        StructureKind.WXYXZ,
         StructureKind.CORRECTIVE,
     }
 )
@@ -259,8 +281,10 @@ class Result:
 
 
 __all__ = [
+    "COMBINATION_STRUCTURES",
     "CORRECTIVE_STRUCTURES",
     "MOTIVE_STRUCTURES",
+    "STRUCTURE_ALIASES",
     "Direction",
     "Leg",
     "Result",

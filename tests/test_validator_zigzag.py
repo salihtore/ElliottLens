@@ -81,10 +81,10 @@ def test_r_zz_1_valid_bullish_and_bearish_zigzag_and_bad_structures() -> None:
     assert is_zigzag(_make_zigzag((100.0, 120.0, 110.0, 135.0))).valid is True
     assert is_zigzag(_make_zigzag((200.0, 170.0, 185.0, 150.0))).valid is True
 
-    # Diagonal A and ending diagonal C are allowed (R-ZZ-1)
+    # Diagonal A and diagonal C are allowed (R-ZZ-1, R-DIA-5)
     diag_zz = _make_zigzag(
         (100.0, 120.0, 110.0, 135.0),
-        (StructureKind.LEADING_DIAGONAL, StructureKind.TRIANGLE, StructureKind.ENDING_DIAGONAL),
+        (StructureKind.DIAGONAL, StructureKind.TRIANGLE, StructureKind.DIAGONAL),
     )
     assert is_zigzag(diag_zz).valid is True
 

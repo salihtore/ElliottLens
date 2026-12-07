@@ -1,13 +1,18 @@
-"""Diagonal wave validator implementing R-DIA-1..6 and R-MEAS-1."""
+"""Diagonal wave validator implementing R-DIA-1..6 and R-MEAS-1.
+
+R-DIA-2 (P18.2): leading and ending diagonals are one structure, ``diagonal``. Its internal
+structure is 5-3-5-3-5 or 3-3-3-3-3, never mixed (R-DIA-3), kept as information
+(``diagonal_535`` / ``diagonal_333``). It may be wave 1, 5, A or C, never wave 3 (R-DIA-5).
+"""
 
 from __future__ import annotations
 
 from typing import Literal
 
 from elliottlens.rules import RuleId, Violation
-from elliottlens.validators.types import Result, StructureKind, Wave, WavePosition
+from elliottlens.validators.types import Leg, Result, StructureKind, Wave, WavePosition
 
-DiagonalKind = Literal["leading", "ending"]
+DiagonalVariant = Literal["diagonal_535", "diagonal_333"]
 
 APPLIED_RULES: tuple[RuleId, ...] = (
     RuleId.R_MEAS_1,
@@ -20,67 +25,74 @@ APPLIED_RULES: tuple[RuleId, ...] = (
 )
 
 DIAGONAL_LEG_COUNT: int = 5
+# R-DIA-3: information kept for the internal structure of a valid diagonal.
+DIAGONAL_535: DiagonalVariant = "diagonal_535"
+DIAGONAL_333: DiagonalVariant = "diagonal_333"
 ALLOWED_ZIGZAG_DERIVATIVES: frozenset[StructureKind] = frozenset(
     {
         StructureKind.ZIGZAG,
         StructureKind.WXY,
+        StructureKind.WXYXZ,
         StructureKind.CORRECTIVE,
     }
 )
-ALLOWED_ENDING_POSITIONS: frozenset[WavePosition] = frozenset(
+# R-DIA-5: a diagonal may be wave 1, 5, A or C (never wave 3); an unknown root is not checked.
+ALLOWED_DIAGONAL_POSITIONS: frozenset[WavePosition] = frozenset(
     {
-        WavePosition.WAVE_1,  # R-DIA-5: ending diagonal can also be Wave 1
+        WavePosition.WAVE_1,
         WavePosition.WAVE_5,
+        WavePosition.WAVE_A,
         WavePosition.WAVE_C,
     }
 )
-ALLOWED_LEADING_POSITIONS: frozenset[WavePosition] = frozenset(
-    {
-        WavePosition.WAVE_1,
-        WavePosition.WAVE_A,
-    }
-)
 
 
-def _resolve_kind(wave: Wave, kind: DiagonalKind | None) -> DiagonalKind:
-    if kind is not None:
-        return kind
-    if wave.structure is StructureKind.LEADING_DIAGONAL:
-        return "leading"
-    return "ending"
+def _actionary_variant(legs: tuple[Leg, Leg, Leg]) -> DiagonalVariant | None:
+    if all(leg.is_motive_structure for leg in legs):
+        return DIAGONAL_535
+    if all(leg.is_corrective_structure for leg in legs):
+        return DIAGONAL_333
+    return None
 
 
-def is_diagonal(wave: Wave, *, kind: DiagonalKind | None = None) -> Result:
-    """Validate whether a candidate 5-leg wave satisfies Elliott diagonal rules.
+def diagonal_variant(wave: Wave) -> DiagonalVariant | None:
+    """R-DIA-3: ``diagonal_535`` or ``diagonal_333`` from waves 1, 3, 5; ``None`` if mixed.
+
+    Only the internal structure labels are read; the other diagonal rules are checked by
+    ``is_diagonal``.
+    """
+    if len(wave) != DIAGONAL_LEG_COUNT:
+        return None
+    w1, _, w3, _, w5 = wave.legs
+    return _actionary_variant((w1, w3, w5))
+
+
+def is_diagonal(wave: Wave) -> Result:
+    """Validate whether a candidate 5-leg wave satisfies the Elliott diagonal rules.
 
     Implements:
         - ``R-MEAS-1``: Exact wick comparisons, zero tolerance; exact equality is not a violation.
         - ``R-DIA-1``: Wave 4 may overlap Wave 1; Wave 3 cannot be the shortest of Waves 1, 3, 5.
-        - ``R-DIA-2``: Ending diagonal has 3-3-3-3-3 internal structure and forms a
-          contracting or expanding wedge (non-parallel progressive trendlines).
-        - ``R-DIA-3``: Leading diagonal has 5-3-5-3-5 or 3-3-3-3-3 internal structure.
+        - ``R-DIA-2``: One ``diagonal`` structure of 5 legs whose trendlines form a
+          contracting or expanding wedge (non-parallel, progressive).
+        - ``R-DIA-3``: Internal structure 5-3-5-3-5 or 3-3-3-3-3, never mixed.
         - ``R-DIA-4``: Waves 2 and 4 cannot be FLAT (must be zigzag or zigzag derivative).
-        - ``R-DIA-5``: Ending diagonal is allowed as Wave 1 (as well as Wave 5 or C).
+        - ``R-DIA-5``: Allowed as Wave 1, 5, A or C; never Wave 3.
         - ``R-DIA-6``: Wave 2 cannot exceed Wave 1 start.
 
     Args:
         wave: Candidate ``Wave`` to validate.
-        kind: Explicit ``"leading"`` or ``"ending"``. If omitted, inferred from
-            ``wave.structure`` (defaulting to ``"ending"``).
 
     Returns:
         ``Result.ok()`` if valid, otherwise ``Result.fail(...)`` with every violation.
     """
-    resolved = _resolve_kind(wave, kind)
     violations: list[Violation] = []
 
     if len(wave) != DIAGONAL_LEG_COUNT:
-        rule = RuleId.R_DIA_2 if resolved == "ending" else RuleId.R_DIA_3
         violations.append(
             Violation(
-                rule,
-                f"{resolved.capitalize()} diagonal requires {DIAGONAL_LEG_COUNT} legs, "
-                f"got {len(wave)}",
+                RuleId.R_DIA_2,
+                f"Diagonal requires {DIAGONAL_LEG_COUNT} legs, got {len(wave)}",
             )
         )
         return Result.from_violations(violations)
@@ -125,70 +137,49 @@ def is_diagonal(wave: Wave, *, kind: DiagonalKind | None = None) -> Result:
                 )
             )
 
-    # Wedge geometry check (trendlines 1->3 and 2->4 must progress in trend direction
-    # and be non-parallel: contracting or expanding).
+    # R-DIA-3: Waves 1, 3, 5 all 5-wave (5-3-5-3-5) or all 3-wave (3-3-3-3-3).
+    if _actionary_variant((w1, w3, w5)) is None:
+        got = ", ".join(leg.structure.value for leg in (w1, w3, w5))
+        violations.append(
+            Violation(
+                RuleId.R_DIA_3,
+                f"Diagonal Waves 1, 3, 5 must be all 5-wave or all 3-wave, got ({got})",
+            )
+        )
+
+    # R-DIA-2: trendlines 1->3 and 2->4 progress in the trend direction and are non-parallel
+    # (contracting or expanding wedge).
     slope_13 = (w3.end.price - w1.end.price) / (w3.end.index - w1.end.index)
     slope_24 = (w4.end.price - w2.end.price) / (w4.end.index - w2.end.index)
     progressive = (slope_13 > 0 and slope_24 > 0) if is_up else (slope_13 < 0 and slope_24 < 0)
-    is_wedge = progressive and slope_13 != slope_24
+    if not (progressive and slope_13 != slope_24):
+        violations.append(
+            Violation(
+                RuleId.R_DIA_2,
+                f"Diagonal trendlines must form a contracting or expanding wedge "
+                f"(slope_13={slope_13:.6f}, slope_24={slope_24:.6f})",
+            )
+        )
 
-    if resolved == "ending":
-        # R-DIA-2: Ending diagonal must be 3-3-3-3-3 and form a contracting/expanding wedge.
-        for label, leg in (("1", w1), ("3", w3), ("5", w5)):
-            if not leg.is_corrective_structure:
-                violations.append(
-                    Violation(
-                        RuleId.R_DIA_2,
-                        f"Ending diagonal Wave {label} must be corrective (3-wave), "
-                        f"got {leg.structure.value}",
-                    )
-                )
-        if not is_wedge:
-            violations.append(
-                Violation(
-                    RuleId.R_DIA_2,
-                    f"Ending diagonal trendlines must form a contracting or expanding wedge "
-                    f"(slope_13={slope_13:.6f}, slope_24={slope_24:.6f})",
-                )
+    # R-DIA-5: wave 1, 5, A or C; never wave 3.
+    if wave.position is not None and wave.position not in ALLOWED_DIAGONAL_POSITIONS:
+        violations.append(
+            Violation(
+                RuleId.R_DIA_5,
+                f"Diagonal is not allowed in position {wave.position.value}",
             )
-        # R-DIA-5: Ending diagonal allowed in Wave 1, Wave 5, or Wave C.
-        if wave.position is not None and wave.position not in ALLOWED_ENDING_POSITIONS:
-            violations.append(
-                Violation(
-                    RuleId.R_DIA_5,
-                    f"Ending diagonal is not allowed in position {wave.position.value}",
-                )
-            )
-    else:
-        # R-DIA-3: Leading diagonal must be 5-3-5-3-5 or 3-3-3-3-3.
-        actionary = (w1, w3, w5)
-        all_motive = all(leg.is_motive_structure for leg in actionary)
-        all_corrective = all(leg.is_corrective_structure for leg in actionary)
-        if not (all_motive or all_corrective):
-            got = ", ".join(leg.structure.value for leg in actionary)
-            violations.append(
-                Violation(
-                    RuleId.R_DIA_3,
-                    f"Leading diagonal Waves 1, 3, 5 must be all 5-wave or all 3-wave, got ({got})",
-                )
-            )
-        if not is_wedge:
-            violations.append(
-                Violation(
-                    RuleId.R_DIA_3,
-                    f"Leading diagonal trendlines must form a contracting or expanding wedge "
-                    f"(slope_13={slope_13:.6f}, slope_24={slope_24:.6f})",
-                )
-            )
-        if wave.position is not None and wave.position not in ALLOWED_LEADING_POSITIONS:
-            violations.append(
-                Violation(
-                    RuleId.R_DIA_3,
-                    f"Leading diagonal is not allowed in position {wave.position.value}",
-                )
-            )
+        )
 
     return Result.from_violations(violations)
 
 
-__all__ = ["APPLIED_RULES", "DIAGONAL_LEG_COUNT", "DiagonalKind", "is_diagonal"]
+__all__ = [
+    "ALLOWED_DIAGONAL_POSITIONS",
+    "APPLIED_RULES",
+    "DIAGONAL_333",
+    "DIAGONAL_535",
+    "DIAGONAL_LEG_COUNT",
+    "DiagonalVariant",
+    "diagonal_variant",
+    "is_diagonal",
+]

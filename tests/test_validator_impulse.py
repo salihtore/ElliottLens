@@ -108,15 +108,15 @@ def test_r_imp_3_wave4_cannot_overlap_wave1_territory() -> None:
 
 def test_r_imp_4_internal_structure_and_leg_count() -> None:
     """R-IMP-4: 1/3/5 must be motive (5-wave), 2/4 corrective, and total 5 legs."""
-    # Valid: W1 as ending diagonal (R-DIA-5), W5 as ending diagonal, W2 zigzag, W4 triangle
+    # Valid: W1 and W5 as diagonal (R-DIA-5), W2 zigzag, W4 triangle
     valid_diag_ends = _make_wave(
         (100.0, 120.0, 110.0, 150.0, 130.0, 165.0),
         structures=(
-            StructureKind.ENDING_DIAGONAL,
+            StructureKind.DIAGONAL,
             StructureKind.ZIGZAG,
             StructureKind.IMPULSE,
             StructureKind.TRIANGLE,
-            StructureKind.ENDING_DIAGONAL,
+            StructureKind.DIAGONAL,
         ),
     )
     assert is_impulse(valid_diag_ends).valid is True

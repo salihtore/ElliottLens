@@ -44,10 +44,10 @@ def test_rules_quote_contains_r_dia_and_r_imp_3_lines() -> None:
 def test_real_xrp_n10_top_four_tie_geometry(real_xrp_series: OHLCVSeries) -> None:
     section = "\n".join(dr.tie_geometry_section(real_xrp_series))
     assert "99-360-386-572-619-960" in section
-    assert "| 1 | 1 | impulse |" in section
-    # P16.2 (G-DIA-1): the non-overlapping leading diagonal on the same pivots no longer ties
-    # with the impulse (P15.6 had it at #4 in tie group 1); only the two impulses stay tied.
-    assert "| 2 | 1 | impulse |" in section
-    assert "| 1 | leading_diagonal |" not in section
+    # P18.2 (R-DIA-2): one diagonal structure, so the impulse whose wave 1 was a leading or an
+    # ending diagonal is a single count; #1 has no tie partner any more (P16.2: tie group 1).
+    assert "| 1 | — | impulse | 99-360-386-572-619-960 | diagonal |" in section
+    assert "| 3 | — | diagonal | 99-360-386-572-619-960 |" in section
+    assert "leading_diagonal |" not in section and "ending_diagonal |" not in section
     assert "hayır" in section  # wave 4 does not enter wave 1
     assert "genişliyor" in section

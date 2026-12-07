@@ -21,10 +21,10 @@ Fiyat yönü: "yukarı" = fiyat artışı. Tüm karşılaştırmalar fiyat üzer
 
 ## 3. Diyagonal
 - **R-DIA-1** 4. dalga 1. dalga bölgesine girebilir (örtüşme serbest). 3. dalga en kısa olamaz.
-- **R-DIA-2** Bitiş diyagonali: iç yapı 3-3-3-3-3. Yakınsayan (daralan) kama; genişleyen bitiş diyagonali de kabul edilir.
-- **R-DIA-3** Öncü diyagonal: iç yapı 5-3-5-3-5 veya 3-3-3-3-3.
+- **R-DIA-2** Diyagonal tek yapıdır (`diagonal`); öncü ve bitiş diyagonali ayrı yapı değildir. Eski adlar (`leading_diagonal`, `ending_diagonal`) API'de ve içe aktarımda `diagonal` için takma ad olarak kabul edilir. Yakınsayan (daralan) kama; genişleyen diyagonal de kabul edilir.
+- **R-DIA-3** İç yapı 5-3-5-3-5 ya da 3-3-3-3-3 olabilir; karışık olamaz (1., 3. ve 5. dalgaların hepsi 5'li ya da hepsi 3'lü). Hangisi olduğu bilgi olarak tutulur: `diagonal_535` / `diagonal_333`.
 - **R-DIA-4** Diyagonalde 2. ve 4. dalgalar flat OLAMAZ (zigzag veya zigzag türevi olmalı).
-- **R-DIA-5** Sonlanan (bitiş) diyagonal 1. dalga olarak da sayılabilir.
+- **R-DIA-5** Konum: diyagonal 1., 5., A ve C dalgası olabilir; 3. dalga olamaz.
 - **R-DIA-6** 2. dalga 1. dalganın başlangıcını geçemez.
 
 ## 4. Düzeltmeler
@@ -40,6 +40,7 @@ Fiyat yönü: "yukarı" = fiyat artışı. Tüm karşılaştırmalar fiyat üzer
 - **R-WXY-2** W, Y, Z basit düzeltmelerdir (zigzag, flat); üçgen yalnızca son bileşen (Y/Z) olarak olabilir.
 - **R-WXY-3** X dalgası W'nin başlangıcını geçemez (X, W'yi %100'den az geri alır). W ve Y aynı yöndedir. (Tam eşitlik ihlal sayılmaz, R-MEAS-1.)
 - **R-WXY-4** W-X-Y sayımının geçersizleşme seviyesi W'nin başlangıcıdır.
+- **R-WXY-5** Üçlü üç (`wxyxz`, etiketler W-X-Y-XX-Z): R-WXY-1–4 aynı mantıkla genişletilir. X ve XX bağlantı dalgaları üçlüdür (R-WXY-1). W, Y ve Z basit düzeltmelerdir (zigzag, flat); üçgen yalnızca son bileşen (Z) olabilir (R-WXY-2, R-TRI-2). X ve XX, W'nin başlangıcını geçemez; W, Y ve Z aynı yöndedir (R-WXY-3; tam eşitlik ihlal sayılmaz, R-MEAS-1). Geçersizleşme seviyesi W'nin başlangıcıdır (R-WXY-4).
 
 ## 5. Fraktal tutarlılık
 - **R-FRC-1** İtkisel bacak 5, düzeltici bacak 3 alt dalgaya bölünür.

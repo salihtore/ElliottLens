@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from elliottlens.validators.diagonal import DiagonalKind, is_diagonal
+from elliottlens.validators.diagonal import DiagonalVariant, diagonal_variant, is_diagonal
 from elliottlens.validators.flat import FlatKind, classify_flat, is_flat
 from elliottlens.validators.fractal import (
     FractalClass,
@@ -28,7 +28,7 @@ from elliottlens.validators.zigzag import is_zigzag
 __all__ = [
     "CORRECTIVE_STRUCTURES",
     "MOTIVE_STRUCTURES",
-    "DiagonalKind",
+    "DiagonalVariant",
     "Direction",
     "FlatKind",
     "FractalClass",
@@ -41,6 +41,7 @@ __all__ = [
     "check_wave_fractal",
     "classify_flat",
     "classify_leg_fractal",
+    "diagonal_variant",
     "is_diagonal",
     "is_flat",
     "is_impulse",

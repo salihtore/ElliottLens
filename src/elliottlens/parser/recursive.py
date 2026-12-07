@@ -24,6 +24,7 @@ from elliottlens.validators.diagonal import (
     APPLIED_RULES as DIAGONAL_RULES,
 )
 from elliottlens.validators.diagonal import (
+    diagonal_variant,
     is_diagonal,
 )
 from elliottlens.validators.flat import APPLIED_RULES as FLAT_RULES
@@ -35,7 +36,7 @@ from elliottlens.validators.triangle import APPLIED_RULES as TRIANGLE_RULES
 from elliottlens.validators.triangle import is_triangle
 from elliottlens.validators.types import Leg, Result, StructureKind, Wave, WavePosition
 from elliottlens.validators.wxy import APPLIED_RULES as WXY_RULES
-from elliottlens.validators.wxy import is_wxy
+from elliottlens.validators.wxy import WXYXZ_LABELS, is_wxy
 from elliottlens.validators.zigzag import APPLIED_RULES as ZIGZAG_RULES
 from elliottlens.validators.zigzag import is_zigzag
 
@@ -109,7 +110,8 @@ WXY_3_POSITIONS: tuple[WavePosition, ...] = (
     WavePosition.WAVE_X,
     WavePosition.WAVE_Y,
 )
-WXY_5_LABELS: tuple[str, ...] = ("W", "X1", "Y", "X2", "Z")
+# R-WXY-5: the triple three ``wxyxz`` is labeled W-X-Y-XX-Z.
+WXY_5_LABELS: tuple[str, ...] = WXYXZ_LABELS
 WXY_5_POSITIONS: tuple[WavePosition, ...] = (
     WavePosition.WAVE_W,
     WavePosition.WAVE_X,
@@ -137,6 +139,9 @@ class WaveNode:
             legs are never labeled or drawn as waves (R-DEC-7).
         verification_scale: Pivot scale ``N`` whose pivots verified this node's internal
             structure (the scale of its children's boundary pivots); ``None`` when unverified.
+        diagonal_variant: R-DIA-3 information for a ``diagonal`` node: ``"diagonal_535"`` or
+            ``"diagonal_333"`` from its verified waves 1, 3, 5; ``None`` for other structures
+            and for a base-degree (geometric) diagonal whose sub-legs are not verified.
     """
 
     structure: StructureKind
@@ -150,6 +155,7 @@ class WaveNode:
     tentative: bool = False
     verified: bool = True
     verification_scale: int | None = None
+    diagonal_variant: str | None = None
 
     @property
     def verified_scale(self) -> int | None:
@@ -189,12 +195,12 @@ _STRUCTURE_PRIORITY: dict[StructureKind, int] = {
     StructureKind.IMPULSE: 0,
     StructureKind.ZIGZAG: 1,
     StructureKind.FLAT: 2,
-    StructureKind.LEADING_DIAGONAL: 3,
-    StructureKind.ENDING_DIAGONAL: 4,
+    StructureKind.DIAGONAL: 3,
     StructureKind.TRIANGLE: 5,
     StructureKind.WXY: 6,
-    StructureKind.CORRECTIVE: 7,
-    StructureKind.UNKNOWN: 8,
+    StructureKind.WXYXZ: 7,
+    StructureKind.CORRECTIVE: 8,
+    StructureKind.UNKNOWN: 9,
 }
 
 
@@ -681,7 +687,7 @@ class RecursiveParser:
             )
 
         if remaining_depth > 0:
-            # 5-leg patterns: IMPULSE, LEADING_DIAGONAL, ENDING_DIAGONAL, TRIANGLE, triple WXY.
+            # 5-leg patterns: IMPULSE, DIAGONAL, TRIANGLE, triple three WXYXZ.
             # Children get the positions of the parent type (R-TRI-2, R-DIA-5).
             if span_len >= FIVE_LEG_COUNT:
                 for family, child_positions in (
@@ -739,7 +745,7 @@ class RecursiveParser:
         ]
 
         # Deduplicate and sort deterministically, capping per StructureKind so no pattern
-        # type (e.g. IMPULSE) is starved by alphabetically earlier types (e.g. ENDING_DIAGONAL).
+        # type (e.g. IMPULSE) is starved by alphabetically earlier types (e.g. DIAGONAL).
         unique_by_key: dict[tuple[object, ...], WaveNode] = {}
         for node in consistent:
             sort_key = _node_sort_key(node)
@@ -969,11 +975,9 @@ class RecursiveParser:
         found: list[WaveNode] = []
         if self._is_valid(is_impulse(_wave(_PRICE_ONLY_IMPULSE_LEGS))):
             found.append(_node(StructureKind.IMPULSE, GEOMETRIC_IMPULSE_RULES))
-        diagonal_wave = _wave(_PRICE_ONLY_DIAGONAL_LEGS)
-        if self._is_valid(is_diagonal(diagonal_wave, kind="leading")):
-            found.append(_node(StructureKind.LEADING_DIAGONAL, GEOMETRIC_DIAGONAL_RULES))
-        if self._is_valid(is_diagonal(diagonal_wave, kind="ending")):
-            found.append(_node(StructureKind.ENDING_DIAGONAL, GEOMETRIC_DIAGONAL_RULES))
+        # R-DIA-2: one diagonal; its base-degree sub-legs leave the R-DIA-3 variant unknown.
+        if self._is_valid(is_diagonal(_wave(_PRICE_ONLY_DIAGONAL_LEGS))):
+            found.append(_node(StructureKind.DIAGONAL, GEOMETRIC_DIAGONAL_RULES))
         return found
 
     def _holds_own_invalidation(self, node: WaveNode, pivots_by_bar: dict[int, Pivot]) -> bool:
@@ -1039,41 +1043,24 @@ class RecursiveParser:
                     )
                 )
 
-            if family == MOTIVE_FAMILY and self._is_valid(is_diagonal(wave, kind="leading")):
+            # R-DIA-2/3: one diagonal node; its 5-3-5-3-5 / 3-3-3-3-3 form is kept as info.
+            if family == MOTIVE_FAMILY and self._is_valid(is_diagonal(wave)):
                 children = tuple(
                     _redegree(combo[i], degree=1, label=IMPULSE_LABELS[i])
                     for i in range(FIVE_LEG_COUNT)
                 )
                 found.append(
                     WaveNode(
-                        structure=StructureKind.LEADING_DIAGONAL,
+                        structure=StructureKind.DIAGONAL,
                         degree=0,
-                        label="leading_diagonal",
+                        label="diagonal",
                         start_pivot_index=boundary_bars[0],
                         end_pivot_index=boundary_bars[-1],
                         pivot_indices=boundary_bars,
                         rules_used=DIAGONAL_RULES,
                         children=children,
                         verification_scale=boundary_pivots[0].scale,
-                    )
-                )
-
-            if family == MOTIVE_FAMILY and self._is_valid(is_diagonal(wave, kind="ending")):
-                children = tuple(
-                    _redegree(combo[i], degree=1, label=IMPULSE_LABELS[i])
-                    for i in range(FIVE_LEG_COUNT)
-                )
-                found.append(
-                    WaveNode(
-                        structure=StructureKind.ENDING_DIAGONAL,
-                        degree=0,
-                        label="ending_diagonal",
-                        start_pivot_index=boundary_bars[0],
-                        end_pivot_index=boundary_bars[-1],
-                        pivot_indices=boundary_bars,
-                        rules_used=DIAGONAL_RULES,
-                        children=children,
-                        verification_scale=boundary_pivots[0].scale,
+                        diagonal_variant=diagonal_variant(wave),
                     )
                 )
 
@@ -1101,11 +1088,12 @@ class RecursiveParser:
                     _redegree(combo[i], degree=1, label=WXY_5_LABELS[i])
                     for i in range(FIVE_LEG_COUNT)
                 )
+                # R-WXY-5: the five-component combination is the triple three ``wxyxz``.
                 found.append(
                     WaveNode(
-                        structure=StructureKind.WXY,
+                        structure=StructureKind.WXYXZ,
                         degree=0,
-                        label="wxy",
+                        label="wxyxz",
                         start_pivot_index=boundary_bars[0],
                         end_pivot_index=boundary_bars[-1],
                         pivot_indices=boundary_bars,

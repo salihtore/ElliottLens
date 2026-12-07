@@ -16,7 +16,7 @@ from elliottlens.parser.recursive import RuleRejectionStat, WaveNode, same_bar_h
 from elliottlens.pivots.types import Pivot
 from elliottlens.rules import RuleId
 from elliottlens.scoring.ranking import rank_counts
-from elliottlens.validators.types import WavePosition
+from elliottlens.validators.types import StructureKind, WavePosition
 
 # R-FRC-3 / R-FRC-4: verified vs base-degree (unverified) legs; R-PIV-6: no verification
 # through an outside bar; R-DEC-6: #1 is the ranked head.
@@ -195,7 +195,8 @@ def evaluate_golden_case(case: Mapping[str, Any]) -> GoldenCaseResult:
     if case["expected_status"] == "counted":
         majors = _major_bars(prices, case.get("majors") or ())
         agreement = pivot_agreement(majors, top.pivot_indices) if top is not None else 0.0
-        match = top is not None and top.structure.value in required
+        # R-DIA-2: old diagonal names in the golden file are aliases of ``diagonal``.
+        match = top is not None and top.structure in {StructureKind(r) for r in required}
     else:
         agreement = 1.0 if top is None else 0.0
         match = top is None

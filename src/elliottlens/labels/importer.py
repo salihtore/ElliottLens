@@ -24,7 +24,8 @@ from elliottlens.labels.types import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-SCHEMA_PATH = REPO_ROOT / "docs" / "contracts" / "label_format.schema.json"
+# Contract v1 (P17); v2 reading is P18.3.
+SCHEMA_PATH = REPO_ROOT / "docs" / "contracts" / "label_format.v1.schema.json"
 # Contract "Mum CSV'si": the header line is exactly this.
 CANDLES_HEADER = ",".join(OHLCV_COLUMNS)
 

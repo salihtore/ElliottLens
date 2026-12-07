@@ -14,11 +14,12 @@ from elliottlens.data import generate_synthetic_ohlcv
 from elliottlens.parser import analyze_pivots
 from elliottlens.scoring.ranking import rank_counts
 
-# P16.2: wave 4 (115) enters wave 1 (120): impulse is invalid, the root is a leading or an
-# ending diagonal on the same pivots with equal scores (a genuine tie). The P15.6 fixture
-# (impulse vs non-overlapping diagonal) is no longer tied: G-DIA-1 splits it.
-MAJORS = (100.0, 120.0, 110.0, 150.0, 115.0, 165.0)
-INNER = "33333"
+# P18.2: leading/ending diagonal twins no longer exist (R-DIA-2), so the P16.2 fixture has no
+# tie. Here the root is an impulse or a diagonal on the same pivots, both with a diagonal
+# wave 1 and no 4 -> 1 overlap: every score component (G-DIA-1 included) is equal, a
+# genuine tie between two different structures.
+MAJORS = (100.0, 120.0, 110.0, 150.0, 130.0, 165.0)
+INNER = "13z1z"
 
 
 def _key(rc) -> tuple[object, ...]:  # type: ignore[no-untyped-def]

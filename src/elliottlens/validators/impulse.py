@@ -15,18 +15,18 @@ APPLIED_RULES: tuple[RuleId, ...] = (
 )
 
 IMPULSE_LEG_COUNT: int = 5
+# R-DIA-5: a diagonal may be wave 1 or 5, never wave 3.
 ALLOWED_WAVE1_STRUCTURES: frozenset[StructureKind] = frozenset(
     {
         StructureKind.IMPULSE,
-        StructureKind.LEADING_DIAGONAL,
-        StructureKind.ENDING_DIAGONAL,
+        StructureKind.DIAGONAL,
     }
 )
 ALLOWED_WAVE3_STRUCTURES: frozenset[StructureKind] = frozenset({StructureKind.IMPULSE})
 ALLOWED_WAVE5_STRUCTURES: frozenset[StructureKind] = frozenset(
     {
         StructureKind.IMPULSE,
-        StructureKind.ENDING_DIAGONAL,
+        StructureKind.DIAGONAL,
     }
 )
 
@@ -39,8 +39,8 @@ def is_impulse(wave: Wave) -> Result:
         - ``R-IMP-1``: Wave 2 cannot move beyond the start of Wave 1.
         - ``R-IMP-2``: Wave 3 cannot be strictly the shortest among Waves 1, 3, and 5.
         - ``R-IMP-3``: Wave 4 cannot enter the price territory of Wave 1 (no overlap).
-        - ``R-IMP-4``: Waves 1, 3, 5 must have verified 5-wave motive structures (Wave 1 may
-          be an ending diagonal per ``R-DIA-5``); Waves 2 and 4 must be corrective.
+        - ``R-IMP-4``: Waves 1, 3, 5 must have verified 5-wave motive structures (Waves 1 and 5
+          may be a diagonal, Wave 3 never, per ``R-DIA-5``); Waves 2 and 4 must be corrective.
 
     Args:
         wave: Candidate ``Wave`` to validate.
@@ -123,7 +123,7 @@ def is_impulse(wave: Wave) -> Result:
         violations.append(
             Violation(
                 RuleId.R_IMP_4,
-                f"Wave 5 must be an impulse or ending diagonal, got {w5.structure.value}",
+                f"Wave 5 must be an impulse or diagonal, got {w5.structure.value}",
             )
         )
 

@@ -28,6 +28,7 @@ from elliottlens.labels.types import LabelCount
 from elliottlens.parser.near_miss import NearMiss, search_near_misses
 from elliottlens.pivots.scale_selection import select_pivot_scale
 from elliottlens.scoring.ranking import RankedCount
+from elliottlens.validators.types import StructureKind
 
 # P17.4 (human spec): Oto N (R-PIV-5) and N = 10, 15, 20.
 COMPARE_SCALES: tuple[int | None, ...] = (None, 10, 15, 20)
@@ -97,6 +98,11 @@ class Comparison:
     nearest_rejected: RejectedMatch | None = None
 
 
+def _gold_structure(count: LabelCount) -> StructureKind:
+    """Canonical structure of a gold count (R-DIA-2: old diagonal names are aliases)."""
+    return StructureKind(count.root_structure)
+
+
 def _match(item: RankedCount, count: LabelCount) -> CountMatch:
     bars = tuple(item.count.pivot_indices)
     diffs = _bar_diffs(bars, count)
@@ -107,7 +113,7 @@ def _match(item: RankedCount, count: LabelCount) -> CountMatch:
         tie_group=item.tie_group,
         end_provisional=item.end_provisional,
         bar_diffs=diffs,
-        same_structure=item.count.structure.value == count.root_structure,
+        same_structure=item.count.structure is _gold_structure(count),
     )
 
 
@@ -127,7 +133,7 @@ def _rejected(item: NearMiss, count: LabelCount) -> RejectedMatch:
         scale=item.scale,
         bars=tuple(item.pivot_indices),
         bar_diffs=_bar_diffs(item.pivot_indices, count),
-        same_structure=item.structure.value == count.root_structure,
+        same_structure=item.structure is _gold_structure(count),
         violations=tuple(
             v.rule_id.value + (f" ({v.leg})" if v.leg else "") for v in item.violations
         ),

@@ -45,6 +45,7 @@ class RuleId(StrEnum):
     R_WXY_2 = "R-WXY-2"
     R_WXY_3 = "R-WXY-3"
     R_WXY_4 = "R-WXY-4"
+    R_WXY_5 = "R-WXY-5"
 
     # 5. Fractal consistency
     R_FRC_1 = "R-FRC-1"

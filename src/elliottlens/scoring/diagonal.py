@@ -16,7 +16,7 @@ from elliottlens.validators.types import StructureKind
 
 APPLIED_GUIDELINES: tuple[GuidelineId, ...] = (GuidelineId.G_DIA_1,)
 DIAGONAL_STRUCTURES: frozenset[StructureKind] = frozenset(
-    {StructureKind.LEADING_DIAGONAL, StructureKind.ENDING_DIAGONAL}
+    {StructureKind.DIAGONAL}
 )
 FIVE_WAVE_COUNT: int = 5
 # G-DIA-1 lowers only: no diagonal in the tree -> no reduction.

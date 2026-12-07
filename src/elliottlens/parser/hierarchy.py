@@ -43,36 +43,40 @@ APPLIED_RULES: tuple[RuleId, ...] = (RuleId.R_DEC_7, RuleId.R_FRC_3, RuleId.R_FR
 
 # A generic geometric three may become any named correction, provided the parent still holds.
 CORRECTIVE_KINDS: frozenset[StructureKind] = frozenset(
-    {StructureKind.ZIGZAG, StructureKind.FLAT, StructureKind.TRIANGLE, StructureKind.WXY}
+    {
+        StructureKind.ZIGZAG,
+        StructureKind.FLAT,
+        StructureKind.TRIANGLE,
+        StructureKind.WXY,
+        StructureKind.WXYXZ,
+    }
 )
 FIVE_LEG_COUNT: int = 5
 
 _VALIDATORS: dict[StructureKind, Callable[[Wave], Result]] = {
     StructureKind.IMPULSE: is_impulse,
-    StructureKind.LEADING_DIAGONAL: lambda w: is_diagonal(w, kind="leading"),
-    StructureKind.ENDING_DIAGONAL: lambda w: is_diagonal(w, kind="ending"),
+    StructureKind.DIAGONAL: is_diagonal,
     StructureKind.ZIGZAG: is_zigzag,
     StructureKind.FLAT: is_flat,
     StructureKind.TRIANGLE: is_triangle,
     StructureKind.WXY: is_wxy,
+    StructureKind.WXYXZ: is_wxy,
 }
 
 
 def _child_positions(node: WaveNode) -> tuple[WavePosition | None, ...]:
     """Positions the parser assigns to children of ``node`` (R-TRI-2, R-DIA-5)."""
     count = len(node.children)
-    if node.structure in (
-        StructureKind.IMPULSE,
-        StructureKind.LEADING_DIAGONAL,
-        StructureKind.ENDING_DIAGONAL,
-    ):
+    if node.structure in (StructureKind.IMPULSE, StructureKind.DIAGONAL):
         return IMPULSE_POSITIONS
     if node.structure in (StructureKind.ZIGZAG, StructureKind.FLAT):
         return ABC_POSITIONS
     if node.structure is StructureKind.TRIANGLE:
         return TRIANGLE_POSITIONS
+    if node.structure is StructureKind.WXYXZ:
+        return WXY_5_POSITIONS
     if node.structure is StructureKind.WXY:
-        return WXY_5_POSITIONS if count == FIVE_LEG_COUNT else WXY_3_POSITIONS
+        return WXY_3_POSITIONS
     return (None,) * count
 
 

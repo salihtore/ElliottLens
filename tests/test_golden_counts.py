@@ -94,17 +94,15 @@ def _assert_tree_strictly_valid(
     wave = Wave(legs=tuple(legs), position=position)
     if node.structure is StructureKind.IMPULSE:
         res = is_impulse(wave)
-    elif node.structure is StructureKind.LEADING_DIAGONAL:
-        res = is_diagonal(wave, kind="leading")
-    elif node.structure is StructureKind.ENDING_DIAGONAL:
-        res = is_diagonal(wave, kind="ending")
+    elif node.structure is StructureKind.DIAGONAL:
+        res = is_diagonal(wave)
     elif node.structure is StructureKind.ZIGZAG:
         res = is_zigzag(wave)
     elif node.structure is StructureKind.FLAT:
         res = is_flat(wave)
     elif node.structure is StructureKind.TRIANGLE:
         res = is_triangle(wave, position=position)
-    elif node.structure is StructureKind.WXY:
+    elif node.structure in (StructureKind.WXY, StructureKind.WXYXZ):
         res = is_wxy(wave)
     else:
         pytest.fail(f"Unexpected non-leaf structure: {node.structure}")
@@ -137,10 +135,8 @@ def _assert_base_degree_node_valid(
     wave = Wave(legs=legs, position=position)
     if node.structure is StructureKind.IMPULSE:
         res = is_impulse(wave)
-    elif node.structure is StructureKind.LEADING_DIAGONAL:
-        res = is_diagonal(wave, kind="leading")
-    elif node.structure is StructureKind.ENDING_DIAGONAL:
-        res = is_diagonal(wave, kind="ending")
+    elif node.structure is StructureKind.DIAGONAL:
+        res = is_diagonal(wave)
     else:
         pytest.fail(f"Unexpected base-degree structure: {node.structure}")
     assert res.valid, f"Base-degree {node.structure.value} breaks price rules: {res.violations}"
@@ -164,10 +160,14 @@ def test_golden_verified_count_case_produces_only_valid_counts(case: dict[str, A
     validate_count_tree_dict(outcome_to_dict(outcome))
 
     produced_structures = {node.structure.value for node in outcome.counts}
+    # R-DIA-2 (P18.2): old diagonal names in the golden file are aliases of ``diagonal``.
     for req in case["required_structures"]:
-        assert req in produced_structures, f"Missing required structure {req!r} in {case['id']}"
+        canonical = StructureKind(req).value
+        assert canonical in produced_structures, (
+            f"Missing required structure {req!r} in {case['id']}"
+        )
     for forb in case["forbidden_structures"]:
-        assert forb not in produced_structures, (
+        assert StructureKind(forb).value not in produced_structures, (
             f"Forbidden structure {forb!r} produced in {case['id']}"
         )
 

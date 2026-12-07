@@ -54,8 +54,9 @@ def test_descent_toggle_restores_the_flag() -> None:
 @pytest.mark.skipif(not REAL_CSV.is_file(), reason="real XRP CSV not available (git-ignored)")
 def test_real_xrp_p15_report_content() -> None:
     report = dr.build_p15_report(REAL_CSV, baseline=BASELINE, timings=False)
-    # N=15 had no count before P15 and has counts now.
-    assert "| 15 | 15 | 0 → 17 |" in report
+    # N=15 had no count before P15 and has counts now (17 at P15; 15 since P18.2, where the
+    # leading/ending diagonal twins became one ``diagonal``, R-DIA-2).
+    assert "| 15 | 15 | 0 → 15 |" in report
     # P15.4 proof: pruning on/off give the same valid count sets.
     for n in (10, 15, 20):
         assert f"| {n} | evet |" in report
