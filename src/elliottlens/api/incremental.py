@@ -16,11 +16,12 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, NamedTuple
 
 from elliottlens.api.cache import StructureCache, content_digest, pickled_size
 from elliottlens.api.models import AnalyzeRequest, AnalyzeResponse, CandleIn
 from elliottlens.api.service import (
+    AnalysisLevels,
     StructuralAnalysis,
     analysis_levels,
     assemble_analysis,
@@ -29,6 +30,7 @@ from elliottlens.api.service import (
     prepare_series,
     structural_analysis,
 )
+from elliottlens.data.schema import OHLCVSeries
 from elliottlens.scoring.ranking import DEFAULT_TOP_K
 
 
@@ -69,6 +71,16 @@ class StepInfo:
     cache_hit: bool = False
 
 
+class _Prepared(NamedTuple):
+    """The cheap, exact part of one step: request, series, N, pivot levels and signature."""
+
+    request: AnalyzeRequest
+    series: OHLCVSeries
+    base_scale: int
+    levels: AnalysisLevels
+    signature: tuple[object, ...]
+
+
 class IncrementalAnalyzer:
     """Analyze successive prefixes of one candle stream, reusing the structure when possible."""
 
@@ -107,12 +119,7 @@ class IncrementalAnalyzer:
             top_k=self.top_k,
         )
 
-    def analyze(self, candles: Sequence[CandleIn]) -> AnalyzeResponse:
-        """Analysis of ``candles`` (equal to ``run_analysis`` of the same request).
-
-        Raises:
-            OHLCVValidationError: integrity problems in ``candles``.
-        """
+    def _prepare(self, candles: Sequence[CandleIn]) -> _Prepared:
         request = self.request(candles)
         series = prepare_series(request)
         base_scale = base_scale_for(request, series)
@@ -123,6 +130,27 @@ class IncrementalAnalyzer:
             self.max_depth,
             request.truncated_start,
         )
+        return _Prepared(request, series, base_scale, levels, signature)
+
+    def structure_changed(self, candles: Sequence[CandleIn]) -> bool:
+        """P24.5: would ``analyze(candles)`` rebuild the structure (``StepInfo.structure_changed``)?
+
+        True when the structural signature of ``candles`` (pivot levels, N, options) differs
+        from the one of the last ``analyze`` call, or nothing was analyzed yet. Only the pivot
+        levels are computed (no parse); the analyzer's state is not changed.
+
+        Raises:
+            OHLCVValidationError: integrity problems in ``candles``.
+        """
+        return self._structure is None or self._prepare(candles).signature != self._signature
+
+    def analyze(self, candles: Sequence[CandleIn]) -> AnalyzeResponse:
+        """Analysis of ``candles`` (equal to ``run_analysis`` of the same request).
+
+        Raises:
+            OHLCVValidationError: integrity problems in ``candles``.
+        """
+        request, series, base_scale, levels, signature = self._prepare(candles)
         changed = self._structure is None or signature != self._signature
         full = False
         if changed:

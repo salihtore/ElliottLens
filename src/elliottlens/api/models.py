@@ -18,7 +18,10 @@ from elliottlens.scoring.ranking import DEFAULT_TOP_K
 # 1.3 (P20.3): ``ranked_counts[].in_progress.tentative_extreme`` (R-DEC-5, information only).
 # 1.4 (P22.3): ``ranked_counts[].in_progress.overshoot_extreme`` (R-DEC-5, information only;
 # P22.1) and the ``include_candles`` query parameter (P22.2; false -> ``candles: []``).
-API_SCHEMA_VERSION: str = "1.4"
+# 1.5 (P24.6): ``candle_count`` / ``first_timestamp`` / ``last_timestamp`` (P24.3),
+# ``SessionOut.structure_changed`` (P24.5), ``POST /sessions/{id}/close`` (P24.2), idempotent
+# re-send of identical candles (P24.1), tree pivot guarantee in the contract (P24.4).
+API_SCHEMA_VERSION: str = "1.5"
 
 
 class CandleIn(BaseModel):
@@ -233,6 +236,29 @@ class AnalyzeResponse(BaseModel):
     near_misses_truncated_reason: Literal["step_budget", "clock_ceiling"] | None = None
     candles: list[CandleIn]
     diagnostics: AnalysisDiagnostics
+    # P24.3 (1.5): the analyzed candle sequence (bar n = its n-th candle), also with
+    # ``include_candles=false``: its length and first/last open times (UTC).
+    candle_count: int = Field(ge=0)
+    first_timestamp: datetime
+    last_timestamp: datetime
+
+    @model_validator(mode="before")
+    @classmethod
+    def range_from_candles(cls, data: Any) -> Any:
+        """A response stored before 1.5 has no range fields: read them from its ``candles``."""
+        if isinstance(data, dict) and "candle_count" not in data and data.get("candles"):
+            candles = data["candles"]
+
+            def stamp(c: Any) -> Any:
+                return c["timestamp"] if isinstance(c, dict) else c.timestamp
+
+            return {
+                **data,
+                "candle_count": len(candles),
+                "first_timestamp": stamp(candles[0]),
+                "last_timestamp": stamp(candles[-1]),
+            }
+        return data
 
 
 class LiveCandleIn(CandleIn):
@@ -278,6 +304,10 @@ class SessionOut(BaseModel):
     last_timestamp: datetime
     # Last access + TTL: the session is dropped if not used before this time.
     expires_at: datetime
+    # P24.5 (1.5): the next analysis rebuilds the structure (a new pivot was confirmed, N
+    # changed, or nothing analyzed yet; compared with the session's last analysis). False:
+    # it only updates the price-dependent part (R-DEC-5, in_progress), fast.
+    structure_changed: bool
 
 
 class HealthResponse(BaseModel):

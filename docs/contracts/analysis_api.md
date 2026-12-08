@@ -14,7 +14,7 @@ Bu belge, crypto-chart'ın ElliottLens'i canlı analiz servisi olarak nasıl kul
 1. Grafik açılınca: `POST /sessions` — sembol, aralık ve elde olan kapanmış mumlarla (ör. son 300–1000 mum).
 2. Her mum kapandığında: `POST /sessions/{id}/candles` — yalnızca yeni kapanan mum(lar).
 3. Ardından: `GET /sessions/{id}/analysis` — sayımları çiz.
-4. Grafik kapanınca ya da sembol/aralık değişince: `DELETE /sessions/{id}`; yeni sembol için yeni oturum aç.
+4. Grafik kapanınca ya da sembol/aralık değişince: `DELETE /sessions/{id}`; yeni sembol için yeni oturum aç. Sekme kapanırken: `navigator.sendBeacon` ile `POST /sessions/{id}/close`.
 5. `404 SESSION_NOT_FOUND` (süre doldu ya da sunucu yeniden başladı): 1. adıma dön.
 6. `409` (sıra hatası, ör. bağlantı kopması sonrası eksik mum): oturumu silip mumların tamamıyla yeniden aç.
 
@@ -29,8 +29,20 @@ Analiz yeni mum yeni bir pivot onaylatmadığında hızlıdır (XRP 5m, 1000 mum
 | `POST` | `/sessions/{session_id}/candles` | Kapanmış mum ekle (hepsi ya da hiçbiri): `200`, gövde `SessionOut` |
 | `GET` | `/sessions/{session_id}/analysis` | Güncel mumların analizi: `200`, gövde `AnalyzeResponse` (`?include_candles=false`: mumsuz) |
 | `DELETE` | `/sessions/{session_id}` | Oturumu kapat: `204 No Content` |
+| `POST` | `/sessions/{session_id}/close` | Oturumu kapat (`navigator.sendBeacon` için): gövdesiz, her zaman `204 No Content` |
 
 Her istek oturumun süresini yeniler (`expires_at`).
+
+### `POST /sessions/{session_id}/close` (1.5)
+
+Sekme kapanırken güvenilir tek istek `navigator.sendBeacon`'dır ve yalnızca `POST` gönderebilir; `DELETE` gönderemez. Bu uç nokta oturumu kapatır:
+- Gövde gerekmez; gönderilirse (ör. `text/plain`) yok sayılır.
+- Yanıt her zaman `204 No Content`: bilinmeyen ya da süresi dolmuş oturum da hata değildir (idempotent; beacon'ın yanıtını zaten kimse okumaz).
+- `DELETE /sessions/{session_id}` aynen kalır (bilinmeyen oturumda `404 SESSION_NOT_FOUND`).
+
+```js
+window.addEventListener("pagehide", () => navigator.sendBeacon(`${API}/sessions/${id}/close`));
+```
 
 ### Mum biçimi
 
@@ -63,7 +75,7 @@ Yanıt (`201 Created`):
 <!-- example: SessionOut -->
 ```json
 {
-  "api_schema_version": "1.4",
+  "api_schema_version": "1.5",
   "session_id": "6f1c2d0a9b8e4f3a8c7d6e5f4a3b2c1d",
   "symbol": "XRPUSDT",
   "interval": "5m",
@@ -71,9 +83,12 @@ Yanıt (`201 Created`):
   "analysis_mode": "recent",
   "candle_count": 2,
   "last_timestamp": "2026-12-01T12:35:00Z",
-  "expires_at": "2026-12-01T13:10:02Z"
+  "expires_at": "2026-12-01T13:10:02Z",
+  "structure_changed": true
 }
 ```
+
+`structure_changed` (1.5): bir sonraki `GET /sessions/{id}/analysis` yapıyı yeniden kuracak mı? `true`: oturumun **son analizinden** bu yana yeni bir pivot onaylandı, taban ölçek N değişti ya da henüz analiz yok (açılışta her zaman `true`); sonraki analiz tam analizdir (p50 ~2 sn; paylaşılan önbellekte varsa daha kısa). `false`: sonraki analiz yalnızca fiyata bağlı kısmı (R-DEC-5 geçersizleşmesi, `end_provisional`, `in_progress`) günceller ve hızlıdır. Karşılaştırma son eklemeyle değil son analizle yapılır: arada analiz istenmezse değişiklik analiz edilene kadar `true` kalır. İstemci `true` görünce "hesaplanıyor" göstergesini açabilir; `false` iken kuyruğu kendi mumlarıyla güncelleyip analizi ertelemesi de mümkündür (sayımlar, sıralama ve R-DEC-5 alanları yine de fiyata göre değişebilir).
 
 ### `POST /sessions/{session_id}/candles`
 
@@ -87,6 +102,12 @@ Yanıt (`201 Created`):
 ```
 
 Yanıt: `SessionOut` (`candle_count` artmış). Partide tek bir mum bile reddedilirse hiçbiri eklenmez.
+
+**Yeniden gönderim idempotenttir (1.5).** İstek sunucuda başarılı olup yanıt istemciye ulaşmadıysa (zaman aşımı, ağ kopması) istemci aynı partiyi yeniden gönderebilir:
+- Oturumda zaten olan, aynı `timestamp` ve aynı OHLCV'li mum `200` ile kabul edilir, eklenmez.
+- Karışık parti (önce oturumda zaten olan aynı mumlar, sonra yeniler): aynılar atlanır, yeniler eklenir.
+- Aynı `timestamp`, farklı değer: `409 DUPLICATE_TIMESTAMP`.
+- Parti yine tek bir dizi olarak denetlenir ve atomiktir: tek bir mum bile reddedilirse (farklı değerli yineleme, sıra, boşluk, kapanmamış ya da geçersiz mum) hiçbir şey eklenmez. Mum sınırı (`SESSION_CANDLE_LIMIT`) yalnızca yeni mumları sayar.
 
 ### `GET /sessions/{session_id}/analysis`
 
@@ -103,7 +124,7 @@ Yanıt `POST /analyze` ile aynı şemadadır (`AnalyzeResponse`).
 - Boş liste yalnızca istemci açıkça istediğinde gelir. Bar numaraları (`tree`, `pivots`, `in_progress`) her zaman sunucunun gördüğü mum dizisindeki sıradır; istemci bu diziyi zaten tutar (oturuma kendisi göndermiştir).
 - Sunucuda saklanan analiz (`GET /counts/{count_id}`) ve oturumun önbelleği her zaman mumların tamamını içerir; parametre yalnızca bu yanıtı küçültür. `count_id` parametreden bağımsızdır.
 
-Boyut (XRP 5m, 1000 mum, N=10, 3 sayım, sıkıştırmasız JSON): `true` 172 636 bayt, `false` 61 883 bayt (−%64).
+Boyut (XRP 5m, 1000 mum, N=10, 3 sayım, sıkıştırmasız JSON, şema 1.5): `true` 172 737 bayt, `false` 61 984 bayt (−%64).
 
 Grafik için önemli alanlar:
 
@@ -119,14 +140,16 @@ Grafik için önemli alanlar:
   - İki alanın biçimi aynıdır: `bar`, `timestamp`, `price`, `kind`, `rule_id` (`R-DEC-5`). İkisi de yalnızca bilgidir: pivot değildir, etiketlenmez, sayıma girmez, sıralamayı etkilemez.
 - `status`: `counted` ya da `corrective_or_uncertain`. İkincisinde sayım yoktur ve `near_misses` en iyi reddedilen adayları kuralları ile açıklar; bunlar sayım olarak çizilmez.
 - `pivots`, `verification_pivots`, `pivot_scale`, `pivot_scale_auto`, `diagnostics`.
+  - **Garanti (1.5):** `ranked_counts[].tree` içindeki (tüm alt düğümler dahil) her `pivot_indices` barı `pivots` ya da `verification_pivots` içinde bulunur. İstemci `include_candles=false` ile de her ağaç pivotunun fiyatını ve türünü (`H`/`L`) bu iki listeden okuyabilir. Testle sınanır: sentetik veri ve XRP 5m üzerinde artımlı oynatmanın her adımında (`tests/test_incremental_analysis.py`, `tests/test_incremental_real_xrp.py`).
 - `candles`: analiz edilen mumların tamamı (sunucunun gördüğü haliyle). `include_candles=false` ise `[]`.
+- `candle_count`, `first_timestamp`, `last_timestamp` (1.5): analiz edilen mum dizisinin uzunluğu ve ilk/son mumun açılış zamanı (UTC). `include_candles`'tan bağımsızdır; `/analyze` ve oturum analizinde aynıdır. Bar n, bu dizinin n'inci mumudur (0'dan). İstemci her analizde kendi kopyasıyla eşlemeyi doğrulayabilir: `candle_count` ve `last_timestamp`, mum ekleme yanıtındaki (`SessionOut`) değerlerle aynıdır.
 
-Kısaltılmış örnek: gerçek bir yanıttan alındı (XRPUSDT 5m, 1000 mum, `pivot_scale` 10, `GET /sessions/{id}/analysis?include_candles=false`). `pivots`, `ranked_counts` ve `tree.children` kısaltıldı. #1 sayım bar 960'taki L (0,761) pivotunda bitiyor. Fiyat sonra bu dibin altına indi, bu yüzden `end_provisional: true`. `overshoot_extreme` en düşük low'u gösteriyor (bar 991, 0,6461). `tentative_extreme` ise sonraki pivot adayı olan en yüksek high'ı gösteriyor (bar 967, 0,7828).
+Kısaltılmış örnek: gerçek bir yanıttan alındı (XRPUSDT 5m, 1000 mum, `pivot_scale` 10, `GET /sessions/{id}/analysis?include_candles=false`). `pivots`, `ranked_counts` ve `tree.children` kısaltıldı. #1 sayım bar 960'taki L (0,761) pivotunda bitiyor. Fiyat sonra bu dibin altına indi, bu yüzden `end_provisional: true`. `overshoot_extreme` en düşük low'u gösteriyor (bar 991, 0,6461). `tentative_extreme` ise sonraki pivot adayı olan en yüksek high'ı gösteriyor (bar 967, 0,7828). `candles` boş olsa da `candle_count`, `first_timestamp` ve `last_timestamp` analiz edilen 1000 mumu tanımlıyor.
 
 <!-- example-partial: AnalyzeResponse -->
 ```json
 {
-  "api_schema_version": "1.4",
+  "api_schema_version": "1.5",
   "count_id": "0f07f8278968fec5",
   "symbol": "XRPUSDT",
   "timeframe": "5m",
@@ -171,7 +194,10 @@ Kısaltılmış örnek: gerçek bir yanıttan alındı (XRPUSDT 5m, 1000 mum, `p
   "near_misses": [],
   "near_misses_truncated": false,
   "near_misses_truncated_reason": null,
-  "candles": []
+  "candles": [],
+  "candle_count": 1000,
+  "first_timestamp": "2026-12-01T12:30:00Z",
+  "last_timestamp": "2026-12-04T23:45:00Z"
 }
 ```
 
@@ -198,8 +224,8 @@ Oturum hataları tek biçimdedir. `issues[].index`, gönderilen `candles` dizisi
 | `CANDLE_NOT_CLOSED` | 422 | Mum `closed: false` ya da `timestamp + interval` sunucu saatinden sonra. Mum kapanınca gönder. |
 | `INVALID_CANDLE` | 422 | OHLC tutarsız (`high < max(open, close)`, negatif fiyat ya da hacim, sonlu olmayan değer). |
 | `SESSION_CANDLE_LIMIT` | 422 | Oturumdaki mum sayısı üst sınırı aşar. Yeni oturumu daha kısa bir geçmişle aç. |
-| `OUT_OF_ORDER` | 409 | Mum, oturumdaki son mumdan önce. |
-| `DUPLICATE_TIMESTAMP` | 409 | Mum zaten var (ör. aynı mum iki kez gönderildi). Atla. |
+| `OUT_OF_ORDER` | 409 | Mum, oturumdaki son mumdan önce ve oturumdaki bir mumun yinelemesi değil (ör. oturumun ilk mumundan önce), ya da parti kendi içinde sırasız. |
+| `DUPLICATE_TIMESTAMP` | 409 | Aynı `timestamp` farklı değerlerle (oturumdaki mumdan ya da partide iki kez). Aynı değerli yineleme hata değildir (`200`). Oturumu yeniden aç. |
 | `MISSING_CANDLE` | 409 | Arada eksik mum var. Eksikleri sırayla gönder ya da oturumu yeniden aç. |
 | `IRREGULAR_INTERVAL` | 409 | Mum aralığı `interval`'dan kısa. |
 | `SESSION_NOT_FOUND` | 404 | Oturum yok ya da süresi doldu. Yeniden aç. |
@@ -209,12 +235,20 @@ Oturum hataları tek biçimdedir. `issues[].index`, gönderilen `candles` dizisi
 
 ## Sürümleme
 
-- Yanıt şeması sürümü: `api_schema_version` = `1.4`. Aynı değer OpenAPI `info.version` alanındadır (`GET /openapi.json`).
+- Yanıt şeması sürümü: `api_schema_version` = `1.5`. Aynı değer OpenAPI `info.version` alanındadır (`GET /openapi.json`).
 - Yeni alan eklemek küçük sürüm artışıdır. İstemci bilmediği alanları yok saymalıdır.
   - 1.2 → 1.3: `in_progress.tentative_extreme`.
   - 1.3 → 1.4: `in_progress.overshoot_extreme` ve isteğe bağlı `include_candles` sorgu parametresi (varsayılan `true`; göndermeyen istemci için yanıt değişmez).
+  - 1.4 → 1.5: `AnalyzeResponse.candle_count` / `first_timestamp` / `last_timestamp`, `SessionOut.structure_changed`, `POST /sessions/{session_id}/close`; aynı değerli mumun yeniden gönderimi `409` yerine `200` (idempotent; yalnızca daha önce hata olan bir durumu kabul eder); ağaç pivotlarının `pivots` ∪ `verification_pivots` içinde bulunması sözleşmede garanti.
 - Alan kaldırmak ya da bir alanın anlamını değiştirmek büyük sürüm artışıdır (2.0).
 - Oturum uç noktaları (`/sessions`) 1.3 ile eklendi.
+
+## Planlanmayan istekler
+
+crypto-chart isteklerinden (`docs/elliottlens_requests.md`, crypto-chart reposu) 1–5 şema 1.5 ile karşılandı. Aşağıdakiler **planlanmadı**:
+
+- **6. Derece önerisi** (ağaç düğümlerinde Minor, Minute… gibi Elliott derecesi): planlanmadı. Kural belgesi (`docs/elliott_rules.md`) dereceyi zaman dilimine ya da `pivot_scale`'a bağlayan bir kural tanımlamıyor; ElliottLens kimliği olmayan kural uydurmaz. Ağaçtaki `degree` göreli kalır (0 = kök, her alt seviye +1). Mutlak derece adı istemcinin seçimidir (crypto-chart'ın kullanıcı seçimi ve "alt dalga bir alt derece" yaklaşımı bununla tutarlıdır).
+- **7. Aylık aralık (`1M`)**: planlanmadı. Aylık mumun süresi sabit değildir (28–31 gün); oturumun sıra denetimi (`MISSING_CANDLE`, `IRREGULAR_INTERVAL`) ve kapanış denetimi (`timestamp + interval` ≤ sunucu saati) sabit bir `interval` süresine dayanır. `1M` desteği takvim aritmetiği gerektirir ve analiz kalitesine katkısı (aylık grafikte az mum) bu değişikliği şu an gerekçelendirmiyor. `interval` biçimi değişmez: `1M` `422 INVALID_INTERVAL` ile reddedilir; `1w` ve daha kısa aralıklar desteklenir.
 
 ## Yapılandırma (sunucu ortam değişkenleri)
 

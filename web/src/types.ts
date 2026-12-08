@@ -1,8 +1,8 @@
 export type PivotKind = "H" | "L";
 export type ReviewDecision = "approve" | "reject" | "correct";
 
-/** API schema version these types describe (P23.4; `api_schema_version` in responses). */
-export const API_SCHEMA_VERSION = "1.4";
+/** API schema version these types describe (P23.4, P24.6; `api_schema_version` in responses). */
+export const API_SCHEMA_VERSION = "1.5";
 
 export interface CandleDto {
   timestamp: string;
@@ -115,7 +115,7 @@ export interface OvershootExtremeDto {
 }
 
 export interface AnalyzeResponseDto {
-  /** API schema version of the response ("1.4", see API_SCHEMA_VERSION). */
+  /** API schema version of the response ("1.5", see API_SCHEMA_VERSION). */
   api_schema_version?: string;
   count_id: string;
   symbol: string | null;
@@ -141,6 +141,12 @@ export interface AnalyzeResponseDto {
   /** Analyzed candles; [] when requested with include_candles=false (P22.2). */
   candles: CandleDto[];
   diagnostics: AnalysisDiagnosticsDto;
+  /** P24.3 (1.5): analyzed candle count (bar n = n-th candle), also with include_candles=false. */
+  candle_count?: number;
+  /** P24.3 (1.5): open time of the first analyzed candle (UTC, ISO 8601). */
+  first_timestamp?: string;
+  /** P24.3 (1.5): open time of the last analyzed candle (UTC, ISO 8601). */
+  last_timestamp?: string;
 }
 
 export interface NearMissViolationDto {
@@ -211,6 +217,7 @@ export interface AnalysisQueryDto {
 //   POST   /sessions/{session_id}/candles CandlesAppendRequestDto -> 200 SessionDto
 //   GET    /sessions/{session_id}/analysis[?include_candles]     -> 200 AnalyzeResponseDto
 //   DELETE /sessions/{session_id}                                -> 204
+//   POST   /sessions/{session_id}/close  (no body; sendBeacon)   -> 204 (also unknown id)
 // Errors: SessionErrorResponseDto with the HTTP status of SessionErrorCode.
 
 /** A candle sent to a live session; only closed candles are accepted (timestamp = open time). */
@@ -255,6 +262,11 @@ export interface SessionDto {
   last_timestamp: string;
   /** Last access + TTL: the session is dropped if not used before this time. */
   expires_at: string;
+  /**
+   * P24.5 (1.5): the next analysis rebuilds the structure (new pivot, N changed or nothing
+   * analyzed yet; compared with the last analysis). false: a fast price-only update.
+   */
+  structure_changed: boolean;
 }
 
 /** Session error codes (HTTP status in docs/contracts/analysis_api.md). */

@@ -204,6 +204,19 @@ Kısıtlar (insan): kural belgesine dokunma, test gevşetme yok, dosya düzenlem
 - [x] P23.4 Web tipleri: `web/src/types.ts`'e şema 1.4 alanları (`tentative_extreme`, `overshoot_extreme`), `include_candles` parametresi ve oturum uç noktalarının tipleri. UI değişikliği yok — kabul: web testleri, tip denetimi ve e2e yeşil.
 Kabul testi (insan): `docs/gates/P23.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil; PR taslağı (`docs/gates/P22_pr_description.md`) P22 ve P23'ü kapsar.
 
+## Faz 24 — Canlı API 1.5
+Amaç: crypto-chart'ın istekleri (`crypto-chart/docs/elliottlens_requests.md`, salt okunur kaynak) 1–5: yinelenen mumda idempotent ekleme, `sendBeacon` ile oturum kapatma, yanıtın kapsadığı mum aralığı, ağaç pivotlarının yanıtta bulunma garantisi, `structure_changed`. İstek 6 (derece önerisi) ve 7 (aylık aralık) yapılmaz; sözleşmede gerekçesiyle "planlanmadı" yazılır.
+Sıra (insan): Faz 23'ün ardından, P21'den (kural ayarı) önce yürütülür; dosya sırası iş sırasıdır.
+Kısıtlar (insan): kural belgesine dokunma, test gevşetme yok, dosya düzenlemesi yalnızca Edit/Write ile. Faz `api/` yollarına dokunur: her commit'ten önce `scripts/verify.py --full`. Her görev ayrı commit, dal `feat/p24-live-api-1-5`.
+
+- [x] P24.1 Yinelenen mum idempotent (istek 3, yüksek öncelik): `POST /sessions/{id}/candles`'ta oturumda zaten olan aynı timestamp ve aynı OHLCV'li mum 200 döner, hiçbir şey eklenmez. Aynı timestamp, farklı değer: `409 DUPLICATE_TIMESTAMP` (değişmez). Karışık parti (önce zaten var olan aynı mumlar, sonra yeniler): aynılar atlanır, yeniler eklenir. Parti atomik kalır: biri bile hatalıysa hiçbir şey değişmez — kabul: tüm durumlar için test.
+- [x] P24.2 `POST /sessions/{id}/close` (istek 4): gövdesiz, `204`; bilinmeyen oturum da `204` (idempotent, `sendBeacon` için). `DELETE` aynen kalır — kabul: test.
+- [x] P24.3 Yanıt kapsamı (istek 2): `AnalyzeResponse`'a `candle_count`, `first_timestamp`, `last_timestamp`; `/analyze` ve oturum analizinde aynı (`include_candles`'tan bağımsız) — kabul: test.
+- [x] P24.4 Ağaç pivot garantisi (istek 1): sözleşmede "`ranked_counts[].tree` içindeki her `pivot_indices` barı `pivots` ∪ `verification_pivots` içinde bulunur" — kabul: sentetik veri ve XRP üzerinde artımlı oynatmanın her adımında test.
+- [x] P24.5 `structure_changed` (istek 5): mum ekleme yanıtında (`SessionOut`) `structure_changed: bool`; yapısal imza değiştiyse (bir sonraki analiz tam analiz) true — kabul: XRP kısa oynatmada yeni pivotlu adımlarla birebir örtüşme testi.
+- [x] P24.6 Şema 1.5 ve sözleşme: `API_SCHEMA_VERSION` 1.4 → 1.5; sözleşme ve örnekler gerçek çıktıdan; istek 6 ve 7 "planlanmadı" (gerekçeli) — kabul: OpenAPI ve `web/src/types.ts` tutarlılık testleri yeşil.
+Kabul testi (insan): `docs/gates/P24.md`'yi oku (verify ve `--full` test sayısı ve süre; kısa oynatmada artımlı = tam, yeni alanlar dahil; uvicorn ile gerçek HTTP denemesi: yinelenen mum, close, structure_changed); PR main'e açık, merge edilmemiş.
+
 ## Faz 12 — Profesyonel arayüz
 
 Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başlamadan önce dosyayı tamamen oku.

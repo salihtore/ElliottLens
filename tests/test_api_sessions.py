@@ -9,6 +9,10 @@ Unclosed candles (``closed: false`` or open time + interval after the server clo
 order (out of order, duplicate, gap) are refused with an explicit error code; a refused batch
 leaves the session unchanged. Sessions expire after a TTL without access and their number is
 capped.
+
+P24.1: re-sent candles identical to the session's (same timestamp and OHLCV) are accepted
+with 200 and not appended; a mixed batch appends only its new candles; same timestamp with
+other values is still 409 DUPLICATE_TIMESTAMP; the batch stays atomic.
 """
 
 from __future__ import annotations
@@ -170,22 +174,148 @@ def test_open_candle_is_refused_at_creation(tmp_path: Path) -> None:
     assert _code(resp) == "CANDLE_NOT_CLOSED"
 
 
+def _changed(candle: dict[str, object], **values: float) -> dict[str, object]:
+    """``candle`` with the same timestamp and other OHLCV values."""
+    return {**candle, **values}
+
+
 @pytest.mark.parametrize(
     ("batch", "code"),
     [
-        ([CANDLES[38]], "OUT_OF_ORDER"),
-        ([CANDLES[39]], "DUPLICATE_TIMESTAMP"),
+        # P24.1: a candle before the session's first candle is still out of order.
+        ([CANDLES[2]], "OUT_OF_ORDER"),
+        # P24.1: same timestamp, different values (an identical candle is accepted, 200).
+        ([_changed(CANDLES[39], close=float(CANDLES[39]["close"]) + 0.001)], "DUPLICATE_TIMESTAMP"),
+        ([_changed(CANDLES[38], volume=float(CANDLES[38]["volume"]) + 1.0)], "DUPLICATE_TIMESTAMP"),
         ([CANDLES[41]], "MISSING_CANDLE"),
         ([CANDLES[41], CANDLES[40]], "OUT_OF_ORDER"),
+        # P24.1: replayed candles must still be in order.
+        ([CANDLES[39], CANDLES[38]], "OUT_OF_ORDER"),
     ],
 )
 def test_broken_order_is_refused(tmp_path: Path, batch: list[dict[str, object]], code: str) -> None:
     client, _ = _client(tmp_path)
-    sid = _create(client, CANDLES[:40]).json()["session_id"]
+    sid = _create(client, CANDLES[5:40]).json()["session_id"]
     resp = client.post(f"/sessions/{sid}/candles", json={"candles": batch})
     assert resp.status_code == 409
     assert _code(resp) == code
     assert any(issue["code"] == code for issue in resp.json()["detail"]["issues"])
+    # Nothing changed: the session still continues with candle 40.
+    state = client.post(f"/sessions/{sid}/candles", json={"candles": [CANDLES[40]]})
+    assert (state.status_code, state.json()["candle_count"]) == (200, 36)
+
+
+# --- P24.1: re-sending an identical candle is idempotent ---------------------------------
+
+
+def _analysis_equals_full(client: TestClient, sid: str, end: int) -> None:
+    full = run_analysis(
+        AnalyzeRequest(
+            candles=[CandleIn.model_validate(c) for c in CANDLES[:end]],
+            symbol="XRPUSDT",
+            timeframe="5m",
+            pivot_scale=4,
+        )
+    )
+    assert client.get(f"/sessions/{sid}/analysis").json() == full.model_dump(mode="json")
+
+
+@pytest.mark.parametrize("batch", [CANDLES[39:40], CANDLES[30:40], CANDLES[0:40]])
+def test_identical_candles_are_accepted_and_nothing_is_appended(
+    tmp_path: Path, batch: list[dict[str, object]]
+) -> None:
+    client, _ = _client(tmp_path)
+    created = _create(client, CANDLES[:40], pivot_scale=4).json()
+    sid = created["session_id"]
+    resp = client.post(f"/sessions/{sid}/candles", json={"candles": batch})
+    assert resp.status_code == 200
+    assert resp.json()["candle_count"] == 40
+    assert resp.json()["last_timestamp"] == created["last_timestamp"]
+    _analysis_equals_full(client, sid, 40)
+    # The session continues normally.
+    nxt = client.post(f"/sessions/{sid}/candles", json={"candles": [CANDLES[40]]})
+    assert (nxt.status_code, nxt.json()["candle_count"]) == (200, 41)
+
+
+def test_retry_after_a_lost_response_is_idempotent(tmp_path: Path) -> None:
+    """The request succeeded but its response was lost: the client sends the same batch again."""
+    client, _ = _client(tmp_path)
+    sid = _create(client, CANDLES[:40], pivot_scale=4).json()["session_id"]
+    first = client.post(f"/sessions/{sid}/candles", json={"candles": CANDLES[40:43]})
+    again = client.post(f"/sessions/{sid}/candles", json={"candles": CANDLES[40:43]})
+    assert first.status_code == again.status_code == 200
+    assert first.json()["candle_count"] == again.json()["candle_count"] == 43
+    _analysis_equals_full(client, sid, 43)
+
+
+def test_mixed_batch_skips_the_identical_candles_and_appends_the_new_ones(tmp_path: Path) -> None:
+    client, _ = _client(tmp_path)
+    sid = _create(client, CANDLES[:40], pivot_scale=4).json()["session_id"]
+    resp = client.post(f"/sessions/{sid}/candles", json={"candles": CANDLES[36:45]})
+    assert resp.status_code == 200
+    assert resp.json()["candle_count"] == 45
+    assert resp.json()["last_timestamp"] == CANDLES[44]["timestamp"].replace("+00:00", "Z")
+    _analysis_equals_full(client, sid, 45)
+
+
+@pytest.mark.parametrize(
+    ("batch", "status", "code", "index"),
+    [
+        # A replayed candle differs: nothing is appended, not even the new ones.
+        (
+            [CANDLES[38], _changed(CANDLES[39], high=float(CANDLES[39]["high"]) + 1.0), CANDLES[40]],
+            409, "DUPLICATE_TIMESTAMP", 1,
+        ),
+        # A new candle is invalid: the identical ones are not a reason to accept the rest.
+        (
+            [CANDLES[39], CANDLES[40], _changed(CANDLES[41], high=float(CANDLES[41]["low"]) - 1.0)],
+            422, "INVALID_CANDLE", 2,
+        ),
+        # A gap after the replayed part.
+        ([CANDLES[38], CANDLES[39], CANDLES[41]], 409, "MISSING_CANDLE", 2),
+        # A new candle is not closed.
+        ([CANDLES[39], {**CANDLES[40], "closed": False}], 422, "CANDLE_NOT_CLOSED", 1),
+    ],
+)
+def test_mixed_batch_stays_atomic(
+    tmp_path: Path, batch: list[dict[str, object]], status: int, code: str, index: int
+) -> None:
+    client, _ = _client(tmp_path)
+    sid = _create(client, CANDLES[:40], pivot_scale=4).json()["session_id"]
+    resp = client.post(f"/sessions/{sid}/candles", json={"candles": batch})
+    assert resp.status_code == status
+    assert _code(resp) == code
+    # Issue indexes are positions in the sent batch (INVALID_CANDLE issues carry OHLC codes).
+    assert index in {i["index"] for i in resp.json()["detail"]["issues"]}
+    _analysis_equals_full(client, sid, 40)
+    nxt = client.post(f"/sessions/{sid}/candles", json={"candles": [CANDLES[40]]})
+    assert (nxt.status_code, nxt.json()["candle_count"]) == (200, 41)
+
+
+def test_identical_replay_respects_the_candle_limit_only_for_new_candles(tmp_path: Path) -> None:
+    client, _ = _client(tmp_path, max_candles=41)
+    sid = _create(client, CANDLES[:40]).json()["session_id"]
+    # 2 replayed + 1 new = 41 candles in the session: within the limit.
+    resp = client.post(f"/sessions/{sid}/candles", json={"candles": CANDLES[38:41]})
+    assert (resp.status_code, resp.json()["candle_count"]) == (200, 41)
+    over = client.post(f"/sessions/{sid}/candles", json={"candles": CANDLES[40:42]})
+    assert over.status_code == 422
+    assert _code(over) == "SESSION_CANDLE_LIMIT"
+
+
+def test_duplicates_within_a_new_session_are_still_refused(tmp_path: Path) -> None:
+    client, _ = _client(tmp_path)
+    resp = _create(client, [CANDLES[0], CANDLES[1], CANDLES[1]])
+    assert resp.status_code == 409
+    assert _code(resp) == "DUPLICATE_TIMESTAMP"
+
+
+def test_duplicates_within_an_appended_batch_are_still_refused(tmp_path: Path) -> None:
+    client, _ = _client(tmp_path)
+    sid = _create(client, CANDLES[:40]).json()["session_id"]
+    resp = client.post(f"/sessions/{sid}/candles", json={"candles": [CANDLES[40], CANDLES[40]]})
+    assert resp.status_code == 409
+    assert _code(resp) == "DUPLICATE_TIMESTAMP"
 
 
 def test_broken_order_is_refused_at_creation(tmp_path: Path) -> None:
@@ -234,6 +364,47 @@ def test_delete_session(tmp_path: Path) -> None:
     sid = _create(client, CANDLES[:5]).json()["session_id"]
     assert client.delete(f"/sessions/{sid}").status_code == 204
     assert client.get(f"/sessions/{sid}/analysis").status_code == 404
+
+
+def test_close_session_with_post(tmp_path: Path) -> None:
+    """P24.2: ``POST /sessions/{id}/close`` (navigator.sendBeacon can only POST): 204, no body."""
+    client, _ = _client(tmp_path)
+    sid = _create(client, CANDLES[:5]).json()["session_id"]
+    resp = client.post(f"/sessions/{sid}/close")
+    assert resp.status_code == 204
+    assert resp.content == b""
+    assert client.get(f"/sessions/{sid}/analysis").status_code == 404
+    assert client.delete(f"/sessions/{sid}").status_code == 404
+
+
+def test_close_is_idempotent_and_ignores_unknown_sessions(tmp_path: Path) -> None:
+    client, clock = _client(tmp_path, ttl_seconds=60)
+    assert client.post("/sessions/nope/close").status_code == 204
+    sid = _create(client, CANDLES[:5]).json()["session_id"]
+    assert client.post(f"/sessions/{sid}/close").status_code == 204
+    assert client.post(f"/sessions/{sid}/close").status_code == 204
+    expired = _create(client, CANDLES[:5]).json()["session_id"]
+    clock.advance(61)
+    assert client.post(f"/sessions/{expired}/close").status_code == 204
+
+
+def test_close_ignores_a_beacon_body(tmp_path: Path) -> None:
+    """sendBeacon may send a text/plain or JSON body; it is ignored."""
+    client, _ = _client(tmp_path)
+    sid = _create(client, CANDLES[:5]).json()["session_id"]
+    resp = client.post(
+        f"/sessions/{sid}/close", content=b"bye", headers={"Content-Type": "text/plain"}
+    )
+    assert resp.status_code == 204
+    assert client.get(f"/sessions/{sid}/analysis").status_code == 404
+
+
+def test_close_frees_the_session_slot(tmp_path: Path) -> None:
+    client, _ = _client(tmp_path, max_sessions=1)
+    sid = _create(client, CANDLES[:5]).json()["session_id"]
+    assert _create(client, CANDLES[:5]).status_code == 429
+    client.post(f"/sessions/{sid}/close")
+    assert _create(client, CANDLES[:5]).status_code == 201
 
 
 def test_session_expires_after_ttl_without_access(tmp_path: Path) -> None:
