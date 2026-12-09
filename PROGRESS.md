@@ -28,8 +28,9 @@ APPROVED: P23
 APPROVED: P24
 APPROVED: P25
 APPROVED: P26
+APPROVED: P27
 ## Güncel görev
-P27 görevleri tamam; faz kapısında (insan onayı bekleniyor).
+P27 onaylandı ve raporları donduruldu; sıradaki faz insanın talimatını bekliyor.
 ## Engeller
 - [x] P27.1 (2): yükseltme yazıldıktan sonra gold baseline bayt bayt aynı, ama `--ignore-lower` ile bile P18 ve P19 rapor yeniden üretimi değişiyor; talimat gereği geri alındı (`data/labels` yine v1, bu 3 dosyanın `.bak`'ı yok). Fark yalnızca P18.3 içe aktarım tablosunda, 3 satır: sürüm sütunu `1` → `2`, v1 uyarıları (`c1: LBL-V1-DEGREE`, SOL 1m (1) için `LBL-V1-DIAGONAL`/`LBL-V1-DEGREE` ×3) → `yok`. Raporlar v1 dosyalarla üretildi. Öneri (koşul sabitleme, `--ignore-lower` ile aynı mantık): P18/P19 yeniden üretim testleri, `data/labels`'ın geçici bir kopyasında her `<ad>.json.bak` varsa onu `<ad>.json` yerine koyarak (raporun üretildiği dosyalarla) koşsun; beklenen değerler ve dondurulmuş dosyalar değişmez. Onay?
   - Cevap (insan, 2026-12-10): koşul sabitleme onaylı, `.bak`'a dayanılmaz. P18/P19'un üretildiği durum (v1, alt verisiz) bir kez `data/labels_snapshots/P19/`'a kopyalandı; sha256 manifesti `tests/data/labels_snapshot_P19.json` (eksik/fazla/değişmiş dosyada test açık mesajla kırılır). P18/P19 yeniden üretim testleri snapshot'tan koşar. Ardından yükseltme `.bak` ile yazıldı: baseline bayt bayt aynı, `--full` yeşil. Ek: `gold_report.py` komut satırı döngüsel içe aktarma hatası düzeltildi (test: `tests/test_import_cycles.py`).
@@ -245,3 +246,4 @@ GATE: P26 insan onayı bekliyor
 - 2026-12-10 | P27.3 | `docs/quality/P27_lower_tf_needs.json` alt veriyle; SOL 15m/5m kısa bacaklar azaldı. `verify --full` 1076 geçti | feat(P27.3)
 - 2026-12-10 | GATE P27 | Kapı raporu `docs/gates/P27.md`. `verify --full` 1076 geçti (99,6 sn); varsayılan 1070 geçti (72,1 sn); web test 12 geçti, build başarılı. İnsan kararları (tick yorumu, sabitlemesiz alt mumlar) raporda | docs(gate)
 GATE: P27 insan onayı bekliyor
+- 2026-12-10 | P27 onay | `APPROVED: P27` (insan). `scripts/freeze_reports.py --phase P27` → `frozen P27: 2 files` (`docs/gates/P27.md`, `docs/quality/P27_lower_tf_needs.json`). Dal `feat/p27-labels-v2`, PR #10 (merge edilmedi). | chore(P27)
