@@ -23,6 +23,7 @@ from elliottlens.api.models import (
     LabelCheckRequest,
     LabelCheckResponse,
     LiveCandleIn,
+    LowerWarningOut,
     OvershootExtremeOut,
     RankedCountOut,
     SessionCreateRequest,
@@ -58,6 +59,7 @@ RESPONSES: dict[str, type[BaseModel]] = {
     "HealthResponseDto": HealthResponse,
     "LabelCheckIssueDto": LabelCheckIssueOut,
     "LabelCheckResponseDto": LabelCheckResponse,
+    "LowerWarningDto": LowerWarningOut,  # P27.2 (1.7)
 }
 #: Request DTOs: same keys, and ``?`` exactly where the model has a default.
 REQUESTS: dict[str, type[BaseModel]] = {
@@ -116,8 +118,9 @@ def test_schema_version_constant_matches_the_api() -> None:
     m = re.search(r'^export const API_SCHEMA_VERSION = "([\d.]+)";$', TYPES_TS, re.MULTILINE)
     assert m is not None
     # 1.4 (P23.4) -> 1.5 (P24.6: candle range, structure_changed, close endpoint)
-    # -> 1.6 (P25.3: lower candles R-FRC-5, /health version, POST /labels/check).
-    assert m.group(1) == API_SCHEMA_VERSION == "1.6"
+    # -> 1.6 (P25.3: lower candles R-FRC-5, /health version, POST /labels/check)
+    # -> 1.7 (P27.2: one-tick lower_warnings).
+    assert m.group(1) == API_SCHEMA_VERSION == "1.7"
 
 
 def test_wave_node_carries_the_optional_lower_timeframe_fields() -> None:

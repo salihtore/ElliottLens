@@ -1,8 +1,8 @@
 export type PivotKind = "H" | "L";
 export type ReviewDecision = "approve" | "reject" | "correct";
 
-/** API schema version these types describe (P23.4, P24.6, P25.3; `api_schema_version` in responses). */
-export const API_SCHEMA_VERSION = "1.6";
+/** API schema version these types describe (P23.4, P24.6, P25.3, P27.2; `api_schema_version` in responses). */
+export const API_SCHEMA_VERSION = "1.7";
 
 export interface CandleDto {
   timestamp: string;
@@ -151,6 +151,25 @@ export interface AnalyzeResponseDto {
   first_timestamp?: string;
   /** P24.3 (1.5): open time of the last analyzed candle (UTC, ISO 8601). */
   last_timestamp?: string;
+  /** P27.2 (1.7): one-tick lower candle differences (information only), in bar order. */
+  lower_warnings?: LowerWarningDto[];
+}
+
+/**
+ * P27.2 (1.7): a bar whose high/low is within one price tick of its lower candles' extreme.
+ * Accepted as data rounding (data consistency, not an Elliott rule); more than one tick is
+ * the LOWER_CANDLES_INCONSISTENT error.
+ */
+export interface LowerWarningDto {
+  code: "LOWER_CANDLES_TICK";
+  bar: number;
+  timestamp: string;
+  side: "high" | "low";
+  price: number;
+  lower_price: number;
+  /** One unit of the finest decimal place among the prices (trailing zeros dropped). */
+  tick: number;
+  message: string;
 }
 
 export interface NearMissViolationDto {

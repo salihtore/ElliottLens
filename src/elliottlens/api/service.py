@@ -17,6 +17,7 @@ from elliottlens.api.models import (
     CandleIn,
     InProgressWaveOut,
     InvalidationOut,
+    LowerWarningOut,
     NearMissLegOut,
     NearMissOut,
     NearMissViolationOut,
@@ -646,6 +647,20 @@ def assemble_analysis(
         candle_count=len(candles),
         first_timestamp=candles[0].timestamp,
         last_timestamp=candles[-1].timestamp,
+        # P27.2: from the current (not structural) levels, so incremental == full.
+        lower_warnings=[
+            LowerWarningOut(
+                code="LOWER_CANDLES_TICK",
+                bar=m.bar,
+                timestamp=m.timestamp,
+                side=m.side,
+                price=m.price,
+                lower_price=m.lower_price,
+                tick=float(m.tick),
+                message=m.message,
+            )
+            for m in (() if levels.lower is None else levels.lower.tick_mismatches)
+        ],
         diagnostics=AnalysisDiagnostics(
             pivot_counts_by_scale={
                 scale: len(hierarchy.at_scale(scale)) for scale in scales

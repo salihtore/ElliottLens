@@ -24,7 +24,10 @@ from elliottlens.scoring.ranking import DEFAULT_TOP_K
 # 1.6 (P25.3): optional ``lower_candles`` + ``lower_interval`` on ``/analyze`` and sessions
 # (R-FRC-5), tree nodes verified on them carry ``verified_timeframe``; ``/health`` reports
 # ``version`` and ``api_schema_version``; ``POST /labels/check``.
-API_SCHEMA_VERSION: str = "1.6"
+# 1.7 (P27.2): lower candles within one price tick of a bar's high/low are accepted (data
+# consistency, not an Elliott rule) and listed in ``lower_warnings`` (``LOWER_CANDLES_TICK``);
+# ``POST /labels/check`` reports them as ``LBL-LOWER-TICK`` warnings.
+API_SCHEMA_VERSION: str = "1.7"
 
 
 class CandleIn(BaseModel):
@@ -212,6 +215,24 @@ class AnalysisDiagnostics(BaseModel):
     verification_scales: list[int] = []
 
 
+class LowerWarningOut(BaseModel):
+    """P27.2 (1.7): a bar whose high/low is within one tick of its lower candles' extreme.
+
+    Accepted as data rounding (data consistency check of the R-FRC-5 input, not an Elliott
+    rule); more than one tick is the ``LOWER_CANDLES_INCONSISTENT`` error. ``tick`` is one unit
+    of the finest decimal place among the upper and lower prices (trailing zeros dropped).
+    """
+
+    code: Literal["LOWER_CANDLES_TICK"]
+    bar: int = Field(ge=0)
+    timestamp: datetime
+    side: Literal["high", "low"]
+    price: float
+    lower_price: float
+    tick: float
+    message: str
+
+
 class AnalyzeResponse(BaseModel):
     """Complete analysis response returned by ``POST /analyze`` and ``GET /counts/{id}``."""
 
@@ -248,6 +269,9 @@ class AnalyzeResponse(BaseModel):
     candle_count: int = Field(ge=0)
     first_timestamp: datetime
     last_timestamp: datetime
+    # P27.2 (1.7): one-tick lower candle differences, in bar order (empty without lower
+    # candles or when they match exactly). Information only; the analysis is unchanged.
+    lower_warnings: list[LowerWarningOut] = []
 
     @model_validator(mode="before")
     @classmethod
@@ -408,6 +432,7 @@ __all__ = [
     "InProgressWaveOut",
     "InvalidationOut",
     "LiveCandleIn",
+    "LowerWarningOut",
     "OvershootExtremeOut",
     "PivotOut",
     "RankedCountOut",

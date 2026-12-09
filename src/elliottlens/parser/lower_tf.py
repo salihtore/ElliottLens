@@ -18,7 +18,12 @@ the candles of one lower timeframe, when they are given:
 
 The lower candles must be consistent with the analyzed ones: every analyzed bar that has
 lower candles has its high equal to their highest high and its low equal to their lowest
-low (R-MEAS-1, no tolerance). Everything here is pure and deterministic.
+low. P27.2: a difference of at most ``LOWER_TICK_TOLERANCE`` price tick is accepted as data
+rounding and reported as a ``LOWER_CANDLES_TICK`` warning; more is the
+``LOWER_CANDLES_INCONSISTENT`` error. This is a data consistency check of the input, not an
+Elliott rule: prices are still measured on the analyzed wicks without tolerance (R-MEAS-1).
+The tick is ``price_tick``: one unit of the finest decimal place among the prices (trailing
+zeros dropped). Everything here is pure and deterministic.
 """
 
 from __future__ import annotations
@@ -27,7 +32,9 @@ import re
 from bisect import bisect_right
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta
+from decimal import Decimal
+from typing import Literal
 
 from elliottlens.data.schema import Candle, OHLCVSeries
 from elliottlens.data.validation import TIMEFRAME_UNIT_SECONDS
@@ -48,6 +55,11 @@ LOWER_INTERVAL_INVALID = "LOWER_INTERVAL_INVALID"
 LOWER_INTERVAL_NOT_DIVISOR = "LOWER_INTERVAL_NOT_DIVISOR"
 LOWER_CANDLES_MISALIGNED = "LOWER_CANDLES_MISALIGNED"
 LOWER_CANDLES_INCONSISTENT = "LOWER_CANDLES_INCONSISTENT"
+#: Warning code (P27.2): a bar's high/low is within one tick of its lower candles' extreme.
+LOWER_CANDLES_TICK = "LOWER_CANDLES_TICK"
+#: P27.2 data consistency tolerance in price ticks (not an Elliott rule; human decision at
+#: the P26 gate). A larger difference stays ``LOWER_CANDLES_INCONSISTENT``.
+LOWER_TICK_TOLERANCE = 1
 
 # Case-sensitive on purpose, like the session intervals: "1M" (month) is not supported.
 INTERVAL_RE = re.compile(r"^([1-9]\d*)([smhdw])$")
@@ -81,6 +93,82 @@ class LowerTimeframeInput:
 
 
 @dataclass(frozen=True, slots=True)
+class TickMismatch:
+    """A bar whose high or low is within the tick tolerance of its lower extreme (P27.2).
+
+    Attributes:
+        bar: Analyzed bar index.
+        timestamp: Its open time.
+        side: ``"high"`` or ``"low"``.
+        price: The bar's high/low.
+        lower_price: Its lower candles' highest high / lowest low.
+        tick: The price tick (``price_tick``).
+        interval: Lower interval.
+    """
+
+    bar: int
+    timestamp: datetime
+    side: Literal["high", "low"]
+    price: float
+    lower_price: float
+    tick: Decimal
+    interval: str
+
+    @property
+    def code(self) -> str:
+        """``LOWER_CANDLES_TICK``."""
+        return LOWER_CANDLES_TICK
+
+    @property
+    def message(self) -> str:
+        """Human readable warning (R-FRC-5 input check)."""
+        return (
+            f"R-FRC-5: bar {self.bar} ({self.timestamp.isoformat()}): {self.side} "
+            f"{self.price} but its {self.interval} candles reach {self.lower_price}; "
+            f"1 tick ({self.tick}) apart, accepted as data rounding (data consistency check, "
+            "not an Elliott rule)"
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class LowerCheck:
+    """Lower candles checked against the analyzed ones (P27.2, ``check_lower_candles``).
+
+    Attributes:
+        candles: Lower candles inside the analyzed bars, in time order.
+        bar_ranges: Per analyzed bar, the ``[start, stop)`` range of its lower candles.
+        tick: The price tick used.
+        tick_mismatches: Bars within the tolerance but not equal (warnings), in bar order.
+    """
+
+    candles: tuple[Candle, ...]
+    bar_ranges: tuple[tuple[int, int], ...]
+    tick: Decimal
+    tick_mismatches: tuple[TickMismatch, ...]
+
+
+def _decimal(price: float) -> Decimal:
+    """``price`` as its shortest decimal text (``repr``), exactly."""
+    return Decimal(repr(price))
+
+
+def _decimal_places(price: float) -> int:
+    exponent = _decimal(price).normalize().as_tuple().exponent
+    return max(0, -exponent) if isinstance(exponent, int) else 0
+
+
+def price_tick(*series: OHLCVSeries) -> Decimal:
+    """One unit of the finest decimal place among the open/high/low/close prices (P27.2).
+
+    Decimal places are counted with trailing zeros dropped (a CSV's ``5.41000000`` has 2), so
+    the tick is the price step the data actually uses. Without any fractional price it is 1.
+    """
+    prices = {p for s in series for c in s.candles for p in (c.open, c.high, c.low, c.close)}
+    places = max(map(_decimal_places, prices), default=0)
+    return Decimal(1).scaleb(-places)
+
+
+@dataclass(frozen=True, slots=True)
 class LowerTimeframe:
     """Lower timeframe candles aligned to the analyzed candles (R-FRC-5).
 
@@ -91,6 +179,7 @@ class LowerTimeframe:
             (empty when the bar has none).
         scales: R-FRC-4 numbers in lower candle units, coarsest first (N/2, N/4, ...).
         levels: Lower pivots of each scale, in the order of ``scales``.
+        tick_mismatches: P27.2 one-tick warnings (information only; not in ``signature``).
     """
 
     interval: str
@@ -98,6 +187,7 @@ class LowerTimeframe:
     bar_ranges: tuple[tuple[int, int], ...]
     scales: tuple[int, ...]
     levels: tuple[tuple[Pivot, ...], ...]
+    tick_mismatches: tuple[TickMismatch, ...] = ()
 
     @property
     def signature(self) -> tuple[object, ...]:
@@ -118,6 +208,7 @@ class LowerTimeframe:
             self.bar_ranges[: max(last_bar + 1, 0)],
             self.scales,
             tuple(tuple(p for p in level if p.index < stop) for level in self.levels),
+            tuple(m for m in self.tick_mismatches if m.bar <= last_bar),
         )
 
 
@@ -174,9 +265,11 @@ def align_lower_timeframe(
         LowerTimeframeError: ``LOWER_INTERVAL_INVALID``, ``LOWER_INTERVAL_NOT_DIVISOR``,
             ``LOWER_CANDLES_MISALIGNED`` (a lower candle not on the lower grid of its bar or
             crossing a bar boundary) or ``LOWER_CANDLES_INCONSISTENT`` (a bar's high/low is
-            not its lower candles' extreme).
+            more than ``LOWER_TICK_TOLERANCE`` tick from its lower candles' extreme; within
+            it, the bar is in ``tick_mismatches``).
     """
-    kept, ranges = align_candles(upper, lower, lower_interval)
+    check = check_lower_candles(upper, lower, lower_interval)
+    kept, ranges = check.candles, check.bar_ranges
     scales = tuple(sorted(fine_verification_scales(base_scale), reverse=True))
     levels: tuple[tuple[Pivot, ...], ...] = ()
     if scales and kept:
@@ -185,7 +278,9 @@ def align_lower_timeframe(
             tuple(sorted(scales)),
         )
         levels = tuple(hierarchy.at_scale(scale) for scale in scales)
-    return LowerTimeframe(lower_interval, kept, ranges, scales, levels)
+    return LowerTimeframe(
+        lower_interval, kept, ranges, scales, levels, check.tick_mismatches
+    )
 
 
 def align_candles(
@@ -193,9 +288,32 @@ def align_candles(
 ) -> tuple[tuple[Candle, ...], tuple[tuple[int, int], ...]]:
     """The lower candles inside the analyzed bars and each bar's range of them (R-FRC-5).
 
+    The consistency check is ``check_lower_candles`` (one-tick tolerance, P27.2).
+
     Raises:
         LowerTimeframeError: see ``align_lower_timeframe`` (every code but the pivots).
     """
+    check = check_lower_candles(upper, lower, lower_interval)
+    return check.candles, check.bar_ranges
+
+
+def check_lower_candles(
+    upper: OHLCVSeries, lower: OHLCVSeries, lower_interval: str | None = None
+) -> LowerCheck:
+    """Align ``lower`` to ``upper`` and check their consistency (R-FRC-5 input, P27.2).
+
+    The one check the engine, the label import and ``/labels/check`` share. Every analyzed
+    bar with lower candles must have its high/low within ``LOWER_TICK_TOLERANCE`` tick
+    (``price_tick`` of both series) of its lower candles' highest high / lowest low; a
+    non-zero difference within it is a ``TickMismatch`` (warning). ``lower_interval``
+    defaults to ``lower.timeframe``.
+
+    Raises:
+        LowerTimeframeError: ``LOWER_INTERVAL_*``, ``LOWER_CANDLES_MISALIGNED`` or
+            ``LOWER_CANDLES_INCONSISTENT`` (more than the tolerance).
+    """
+    if lower_interval is None:
+        lower_interval = lower.timeframe
     upper_step, lower_step = check_intervals(upper.timeframe, lower_interval)
     starts = [c.timestamp for c in upper.candles]
     kept: list[Candle] = []
@@ -215,6 +333,8 @@ def align_candles(
         owner.append(bar)
 
     ranges: list[tuple[int, int]] = []
+    mismatches: list[TickMismatch] = []
+    tick: Decimal | None = None  # computed on the first difference only (exact data: never)
     position = 0
     for bar, candle in enumerate(upper.candles):
         begin = position
@@ -226,13 +346,30 @@ def align_candles(
         chunk = kept[begin:position]
         high = max(c.high for c in chunk)
         low = min(c.low for c in chunk)
-        if high != candle.high or low != candle.low:
-            raise LowerTimeframeError(
-                LOWER_CANDLES_INCONSISTENT,
-                f"bar {bar} ({candle.timestamp.isoformat()}): high/low {candle.high}/"
-                f"{candle.low} but its {lower_interval} candles reach {high}/{low}",
+        sides: tuple[tuple[Literal["high", "low"], float, float], ...] = (
+            ("high", candle.high, high),
+            ("low", candle.low, low),
+        )
+        for side, price, lower_price in sides:
+            if price == lower_price:
+                continue
+            if tick is None:
+                tick = price_tick(upper, lower)
+            difference = abs(_decimal(price) - _decimal(lower_price))
+            if difference > tick * LOWER_TICK_TOLERANCE:
+                raise LowerTimeframeError(
+                    LOWER_CANDLES_INCONSISTENT,
+                    f"bar {bar} ({candle.timestamp.isoformat()}): high/low {candle.high}/"
+                    f"{candle.low} but its {lower_interval} candles reach {high}/{low} "
+                    f"({side} differs by {difference}, more than {LOWER_TICK_TOLERANCE} "
+                    f"tick = {tick})",
+                )
+            mismatches.append(
+                TickMismatch(bar, candle.timestamp, side, price, lower_price, tick, lower_interval)
             )
-    return tuple(kept), tuple(ranges)
+    if tick is None:
+        tick = price_tick(upper, lower)
+    return LowerCheck(tuple(kept), tuple(ranges), tick, tuple(mismatches))
 
 
 def _extreme(candles: Sequence[Candle], begin: int, stop: int, kind: str) -> int:
@@ -421,16 +558,22 @@ def outside_bars_of(levels: Iterable[Sequence[Pivot]]) -> frozenset[int]:
 __all__ = [
     "LOWER_CANDLES_INCONSISTENT",
     "LOWER_CANDLES_MISALIGNED",
+    "LOWER_CANDLES_TICK",
     "LOWER_INTERVAL_INVALID",
     "LOWER_INTERVAL_NOT_DIVISOR",
+    "LOWER_TICK_TOLERANCE",
+    "LowerCheck",
     "LowerTimeframe",
     "LowerTimeframeError",
     "LowerTimeframeInput",
     "LowerTimeframeVerifier",
+    "TickMismatch",
     "align_candles",
     "align_lower_timeframe",
     "check_intervals",
+    "check_lower_candles",
     "interval_duration",
     "leg_lower_candle_count",
     "outside_bars_of",
+    "price_tick",
 ]

@@ -40,7 +40,7 @@ crypto-chart isteği 8. `version` paket sürümüdür (`elliottlens.__version__`
 
 <!-- example: HealthResponse -->
 ```json
-{"status": "ok", "version": "0.0.1", "api_schema_version": "1.6"}
+{"status": "ok", "version": "0.0.1", "api_schema_version": "1.7"}
 ```
 
 ### `POST /labels/check` (1.6)
@@ -73,7 +73,7 @@ Gerçek yanıt (`tests/fixtures/labels/invalid/` dosyası):
 <!-- example: LabelCheckResponse -->
 ```json
 {
-  "api_schema_version": "1.6",
+  "api_schema_version": "1.7",
   "ok": false,
   "short_leg_min_candles": 8,
   "issues": [
@@ -89,10 +89,11 @@ Gerçek yanıt (`tests/fixtures/labels/invalid/` dosyası):
 
 - Alanlar: `lower_interval` (ör. `1m`) ve `lower_candles` (mum biçimi aynı). `lower_candles` gönderiliyorsa `lower_interval` zorunludur. Oturumda `lower_interval` açılışta verilir; mum ekleme isteğindeki `lower_candles` bu aralıktadır.
 - `lower_interval` analiz edilen aralığın tam ve ondan küçük bir bölenidir (`5m` için `1m`; `2m` değil; `1m` için `1s`, P26.1). Yalnızca bir alt zaman dilimi kullanılır.
-- Tutarlılık (R-MEAS-1, tolerans yok): alt mumu olan her üst mumun `high` değeri alt mumların en yüksek `high`'ına, `low` değeri en düşük `low`'una eşit olmalıdır. Alt mum üst mumun alt ızgarasında olmalı ve sınırını aşmamalıdır. Analiz edilen aralığın dışındaki alt mumlar (ör. henüz kapanmamış üst mumun alt mumları) yok sayılır.
+- Tutarlılık (1.7, P27.2): alt mumu olan her üst mumun `high` değeri alt mumların en yüksek `high`'ına, `low` değeri en düşük `low`'una eşit olmalıdır; **en fazla 1 tick** farka izin verilir. Bu bir veri tutarlılık denetimidir, Elliott kuralı değil (`docs/elliott_rules.md`'de yok; pivot fiyatları yine üst mumların fitilinden, toleranssız ölçülür, R-MEAS-1). Tick, üst ve alt mumların open/high/low/close fiyatlarında sondaki sıfırlar atılarak sayılan en büyük ondalık basamağın bir birimidir (`5.456` → `0.001`; ondalıksız fiyatlarda `1`). Fark 1 tick'ten büyükse `LOWER_CANDLES_INCONSISTENT` (`422`). 0 < fark ≤ 1 tick ise istek kabul edilir, alt mumlar olduğu gibi kullanılır ve yanıtın `lower_warnings` listesine her üst mum kenarı için bir `LOWER_CANDLES_TICK` uyarısı eklenir (aşağıda). `POST /labels/check` aynı durumu `LBL-LOWER-TICK` uyarısı olarak verir. Alt mum üst mumun alt ızgarasında olmalı ve sınırını aşmamalıdır. Analiz edilen aralığın dışındaki alt mumlar (ör. henüz kapanmamış üst mumun alt mumları) yok sayılır.
 - Alt veri kısmi olabilir. Alt mumu olmayan bir üst muma dokunan bacak alt veride doğrulanmaz (R-FRC-3).
 - Oturumda alt mumlar da yalnızca kapanmışsa kabul edilir. Sıra, boşluk ve idempotent yeniden gönderim kuralları üst mumlarla aynıdır. Üst ve alt parti birlikte kabul ya da reddedilir. Oturum analizi, aynı üst ve alt mumlarla `POST /analyze` yanıtıyla birebir aynıdır. Alt mum sınırı `ELLIOTTLENS_SESSION_MAX_CANDLES × (interval / lower_interval)`'dır.
 - Yanıt: alt veride doğrulanan bacağın ağaç düğümü `verified_timeframe` (alt aralık) ve `lower_subwave_count` (5 ya da 3) taşır. `verified_scale` o zaman alt mum birimindedir. Bu düğümün `children` listesi boştur: alt dalgalar alt mumların bar numaralarındadır ve ağaca eklenmez. Diğer düğümlerde iki alan da yoktur; alt veri gönderilmeyen yanıt 1.5 ile aynıdır (yalnızca `api_schema_version` farklıdır).
+- `lower_warnings` (1.7): `AnalyzeResponse` alanı, bar sırasında `LowerWarningOut` listesi: `code` (`LOWER_CANDLES_TICK`), `bar`, `timestamp`, `side` (`high`/`low`), `price` (üst mumun değeri), `lower_price` (alt mumların uç değeri), `tick`, `message`. Yalnızca bilgi: alt veri yoksa ya da birebir eşitse `[]`. Oturum analizinde de `POST /analyze` ile aynıdır.
 - `count_id`, alt veri gönderildiyse onu da kapsar.
 - Hatalar `422`, oturum hatalarıyla aynı biçimde (`detail.code`): `LOWER_INTERVAL_INVALID`, `LOWER_INTERVAL_NOT_DIVISOR`, `LOWER_CANDLES_MISALIGNED`, `LOWER_CANDLES_INCONSISTENT` (tablo aşağıda). Mesaj `R-FRC-5:` ile başlar.
 
@@ -138,7 +139,7 @@ Yanıt (`201 Created`):
 <!-- example: SessionOut -->
 ```json
 {
-  "api_schema_version": "1.6",
+  "api_schema_version": "1.7",
   "session_id": "6f1c2d0a9b8e4f3a8c7d6e5f4a3b2c1d",
   "symbol": "XRPUSDT",
   "interval": "5m",
@@ -212,7 +213,7 @@ Kısaltılmış örnek: gerçek bir yanıttan alındı (XRPUSDT 5m, 1000 mum, `p
 <!-- example-partial: AnalyzeResponse -->
 ```json
 {
-  "api_schema_version": "1.6",
+  "api_schema_version": "1.7",
   "count_id": "0f07f8278968fec5",
   "symbol": "XRPUSDT",
   "timeframe": "5m",
@@ -260,7 +261,8 @@ Kısaltılmış örnek: gerçek bir yanıttan alındı (XRPUSDT 5m, 1000 mum, `p
   "candles": [],
   "candle_count": 1000,
   "first_timestamp": "2026-12-01T12:30:00Z",
-  "last_timestamp": "2026-12-04T23:45:00Z"
+  "last_timestamp": "2026-12-04T23:45:00Z",
+  "lower_warnings": []
 }
 ```
 
@@ -296,18 +298,19 @@ Oturum hataları tek biçimdedir. `issues[].index`, gönderilen `candles` (alt m
 | `LOWER_INTERVAL_INVALID` | 422 | (1.6, R-FRC-5) `lower_candles` var ama `lower_interval` yok, aralık biçimi geçersiz ya da oturum `lower_interval`'sız açılmış. `POST /analyze`'da analiz edilen `timeframe` da gereklidir. |
 | `LOWER_INTERVAL_NOT_DIVISOR` | 422 | (1.6) `lower_interval`, analiz edilen aralığın ondan küçük tam böleni değil. |
 | `LOWER_CANDLES_MISALIGNED` | 422 | (1.6) Bir alt mum üst mumun alt ızgarasında değil ya da üst mumun sınırını aşıyor. |
-| `LOWER_CANDLES_INCONSISTENT` | 422 | (1.6) Bir üst mumun `high`/`low` değeri alt mumlarının uç değerine eşit değil. Aynı kaynaktan yeniden çek. |
+| `LOWER_CANDLES_INCONSISTENT` | 422 | (1.6; 1.7'den beri 1 tick'e kadar fark uyarıdır, `lower_warnings`) Bir üst mumun `high`/`low` değeri alt mumlarının uç değerinden 1 tick'ten fazla farklı. Aynı kaynaktan yeniden çek. |
 
 Şema doğrulaması (eksik alan, `pivot_scale: 0`, boş `candles` listesi gibi) FastAPI'nin standart `422` biçimiyle döner: `detail` bir listedir ve `code` alanı yoktur.
 
 ## Sürümleme
 
-- Yanıt şeması sürümü: `api_schema_version` = `1.6`. Aynı değer OpenAPI `info.version` alanındadır (`GET /openapi.json`) ve `GET /health` yanıtındadır.
+- Yanıt şeması sürümü: `api_schema_version` = `1.7`. Aynı değer OpenAPI `info.version` alanındadır (`GET /openapi.json`) ve `GET /health` yanıtındadır.
 - Yeni alan eklemek küçük sürüm artışıdır. İstemci bilmediği alanları yok saymalıdır.
   - 1.2 → 1.3: `in_progress.tentative_extreme`.
   - 1.3 → 1.4: `in_progress.overshoot_extreme` ve isteğe bağlı `include_candles` sorgu parametresi (varsayılan `true`; göndermeyen istemci için yanıt değişmez).
   - 1.4 → 1.5: `AnalyzeResponse.candle_count` / `first_timestamp` / `last_timestamp`, `SessionOut.structure_changed`, `POST /sessions/{session_id}/close`; aynı değerli mumun yeniden gönderimi `409` yerine `200` (idempotent; yalnızca daha önce hata olan bir durumu kabul eder); ağaç pivotlarının `pivots` ∪ `verification_pivots` içinde bulunması sözleşmede garanti.
   - 1.5 → 1.6: isteğe bağlı `lower_candles` / `lower_interval` (`POST /analyze`, `POST /sessions`, `POST /sessions/{session_id}/candles`; R-FRC-5), ağaç düğümünde isteğe bağlı `verified_timeframe` / `lower_subwave_count`, `LOWER_*` hata kodları, `HealthResponse.version` / `api_schema_version`, `POST /labels/check` (isteğe bağlı `lower_candles_csv`, yanıtta `short_leg_min_candles`). Alt veri göndermeyen istemci için yanıt değişmez (`api_schema_version` dışında).
+  - 1.6 → 1.7: alt mum tutarlılığında 1 tick tolerans (veri tutarlılık denetimi, kural değil); `AnalyzeResponse.lower_warnings` (`LowerWarningOut`, kod `LOWER_CANDLES_TICK`); `POST /labels/check`'te `LBL-LOWER-TICK` uyarısı. Daha önce `422` olan 1 tick'lik farklar artık kabul edilir; alt veri göndermeyen istemci için yanıta yalnızca `"lower_warnings": []` eklenir.
 - Alan kaldırmak ya da bir alanın anlamını değiştirmek büyük sürüm artışıdır (2.0).
 - Oturum uç noktaları (`/sessions`) 1.3 ile eklendi.
 
