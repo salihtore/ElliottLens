@@ -235,7 +235,7 @@ Sıra (insan): Faz 25'in ardından, P21'den (kural ayarı) önce yürütülür; 
 Kısıtlar (insan): kural belgesine dokunma, test gevşetme yok, dosya düzenlemesi yalnızca Edit/Write ile. Analiz hattına dokunan commit'lerden önce `scripts/verify.py --full`. Kapsam kaybı olacak değişiklik yapılmaz; önerilir ve kapıda bırakılır. Her görev ayrı commit, dal `feat/p26-maint`.
 
 - [x] P26.1 1m → 1s alt zaman dilimi eşlemesi: `1s` aralığı motor, API, etiket formatı ve `lower_tf_needs`'te desteklenir; liste yeni dosyada yeniden üretilir (`docs/quality/P26_lower_tf_needs.json`; P25 dosyası dondurulmuş tarihtir, üretim testi P26 dosyasına taşınır) — kabul: test + dosya.
-- [ ] P26.2 Verify hızı: `pytest --durations` ile en yavaş 20 test raporlanır; `slow` aday listesi gerekçesiyle önerilir. Hedef varsayılan verify ≤ 80 sn. Kapsam kaybı olacak değişiklik yapılmaz, öneri kapıda bırakılır — kabul: rapor + test sayısı ve süre.
+- [x] P26.2 Verify hızı: `pytest --durations` ile en yavaş 20 test raporlanır; `slow` aday listesi gerekçesiyle önerilir. Hedef varsayılan verify ≤ 80 sn. Kapsam kaybı olacak değişiklik yapılmaz, öneri kapıda bırakılır — kabul: rapor + test sayısı ve süre.
 Kabul testi (insan): `docs/gates/P26.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil; PR main'e açık, merge edilmemiş.
 
 ## Faz 12 — Profesyonel arayüz
