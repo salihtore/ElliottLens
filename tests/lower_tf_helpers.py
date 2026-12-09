@@ -28,11 +28,17 @@ def path_points(turns: Sequence[float], per_segment: int) -> list[float]:
     return points
 
 
-def lower_candles(points: Sequence[float], minutes: int = 1) -> tuple[Candle, ...]:
-    """One candle per point: open = close = point, high/low = point -/+ ``WICK``."""
+def lower_candles(
+    points: Sequence[float], minutes: int = 1, *, seconds: int | None = None
+) -> tuple[Candle, ...]:
+    """One candle per point: open = close = point, high/low = point -/+ ``WICK``.
+
+    The step is ``minutes``, or ``seconds`` when given (P26.1: 1s lower candles).
+    """
+    step = timedelta(minutes=minutes) if seconds is None else timedelta(seconds=seconds)
     return tuple(
         Candle(
-            timestamp=START + timedelta(minutes=minutes * i),
+            timestamp=START + step * i,
             open=p,
             high=p + WICK,
             low=p - WICK,

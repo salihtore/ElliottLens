@@ -88,7 +88,7 @@ Gerçek yanıt (`tests/fixtures/labels/invalid/` dosyası):
 `POST /analyze`, `POST /sessions` ve `POST /sessions/{session_id}/candles` isteğe bağlı olarak bir alt zaman diliminin mumlarını alır. Bunlar, analiz edilen ölçeklerde (R-FRC-4) doğrulanamayan ya da R-PIV-6 engeline takılan bacakları doğrular (R-FRC-5). Sayım derecesi ve etiketler değişmez.
 
 - Alanlar: `lower_interval` (ör. `1m`) ve `lower_candles` (mum biçimi aynı). `lower_candles` gönderiliyorsa `lower_interval` zorunludur. Oturumda `lower_interval` açılışta verilir; mum ekleme isteğindeki `lower_candles` bu aralıktadır.
-- `lower_interval` analiz edilen aralığın tam ve ondan küçük bir bölenidir (`5m` için `1m`; `2m` değil). Yalnızca bir alt zaman dilimi kullanılır.
+- `lower_interval` analiz edilen aralığın tam ve ondan küçük bir bölenidir (`5m` için `1m`; `2m` değil; `1m` için `1s`, P26.1). Yalnızca bir alt zaman dilimi kullanılır.
 - Tutarlılık (R-MEAS-1, tolerans yok): alt mumu olan her üst mumun `high` değeri alt mumların en yüksek `high`'ına, `low` değeri en düşük `low`'una eşit olmalıdır. Alt mum üst mumun alt ızgarasında olmalı ve sınırını aşmamalıdır. Analiz edilen aralığın dışındaki alt mumlar (ör. henüz kapanmamış üst mumun alt mumları) yok sayılır.
 - Alt veri kısmi olabilir. Alt mumu olmayan bir üst muma dokunan bacak alt veride doğrulanmaz (R-FRC-3).
 - Oturumda alt mumlar da yalnızca kapanmışsa kabul edilir. Sıra, boşluk ve idempotent yeniden gönderim kuralları üst mumlarla aynıdır. Üst ve alt parti birlikte kabul ya da reddedilir. Oturum analizi, aynı üst ve alt mumlarla `POST /analyze` yanıtıyla birebir aynıdır. Alt mum sınırı `ELLIOTTLENS_SESSION_MAX_CANDLES × (interval / lower_interval)`'dır.

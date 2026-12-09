@@ -44,7 +44,7 @@
     "lower_interval": {
       "type": "string",
       "pattern": "^[1-9][0-9]*[smhdw]$",
-      "description": "v2.1 (optional, with lower_candles_file): interval of the lower timeframe CSV; a proper divisor of interval (R-FRC-5), e.g. 1m under 5m."
+      "description": "v2.1 (optional, with lower_candles_file): interval of the lower timeframe CSV; a proper divisor of interval (R-FRC-5), e.g. 1m under 5m, 1s under 1m."
     },
     "lower_candles_file": {
       "type": "string",
