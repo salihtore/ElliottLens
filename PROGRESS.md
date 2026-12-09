@@ -26,6 +26,7 @@ APPROVED: P20
 APPROVED: P22
 APPROVED: P23
 APPROVED: P24
+APPROVED: P25
 ## Güncel görev
 ## Engeller
 - [x] Faz 8 koşulu karşılanmıyor (0 etiket). Cevap: Faz 8 ertelendi; ROADMAP.md'de en sona alındı. Önce Faz 10 ve Faz 9 yapılacak, etiketler birikince Faz 8'e dönülecek.
@@ -226,3 +227,4 @@ GATE: P24 insan onayı bekliyor
 - 2026-12-09 | P25.5 | `docs/quality/P25_lower_tf_needs.json` (`scripts/lower_tf_needs.py --out …`, `labels/lower_needs.py`): her etiket dosyası için alt aralık (crypto-chart eşlemesi 5m→1m, 15m→5m, 1h→5m, 4h→15m, 1d→1h; her biri tam bölen, testli), aralık [ilk pivot mumunun açılışı, son pivot mumunun kapanışı), alt mum sayısı, önerilen `lower_candles_file` adı, sayım başına LBL-SHORT-LEG bacakları. 1m etiketler (2 dosya): eşleme yok, nedeni yazılı. Dosya `data/labels`'tan yeniden üretilenle bayt bayt aynı (veri yoksa test atlanır). Ek tarama (crypto-chart is_primary hatası): `data/labels`'ta tek alt sayım SOL 5m c2 (üst c1:1, is_primary=true, aynı bacakta kardeş yok) → etkilenen yok; düzeltme/baseline değişikliği yapılmadı. Betik `frozen_guard` kullanır (`test_frozen_guard` yazıcı listesine eklendi). Testler `tests/test_lower_tf_needs.py` (5). `verify --full` 1019 geçti, 106 sn | feat(P25.5)
 - 2026-12-09 | GATE P25 | Kapı raporu `docs/gates/P25.md`. `verify --full` 1019 geçti (100 sn); varsayılan 1014 geçti, 5 seçilmedi (105 sn, ≤ 80 sn hedefinin üstünde: açık madde). Web 12/12, build temiz. `test_audit_with_lower_data_is_deterministic` sıkılaştırıldı (c1 bacak 1 yalnızca 15m ile doğrulanır). Açık maddeler raporda | docs(gate)
 GATE: P25 insan onayı bekliyor
+- 2026-12-09 | P25 onay | `APPROVED: P25` (insan). `scripts/freeze_reports.py --phase P25` → `frozen P25: 2 files` (`docs/gates/P25.md`, `docs/quality/P25_lower_tf_needs.json`). Dal `feat/p25-lower-tf`, PR #8 (merge edilmedi). | chore(P25)
