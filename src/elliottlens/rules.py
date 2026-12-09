@@ -52,6 +52,7 @@ class RuleId(StrEnum):
     R_FRC_2 = "R-FRC-2"
     R_FRC_3 = "R-FRC-3"
     R_FRC_4 = "R-FRC-4"
+    R_FRC_5 = "R-FRC-5"
 
     # 6. Decision procedure
     R_DEC_1 = "R-DEC-1"
