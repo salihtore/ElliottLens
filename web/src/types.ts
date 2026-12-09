@@ -326,6 +326,8 @@ export interface HealthResponseDto {
 export interface LabelCheckRequestDto {
   label_file: Record<string, unknown>;
   candles_csv: string;
+  /** Label format v2.1: text of the CSV named by label_file.lower_candles_file (R-FRC-5). */
+  lower_candles_csv?: string | null;
 }
 
 /** 1.6: one check_label finding; leg_index is 0-based (leg "1" = 0). */
@@ -343,5 +345,7 @@ export interface LabelCheckIssueDto {
 export interface LabelCheckResponseDto {
   api_schema_version: string;
   ok: boolean;
+  /** LBL-SHORT-LEG threshold in candles (8); read it from here, do not hard-code it. */
+  short_leg_min_candles: number;
   issues: LabelCheckIssueDto[];
 }

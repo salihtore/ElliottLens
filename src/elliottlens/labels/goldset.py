@@ -51,13 +51,24 @@ class GoldSet:
                 yield f"{entry.json_path.stem}#{count.id}", entry.label_file, count
 
 
-def _referenced_csv(json_path: Path) -> str | None:
+def _read_doc(json_path: Path) -> dict[str, object]:
     try:
         doc = json.loads(json_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return None
-    name = doc.get("candles_file") if isinstance(doc, dict) else None
+        return {}
+    return doc if isinstance(doc, dict) else {}
+
+
+def _referenced_csv(json_path: Path) -> str | None:
+    name = _read_doc(json_path).get("candles_file")
     return name if isinstance(name, str) else None
+
+
+def _referenced_csvs(json_path: Path) -> set[str]:
+    """``candles_file`` and (v2.1, P25.4) ``lower_candles_file`` named by the JSON."""
+    doc = _read_doc(json_path)
+    names = (doc.get("candles_file"), doc.get("lower_candles_file"))
+    return {name for name in names if isinstance(name, str)}
 
 
 def discover_label_set(directory: str | Path) -> GoldSet:
@@ -70,8 +81,7 @@ def discover_label_set(directory: str | Path) -> GoldSet:
     referenced: set[str] = set()
     for json_path in sorted(root.glob("*.json"), key=lambda p: p.name):
         csv_name = _referenced_csv(json_path)
-        if csv_name is not None:
-            referenced.add(csv_name)
+        referenced |= _referenced_csvs(json_path)
         issues, label_file = inspect_label_file(json_path)
         entries.append(GoldEntry(json_path, csv_name, issues, label_file))
     orphans = tuple(

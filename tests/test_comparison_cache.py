@@ -29,9 +29,10 @@ def counted(monkeypatch):  # type: ignore[no-untyped-def]
     calls: list[tuple[int | None, str]] = []
     real = compare._analyze
 
-    def spy(series, pivot_scale, mode, max_depth):  # type: ignore[no-untyped-def]
+    # P25.4: ``_analyze`` also takes the R-FRC-5 lower candles (None for these fixtures).
+    def spy(series, pivot_scale, mode, max_depth, lower=None):  # type: ignore[no-untyped-def]
         calls.append((pivot_scale, mode))
-        return real(series, pivot_scale, mode, max_depth)
+        return real(series, pivot_scale, mode, max_depth, lower)
 
     monkeypatch.setattr(compare, "_analyze", spy)
     return calls

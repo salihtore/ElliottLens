@@ -7,9 +7,12 @@ Prints, for the file: the import outcome (contract ``docs/contracts/label_format
 converted to v2 with warnings); for each count, with Oto N (R-PIV-5) and with N_label (P19.2,
 the largest N in 2..30 holding every pivot): the rule audit (P17.3, R-FRC-3 causes P18.5), the
 resolution indicator (P19.3) and the comparison with the tool (P18.4, full primary, recent
-secondary). Rules are not changed; this only reports.
+secondary). Rules are not changed; this only reports. P25.4: the label guideline
+``LBL-SHORT-LEG`` (legs under 8 candles, see docs/contracts/label_format.md) per count, and the
+file's lower timeframe CSV (v2.1) in the audit (R-FRC-5).
 
-Exit codes: 0 imported, 1 import issues, 2 file not found.
+Exit codes: 0 imported without check errors, 1 import issues or ``LBL-SHORT-LEG`` errors,
+2 file not found.
 """
 
 from __future__ import annotations
@@ -43,6 +46,7 @@ from elliottlens.labels.compare import (
 from elliottlens.labels.goldset import label_set_of_file
 from elliottlens.labels.label_scale import label_scales
 from elliottlens.labels.resolution import CountResolution, count_resolution
+from elliottlens.labels.short_leg import LBL_SHORT_LEG, SHORT_LEG_MIN_CANDLES, short_legs
 
 
 def _audit_line(audit: CountAudit) -> str:
@@ -97,7 +101,7 @@ def render_check(json_path: Path) -> str:
 
 
 def check_label(json_path: Path) -> tuple[str, bool]:
-    """``(summary, imported without issues)`` of one label file; deterministic."""
+    """``(summary, imported without issues and without check errors)``; deterministic."""
     gold = label_set_of_file(json_path)
     entry = gold.entries[0]
     lines = [f"Etiket dosyası: {json_path.name}"]
@@ -111,6 +115,14 @@ def check_label(json_path: Path) -> tuple[str, bool]:
         f"İçe aktarma: OK (schema_version {label_file.schema_version}; uyarılar: {warnings})"
     )
     lines.append(f"  CSV: {entry.csv_name}, {len(label_file.series)} mum")
+    lower = label_file.lower
+    if lower is not None:
+        lines.append(
+            f"  Alt zaman dilimi CSV: {label_file.lower_candles_file}, {lower.interval}, "
+            f"{len(lower.series)} mum (R-FRC-5)"
+        )
+    series = label_file.analysis_series()
+    short_errors = 0
     scales = label_scales(gold)
     cache = shared_comparison_cache()
     auto_rows = {row.key: row for row in compare_gold_set(gold, scales=(None,), cache=cache)}
@@ -127,8 +139,13 @@ def check_label(json_path: Path) -> tuple[str, bool]:
             f"Sayım {key}: {count.root_structure}, derece {count.degree or NONE}{parent}; "
             f"pivotlar {pivots}"
         )
-        series = label_file.series
-        auto_audit = audit_count(series, count, key=key)
+        short = short_legs(label_file, count)
+        short_errors += len(short)
+        lines.append(
+            f"  {LBL_SHORT_LEG} (en az {SHORT_LEG_MIN_CANDLES} mum): "
+            + ("; ".join(f"HATA {leg.message}" for leg in short) or "yok")
+        )
+        auto_audit = audit_count(series, count, key=key, lower=lower)
         lines.append(f"  Oto N: {auto_audit.base_scale}")
         lines.append(f"    {_audit_line(auto_audit)}")
         lines.append(f"    {_resolution_line(count_resolution(series, count, key=key))}")
@@ -139,13 +156,19 @@ def check_label(json_path: Path) -> tuple[str, bool]:
             continue
         n = scale.n
         lines.append(f"  N_label: {n} (adaylar: {', '.join(map(str, scale.candidates))})")
-        fit_audit = audit_count(series, count, key=key, base_scale=n, count_scale=n)
+        fit_audit = audit_count(
+            series, count, key=key, base_scale=n, count_scale=n, lower=lower
+        )
         lines.append(f"    {_audit_line(fit_audit)}")
         lines.append(
             f"    {_resolution_line(count_resolution(series, count, key=key, base_scale=n))}"
         )
         lines.append(f"    {_compare_line(fit_rows.get(key))}")
-    return "\n".join(lines) + "\n", True
+    lines.append("")
+    lines.append(
+        f"Etiket kontrolü: {'OK' if not short_errors else f'HATA ({short_errors} kısa bacak)'}"
+    )
+    return "\n".join(lines) + "\n", not short_errors
 
 
 def main(argv: Sequence[str] | None = None) -> int:

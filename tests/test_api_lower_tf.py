@@ -259,12 +259,19 @@ def test_labels_check_reports_import_errors_with_leg_index(tmp_path: Path) -> No
     assert all(i["message"] for i in errors)
 
 
-def test_labels_check_valid_file_lists_rule_warnings(tmp_path: Path) -> None:
+def test_labels_check_lists_rule_warnings_and_short_leg_errors(tmp_path: Path) -> None:
     res = _client(tmp_path).post("/labels/check", json=_label_body(LABELS))
     assert res.status_code == 200, res.text
     body = res.json()
-    assert body["ok"] is True
-    assert not [i for i in body["issues"] if i["severity"] == "error"]
+    # P25.4: every leg of the fixture is under 8 candles and the file has no lower CSV, so
+    # each leg is an LBL-SHORT-LEG error; the threshold travels in the response.
+    assert body["short_leg_min_candles"] == 8
+    assert body["ok"] is False
+    errors = [i for i in body["issues"] if i["severity"] == "error"]
+    assert [(i["count_id"], i["label"], i["leg_index"], i["code"]) for i in errors] == [
+        *(("c1", label, index, "LBL-SHORT-LEG") for index, label in enumerate("12345")),
+        *(("c2", label, index, "LBL-SHORT-LEG") for index, label in enumerate("ABC")),
+    ]
     warnings = [i for i in body["issues"] if i["severity"] == "warning"]
     # c1 legs 1, 3, 4, 5 are not verified (R-FRC-3): leg indexes 0, 2, 3, 4.
     c1 = {(i["leg_index"], i["code"]) for i in warnings if i["count_id"] == "c1"}

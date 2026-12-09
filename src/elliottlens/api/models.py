@@ -334,11 +334,13 @@ class LabelCheckRequest(BaseModel):
     """Input payload for ``POST /labels/check`` (P25.3, crypto-chart request 9).
 
     ``label_file`` is a label file of ``docs/contracts/label_format.md`` (schema_version 1 or
-    2); ``candles_csv`` is the text of the CSV its ``candles_file`` names.
+    2); ``candles_csv`` is the text of the CSV its ``candles_file`` names. P25.4 (v2.1):
+    ``lower_candles_csv`` is the text of the CSV its ``lower_candles_file`` names (R-FRC-5).
     """
 
     label_file: dict[str, Any]
     candles_csv: str
+    lower_candles_csv: str | None = None
 
 
 class LabelCheckIssueOut(BaseModel):
@@ -361,10 +363,13 @@ class LabelCheckIssueOut(BaseModel):
 
 
 class LabelCheckResponse(BaseModel):
-    """Output payload for ``POST /labels/check``: ``ok`` = no error (import succeeds)."""
+    """Output payload for ``POST /labels/check``: ``ok`` = no error (import succeeds and no
+    ``LBL-SHORT-LEG``). ``short_leg_min_candles`` is the ``LBL-SHORT-LEG`` threshold used
+    (P25.4; clients read it from here)."""
 
     api_schema_version: str = API_SCHEMA_VERSION
     ok: bool
+    short_leg_min_candles: int
     issues: list[LabelCheckIssueOut]
 
 

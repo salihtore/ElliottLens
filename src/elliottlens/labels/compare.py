@@ -29,6 +29,7 @@ from elliottlens.labels.audit import DEFAULT_MAX_DEPTH
 from elliottlens.labels.goldset import GoldSet
 from elliottlens.labels.label_scale import LabelScale
 from elliottlens.labels.types import STRUCTURE_LABELS, LabelCount, LabelFile
+from elliottlens.parser.lower_tf import LowerTimeframeInput
 from elliottlens.parser.near_miss import NearMiss, search_near_misses
 from elliottlens.parser.recursive import WaveNode
 from elliottlens.pivots.scale_selection import select_pivot_scale
@@ -48,7 +49,11 @@ COMPARE_MODE: CompareMode = SECONDARY_MODE
 
 BarDiffs = tuple[tuple[str, int], ...]
 # Analysis cache key (P19.6): candle content, requested N (None = R-PIV-5), mode, depth.
-AnalysisKey = tuple[OHLCVSeries, int | None, CompareMode, int]
+# (candles, N, mode, depth) plus, only with R-FRC-5 lower candles (P25.4), the lower input.
+AnalysisKey = (
+    tuple[OHLCVSeries, int | None, CompareMode, int]
+    | tuple[OHLCVSeries, int | None, CompareMode, int, LowerTimeframeInput]
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -273,14 +278,22 @@ class _Analysis:
     ranked: tuple[RankedCount, ...]
     total_valid_counts: int
     error: str | None
+    lower: LowerTimeframeInput | None = None
 
     @property
     def key(self) -> AnalysisKey:
-        """Cache key: candle content, N as requested (``None`` = automatic), mode, depth."""
-        return (self.series, self.pivot_scale, self.mode, self.max_depth)
+        """Cache key: candle content, N as requested (``None`` = automatic), mode, depth.
+
+        P25.4: the lower timeframe candles (R-FRC-5) are part of the key only when given.
+        """
+        key: AnalysisKey = (self.series, self.pivot_scale, self.mode, self.max_depth)
+        return key if self.lower is None else (*key, self.lower)
 
     def rejected(self) -> tuple[NearMiss, ...]:
-        """P13.2 near-miss candidates, searched as ``/analyze`` does for an empty result."""
+        """P13.2 near-miss candidates, searched as ``/analyze`` does for an empty result.
+
+        The near-miss search does not use lower timeframe candles (P25 scope, as ``/analyze``).
+        """
         levels = analysis_levels(self.series, self.base)
         scales = levels.count_scales
         start_bars = (
@@ -301,15 +314,19 @@ class _Analysis:
 
 
 def _analyze(
-    series: OHLCVSeries, pivot_scale: int | None, mode: CompareMode, max_depth: int
+    series: OHLCVSeries,
+    pivot_scale: int | None,
+    mode: CompareMode,
+    max_depth: int,
+    lower: LowerTimeframeInput | None = None,
 ) -> _Analysis:
     base = select_pivot_scale(series) if pivot_scale is None else pivot_scale
-    levels = analysis_levels(series, base)
+    levels = analysis_levels(series, base, lower=lower)  # lower checked on import (LBL-LOWER)
     try:
         _, ranking = rank_levels(series, levels, mode=mode, max_depth=max_depth, top_k=None)
     except ValueError as exc:
         error = f"{type(exc).__name__}: {exc}"
-        return _Analysis(series, pivot_scale, mode, max_depth, base, (), 0, error)
+        return _Analysis(series, pivot_scale, mode, max_depth, base, (), 0, error, lower)
     return _Analysis(
         series,
         pivot_scale,
@@ -319,6 +336,7 @@ def _analyze(
         tuple(ranking.ranked_counts),
         ranking.total_valid_counts,
         None,
+        lower,
     )
 
 
@@ -437,13 +455,23 @@ class ComparisonCache:
     rejected: dict[AnalysisKey, tuple[NearMiss, ...]] = field(default_factory=dict)
 
     def analysis(
-        self, series: OHLCVSeries, n: int | None, mode: CompareMode, max_depth: int
+        self,
+        series: OHLCVSeries,
+        n: int | None,
+        mode: CompareMode,
+        max_depth: int,
+        lower: LowerTimeframeInput | None = None,
     ) -> _Analysis:
-        """The analysis of ``series`` with base N ``n`` in ``mode`` (computed once)."""
-        cache_key = (series, n, mode, max_depth)
+        """The analysis of ``series`` with base N ``n`` in ``mode`` (computed once).
+
+        ``lower``: R-FRC-5 lower timeframe candles (P25.4), part of the key only when given.
+        """
+        cache_key: AnalysisKey = (series, n, mode, max_depth)
+        if lower is not None:
+            cache_key = (*cache_key, lower)
         found = self.analyses.get(cache_key)
         if found is None:
-            found = self.analyses[cache_key] = _analyze(series, n, mode, max_depth)
+            found = self.analyses[cache_key] = _analyze(series, n, mode, max_depth, lower)
         return found
 
 
@@ -478,7 +506,9 @@ def _compare_modes(
     by_mode: dict[CompareMode, Comparison] = {}
     for mode in (PRIMARY_MODE, SECONDARY_MODE):
         by_mode[mode] = _compare(
-            cache.analysis(label_file.series, n, mode, max_depth),
+            cache.analysis(
+                label_file.analysis_series(), n, mode, max_depth, label_file.lower
+            ),
             count,
             key=key,
             parent=parent,

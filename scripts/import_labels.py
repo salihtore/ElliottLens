@@ -39,6 +39,12 @@ def summarize(gold: GoldSet) -> dict[str, Any]:
                 "candles": None if label_file is None else len(label_file.series),
                 "counts": None if label_file is None else len(label_file.counts),
                 "schema_version": None if label_file is None else label_file.schema_version,
+                # P25.4 (v2.1): optional lower timeframe CSV (R-FRC-5), null without it.
+                "lower_interval": None if label_file is None else label_file.lower_interval,
+                "lower_csv": None if label_file is None else label_file.lower_candles_file,
+                "lower_candles": None
+                if label_file is None or label_file.lower_series is None
+                else len(label_file.lower_series),
                 "issues": [str(issue) for issue in entry.issues],
                 "warnings": [] if label_file is None else [str(w) for w in label_file.warnings],
             }
@@ -77,6 +83,11 @@ def _print_text(summary: dict[str, Any]) -> None:
             else ""
         )
         print(f"- {item['json']} -> {item['csv']}: {status} {detail}".rstrip())
+        if item["lower_csv"] is not None:
+            print(
+                f"    lower: {item['lower_csv']} ({item['lower_interval']}, "
+                f"{item['lower_candles']} candles)"
+            )
         for issue in item["issues"]:
             print(f"    {issue}")
         for warning in item["warnings"]:

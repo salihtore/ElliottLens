@@ -1,11 +1,14 @@
 """Structured check of one label file (P25.3): ``POST /labels/check`` and ``check_label.py``.
 
-Errors are label contract findings (``LBL-*``, ``docs/contracts/label_format.md``): the file is
-not imported. Warnings never block: v1 conversion notes (``LBL-V1-*``) and Elliott rule
-findings of the audit (``R-*`` ids of ``docs/elliott_rules.md``) at the automatic N (R-PIV-5)
-and at N_label (P19.2). Every finding is placed by count id, pivot label and leg index: the
-0-based leg of the count ending at that pivot (the first leg for the count's first pivot).
-The tool comparison of ``check_label.py`` (ranks of the analysis) is not part of it.
+Errors are label contract findings (``LBL-*``, ``docs/contracts/label_format.md``): import
+errors (the file is not imported) and, for an imported file, ``LBL-SHORT-LEG`` (P25.4, a
+labeling guideline, not an Elliott rule: a leg below ``SHORT_LEG_MIN_CANDLES`` candles without
+enough lower timeframe candles). Warnings never block: v1 conversion notes (``LBL-V1-*``) and
+Elliott rule findings of the audit (``R-*`` ids of ``docs/elliott_rules.md``) at the automatic
+N (R-PIV-5) and at N_label (P19.2), with the file's lower timeframe candles (R-FRC-5) when it
+has them. Every finding is placed by count id, pivot label and leg index: the 0-based leg of
+the count ending at that pivot (the first leg for the count's first pivot). The tool
+comparison of ``check_label.py`` (ranks of the analysis) is not part of it.
 """
 
 from __future__ import annotations
@@ -18,6 +21,7 @@ from typing import Literal
 from elliottlens.labels.audit import CountAudit, audit_count
 from elliottlens.labels.goldset import label_set_of_file
 from elliottlens.labels.label_scale import label_scales
+from elliottlens.labels.short_leg import LBL_SHORT_LEG, SHORT_LEG_MIN_CANDLES, short_legs
 from elliottlens.labels.types import LabelCount, LabelIssue
 
 Severity = Literal["error", "warning"]
@@ -38,11 +42,16 @@ class CheckItem:
 
 @dataclass(frozen=True, slots=True)
 class LabelCheck:
-    """Findings of one label file; ``ok`` = no error (the file imports)."""
+    """Findings of one label file; ``ok`` = no error (imports, no ``LBL-SHORT-LEG``).
+
+    ``short_leg_min_candles`` is the ``LBL-SHORT-LEG`` threshold the check used (clients read
+    it from here, P25.4).
+    """
 
     ok: bool
     schema_version: int | None
     items: tuple[CheckItem, ...]
+    short_leg_min_candles: int = SHORT_LEG_MIN_CANDLES
 
 
 def leg_index_of(pivot_index: int | None) -> int | None:
@@ -89,17 +98,29 @@ def check_label_file(json_path: str | Path) -> LabelCheck:
     entry = gold.entries[0]
     if not entry.ok or entry.label_file is None:
         return LabelCheck(False, None, tuple(_issue_item(i, "error") for i in entry.issues))
+    # P25.4: the checks below read the file's lower timeframe candles when it has them.
     label_file = entry.label_file
     items = [_issue_item(w, "warning") for w in label_file.warnings]
     scales = label_scales(gold)
+    series, lower = label_file.analysis_series(), label_file.lower
     for key, _, count in gold.gold_counts():
-        series = label_file.series
-        items.extend(_audit_items(count, audit_count(series, count, key=key)))
+        items.extend(
+            CheckItem(
+                severity="error",
+                code=LBL_SHORT_LEG,
+                message=leg.message,
+                count_id=count.id,
+                label=leg.label,
+                leg_index=leg.leg_index,
+            )
+            for leg in short_legs(label_file, count)
+        )
+        items.extend(_audit_items(count, audit_count(series, count, key=key, lower=lower)))
         n = scales[key].n
         if n is not None:
-            fit = audit_count(series, count, key=key, base_scale=n, count_scale=n)
+            fit = audit_count(series, count, key=key, base_scale=n, count_scale=n, lower=lower)
             items.extend(_audit_items(count, fit))
-    return LabelCheck(True, label_file.schema_version, tuple(items))
+    return LabelCheck(not errors(items), label_file.schema_version, tuple(items))
 
 
 def errors(items: Sequence[CheckItem]) -> tuple[CheckItem, ...]:

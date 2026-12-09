@@ -1,12 +1,14 @@
-# Elliott etiket dosya formatı (schema_version 2)
+# Elliott etiket dosya formatı (schema_version 2, v2.1)
 
 crypto-chart'ın **Etiketle** modu, grafikte elle işaretlenen Elliott sayımlarını ElliottLens'in
-içe aktaracağı iki dosya olarak kaydeder:
+içe aktaracağı iki dosya olarak kaydeder (v2.1'de isteğe bağlı üçüncü dosya: alt zaman dilimi
+CSV'si, bkz. [Alt zaman dilimi CSV'si](#alt-zaman-dilimi-csvsi-v21)):
 
 | Dosya | İçerik |
 | --- | --- |
 | `{SYMBOL}_{interval}_{başlangıç}_{bitiş}.csv` | Mum verisi |
 | `{SYMBOL}_{interval}_{başlangıç}_{bitiş}.json` | Etiketler (bu belge) |
+| `{SYMBOL}_{lower_interval}_{başlangıç}_{bitiş}.csv` | İsteğe bağlı (v2.1): alt zaman dilimi mumları |
 
 - `başlangıç` / `bitiş`: CSV'deki ilk ve son mumun açılış zamanı, UTC, dosya adına uygun
   kompakt biçimde `YYYYMMDDTHHMMZ` (ör. `20261201T1230Z`).
@@ -122,6 +124,8 @@ Makine tarafından okunabilir şema: [`label_format.schema.json`](label_format.s
 | `symbol` | string | Büyük harf sembol, ör. `BTCUSDT`. |
 | `interval` | string | Mum aralığı, ör. `15m`, `1h`, `4h`, `1d`. |
 | `candles_file` | string | Eşlik eden CSV'nin dosya adı. |
+| `lower_interval` | string, isteğe bağlı (v2.1) | Alt zaman dilimi CSV'sinin aralığı; `interval`'ın tam böleni ve ondan küçük (ör. `1h` altında `15m`). `lower_candles_file` ile birlikte yazılır. |
+| `lower_candles_file` | string, isteğe bağlı (v2.1) | Alt zaman dilimi CSV'sinin dosya adı (`candles_file` ile aynı adlandırma ve biçim). `lower_interval` ile birlikte yazılır. |
 | `labeler` | string | Etiketleyen kişinin adı (serbest metin). |
 | `created_at` | string | Kaydın oluşturulma zamanı, ISO-8601 UTC saniyeli `Z`. |
 | `counts` | array | Sayımlar (aynı grafikte birden çok olabilir). Pivotu olmayan sayımlar yazılmaz. |
@@ -217,6 +221,41 @@ Hiçbiri kaydı engellemez; panelde listelenir ve Kaydet sonrası tekrar göster
 | `near_csv_end` | Sayımın son pivotu, kaydedilecek CSV'nin son 3 mumu içinde (ya da canlı mumda): dalga tamamlanmamış olabilir. |
 | `parent_missing`, `parent_label_invalid`, `parent_leg_*` | Alt sayım bağlantı/hiza sorunları ([aşağıda](#alt-sayım-hizası)). |
 
+## Alt zaman dilimi CSV'si (v2.1)
+
+Geriye uyumlu küçük sürüm: `schema_version` **2** kalır (yalnızca uyumsuz değişikliklerde
+artırılır); bu iki alanı taşımayan v2 dosyaları aynen geçerlidir. v1 dosyalarında bu alanlar
+yoktur.
+
+- `lower_interval` ve `lower_candles_file` **ikisi birlikte** yazılır ya da hiç yazılmaz.
+- Alt CSV, [Mum CSV'si](#mum-csvsi) ile aynı biçimdedir (başlık, ISO-8601 UTC açılış zamanı,
+  8 ondalık, yalnızca kapanışı doğrulanmış mumlar). Kapsamı serbesttir (yalnızca bazı
+  bacakları kapsayabilir); ana CSV'nin dışında kalan alt mumlar yok sayılır.
+- ElliottLens içe aktarırken (kod `LBL-LOWER`, mesajda R-FRC-5 `LOWER_*` kodu) şunları
+  denetler: `lower_interval`, `interval`'ın tam böleni (`LOWER_INTERVAL_NOT_DIVISOR`); her alt
+  mum kendi üst mumunun alt ızgarasında (`LOWER_CANDLES_MISALIGNED`); alt mumu olan her üst
+  mumun high'ı alt mumların en yüksek high'ına, low'u en düşük low'una **birebir** eşit
+  (`LOWER_CANDLES_INCONSISTENT`, tolerans yok); dosya bulunur ve okunur.
+- Kullanım: kural denetimi (`check_label.py`, `POST /labels/check`, altın rapor) üst zaman
+  diliminde doğrulanamayan bacağı alt mumlarla doğrular (R-FRC-5); kısa bacak denetimi aşağıda.
+
+## Etiket kontrolleri (`check_label`)
+
+İçe aktarma hataları (`LBL-SCHEMA`, `LBL-CANDLES`, `LBL-LOWER`, `LBL-PRICE`, `LBL-TIME`, …)
+dosyayı geçersiz kılar. İçe aktarılan dosyada ayrıca şu **etiketleme yönergesi** denetlenir
+(Elliott kuralı değildir; `docs/elliott_rules.md`'de ve kural kimliklerinde yer almaz):
+
+| Kod | Önem | Ne zaman |
+| --- | --- | --- |
+| `LBL-SHORT-LEG` | hata | Bacak **8 mumdan** kısa (iki uç mum dahil: bitiş barı − başlangıç barı + 1 < 8) **ve** alt zaman dilimi CSV'si yok, bacağın her mumunu kapsamıyor ya da bacak alt zaman diliminde de 8 mumdan kısa. |
+
+- **Eşik: 8 mum.** İstemci eşiği koda gömmez; `POST /labels/check` yanıtındaki
+  `short_leg_min_candles` alanından okur.
+- Alt zaman diliminde bacak uzunluğu: her uç mumun içinde, uç fiyatı (H: en yüksek high, L: en
+  düşük low) taşıyan **en erken** alt mumdan diğerine, iki uç alt mum dahil (R-FRC-5 uç tanımı).
+- Bulgu, sayımın `id`'si, bacağın bitiş pivotunun etiketi ve 0 tabanlı bacak indeksiyle
+  raporlanır (`"1"` → 0).
+
 ## Alt sayım hizası
 
 `parent_id` dolu bir sayım, üst sayımın `parent_label` bacağını bölüştürür. Bacak, üst sayımda
@@ -277,6 +316,7 @@ tutulur (eski taslaklar da aynı dönüşümle açılır).
 | CSV dolgusu | 50 mum önce / 50 mum sonra | **300 önce / 50 sonra**, ayarlanabilir (dosya formatını etkilemez) |
 | Son mumun kapanışı | yalnızca saat: açılış + aralık ≤ şimdi ise yazılır (veri kapanıştan önce alınmışsa yarım mum yazılabiliyordu) | **doğrulanır**: kapanış zamanı geçmiş **ve** mumun verisi kapanıştan sonra alınmış olmalı; emin olunamazsa mum (ve sonrası) yazılmaz ([Mum CSV'si](#mum-csvsi)) |
 | Şema dosyası | [`label_format.v1.schema.json`](label_format.v1.schema.json) | [`label_format.schema.json`](label_format.schema.json) |
+| Alt zaman dilimi CSV'si | yok | v2.1: isteğe bağlı `lower_interval` + `lower_candles_file` |
 
 v1 dosyası yüklenirken:
 

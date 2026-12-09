@@ -43,6 +43,7 @@ from elliottlens.parser.recursive import (
     WXY_3_POSITIONS,
     WXY_5_LABELS,
     WXY_5_POSITIONS,
+    LegVerifier,
     RecursiveParser,
     WaveNode,
     _base_leaf,
@@ -244,11 +245,14 @@ class _ScaleSearch:
         pivots: tuple[Pivot, ...],
         finer: tuple[tuple[Pivot, ...], ...],
         max_depth: int,
+        lower_verifier: LegVerifier | None = None,
     ) -> None:
         self.scale = scale
         self.pivots = pivots
         self.max_depth = max_depth
-        self.parser = RecursiveParser(max_depth=max_depth, sub_scales=finer)
+        self.parser = RecursiveParser(
+            max_depth=max_depth, sub_scales=finer, lower_verifier=lower_verifier
+        )
         self.parser.prepare(pivots)
         self.by_bar = self.parser.pivots_by_bar
         self.by_bar.update({p.index: p for p in pivots})
@@ -514,6 +518,7 @@ def evaluate_pattern(
     bars: Sequence[int],
     max_depth: int,
     wave_position: WavePosition | None = None,
+    lower_verifier: LegVerifier | None = None,
 ) -> NearMiss:
     """Evaluate one given pattern (e.g. a hand-made count, P17.3) with ALL its violations.
 
@@ -530,6 +535,7 @@ def evaluate_pattern(
         bars: Boundary bars, chronological; ``len(bars) - 1`` legs.
         max_depth: Parser depth budget.
         wave_position: Position of the pattern in a parent, for position rules.
+        lower_verifier: R-FRC-5 lower timeframe verifier (P25.4 label audit); ``None`` = none.
 
     Returns:
         The evaluated pattern; ``violations`` is empty when every rule holds.
@@ -555,7 +561,7 @@ def evaluate_pattern(
         raise ValueError(f"no {structure.value} family with {len(bars) - 1} legs")
     scales = sorted(pivots_by_scale)
     finer = tuple(tuple(pivots_by_scale[s]) for s in reversed(scales) if s < scale)
-    search = _ScaleSearch(scale, pivots, finer, max_depth)
+    search = _ScaleSearch(scale, pivots, finer, max_depth, lower_verifier)
     bounds = tuple(positions[bar] for bar in bars)
     evaluated = [search._evaluate(family, bounds, wave_position) for family in families]
     return min(evaluated, key=_sort_key)

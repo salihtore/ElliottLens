@@ -63,6 +63,13 @@ def with_candles(result: AnalyzeResponse, include_candles: bool) -> AnalyzeRespo
 SAFE_CSV_NAME = re.compile(r"^[A-Za-z0-9._-]+\.csv$")
 #: CSV name used when the label file names none or an unsafe one (its import then fails).
 FALLBACK_CSV_NAME = "candles.csv"
+#: Same for ``lower_candles_file`` (P25.4, label format v2.1).
+FALLBACK_LOWER_CSV_NAME = "lower_candles.csv"
+
+
+def _safe_csv_name(name: object, fallback: str) -> str:
+    """``name`` when it is a plain ``*.csv`` file name, else ``fallback``."""
+    return name if isinstance(name, str) and SAFE_CSV_NAME.match(name) else fallback
 
 
 def check_label_request(request: LabelCheckRequest) -> LabelCheckResponse:
@@ -70,18 +77,27 @@ def check_label_request(request: LabelCheckRequest) -> LabelCheckResponse:
 
     The label file is written as sent; the CSV is written under its ``candles_file`` name only
     when that is a plain ``*.csv`` file name (otherwise under ``FALLBACK_CSV_NAME``, so the
-    import reports ``LBL-CANDLES`` or ``LBL-SCHEMA``). Nothing outside the directory is read.
+    import reports ``LBL-CANDLES`` or ``LBL-SCHEMA``). P25.4: ``lower_candles_csv`` is written
+    the same way under ``lower_candles_file`` (fallback ``FALLBACK_LOWER_CSV_NAME``, then the
+    import reports ``LBL-LOWER`` or ``LBL-SCHEMA``). Nothing outside the directory is read.
     """
-    name = request.label_file.get("candles_file")
-    csv_name = name if isinstance(name, str) and SAFE_CSV_NAME.match(name) else FALLBACK_CSV_NAME
+    csv_name = _safe_csv_name(request.label_file.get("candles_file"), FALLBACK_CSV_NAME)
+    lower_name = _safe_csv_name(
+        request.label_file.get("lower_candles_file"), FALLBACK_LOWER_CSV_NAME
+    )
     with tempfile.TemporaryDirectory(prefix="elliottlens-label-") as folder:
         root = Path(folder)
         json_path = root / "label.json"
         json_path.write_text(json.dumps(request.label_file), encoding="utf-8")
+        if request.lower_candles_csv is not None and lower_name != csv_name:
+            (root / lower_name).write_text(
+                request.lower_candles_csv, encoding="utf-8", newline=""
+            )
         (root / csv_name).write_text(request.candles_csv, encoding="utf-8", newline="")
         result = check_label_file(json_path)
     return LabelCheckResponse(
         ok=result.ok,
+        short_leg_min_candles=result.short_leg_min_candles,
         issues=[
             LabelCheckIssueOut(
                 severity=item.severity,

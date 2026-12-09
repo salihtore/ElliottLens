@@ -244,6 +244,31 @@ def _extreme(candles: Sequence[Candle], begin: int, stop: int, kind: str) -> int
     return next(i for i in range(begin, stop) if candles[i].low == best)
 
 
+def leg_lower_candle_count(
+    candles: Sequence[Candle],
+    bar_ranges: Sequence[tuple[int, int]],
+    *,
+    start_bar: int,
+    start_kind: str,
+    end_bar: int,
+    end_kind: str,
+) -> int | None:
+    """Lower candles of the leg ``start_bar -> end_bar``, both end candles included.
+
+    The ends are the R-FRC-5 lower ends: inside each end bar, the earliest lower candle holding
+    the bar's extreme of the pivot kind. ``None`` when a bar of the leg has no lower candle
+    (the leg cannot be measured on the lower timeframe).
+    """
+    bars = range(start_bar, end_bar + 1)
+    if not bars or any(bar >= len(bar_ranges) for bar in bars):
+        return None
+    if any(bar_ranges[bar][0] == bar_ranges[bar][1] for bar in bars):
+        return None
+    first = _extreme(candles, *bar_ranges[start_bar], start_kind)
+    last = _extreme(candles, *bar_ranges[end_bar], end_kind)
+    return last - first + 1
+
+
 VerifyKey = tuple[int, int, str, str, int, WavePosition | None]
 
 
@@ -406,5 +431,6 @@ __all__ = [
     "align_lower_timeframe",
     "check_intervals",
     "interval_duration",
+    "leg_lower_candle_count",
     "outside_bars_of",
 ]
