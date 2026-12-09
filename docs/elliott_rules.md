@@ -47,6 +47,13 @@ Fiyat yönü: "yukarı" = fiyat artışı. Tüm karşılaştırmalar fiyat üzer
 - **R-FRC-2** İç yapı net seçilemiyorsa ve geometrik olarak bariz 3'lü görünüyorsa, bacak düzeltici sayılır (herhangi bir düzeltici yapı).
 - **R-FRC-3** İç yapısı doğrulanmamış bir bacak "5'li" etiketlenemez; sonuç "belirsiz" olur.
 - **R-FRC-4** Bir bacak, bir alt ölçeğin pivotlarıyla doğrulanır. Alt ölçekte 3 bacak görünüyorsa düzeltici sayılır; 5 görünüyorsa 5'li olarak doğrulanır. En alt ölçekte iç pivot yoksa bacak "taban derece, doğrulanmamış" diye işaretlenir. Üst derecedeki hiçbir bacak, doğrulanmadan itkisel (5'li) etiketlenemez. Doğrulama için kullanılan alt ölçekler temel N'in altına da inebilir (N/2, N/4, en az N=2). N/2 ve N/4 tam sayı bölmesiyle hesaplanır (aşağı yuvarlama; N=15 → 7 ve 3), en az 2. Bu ince ölçekler yalnızca bacak doğrulaması içindir; sayım ağacındaki üst derece yapısını değiştirmez. Alt ölçeğe iniş: bacak, atomik olmadığı ilk ölçekte doğrulanamazsa ya da o ölçekte R-PIV-6 engeli varsa, R-FRC-4 kümesindeki (N/2, N/4, aşağı yuvarlama, en az 2) bir sonraki ince ölçekte denenir. Küme dışına inilmez, sayım derecesi değişmez. Bacak doğrulandığı ölçeği `verified_scale` olarak taşır.
+- **R-FRC-5** (alt zaman dilimiyle doğrulama): Bir bacak R-FRC-4'ün ölçeklerinin hiçbirinde doğrulanamazsa ya da R-PIV-6 engeli varsa ve girdide alt zaman dilimi mumları bulunuyorsa, bacak bu mumlarla doğrulanır.
+  - Alt zaman dilimi, analiz edilen zaman diliminin tam böleni olmalıdır. Yalnızca bir alt zaman dilimi kullanılır.
+  - Bacağın uçları, ilgili mumun içinde alt verideki uç fiyatın (H için en yüksek high, L için en düşük low) bulunduğu mumdur. Aynı uç fiyat birden çok alt mumda varsa en erken olanı seçilir.
+  - İç yapı bu iki uç arasında doğrulanır: 5'li bacağın içi 5, 3'lü bacağın içi 3. Ölçekler alt mum birimindedir ve R-FRC-4 dizisiyle aynı sayılardır (N/2, N/4, aşağı yuvarlama, en az 2; N sayım ölçeği).
+  - Doğrulanan bacak verified_timeframe ve verified_scale taşır. Sayım derecesi ve etiketler değişmez.
+  - R-PIV-6 engeli yalnızca o mumdaki tepe ve dibe bağlı bacaklar için, alt veri tepe ile dibin sırasını gösteriyorsa kalkar. Sıra sayımın gerektirdiğinin tersiyse bacak doğrulanmaz. Tepe ve dip alt veride de aynı mumdaysa engel sürer.
+  - Alt veri yoksa ya da bacak alt veride de doğrulanamazsa R-FRC-3 geçerlidir.
 
 ## 6. Karar prosedürü
 - **R-DEC-1** Birden çok geçerli sayım varsa hepsi döndürülür; kuralları en az zorlayan ve alternasyona uyan önde.
