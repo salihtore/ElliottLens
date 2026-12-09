@@ -1,8 +1,8 @@
 export type PivotKind = "H" | "L";
 export type ReviewDecision = "approve" | "reject" | "correct";
 
-/** API schema version these types describe (P23.4, P24.6; `api_schema_version` in responses). */
-export const API_SCHEMA_VERSION = "1.5";
+/** API schema version these types describe (P23.4, P24.6, P25.3; `api_schema_version` in responses). */
+export const API_SCHEMA_VERSION = "1.6";
 
 export interface CandleDto {
   timestamp: string;
@@ -37,6 +37,10 @@ export interface WaveNodeDto {
   verification_scale: number | null;
   /** R-FRC-4 (P15.3): scale the leg was verified on after any descent; null if unverified. */
   verified_scale?: number | null;
+  /** R-FRC-5 (1.6): lower interval that verified this leg; absent without lower candles. */
+  verified_timeframe?: string;
+  /** R-FRC-5 (1.6): sub-wave count found on the lower timeframe (leaf node, no children). */
+  lower_subwave_count?: number;
   children: WaveNodeDto[];
 }
 
@@ -243,11 +247,17 @@ export interface SessionCreateRequestDto {
   analysis_mode?: "recent" | "full";
   max_depth?: number;
   top_k?: number;
+  /** R-FRC-5 (1.6): lower interval, an exact divisor of `interval`; required with lower_candles. */
+  lower_interval?: string | null;
+  /** R-FRC-5 (1.6): closed lower-timeframe candles covering the same bars. */
+  lower_candles?: LiveCandleDto[] | null;
 }
 
 /** Body of `POST /sessions/{session_id}/candles`: newly closed candles, in order. */
 export interface CandlesAppendRequestDto {
   candles: LiveCandleDto[];
+  /** R-FRC-5 (1.6): newly closed lower candles (session created with lower_interval). */
+  lower_candles?: LiveCandleDto[] | null;
 }
 
 /** Public state of a live session (response of create and append). */
@@ -280,7 +290,11 @@ export type SessionErrorCode =
   | "MISSING_CANDLE"
   | "IRREGULAR_INTERVAL"
   | "SESSION_NOT_FOUND"
-  | "SESSION_LIMIT_REACHED";
+  | "SESSION_LIMIT_REACHED"
+  | "LOWER_INTERVAL_INVALID"
+  | "LOWER_INTERVAL_NOT_DIVISOR"
+  | "LOWER_CANDLES_MISALIGNED"
+  | "LOWER_CANDLES_INCONSISTENT";
 
 export interface SessionErrorIssueDto {
   code: string;
@@ -298,4 +312,40 @@ export interface SessionErrorDetailDto {
 /** Error body of the session endpoints. */
 export interface SessionErrorResponseDto {
   detail: SessionErrorDetailDto;
+}
+
+/** 1.6: response of `GET /health`. */
+export interface HealthResponseDto {
+  status: string;
+  /** ElliottLens package version. */
+  version: string;
+  api_schema_version: string;
+}
+
+/** 1.6: body of `POST /labels/check` (label_format JSON + its candle CSV text). */
+export interface LabelCheckRequestDto {
+  label_file: Record<string, unknown>;
+  candles_csv: string;
+  /** Label format v2.1: text of the CSV named by label_file.lower_candles_file (R-FRC-5). */
+  lower_candles_csv?: string | null;
+}
+
+/** 1.6: one check_label finding; leg_index is 0-based (leg "1" = 0). */
+export interface LabelCheckIssueDto {
+  severity: "error" | "warning";
+  code: string;
+  message: string;
+  count_id: string | null;
+  label: string | null;
+  leg_index: number | null;
+  base_scale: number | null;
+}
+
+/** 1.6: response of `POST /labels/check`; ok = no error-severity issue. */
+export interface LabelCheckResponseDto {
+  api_schema_version: string;
+  ok: boolean;
+  /** LBL-SHORT-LEG threshold in candles (8); read it from here, do not hard-code it. */
+  short_leg_min_candles: number;
+  issues: LabelCheckIssueDto[];
 }

@@ -65,11 +65,13 @@ def build_commands(python: str, *, full: bool = False) -> list[list[str]]:
 #: before its commit. It is everything ``elliottlens.api.service`` / ``.incremental`` /
 #: ``.sessions`` import (checked by ``tests/test_full_verify_rule.py``) plus the HTTP layer.
 #: ``labeling/`` is in because ``api/models.py`` imports ``labeling.reasons`` (and with it the
-#: package); only the gold-label tooling ``labels/`` is outside.
+#: package). ``labels/`` is in since P25.3: ``api/app.py`` imports ``labels.check`` for
+#: ``POST /labels/check``.
 FULL_VERIFY_PATHS: tuple[str, ...] = (
     "src/elliottlens/api/",
     "src/elliottlens/data/",
     "src/elliottlens/labeling/",
+    "src/elliottlens/labels/",
     "src/elliottlens/parser/",
     "src/elliottlens/pivots/",
     "src/elliottlens/quality/",

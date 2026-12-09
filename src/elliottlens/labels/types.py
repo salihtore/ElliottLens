@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
 from elliottlens.data.schema import OHLCVSeries
+from elliottlens.parser.lower_tf import LowerTimeframeInput
 
 PivotKind = Literal["H", "L"]
 
@@ -91,7 +92,9 @@ class LabelFile:
     """A validated label file together with its candle series.
 
     ``schema_version`` is the version read from disk; the counts are always v2. ``warnings``
-    lists non-blocking v1 → v2 conversion notes (``LBL-V1-*``).
+    lists non-blocking v1 → v2 conversion notes (``LBL-V1-*``). P25.4 (v2.1): the optional
+    lower timeframe CSV (``lower_candles_file``, ``lower_interval``) is ``lower_series``; it is
+    checked against ``series`` on import (R-FRC-5 alignment and consistency).
     """
 
     path: Path
@@ -104,6 +107,29 @@ class LabelFile:
     series: OHLCVSeries
     schema_version: int = 2
     warnings: tuple[LabelIssue, ...] = ()
+    lower_interval: str | None = None
+    lower_candles_file: str | None = None
+    lower_series: OHLCVSeries | None = None
+
+    @property
+    def upper_series(self) -> OHLCVSeries:
+        """``series`` labelled with the file's ``interval`` (what lower alignment needs)."""
+        return replace(self.series, timeframe=self.interval)
+
+    @property
+    def lower(self) -> LowerTimeframeInput | None:
+        """The lower timeframe candles as R-FRC-5 input, ``None`` without them."""
+        if self.lower_series is None or self.lower_interval is None:
+            return None
+        return LowerTimeframeInput(self.lower_series, self.lower_interval)
+
+    def analysis_series(self) -> OHLCVSeries:
+        """The candles to analyze: ``series`` itself, or ``upper_series`` with lower candles.
+
+        Without lower candles the series is unchanged, so every existing analysis (gold
+        baseline) reads exactly the same input.
+        """
+        return self.series if self.lower_series is None else self.upper_series
 
 
 class LabelImportError(ValueError):

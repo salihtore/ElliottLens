@@ -105,7 +105,21 @@ COUNT_TREE_JSON_SCHEMA: dict[str, Any] = {
 
 
 def wave_node_to_dict(node: WaveNode) -> dict[str, Any]:
-    """Serialize a ``WaveNode`` tree to a JSON-compatible dictionary."""
+    """Serialize a ``WaveNode`` tree to a JSON-compatible dictionary.
+
+    R-FRC-5 (P25.2): a leg verified on the lower timeframe also carries
+    ``verified_timeframe`` (its ``verified_scale`` is in lower candle units) and
+    ``lower_subwave_count``; both keys are absent otherwise, so trees without lower candles
+    serialize exactly as before (count-tree schema 1.3 unchanged: optional keys).
+    """
+    data = _node_dict(node)
+    if node.verified_timeframe is not None:
+        data["verified_timeframe"] = node.verified_timeframe
+        data["lower_subwave_count"] = node.lower_subwave_count
+    return data
+
+
+def _node_dict(node: WaveNode) -> dict[str, Any]:
     return {
         "degree": node.degree,
         "label": node.label,
@@ -267,6 +281,8 @@ def wave_node_from_dict(data: Mapping[str, Any]) -> WaveNode:
             int(data["verification_scale"]) if data["verification_scale"] is not None else None
         ),
         diagonal_variant=data.get("diagonal_variant"),
+        verified_timeframe=data.get("verified_timeframe"),
+        lower_subwave_count=int(data.get("lower_subwave_count", 0)),
     )
 
 

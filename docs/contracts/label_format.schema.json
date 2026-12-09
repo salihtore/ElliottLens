@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://elliottlens.local/schemas/label_format.v2.json",
   "title": "Elliott label file (schema_version 2)",
-  "description": "Hand-made Elliott wave counts exported by crypto-chart's labeling mode for import into ElliottLens. Pivots are identified by candle open time only; bar indices are never used. Labels are plain (0, 1-5, A-E, W, X, Y, XX, Z); on-chart notation is derived from the degree. See docs/label_format.md for the v1 -> v2 differences.",
+  "description": "Hand-made Elliott wave counts exported by crypto-chart's labeling mode for import into ElliottLens. Pivots are identified by candle open time only; bar indices are never used. Labels are plain (0, 1-5, A-E, W, X, Y, XX, Z); on-chart notation is derived from the degree. See docs/label_format.md for the v1 -> v2 differences. v2.1 (backward compatible, schema_version stays 2): optional lower timeframe CSV (lower_interval + lower_candles_file, both or neither).",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -14,6 +14,14 @@
     "created_at",
     "counts"
   ],
+  "dependentRequired": {
+    "lower_interval": [
+      "lower_candles_file"
+    ],
+    "lower_candles_file": [
+      "lower_interval"
+    ]
+  },
   "properties": {
     "schema_version": {
       "const": 2
@@ -32,6 +40,16 @@
       "type": "string",
       "pattern": "^[A-Z0-9]+_[0-9]+[mhdwM]_[0-9]{8}T[0-9]{4}Z_[0-9]{8}T[0-9]{4}Z\\.csv$",
       "description": "Name of the companion candle CSV: {SYMBOL}_{interval}_{start}_{end}.csv"
+    },
+    "lower_interval": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*[smhdw]$",
+      "description": "v2.1 (optional, with lower_candles_file): interval of the lower timeframe CSV; a proper divisor of interval (R-FRC-5), e.g. 1m under 5m."
+    },
+    "lower_candles_file": {
+      "type": "string",
+      "pattern": "^[A-Z0-9]+_[0-9]+[smhdw]_[0-9]{8}T[0-9]{4}Z_[0-9]{8}T[0-9]{4}Z\\.csv$",
+      "description": "v2.1 (optional, with lower_interval): name of the companion lower timeframe candle CSV, same naming and format as candles_file."
     },
     "labeler": {
       "type": "string",

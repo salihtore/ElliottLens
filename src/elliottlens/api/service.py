@@ -31,6 +31,16 @@ from elliottlens.data.schema import Candle, OHLCVSeries
 from elliottlens.data.validation import validate_ohlcv
 from elliottlens.parser.decision import FALLBACK_LABEL, ParseOutcome, analyze_pivots
 from elliottlens.parser.hierarchy import deepen_count
+from elliottlens.parser.lower_tf import (
+    LOWER_INTERVAL_INVALID,
+    LowerTimeframe,
+    LowerTimeframeError,
+    LowerTimeframeInput,
+    LowerTimeframeVerifier,
+    align_lower_timeframe,
+    check_intervals,
+    outside_bars_of,
+)
 from elliottlens.parser.near_miss import NearMiss, TruncatedReason, search_near_misses
 from elliottlens.parser.recursive import (
     RuleRejectionStat,
@@ -63,6 +73,8 @@ class AnalysisLevels:
         hierarchy: Count-scale pivots (R-PIV-4 filter on 2N, 4N when enabled).
         fine_scales: Verification-only scales below N (R-FRC-4), ascending.
         fine_levels: Pivots of each fine scale (unfiltered, like the base N).
+        lower: R-FRC-5 lower timeframe candles aligned to the analyzed ones; ``None``
+            without lower candles (behaviour unchanged).
     """
 
     base_scale: int
@@ -70,6 +82,17 @@ class AnalysisLevels:
     hierarchy: PivotHierarchy
     fine_scales: tuple[int, ...]
     fine_levels: Mapping[int, tuple[Pivot, ...]]
+    lower: LowerTimeframe | None = None
+
+    def lower_verifier(self, max_depth: int) -> LowerTimeframeVerifier | None:
+        """R-FRC-5 verifier for these levels (R-PIV-6 scope: outside bars of every scale)."""
+        if self.lower is None:
+            return None
+        return LowerTimeframeVerifier(
+            self.lower,
+            outside_bars=outside_bars_of(self.pivots_by_scale.values()),
+            max_depth=max_depth,
+        )
 
     @property
     def pivots_by_scale(self) -> dict[int, tuple[Pivot, ...]]:
@@ -99,7 +122,9 @@ class AnalysisLevels:
             scale: tuple(p for p in pivots if p.index <= last)
             for scale, pivots in self.fine_levels.items()
         }
-        return replace(self, fine_levels=fine)
+        # R-FRC-5: likewise only the lower candles of bars up to the last count pivot.
+        lower = None if self.lower is None else self.lower.structural(last)
+        return replace(self, fine_levels=fine, lower=lower)
 
 
 def analysis_levels(
@@ -108,13 +133,24 @@ def analysis_levels(
     *,
     significance_filter: bool = True,
     fine_verification: bool = True,
+    lower: LowerTimeframeInput | None = None,
 ) -> AnalysisLevels:
     """Extract the pivot levels ``run_analysis`` uses for base scale ``base_scale``.
 
     R-PIV-4: higher degrees (2N, 4N) drop swings smaller than 2 x ATR(14); base N is raw.
     R-FRC-4: verification-only scales below N (N/2, N/4, min 2) are extracted on their own
     (unfiltered, like the base N) so the count levels above stay untouched.
+    R-FRC-5: ``lower`` (validated lower candles and their interval) is aligned to ``series``
+    and pivoted with the R-FRC-4 numbers of ``base_scale`` (``align_lower_timeframe``).
+
+    Raises:
+        LowerTimeframeError: unusable lower candles (coded).
     """
+    lower_tf = (
+        None
+        if lower is None
+        else align_lower_timeframe(series, lower.series, lower.interval, base_scale=base_scale)
+    )
     scales = tuple(base_scale * multiplier for multiplier in RECENT_SCALE_MULTIPLIERS)
     hierarchy = extract_multiscale_pivots(
         series, scales, significance_filter=significance_filter
@@ -124,7 +160,7 @@ def analysis_levels(
     if fine_scales:
         fine_hierarchy = extract_multiscale_pivots(series, (*fine_scales, base_scale))
         fine_levels = {scale: fine_hierarchy.at_scale(scale) for scale in fine_scales}
-    return AnalysisLevels(base_scale, scales, hierarchy, fine_scales, fine_levels)
+    return AnalysisLevels(base_scale, scales, hierarchy, fine_scales, fine_levels, lower_tf)
 
 
 def parse_levels(
@@ -142,6 +178,8 @@ def parse_levels(
     levels = levels.structural()
     scales, hierarchy = levels.count_scales, levels.hierarchy
     fine_descending = tuple(levels.fine_levels[s] for s in reversed(levels.fine_scales))
+    # R-FRC-5: one lower timeframe verifier (memo) shared by every count scale.
+    lower_verifier = levels.lower_verifier(max_depth)
     outcomes = [
         analyze_pivots(
             hierarchy.at_scale(scale),
@@ -152,6 +190,7 @@ def parse_levels(
                 *(hierarchy.at_scale(finer) for finer in reversed(scales[:position])),
                 *fine_descending,
             ),
+            lower_verifier=lower_verifier,
         )
         for position, scale in enumerate(scales)
     ]
@@ -226,13 +265,15 @@ def levels_signature(levels: AnalysisLevels) -> LevelsSignature:
     fine pivot up to the last count pivot (``AnalysisLevels.structural``) leaves it unchanged.
     """
     levels = levels.structural()
-    return (
+    signature: LevelsSignature = (
         levels.base_scale,
         levels.count_scales,
         levels.fine_scales,
         tuple(levels.hierarchy.at_scale(scale) for scale in levels.count_scales),
         tuple(levels.fine_levels[scale] for scale in levels.fine_scales),
     )
+    # R-FRC-5: the lower candles are verification material too (unchanged without them).
+    return signature if levels.lower is None else (*signature, levels.lower.signature)
 
 
 @dataclass(frozen=True, slots=True)
@@ -335,6 +376,45 @@ def prepare_series(request: AnalyzeRequest) -> OHLCVSeries:
     )
 
 
+def prepare_lower(
+    lower_candles: Sequence[CandleIn] | None,
+    lower_interval: str | None,
+    *,
+    symbol: str | None,
+    timeframe: str | None,
+) -> LowerTimeframeInput | None:
+    """Validated R-FRC-5 lower timeframe candles (``None`` when none are given).
+
+    The intervals are checked first (``check_intervals`` against ``timeframe``), then the
+    candles (``validate_ohlcv``).
+
+    Raises:
+        LowerTimeframeError: ``LOWER_INTERVAL_INVALID`` (no or bad interval) or
+            ``LOWER_INTERVAL_NOT_DIVISOR``.
+        OHLCVValidationError: integrity problems of the lower candles (``validate_ohlcv``).
+    """
+    if lower_candles is None:
+        return None
+    if lower_interval is None:
+        raise LowerTimeframeError(
+            LOWER_INTERVAL_INVALID, "lower candles were given without their interval"
+        )
+    check_intervals(timeframe, lower_interval)
+    candles = tuple(
+        Candle(
+            timestamp=_ensure_utc(c.timestamp),
+            open=c.open,
+            high=c.high,
+            low=c.low,
+            close=c.close,
+            volume=c.volume,
+        )
+        for c in lower_candles
+    )
+    series = validate_ohlcv(OHLCVSeries(candles=candles, symbol=symbol, timeframe=lower_interval))
+    return LowerTimeframeInput(series, lower_interval)
+
+
 def base_scale_for(request: AnalyzeRequest, series: OHLCVSeries) -> int:
     """R-PIV-5: the automatic base scale only when the user gave no N."""
     return select_pivot_scale(series) if request.pivot_scale is None else request.pivot_scale
@@ -346,9 +426,26 @@ def _ensure_utc(ts: datetime) -> datetime:
     return ts.astimezone(UTC)
 
 
+def _candle_rows(candles: Sequence[CandleIn]) -> list[list[object]]:
+    return [
+        [_ensure_utc(c.timestamp).isoformat(), c.open, c.high, c.low, c.close, c.volume]
+        for c in candles
+    ]
+
+
 def _deterministic_count_id(request: AnalyzeRequest) -> str:
+    # R-FRC-5 (P25.3): lower candles enter the id only when given (older ids are unchanged).
+    lower: dict[str, object] = (
+        {}
+        if request.lower_candles is None
+        else {
+            "lower_interval": request.lower_interval,
+            "lower_candles": _candle_rows(request.lower_candles),
+        }
+    )
     canonical = json.dumps(
         {
+            **lower,
             "symbol": request.symbol,
             "timeframe": request.timeframe,
             "analysis_mode": request.analysis_mode,
@@ -357,17 +454,7 @@ def _deterministic_count_id(request: AnalyzeRequest) -> str:
             "top_k": request.top_k,
             "truncated_start": request.truncated_start,
             "check_gaps": request.check_gaps,
-            "candles": [
-                [
-                    _ensure_utc(c.timestamp).isoformat(),
-                    c.open,
-                    c.high,
-                    c.low,
-                    c.close,
-                    c.volume,
-                ]
-                for c in request.candles
-            ],
+            "candles": _candle_rows(request.candles),
         },
         separators=(",", ":"),
         sort_keys=True,
@@ -381,8 +468,14 @@ def run_analysis(
     progress_callback: Callable[[int, int, str], None] | None = None,
     significance_filter: bool = True,
     fine_verification: bool = True,
+    lower_candles: Sequence[CandleIn] | None = None,
+    lower_interval: str | None = None,
 ) -> AnalyzeResponse:
     """Validate OHLCV input, extract pivots, parse valid wave counts, and rank top-k.
+
+    R-FRC-5 (P25.2): optional ``lower_candles`` of one lower timeframe ``lower_interval``
+    verify legs no R-FRC-4 scale verifies. Without them the result is byte-identical to the
+    analysis without R-FRC-5. Unusable lower candles raise ``LowerTimeframeError`` (coded).
 
     ``significance_filter`` (R-PIV-4) is on for every API call; ``False`` exists only so the
     quality report can reproduce the pre-P11.3 pipeline for comparison. Likewise
@@ -394,13 +487,19 @@ def run_analysis(
     new pivot is confirmed.
     """
     series = prepare_series(request)
+    if lower_candles is None and lower_interval is None:
+        lower_candles, lower_interval = request.lower_candles, request.lower_interval
+    lower = prepare_lower(
+        lower_candles, lower_interval, symbol=request.symbol, timeframe=request.timeframe
+    )
     base_scale = base_scale_for(request, series)
-    # R-PIV-4 (2N, 4N filtered) and R-FRC-4 fine scales: see ``analysis_levels``.
+    # R-PIV-4 (2N, 4N filtered), R-FRC-4 fine scales, R-FRC-5 lower: see ``analysis_levels``.
     levels = analysis_levels(
         series,
         base_scale,
         significance_filter=significance_filter,
         fine_verification=fine_verification,
+        lower=lower,
     )
     if progress_callback is not None:
         progress_callback(len(series), len(series), "mumları_tarama")

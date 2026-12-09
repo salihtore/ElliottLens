@@ -9,6 +9,7 @@ free-text ``degree`` → degree enum or ``None``, ``leading_diagonal`` / ``endin
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -25,6 +26,7 @@ from elliottlens.labels.types import (
     LabelIssue,
     LabelPivot,
 )
+from elliottlens.parser.lower_tf import LowerTimeframeError, align_candles, check_intervals
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 CONTRACTS = REPO_ROOT / "docs" / "contracts"
@@ -53,6 +55,9 @@ WAVE_DEGREES: tuple[str, ...] = (
 V1_DIAGONAL_NAMES = frozenset({"leading_diagonal", "ending_diagonal"})
 # Contract "Mum CSV'si": the header line is exactly this.
 CANDLES_HEADER = ",".join(OHLCV_COLUMNS)
+# Contract "Alt zaman dilimi CSV'si" (v2.1): unusable lower timeframe CSV (file, interval,
+# alignment or consistency; the message carries the R-FRC-5 ``LOWER_*`` code).
+LBL_LOWER = "LBL-LOWER"
 
 
 @lru_cache(maxsize=len(SCHEMA_PATHS))
@@ -173,6 +178,36 @@ def _load_candles(csv_path: Path, file_name: str) -> tuple[OHLCVSeries | None, l
     return series, []
 
 
+def _load_lower(
+    doc: dict[str, Any], folder: Path, series: OHLCVSeries, file_name: str
+) -> tuple[OHLCVSeries | None, list[LabelIssue]]:
+    """P25.4 (v2.1): the optional lower timeframe CSV, aligned and consistent (R-FRC-5).
+
+    Without ``lower_candles_file`` nothing is read. Otherwise the lower interval must properly
+    divide ``interval``, the CSV must load like the candle CSV, and every bar's high/low must
+    equal its lower candles' extremes (``align_candles``; R-MEAS-1, no tolerance).
+    """
+    name = doc.get("lower_candles_file")
+    if name is None:
+        return None, []
+    interval = doc["lower_interval"]
+    try:
+        check_intervals(doc["interval"], interval)
+    except LowerTimeframeError as exc:
+        return None, [LabelIssue(file_name, LBL_LOWER, f"{exc.code}: {exc.message}")]
+    lower, issues = _load_candles(folder / name, file_name)
+    if lower is None:
+        return None, [
+            replace(issue, code=LBL_LOWER, message=f"lower_candles_file: {issue.message}")
+            for issue in issues
+        ]
+    try:
+        align_candles(replace(series, timeframe=doc["interval"]), lower, interval)
+    except LowerTimeframeError as exc:
+        return None, [LabelIssue(file_name, LBL_LOWER, f"{exc.code}: {exc.message}")]
+    return replace(lower, timeframe=interval), []
+
+
 def inspect_label_file(path: Path) -> tuple[tuple[LabelIssue, ...], LabelFile | None]:
     """Return ``(issues, label_file)``; ``label_file`` is ``None`` unless there are no issues."""
     file_name = path.name
@@ -193,6 +228,10 @@ def inspect_label_file(path: Path) -> tuple[tuple[LabelIssue, ...], LabelFile | 
     series, candle_issues = _load_candles(path.parent / doc["candles_file"], file_name)
     if series is None:
         return tuple(candle_issues), None
+
+    lower_series, lower_issues = _load_lower(doc, path.parent, series, file_name)
+    if lower_issues:
+        return tuple(lower_issues), None
 
     issues = check_counts(doc, series, file_name)
     if issues:
@@ -233,6 +272,9 @@ def inspect_label_file(path: Path) -> tuple[tuple[LabelIssue, ...], LabelFile | 
         series=series,
         schema_version=schema_version,
         warnings=tuple(warnings),
+        lower_interval=doc.get("lower_interval"),
+        lower_candles_file=doc.get("lower_candles_file"),
+        lower_series=lower_series,
     )
     return (), label_file
 
@@ -261,6 +303,7 @@ def load_label_file(path: str | Path) -> LabelFile:
 
 __all__ = [
     "CANDLES_HEADER",
+    "LBL_LOWER",
     "SCHEMA_PATH",
     "SCHEMA_PATHS",
     "SUPPORTED_SCHEMA_VERSIONS",

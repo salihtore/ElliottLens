@@ -1,0 +1,436 @@
+"""R-FRC-5: verify legs with lower timeframe candles (P25.2).
+
+A leg that none of the R-FRC-4 scales verifies (or that R-PIV-6 blocks there) is verified on
+the candles of one lower timeframe, when they are given:
+
+- the lower interval is a proper divisor of the analyzed interval (one lower timeframe only);
+- the leg's ends are, inside each end bar, the lower candle holding the bar's extreme (H: the
+  highest high, L: the lowest low); on an equal extreme the earliest candle;
+- the interior is verified between those two candles with the R-FRC-4 numbers (N/2, N/4,
+  rounded down, at least 2; N = count scale) in lower candle units: 5 inside a 5-wave leg,
+  3 inside a 3-wave leg;
+- the verified leg carries ``verified_timeframe`` and ``verified_scale``; degree and labels
+  do not change;
+- R-PIV-6: for a bar that is both a high and a low pivot (outside bar), the block is lifted
+  only when the lower candles order its high and low; when they share a lower candle the
+  block stays, and when their order contradicts the leg the leg is not verified;
+- without lower candles, or when the lower candles do not verify the leg, R-FRC-3 holds.
+
+The lower candles must be consistent with the analyzed ones: every analyzed bar that has
+lower candles has its high equal to their highest high and its low equal to their lowest
+low (R-MEAS-1, no tolerance). Everything here is pure and deterministic.
+"""
+
+from __future__ import annotations
+
+import re
+from bisect import bisect_right
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, field
+from datetime import timedelta
+
+from elliottlens.data.schema import Candle, OHLCVSeries
+from elliottlens.data.validation import TIMEFRAME_UNIT_SECONDS
+from elliottlens.parser.recursive import (
+    DEFAULT_MAX_COUNTS_PER_SPAN,
+    DEFAULT_MAX_DEPTH,
+    RecursiveParser,
+    WaveNode,
+    same_bar_high_low_bars,
+)
+from elliottlens.pivots.multiscale import extract_multiscale_pivots, fine_verification_scales
+from elliottlens.pivots.types import Pivot
+from elliottlens.rules import RuleId, Violation
+from elliottlens.validators.types import WavePosition
+
+#: Error codes of ``LowerTimeframeError`` (API: 422 with this code).
+LOWER_INTERVAL_INVALID = "LOWER_INTERVAL_INVALID"
+LOWER_INTERVAL_NOT_DIVISOR = "LOWER_INTERVAL_NOT_DIVISOR"
+LOWER_CANDLES_MISALIGNED = "LOWER_CANDLES_MISALIGNED"
+LOWER_CANDLES_INCONSISTENT = "LOWER_CANDLES_INCONSISTENT"
+
+# Case-sensitive on purpose, like the session intervals: "1M" (month) is not supported.
+INTERVAL_RE = re.compile(r"^([1-9]\d*)([smhdw])$")
+
+
+class LowerTimeframeError(ValueError):
+    """Lower timeframe candles that R-FRC-5 cannot use; ``code`` is machine readable."""
+
+    def __init__(self, code: str, message: str) -> None:
+        self.code = code
+        self.message = f"R-FRC-5: {message}"
+        super().__init__(self.message)
+
+
+def interval_duration(interval: str | None) -> timedelta | None:
+    """``"5m"``, ``"1h"``... as a duration; ``None`` for anything else."""
+    if interval is None:
+        return None
+    match = INTERVAL_RE.match(interval)
+    if match is None:
+        return None
+    return timedelta(seconds=int(match.group(1)) * TIMEFRAME_UNIT_SECONDS[match.group(2)])
+
+
+@dataclass(frozen=True, slots=True)
+class LowerTimeframeInput:
+    """Validated lower timeframe candles as given (before alignment, R-FRC-5)."""
+
+    series: OHLCVSeries
+    interval: str
+
+
+@dataclass(frozen=True, slots=True)
+class LowerTimeframe:
+    """Lower timeframe candles aligned to the analyzed candles (R-FRC-5).
+
+    Attributes:
+        interval: Lower interval (e.g. ``"1m"``).
+        candles: Lower candles inside the analyzed bars, in time order (their own index space).
+        bar_ranges: Per analyzed bar, the ``[start, stop)`` range of its lower candles
+            (empty when the bar has none).
+        scales: R-FRC-4 numbers in lower candle units, coarsest first (N/2, N/4, ...).
+        levels: Lower pivots of each scale, in the order of ``scales``.
+    """
+
+    interval: str
+    candles: tuple[Candle, ...]
+    bar_ranges: tuple[tuple[int, int], ...]
+    scales: tuple[int, ...]
+    levels: tuple[tuple[Pivot, ...], ...]
+
+    @property
+    def signature(self) -> tuple[object, ...]:
+        """Everything of the lower data the structural analysis reads (P20.2 equality)."""
+        return (self.interval, self.candles, self.bar_ranges, self.scales, self.levels)
+
+    def structural(self, last_bar: int) -> LowerTimeframe:
+        """The lower data up to analyzed bar ``last_bar`` (the last count pivot, P20.2).
+
+        Every leg ends at a count pivot, so R-FRC-5 reads only the lower candles and pivots of
+        bars up to the last count pivot; later lower candles are dropped here so a full and an
+        incremental analysis read the same lower data.
+        """
+        stop = self.bar_ranges[last_bar][1] if 0 <= last_bar < len(self.bar_ranges) else 0
+        return LowerTimeframe(
+            self.interval,
+            self.candles[:stop],
+            self.bar_ranges[: max(last_bar + 1, 0)],
+            self.scales,
+            tuple(tuple(p for p in level if p.index < stop) for level in self.levels),
+        )
+
+
+def check_intervals(
+    upper_interval: str | None, lower_interval: str
+) -> tuple[timedelta, timedelta]:
+    """Durations of both intervals; the lower one must properly divide the analyzed one.
+
+    Raises:
+        LowerTimeframeError: ``LOWER_INTERVAL_INVALID`` or ``LOWER_INTERVAL_NOT_DIVISOR``.
+    """
+    upper = interval_duration(upper_interval)
+    lower = interval_duration(lower_interval)
+    if lower is None:
+        raise LowerTimeframeError(
+            LOWER_INTERVAL_INVALID,
+            f"lower interval {lower_interval!r} is not <count><s|m|h|d|w> (e.g. 1m, 15m)",
+        )
+    if upper is None:
+        raise LowerTimeframeError(
+            LOWER_INTERVAL_INVALID,
+            f"analyzed timeframe {upper_interval!r} is not <count><s|m|h|d|w>; lower candles "
+            "need it to be known",
+        )
+    if lower >= upper or upper % lower != timedelta(0):
+        raise LowerTimeframeError(
+            LOWER_INTERVAL_NOT_DIVISOR,
+            f"lower interval {lower_interval} is not a proper divisor of the analyzed "
+            f"timeframe {upper_interval}",
+        )
+    return upper, lower
+
+
+def align_lower_timeframe(
+    upper: OHLCVSeries,
+    lower: OHLCVSeries,
+    lower_interval: str,
+    *,
+    base_scale: int,
+) -> LowerTimeframe:
+    """Align validated ``lower`` candles to the analyzed ``upper`` candles (R-FRC-5).
+
+    Lower candles outside the analyzed bars (before the first, after the last, or in a gap)
+    are ignored. Analyzed bars may have no lower candle (partial lower data); a leg touching
+    such a bar is not verified on the lower timeframe.
+
+    Args:
+        upper: Analyzed candles; ``upper.timeframe`` is their interval.
+        lower: Lower candles (validated: sorted, no duplicate).
+        lower_interval: Interval of ``lower``.
+        base_scale: Count scale N; the lower scales are its R-FRC-4 numbers.
+
+    Raises:
+        LowerTimeframeError: ``LOWER_INTERVAL_INVALID``, ``LOWER_INTERVAL_NOT_DIVISOR``,
+            ``LOWER_CANDLES_MISALIGNED`` (a lower candle not on the lower grid of its bar or
+            crossing a bar boundary) or ``LOWER_CANDLES_INCONSISTENT`` (a bar's high/low is
+            not its lower candles' extreme).
+    """
+    kept, ranges = align_candles(upper, lower, lower_interval)
+    scales = tuple(sorted(fine_verification_scales(base_scale), reverse=True))
+    levels: tuple[tuple[Pivot, ...], ...] = ()
+    if scales and kept:
+        hierarchy = extract_multiscale_pivots(
+            OHLCVSeries(candles=kept, symbol=upper.symbol, timeframe=lower_interval),
+            tuple(sorted(scales)),
+        )
+        levels = tuple(hierarchy.at_scale(scale) for scale in scales)
+    return LowerTimeframe(lower_interval, kept, ranges, scales, levels)
+
+
+def align_candles(
+    upper: OHLCVSeries, lower: OHLCVSeries, lower_interval: str
+) -> tuple[tuple[Candle, ...], tuple[tuple[int, int], ...]]:
+    """The lower candles inside the analyzed bars and each bar's range of them (R-FRC-5).
+
+    Raises:
+        LowerTimeframeError: see ``align_lower_timeframe`` (every code but the pivots).
+    """
+    upper_step, lower_step = check_intervals(upper.timeframe, lower_interval)
+    starts = [c.timestamp for c in upper.candles]
+    kept: list[Candle] = []
+    owner: list[int] = []
+    for candle in lower.candles:
+        bar = bisect_right(starts, candle.timestamp) - 1
+        if bar < 0 or candle.timestamp >= starts[bar] + upper_step:
+            continue
+        offset = candle.timestamp - starts[bar]
+        if offset % lower_step != timedelta(0) or offset + lower_step > upper_step:
+            raise LowerTimeframeError(
+                LOWER_CANDLES_MISALIGNED,
+                f"lower candle at {candle.timestamp.isoformat()} is not aligned to the "
+                f"{lower_interval} grid of bar {bar} ({starts[bar].isoformat()})",
+            )
+        kept.append(candle)
+        owner.append(bar)
+
+    ranges: list[tuple[int, int]] = []
+    position = 0
+    for bar, candle in enumerate(upper.candles):
+        begin = position
+        while position < len(owner) and owner[position] == bar:
+            position += 1
+        ranges.append((begin, position))
+        if begin == position:
+            continue
+        chunk = kept[begin:position]
+        high = max(c.high for c in chunk)
+        low = min(c.low for c in chunk)
+        if high != candle.high or low != candle.low:
+            raise LowerTimeframeError(
+                LOWER_CANDLES_INCONSISTENT,
+                f"bar {bar} ({candle.timestamp.isoformat()}): high/low {candle.high}/"
+                f"{candle.low} but its {lower_interval} candles reach {high}/{low}",
+            )
+    return tuple(kept), tuple(ranges)
+
+
+def _extreme(candles: Sequence[Candle], begin: int, stop: int, kind: str) -> int:
+    """Earliest lower candle in ``[begin, stop)`` holding the H (highest high) or L extreme."""
+    if kind == "H":
+        best = max(candles[i].high for i in range(begin, stop))
+        return next(i for i in range(begin, stop) if candles[i].high == best)
+    best = min(candles[i].low for i in range(begin, stop))
+    return next(i for i in range(begin, stop) if candles[i].low == best)
+
+
+def leg_lower_candle_count(
+    candles: Sequence[Candle],
+    bar_ranges: Sequence[tuple[int, int]],
+    *,
+    start_bar: int,
+    start_kind: str,
+    end_bar: int,
+    end_kind: str,
+) -> int | None:
+    """Lower candles of the leg ``start_bar -> end_bar``, both end candles included.
+
+    The ends are the R-FRC-5 lower ends: inside each end bar, the earliest lower candle holding
+    the bar's extreme of the pivot kind. ``None`` when a bar of the leg has no lower candle
+    (the leg cannot be measured on the lower timeframe).
+    """
+    bars = range(start_bar, end_bar + 1)
+    if not bars or any(bar >= len(bar_ranges) for bar in bars):
+        return None
+    if any(bar_ranges[bar][0] == bar_ranges[bar][1] for bar in bars):
+        return None
+    first = _extreme(candles, *bar_ranges[start_bar], start_kind)
+    last = _extreme(candles, *bar_ranges[end_bar], end_kind)
+    return last - first + 1
+
+
+VerifyKey = tuple[int, int, str, str, int, WavePosition | None]
+
+
+@dataclass(slots=True)
+class LowerTimeframeVerifier:
+    """R-FRC-5 verifier shared by a parser chain (``RecursiveParser(lower_verifier=...)``).
+
+    Attributes:
+        lower: Aligned lower timeframe.
+        outside_bars: Analyzed bars that are both a high and a low pivot on a scale of the
+            analysis (R-PIV-6 scope).
+        max_depth: Parser depth budget of the lower parse.
+        max_counts_per_span: Parser bound per structure and span.
+    """
+
+    lower: LowerTimeframe
+    outside_bars: frozenset[int] = frozenset()
+    max_depth: int = DEFAULT_MAX_DEPTH
+    max_counts_per_span: int = DEFAULT_MAX_COUNTS_PER_SPAN
+    _memo: dict[VerifyKey, tuple[tuple[WaveNode, ...], Violation | None]] = field(
+        default_factory=dict
+    )
+
+    def verify(
+        self,
+        start: Pivot,
+        end: Pivot,
+        remaining_depth: int,
+        position: WavePosition | None,
+    ) -> tuple[tuple[WaveNode, ...], Violation | None]:
+        """Verified parses of the leg ``start -> end`` on the lower candles, or the reason."""
+        key = (start.index, end.index, start.kind, end.kind, remaining_depth, position)
+        found = self._memo.get(key)
+        if found is None:
+            found = self._verify(start, end, remaining_depth, position)
+            self._memo[key] = found
+        return found
+
+    def _verify(
+        self,
+        start: Pivot,
+        end: Pivot,
+        remaining_depth: int,
+        position: WavePosition | None,
+    ) -> tuple[tuple[WaveNode, ...], Violation | None]:
+        lower = self.lower
+        ranges = lower.bar_ranges
+        if not lower.scales or any(
+            ranges[bar][0] == ranges[bar][1] for bar in range(start.index, end.index + 1)
+        ):
+            return (), Violation(
+                RuleId.R_FRC_5,
+                f"R-FRC-5: no {lower.interval} candles for every bar of leg "
+                f"{start.index}->{end.index} (R-FRC-3 holds)",
+            )
+        candles = lower.candles
+        first = _extreme(candles, *ranges[start.index], start.kind)
+        last = _extreme(candles, *ranges[end.index], end.kind)
+        blocked = self._outside_bar_block(start, end, first, last)
+        if blocked is not None:
+            return (), blocked
+        parser = RecursiveParser(
+            max_depth=self.max_depth,
+            max_counts_per_span=self.max_counts_per_span,
+            sub_scales=lower.levels,
+        )
+        nodes = parser.verify_leg(
+            _lower_pivot(start, first, candles, lower.scales[0]),
+            _lower_pivot(end, last, candles, lower.scales[0]),
+            remaining_depth=remaining_depth,
+            position=position,
+        )
+        if not nodes:
+            return (), Violation(
+                RuleId.R_FRC_3,
+                f"R-FRC-5: leg {start.index}->{end.index} is not verified on the "
+                f"{lower.interval} candles either (R-FRC-3 holds)",
+            )
+        return tuple(_lifted(node, start, end, lower.interval) for node in nodes), None
+
+    def _outside_bar_block(
+        self, start: Pivot, end: Pivot, first: int, last: int
+    ) -> Violation | None:
+        """R-PIV-6 on the lower candles for the leg's outside bars (lifted, stays, contradicts)."""
+        candles = self.lower.candles
+        up = end.price > start.price
+        for bar in range(start.index, end.index + 1):
+            if bar not in self.outside_bars:
+                continue
+            begin, stop = self.lower.bar_ranges[bar]
+            if _extreme(candles, begin, stop, "H") == _extreme(candles, begin, stop, "L"):
+                return Violation(
+                    RuleId.R_PIV_6,
+                    f"R-PIV-6: bar {bar}'s high and low are in the same {self.lower.interval} "
+                    "candle; the intra-bar order stays unknown (R-FRC-5)",
+                )
+            inside = range(max(begin, first), min(stop, last + 1))
+            if any(_breaks_leg(candles[i], start, end, up) for i in inside):
+                return Violation(
+                    RuleId.R_PIV_6,
+                    f"R-PIV-6: the {self.lower.interval} order of bar {bar}'s high and low is "
+                    f"the reverse of what leg {start.index}->{end.index} needs (R-FRC-5)",
+                )
+        return None
+
+
+def _breaks_leg(candle: Candle, start: Pivot, end: Pivot, up: bool) -> bool:
+    """A lower candle inside the leg beyond its start or end price (equality allowed, R-MEAS-1)."""
+    if up:
+        return candle.low < start.price or candle.high > end.price
+    return candle.high > start.price or candle.low < end.price
+
+
+def _lower_pivot(pivot: Pivot, index: int, candles: Sequence[Candle], scale: int) -> Pivot:
+    return Pivot(
+        index=index,
+        timestamp=candles[index].timestamp,
+        price=pivot.price,
+        kind=pivot.kind,
+        scale=scale,
+    )
+
+
+def _lifted(node: WaveNode, start: Pivot, end: Pivot, interval: str) -> WaveNode:
+    """``node`` (lower index space) as a leg of the analyzed candles' tree (R-FRC-5)."""
+    return WaveNode(
+        structure=node.structure,
+        degree=0,
+        label=node.label,
+        start_pivot_index=start.index,
+        end_pivot_index=end.index,
+        pivot_indices=(start.index, end.index),
+        rules_used=tuple(dict.fromkeys((*node.rules_used, RuleId.R_FRC_5))),
+        verified=True,
+        verification_scale=node.verification_scale,
+        diagonal_variant=node.diagonal_variant,
+        verified_timeframe=interval,
+        lower_subwave_count=len(node.children),
+    )
+
+
+def outside_bars_of(levels: Iterable[Sequence[Pivot]]) -> frozenset[int]:
+    """Bars that are both a high and a low pivot on any of ``levels`` (R-PIV-6 scope)."""
+    bars: set[int] = set()
+    for pivots in levels:
+        bars |= same_bar_high_low_bars(pivots)
+    return frozenset(bars)
+
+
+__all__ = [
+    "LOWER_CANDLES_INCONSISTENT",
+    "LOWER_CANDLES_MISALIGNED",
+    "LOWER_INTERVAL_INVALID",
+    "LOWER_INTERVAL_NOT_DIVISOR",
+    "LowerTimeframe",
+    "LowerTimeframeError",
+    "LowerTimeframeInput",
+    "LowerTimeframeVerifier",
+    "align_candles",
+    "align_lower_timeframe",
+    "check_intervals",
+    "interval_duration",
+    "leg_lower_candle_count",
+    "outside_bars_of",
+]

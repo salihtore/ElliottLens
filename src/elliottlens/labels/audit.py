@@ -21,6 +21,7 @@ from elliottlens.api.service import analysis_levels
 from elliottlens.data.schema import OHLCVSeries
 from elliottlens.labels.goldset import GoldSet
 from elliottlens.labels.types import LabelCount
+from elliottlens.parser.lower_tf import LowerTimeframeInput
 from elliottlens.parser.near_miss import (
     LegDiagnosis,
     NearMissViolation,
@@ -28,7 +29,7 @@ from elliottlens.parser.near_miss import (
     evaluate_pattern,
     evaluate_prices,
 )
-from elliottlens.parser.recursive import same_bar_high_low_bars
+from elliottlens.parser.recursive import WaveNode, same_bar_high_low_bars
 from elliottlens.pivots.scale_selection import select_pivot_scale
 from elliottlens.pivots.types import Pivot
 from elliottlens.rules import RuleId
@@ -126,6 +127,8 @@ class LegAudit:
         verified_structures: Structures of the violation-free candidates there.
         levels: The leg on each scale at or below ``endpoint_scale``, coarsest first.
         frc3_cause: Why the leg is not verified (``None`` when verified), see ``Frc3Cause``.
+        verified_timeframe: R-FRC-5 (P25.4): the lower interval that verified the leg when no
+            R-FRC-4 scale did (``verified_scale`` is then in lower candle units); else ``None``.
     """
 
     label: str
@@ -136,6 +139,7 @@ class LegAudit:
     verified_structures: tuple[str, ...]
     levels: tuple[LegLevel, ...]
     frc3_cause: Frc3Cause | None = None
+    verified_timeframe: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -239,6 +243,28 @@ def classify_frc3_cause(
     return Frc3Cause.OTHER
 
 
+def _lower_verified(
+    label: str,
+    start_bar: int,
+    end_bar: int,
+    endpoint_scale: int | None,
+    levels: tuple[LegLevel, ...],
+    nodes: Sequence[WaveNode],
+) -> LegAudit:
+    """A leg verified by R-FRC-5 (lifted lower parses ``nodes``, all of one timeframe)."""
+    return LegAudit(
+        label,
+        start_bar,
+        end_bar,
+        endpoint_scale,
+        nodes[0].verification_scale,
+        tuple(dict.fromkeys(node.structure.value for node in nodes)),
+        levels,
+        None,
+        nodes[0].verified_timeframe,
+    )
+
+
 def frc3_cause_counts(audits: Sequence[CountAudit]) -> dict[Frc3Cause, int]:
     """Unverified legs of ``audits`` per R-FRC-3 cause, every cause listed (P18.5)."""
     counts = dict.fromkeys(Frc3Cause, 0)
@@ -257,11 +283,12 @@ def audit_count(
     base_scale: int | None = None,
     max_depth: int = DEFAULT_MAX_DEPTH,
     count_scale: int | None = None,
+    lower: LowerTimeframeInput | None = None,
 ) -> CountAudit:
     """Audit one gold count; pure and deterministic.
 
     Args:
-        series: The count's candles.
+        series: The count's candles (with ``timeframe`` set when ``lower`` is given).
         count: The hand-made count (pivots bound to bars).
         key: Gold count key used in reports.
         base_scale: Base scale N; ``None`` = R-PIV-5 automatic N.
@@ -269,13 +296,17 @@ def audit_count(
         count_scale: Evaluate the count on this scale only (P19.2 N_label); ``None`` = the
             coarsest scale of the levels holding every pivot. A scale that does not hold the
             count (missing pivot, R-PIV-6 outside bar) gives ``NOT_ON_SCALE``.
+        lower: R-FRC-5 lower timeframe candles of the label file (v2.1); a leg no R-FRC-4
+            scale verifies is then verified on them, as in ``run_analysis``.
 
     Returns:
         The audit (status, violations with rule id and leg, per-leg verification scale).
     """
     auto = base_scale is None
     n = select_pivot_scale(series) if base_scale is None else base_scale
-    levels = analysis_levels(series, n).pivots_by_scale
+    analysis = analysis_levels(series, n, lower=lower)
+    levels = analysis.pivots_by_scale
+    lower_verifier = analysis.lower_verifier(max_depth)
     scales = tuple(sorted(levels))
     structure = StructureKind(count.root_structure)
 
@@ -296,9 +327,22 @@ def audit_count(
             ),
             None,
         )
+        lower_nodes: tuple[WaveNode, ...] = ()
+        if lower_verifier is not None:
+            # R-FRC-5 is tried only when no R-FRC-4 scale verifies the leg (checked below).
+            lower_nodes, _ = lower_verifier.verify(
+                Pivot(a.bar, a.time, a.price, a.kind, LABEL_PIVOT_SCALE),
+                Pivot(b.bar, b.time, b.price, b.kind, LABEL_PIVOT_SCALE),
+                max_depth - 1,
+                wave_position_for_label(b.label),
+            )
         if endpoint_scale is None:
             legs.append(
-                LegAudit(b.label, a.bar, b.bar, None, None, (), (), Frc3Cause.NO_ENDPOINT_SCALE)
+                _lower_verified(b.label, a.bar, b.bar, None, (), lower_nodes)
+                if lower_nodes
+                else LegAudit(
+                    b.label, a.bar, b.bar, None, None, (), (), Frc3Cause.NO_ENDPOINT_SCALE
+                )
             )
             continue
         diagnosis = diagnose_leg(
@@ -316,6 +360,11 @@ def audit_count(
                 dict.fromkeys(c.structure.value for c in level.candidates if not c.violations)
             )
         leg_levels = _leg_levels(diagnosis)
+        if diagnosis.verified_scale is None and lower_nodes:
+            legs.append(
+                _lower_verified(b.label, a.bar, b.bar, endpoint_scale, leg_levels, lower_nodes)
+            )
+            continue
         legs.append(
             LegAudit(
                 b.label,
@@ -385,7 +434,12 @@ def audit_count(
     if chosen is None:
         return result(AuditStatus.NOT_ON_SCALE, None, (*price, *unverified), price)
     evaluated = evaluate_pattern(
-        levels, scale=chosen, structure=structure, bars=bars, max_depth=max_depth
+        levels,
+        scale=chosen,
+        structure=structure,
+        bars=bars,
+        max_depth=max_depth,
+        lower_verifier=lower_verifier,
     )
     violations = tuple(_violation(v) for v in evaluated.violations)
     status = AuditStatus.INVALID if violations else AuditStatus.VALID
@@ -400,7 +454,14 @@ def audit_gold_set(
 ) -> tuple[CountAudit, ...]:
     """Audit every gold count of a gold set, in gold-set order."""
     return tuple(
-        audit_count(label_file.series, count, key=key, base_scale=base_scale, max_depth=max_depth)
+        audit_count(
+            label_file.analysis_series(),
+            count,
+            key=key,
+            base_scale=base_scale,
+            max_depth=max_depth,
+            lower=label_file.lower,
+        )
         for key, label_file, count in gold.gold_counts()
     )
 
@@ -421,7 +482,13 @@ def audit_gold_set_at_scales(
         if n is None:
             continue
         out[key] = audit_count(
-            label_file.series, count, key=key, base_scale=n, max_depth=max_depth, count_scale=n
+            label_file.analysis_series(),
+            count,
+            key=key,
+            base_scale=n,
+            max_depth=max_depth,
+            count_scale=n,
+            lower=label_file.lower,
         )
     return out
 

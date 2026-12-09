@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import os
+import re
+import tempfile
 import threading
 import uuid
 from collections.abc import Sequence
@@ -12,12 +15,16 @@ from typing import Annotated
 from fastapi import FastAPI, HTTPException, Query, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 
+import elliottlens
 from elliottlens.api.models import (
     API_SCHEMA_VERSION,
     AnalyzeRequest,
     AnalyzeResponse,
     CandlesAppendRequest,
     HealthResponse,
+    LabelCheckIssueOut,
+    LabelCheckRequest,
+    LabelCheckResponse,
     ReviewDecisionRequest,
     ReviewDecisionResponse,
     SessionCreateRequest,
@@ -28,6 +35,8 @@ from elliottlens.api.sessions import SessionConfig, SessionError, SessionStore
 from elliottlens.api.store import CountStore, InMemoryCountStore, JsonFileCountStore
 from elliottlens.data.validation import OHLCVValidationError
 from elliottlens.labeling import SQLiteLabelStore
+from elliottlens.labels.check import check_label_file
+from elliottlens.parser.lower_tf import LowerTimeframeError
 
 #: CORS origins allowed to call the API (P20.6): comma-separated list, "*" = any origin.
 ENV_CORS_ORIGINS = "ELLIOTTLENS_CORS_ORIGINS"
@@ -48,6 +57,60 @@ IncludeCandles = Annotated[
 def with_candles(result: AnalyzeResponse, include_candles: bool) -> AnalyzeResponse:
     """P22.2: ``result`` as is, or a copy with ``candles: []`` (``result`` is never changed)."""
     return result if include_candles else result.model_copy(update={"candles": []})
+
+
+#: ``candles_file`` of a checked label file: a plain CSV file name (no directory part).
+SAFE_CSV_NAME = re.compile(r"^[A-Za-z0-9._-]+\.csv$")
+#: CSV name used when the label file names none or an unsafe one (its import then fails).
+FALLBACK_CSV_NAME = "candles.csv"
+#: Same for ``lower_candles_file`` (P25.4, label format v2.1).
+FALLBACK_LOWER_CSV_NAME = "lower_candles.csv"
+
+
+def _safe_csv_name(name: object, fallback: str) -> str:
+    """``name`` when it is a plain ``*.csv`` file name, else ``fallback``."""
+    return name if isinstance(name, str) and SAFE_CSV_NAME.match(name) else fallback
+
+
+def check_label_request(request: LabelCheckRequest) -> LabelCheckResponse:
+    """Run ``check_label_file`` on the posted label file and CSV text (temporary directory).
+
+    The label file is written as sent; the CSV is written under its ``candles_file`` name only
+    when that is a plain ``*.csv`` file name (otherwise under ``FALLBACK_CSV_NAME``, so the
+    import reports ``LBL-CANDLES`` or ``LBL-SCHEMA``). P25.4: ``lower_candles_csv`` is written
+    the same way under ``lower_candles_file`` (fallback ``FALLBACK_LOWER_CSV_NAME``, then the
+    import reports ``LBL-LOWER`` or ``LBL-SCHEMA``). Nothing outside the directory is read.
+    """
+    csv_name = _safe_csv_name(request.label_file.get("candles_file"), FALLBACK_CSV_NAME)
+    lower_name = _safe_csv_name(
+        request.label_file.get("lower_candles_file"), FALLBACK_LOWER_CSV_NAME
+    )
+    with tempfile.TemporaryDirectory(prefix="elliottlens-label-") as folder:
+        root = Path(folder)
+        json_path = root / "label.json"
+        json_path.write_text(json.dumps(request.label_file), encoding="utf-8")
+        if request.lower_candles_csv is not None and lower_name != csv_name:
+            (root / lower_name).write_text(
+                request.lower_candles_csv, encoding="utf-8", newline=""
+            )
+        (root / csv_name).write_text(request.candles_csv, encoding="utf-8", newline="")
+        result = check_label_file(json_path)
+    return LabelCheckResponse(
+        ok=result.ok,
+        short_leg_min_candles=result.short_leg_min_candles,
+        issues=[
+            LabelCheckIssueOut(
+                severity=item.severity,
+                code=item.code,
+                message=item.message,
+                count_id=item.count_id,
+                label=item.label,
+                leg_index=item.leg_index,
+                base_scale=item.base_scale,
+            )
+            for item in result.items
+        ],
+    )
 
 
 def cors_origins_from_env() -> list[str]:
@@ -105,12 +168,24 @@ def create_app(
 
     @application.get("/health", response_model=HealthResponse)
     def health() -> HealthResponse:
-        return HealthResponse(status="ok")
+        # P25.3 (crypto-chart request 8): package version and API schema version.
+        return HealthResponse(status="ok", version=elliottlens.__version__)
+
+    @application.post("/labels/check", response_model=LabelCheckResponse)
+    def labels_check(request: LabelCheckRequest) -> LabelCheckResponse:
+        """P25.3 (crypto-chart request 9): ``check_label`` findings of one label file."""
+        return check_label_request(request)
 
     @application.post("/analyze", response_model=AnalyzeResponse)
     def analyze(request: AnalyzeRequest, include_candles: IncludeCandles = True) -> AnalyzeResponse:
         try:
             result = run_analysis(request)
+        except LowerTimeframeError as exc:
+            # R-FRC-5 (P25.3): unusable lower candles, same detail shape as session errors.
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail={"code": exc.code, "message": exc.message, "issues": []},
+            ) from exc
         except OHLCVValidationError as exc:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -234,7 +309,7 @@ def create_app(
     @application.post("/sessions/{session_id}/candles", response_model=SessionOut)
     def append_candles(session_id: str, request: CandlesAppendRequest) -> SessionOut:
         try:
-            return live.out(live.append(session_id, request.candles))
+            return live.out(live.append(session_id, request.candles, request.lower_candles))
         except SessionError as exc:
             raise _session_http_error(exc) from exc
 

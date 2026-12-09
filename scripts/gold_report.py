@@ -586,7 +586,11 @@ def render_gold_set_table(gold: GoldSet) -> str:
             entry.csv_name or NONE,
             status,
             NONE if lf is None else lf.symbol,
-            NONE if lf is None else lf.interval,
+            # P25.4: "5m (alt 1m)" only for a file with a lower timeframe CSV (R-FRC-5).
+            NONE
+            if lf is None
+            else lf.interval
+            + ("" if lf.lower_interval is None else f" (alt {lf.lower_interval})"),
             NONE if lf is None else str(len(lf.series)),
             NONE if lf is None else str(len(lf.counts)),
         ]

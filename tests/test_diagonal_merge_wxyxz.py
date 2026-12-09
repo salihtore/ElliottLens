@@ -206,9 +206,11 @@ def test_schema_versions_are_bumped() -> None:
     assert SCHEMA_VERSION == "1.3"
     # 1.2 (P18.2); 1.3 (P20.3, in_progress.tentative_extreme) and 1.4 (P22.3,
     # in_progress.overshoot_extreme + include_candles) and 1.5 (P24.6, candle range,
-    # structure_changed, close endpoint) keep the P18.2 fields. The count-tree SCHEMA_VERSION
-    # above is a separate version and did not change in P20/P22/P24.
-    assert API_SCHEMA_VERSION == "1.5"
+    # structure_changed, close endpoint) and 1.6 (P25.3, lower candles + verified_timeframe,
+    # /health version, /labels/check) keep the P18.2 fields. The count-tree SCHEMA_VERSION
+    # above is a separate version and did not change in P20/P22/P24/P25 (P25's
+    # verified_timeframe / lower_subwave_count are optional node keys).
+    assert API_SCHEMA_VERSION == "1.6"
     outcome = analyze_pivots(pivots_from_prices(DIAGONAL_535), max_depth=2)
 
     validate_count_tree_dict(outcome_to_dict(outcome))

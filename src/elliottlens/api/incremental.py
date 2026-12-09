@@ -27,6 +27,7 @@ from elliottlens.api.service import (
     assemble_analysis,
     base_scale_for,
     levels_signature,
+    prepare_lower,
     prepare_series,
     structural_analysis,
 )
@@ -94,10 +95,13 @@ class IncrementalAnalyzer:
         max_depth: int = 2,
         top_k: int = DEFAULT_TOP_K,
         cache: StructureCache[StructuralAnalysis] | None = None,
+        lower_interval: str | None = None,
     ) -> None:
         self.cache = cache
         self.symbol = symbol
         self.interval = interval
+        # R-FRC-5 (P25.3): interval of the lower candles passed to ``analyze`` (if any).
+        self.lower_interval = lower_interval
         self.pivot_scale = pivot_scale
         self.analysis_mode: Literal["recent", "full"] = analysis_mode
         self.max_depth = max_depth
@@ -107,8 +111,15 @@ class IncrementalAnalyzer:
         self._structure: StructuralAnalysis | None = None
         self._signature: tuple[object, ...] | None = None
 
-    def request(self, candles: Sequence[CandleIn]) -> AnalyzeRequest:
-        """The ``POST /analyze`` request equivalent to ``candles``."""
+    def request(
+        self, candles: Sequence[CandleIn], lower_candles: Sequence[CandleIn] | None = None
+    ) -> AnalyzeRequest:
+        """The ``POST /analyze`` request equivalent to ``candles`` (and ``lower_candles``)."""
+        lower = (
+            {}
+            if lower_candles is None
+            else {"lower_candles": list(lower_candles), "lower_interval": self.lower_interval}
+        )
         return AnalyzeRequest(
             candles=list(candles),
             symbol=self.symbol,
@@ -117,13 +128,22 @@ class IncrementalAnalyzer:
             pivot_scale=self.pivot_scale,
             max_depth=self.max_depth,
             top_k=self.top_k,
+            **lower,
         )
 
-    def _prepare(self, candles: Sequence[CandleIn]) -> _Prepared:
-        request = self.request(candles)
+    def _prepare(
+        self, candles: Sequence[CandleIn], lower_candles: Sequence[CandleIn] | None = None
+    ) -> _Prepared:
+        request = self.request(candles, lower_candles)
         series = prepare_series(request)
         base_scale = base_scale_for(request, series)
-        levels = analysis_levels(series, base_scale)
+        lower = prepare_lower(
+            request.lower_candles,
+            request.lower_interval,
+            symbol=request.symbol,
+            timeframe=request.timeframe,
+        )
+        levels = analysis_levels(series, base_scale, lower=lower)
         signature = (
             levels_signature(levels),
             self.analysis_mode,
@@ -132,7 +152,9 @@ class IncrementalAnalyzer:
         )
         return _Prepared(request, series, base_scale, levels, signature)
 
-    def structure_changed(self, candles: Sequence[CandleIn]) -> bool:
+    def structure_changed(
+        self, candles: Sequence[CandleIn], lower_candles: Sequence[CandleIn] | None = None
+    ) -> bool:
         """P24.5: would ``analyze(candles)`` rebuild the structure (``StepInfo.structure_changed``)?
 
         True when the structural signature of ``candles`` (pivot levels, N, options) differs
@@ -142,15 +164,25 @@ class IncrementalAnalyzer:
         Raises:
             OHLCVValidationError: integrity problems in ``candles``.
         """
-        return self._structure is None or self._prepare(candles).signature != self._signature
+        return (
+            self._structure is None
+            or self._prepare(candles, lower_candles).signature != self._signature
+        )
 
-    def analyze(self, candles: Sequence[CandleIn]) -> AnalyzeResponse:
+    def analyze(
+        self, candles: Sequence[CandleIn], lower_candles: Sequence[CandleIn] | None = None
+    ) -> AnalyzeResponse:
         """Analysis of ``candles`` (equal to ``run_analysis`` of the same request).
+
+        R-FRC-5 (P25.3): ``lower_candles`` (interval ``lower_interval``) enter the levels and
+        their signature, so the reuse rule and the equality with ``run_analysis`` hold with
+        lower candles too.
 
         Raises:
             OHLCVValidationError: integrity problems in ``candles``.
+            LowerTimeframeError: unusable lower candles (coded).
         """
-        request, series, base_scale, levels, signature = self._prepare(candles)
+        request, series, base_scale, levels, signature = self._prepare(candles, lower_candles)
         changed = self._structure is None or signature != self._signature
         full = False
         if changed:

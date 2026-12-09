@@ -60,8 +60,11 @@ def test_pipeline_changes_keeps_only_pipeline_paths() -> None:
         "tests/test_incremental_analysis.py",
         "docs/contracts/analysis_api.md",
     ]
+    # P25.3: ``labels/`` is pipeline since ``api/app.py`` imports ``labels.check``
+    # (``POST /labels/check``); ``test_paths_cover_every_module_the_pipeline_imports`` requires it.
     assert verify.pipeline_changes(changed) == [
         "src/elliottlens/api/incremental.py",
+        "src/elliottlens/labels/importer.py",
         "src/elliottlens/parser/recursive.py",
         "src/elliottlens/rules.py",
     ]
