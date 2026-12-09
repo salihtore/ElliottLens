@@ -98,8 +98,10 @@ def is_zigzag(wave: Wave) -> Result:
         (is_up and wc.end.price < wa.end.price) or (not is_up and wc.end.price > wa.end.price)
     )
     if c_truncated:
-        has_verified_five = (
-            wc.structure in ALLOWED_C_STRUCTURES and len(wc.subwaves) == MOTIVE_SUBWAVE_COUNT
+        # R-FRC-5: five sub-waves verified on the lower timeframe count as verified too.
+        has_verified_five = wc.structure in ALLOWED_C_STRUCTURES and MOTIVE_SUBWAVE_COUNT in (
+            len(wc.subwaves),
+            wc.lower_subwave_count,
         )
         if not has_verified_five:
             violations.append(

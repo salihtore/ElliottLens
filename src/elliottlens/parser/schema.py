@@ -105,7 +105,19 @@ COUNT_TREE_JSON_SCHEMA: dict[str, Any] = {
 
 
 def wave_node_to_dict(node: WaveNode) -> dict[str, Any]:
-    """Serialize a ``WaveNode`` tree to a JSON-compatible dictionary."""
+    """Serialize a ``WaveNode`` tree to a JSON-compatible dictionary.
+
+    R-FRC-5 (P25.2): a leg verified on the lower timeframe also carries
+    ``verified_timeframe`` (its ``verified_scale`` is in lower candle units); the key is
+    absent otherwise, so trees without lower candles serialize exactly as before.
+    """
+    data = _node_dict(node)
+    if node.verified_timeframe is not None:
+        data["verified_timeframe"] = node.verified_timeframe
+    return data
+
+
+def _node_dict(node: WaveNode) -> dict[str, Any]:
     return {
         "degree": node.degree,
         "label": node.label,

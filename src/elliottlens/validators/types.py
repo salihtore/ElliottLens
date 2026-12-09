@@ -101,6 +101,10 @@ class Leg:
         subwaves: Optional child legs for fractal verification (R-FRC-*).
         geometric_three: True when internal detail is unclear but leg is clearly a
             geometric 3-wave move (R-FRC-2).
+        lower_subwave_count: R-FRC-5: number of sub-waves verified on the lower timeframe
+            (5 or 3; ``0`` = not verified there). Those sub-waves live in the lower candles'
+            index space, so they are not ``subwaves``; the lower parse already checked them
+            (R-FRC-1..4 on the lower candles).
     """
 
     start: Pivot
@@ -108,6 +112,7 @@ class Leg:
     structure: StructureKind = StructureKind.UNKNOWN
     subwaves: tuple[Leg, ...] = ()
     geometric_three: bool = False
+    lower_subwave_count: int = 0
 
     def __post_init__(self) -> None:
         if self.end.index <= self.start.index:

@@ -11,6 +11,7 @@ from elliottlens.parser.candidates import resolve_tie_variants
 from elliottlens.parser.recursive import (
     DEFAULT_MAX_COUNTS_PER_SPAN,
     DEFAULT_MAX_DEPTH,
+    LegVerifier,
     RecursiveParser,
     RuleRejectionStat,
     WaveNode,
@@ -100,6 +101,7 @@ def analyze_pivots(
     position: WavePosition | None = None,
     truncated_start: bool = False,
     sub_scales: Sequence[Sequence[Pivot]] = (),
+    lower_verifier: LegVerifier | None = None,
 ) -> ParseOutcome:
     """Run the full rule-based Elliott Wave decision procedure over ``pivots``.
 
@@ -120,6 +122,8 @@ def analyze_pivots(
         truncated_start: Set True when leading market history is cut off (R-DEC-4).
         sub_scales: Finer pivot scales (next finer first) that verify legs which are atomic on
             ``pivots`` (R-FRC-4). Without them, atomic legs stay base degree and unverified.
+        lower_verifier: R-FRC-5 lower timeframe verifier for legs no R-FRC-4 scale verifies;
+            ``None`` without lower candles.
 
     Returns:
         An immutable ``ParseOutcome``.
@@ -134,6 +138,7 @@ def analyze_pivots(
         max_depth=max_depth,
         max_counts_per_span=max_counts_per_span,
         sub_scales=sub_scales,
+        lower_verifier=lower_verifier,
     )
 
     unique_counts: dict[tuple[object, ...], WaveNode] = {}

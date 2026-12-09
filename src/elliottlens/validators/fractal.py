@@ -50,6 +50,8 @@ def classify_leg_fractal(leg: Leg) -> FractalClass:
         - ``R-FRC-2``: When subwaves are unavailable but ``geometric_three`` is True -> corrective.
         - ``R-FRC-3``: When internal structure is unverified and not geometrically 3-wave ->
           ``'uncertain'`` (never promoted to motive).
+        - ``R-FRC-5``: sub-waves verified on the lower timeframe (``lower_subwave_count``)
+          count like verified ``subwaves``.
 
     Args:
         leg: Candidate ``Leg`` to classify.
@@ -57,10 +59,10 @@ def classify_leg_fractal(leg: Leg) -> FractalClass:
     Returns:
         ``'motive'``, ``'corrective'``, or ``'uncertain'``.
     """
-    if leg.subwaves:
-        if not _subwaves_span_leg(leg):
+    if leg.subwaves or leg.lower_subwave_count:
+        if leg.subwaves and not _subwaves_span_leg(leg):
             return "uncertain"
-        count = len(leg.subwaves)
+        count = len(leg.subwaves) or leg.lower_subwave_count
         if count == CORRECTIVE_THREE_COUNT:
             return "corrective"
         if count == MOTIVE_SUBWAVE_COUNT:
@@ -95,6 +97,27 @@ def check_leg_fractal(leg: Leg) -> Result:
 
     if leg.structure is StructureKind.UNKNOWN:
         return Result.ok()
+
+    if leg.lower_subwave_count and not leg.subwaves:
+        # R-FRC-5: the lower timeframe parse verified (and fractally checked) the sub-waves;
+        # their number must still match the claimed structure (R-FRC-1).
+        expected = (
+            frozenset({MOTIVE_SUBWAVE_COUNT})
+            if leg.is_motive_structure
+            else _expected_corrective_counts(leg.structure)
+        )
+        if leg.lower_subwave_count in expected:
+            return Result.ok()
+        return Result.from_violations(
+            [
+                Violation(
+                    RuleId.R_FRC_1,
+                    f"Leg ({leg.structure.value}) verified on the lower timeframe (R-FRC-5) "
+                    f"has {leg.lower_subwave_count} subwaves, expected "
+                    f"{' or '.join(str(c) for c in sorted(expected))}",
+                )
+            ]
+        )
 
     if leg.is_motive_structure:
         if not leg.subwaves:

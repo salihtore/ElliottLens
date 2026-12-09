@@ -16,10 +16,11 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from itertools import pairwise, product
+from typing import Protocol
 
 from elliottlens.parser.invalidation import invalidation_breached_by_own_legs
 from elliottlens.pivots.types import Pivot
-from elliottlens.rules import RuleId
+from elliottlens.rules import RuleId, Violation
 from elliottlens.validators.diagonal import (
     APPLIED_RULES as DIAGONAL_RULES,
 )
@@ -142,6 +143,12 @@ class WaveNode:
         diagonal_variant: R-DIA-3 information for a ``diagonal`` node: ``"diagonal_535"`` or
             ``"diagonal_333"`` from its verified waves 1, 3, 5; ``None`` for other structures
             and for a base-degree (geometric) diagonal whose sub-legs are not verified.
+        verified_timeframe: R-FRC-5: interval of the lower timeframe candles that verified
+            this leg (``verification_scale`` is then in lower candle units); ``None`` when the
+            leg was verified on the analyzed candles or is unverified.
+        lower_subwave_count: R-FRC-5: number of sub-waves verified on the lower timeframe.
+            Such a leg has no ``children`` (its sub-waves are in the lower candles' index
+            space); degree and labels are unchanged.
     """
 
     structure: StructureKind
@@ -156,6 +163,8 @@ class WaveNode:
     verified: bool = True
     verification_scale: int | None = None
     diagonal_variant: str | None = None
+    verified_timeframe: str | None = None
+    lower_subwave_count: int = 0
 
     @property
     def verified_scale(self) -> int | None:
@@ -223,7 +232,12 @@ def _node_to_full_leg(node: WaveNode, pivots_by_bar: dict[int, Pivot]) -> Leg:
         end=pivots_by_bar[node.end_pivot_index],
         structure=node.structure,
         subwaves=sub_legs,
-        geometric_three=(node.structure is StructureKind.CORRECTIVE and not sub_legs),
+        geometric_three=(
+            node.structure is StructureKind.CORRECTIVE
+            and not sub_legs
+            and not node.lower_subwave_count
+        ),
+        lower_subwave_count=node.lower_subwave_count,
     )
 
 
@@ -354,6 +368,20 @@ _END_KIND: dict[int, str] = {1: "H", -1: "L"}
 _Suffix = tuple[tuple[int, ...], tuple[tuple["WaveNode", ...], ...]]
 
 
+class LegVerifier(Protocol):
+    """R-FRC-5: verifies a leg the R-FRC-4 scales could not verify (lower timeframe)."""
+
+    def verify(
+        self,
+        start: Pivot,
+        end: Pivot,
+        remaining_depth: int,
+        position: WavePosition | None,
+    ) -> tuple[tuple[WaveNode, ...], Violation | None]:
+        """Verified parses of ``start -> end`` and, when there is none, the reason."""
+        ...
+
+
 class RecursiveParser:
     """Deterministic top-down recursive Elliott Wave parser with span memoization."""
 
@@ -363,6 +391,7 @@ class RecursiveParser:
         max_depth: int = DEFAULT_MAX_DEPTH,
         max_counts_per_span: int = DEFAULT_MAX_COUNTS_PER_SPAN,
         sub_scales: Sequence[Sequence[Pivot]] = (),
+        lower_verifier: LegVerifier | None = None,
     ) -> None:
         """Create a parser.
 
@@ -371,6 +400,9 @@ class RecursiveParser:
             max_counts_per_span: Upper bound on retained counts per structure per span.
             sub_scales: Finer pivot scales used to verify atomic legs (R-FRC-4), ordered from
                 the next finer scale down to the finest one.
+            lower_verifier: R-FRC-5: verifies, on the lower timeframe, a leg that none of the
+                R-FRC-4 scales verified (shared by the finer scales). ``None`` (no lower
+                candles) keeps the R-FRC-4 behaviour unchanged.
         """
         if max_depth < 1:
             raise ValueError(f"max_depth must be >= 1, got {max_depth}")
@@ -379,6 +411,7 @@ class RecursiveParser:
         self.max_depth = max_depth
         self.max_counts_per_span = max_counts_per_span
         self._raw_sub_scales: tuple[tuple[Pivot, ...], ...] = tuple(tuple(s) for s in sub_scales)
+        self._lower = lower_verifier
         self._finer: RecursiveParser | None = None
         self._finer_pivots: tuple[Pivot, ...] = ()
         self._finer_pos: dict[int, int] = {}
@@ -453,6 +486,7 @@ class RecursiveParser:
                 max_depth=self.max_depth,
                 max_counts_per_span=self.max_counts_per_span,
                 sub_scales=self._raw_sub_scales[1:],
+                lower_verifier=self._lower,
             )
             self._finer._reset(finer_pivots)
             self._finer_pivots = finer_pivots
@@ -630,8 +664,31 @@ class RecursiveParser:
             result = self._verify_on_finer(
                 pivots[start_pos], pivots[end_pos], remaining_depth, position
             )
+        if not result and self._lower is not None:
+            # R-FRC-5: no R-FRC-4 scale verified the leg (or R-PIV-6 blocked it there).
+            result, reason = self._lower.verify(
+                pivots[start_pos], pivots[end_pos], remaining_depth, position
+            )
+            if reason is not None:
+                self._record(reason.rule_id, reason.message)
         self._leg_memo[key] = result
         return result
+
+    def verify_leg(
+        self,
+        start: Pivot,
+        end: Pivot,
+        *,
+        remaining_depth: int,
+        position: WavePosition | None,
+    ) -> tuple[WaveNode, ...]:
+        """Verify ``start -> end`` on this parser's finer scales only (R-FRC-4 descent).
+
+        The leg itself is not parsed on its own scale; this is the entry the R-FRC-5 lower
+        timeframe verification uses with the lower candles' scales as ``sub_scales``.
+        """
+        self._reset((start, end))
+        return self._verify_on_finer(start, end, remaining_depth, position)
 
     @property
     def verified_substructures(self) -> tuple[WaveNode, ...]:
@@ -1216,6 +1273,7 @@ __all__ = [
     "FINER_SCALE_DESCENT",
     "KIND_MISMATCH_PRUNING",
     "RECENT_END_OFFSETS",
+    "LegVerifier",
     "ParseStats",
     "RecursiveParser",
     "RuleRejectionStat",
