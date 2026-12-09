@@ -44,6 +44,8 @@ WRITERS: dict[str, Callable[[ModuleType, Path], list[str]]] = {
 UNGUARDED = {
     # Writes the manifest itself; the manifest is never a frozen path.
     "freeze_reports",
+    # P27.1: rewrites label JSONs in place (data/labels, git-ignored); never a report.
+    "upgrade_labels",
 }
 
 

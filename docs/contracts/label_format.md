@@ -236,8 +236,20 @@ yoktur.
 - ElliottLens içe aktarırken (kod `LBL-LOWER`, mesajda R-FRC-5 `LOWER_*` kodu) şunları
   denetler: `lower_interval`, `interval`'ın tam böleni (`LOWER_INTERVAL_NOT_DIVISOR`); her alt
   mum kendi üst mumunun alt ızgarasında (`LOWER_CANDLES_MISALIGNED`); alt mumu olan her üst
-  mumun high'ı alt mumların en yüksek high'ına, low'u en düşük low'una **birebir** eşit
-  (`LOWER_CANDLES_INCONSISTENT`, tolerans yok); dosya bulunur ve okunur.
+  mumun high'ı alt mumların en yüksek high'ına, low'u en düşük low'una eşit, **en fazla 1 tick**
+  farkla (P27.2); dosya bulunur ve okunur.
+- Tick toleransı (P27.2) bir **veri tutarlılık denetimidir, Elliott kuralı değil**
+  (`docs/elliott_rules.md`'de yer almaz; pivot fiyatları yine üst mumun fitilinden, toleranssız
+  ölçülür, R-MEAS-1). Tick, iki CSV'deki open/high/low/close fiyatlarının **sondaki sıfırlar
+  atılarak** sayılan en büyük ondalık basamağının bir birimidir (`5.41000000` → 2 basamak,
+  `5.45600000` → 3 basamak; ikisi birlikte → tick `0.001`). Ondalıksız fiyatlarda tick 1'dir.
+  - Fark 0: sorun yok.
+  - 0 < fark ≤ 1 tick: dosya içe aktarılır; her üst mum kenarı (high/low) için bir **uyarı**
+    `LBL-LOWER-TICK` (mesajda `LOWER_CANDLES_TICK`, bar, alt mumların uç değeri ve tick).
+    Alt mumlar olduğu gibi kullanılır.
+  - Fark > 1 tick: hata `LBL-LOWER` (`LOWER_CANDLES_INCONSISTENT`), dosya içe aktarılmaz.
+  - Motor (`POST /analyze`, oturumlar; R-FRC-5), içe aktarma ve `POST /labels/check` /
+    `check_label.py` aynı denetimi kullanır (`check_lower_candles`).
 - Kullanım: kural denetimi (`check_label.py`, `POST /labels/check`, altın rapor) üst zaman
   diliminde doğrulanamayan bacağı alt mumlarla doğrular (R-FRC-5); kısa bacak denetimi aşağıda.
 
@@ -250,6 +262,7 @@ dosyayı geçersiz kılar. İçe aktarılan dosyada ayrıca şu **etiketleme yö
 | Kod | Önem | Ne zaman |
 | --- | --- | --- |
 | `LBL-SHORT-LEG` | hata | Bacak **8 mumdan** kısa (iki uç mum dahil: bitiş barı − başlangıç barı + 1 < 8) **ve** alt zaman dilimi CSV'si yok, bacağın her mumunu kapsamıyor ya da bacak alt zaman diliminde de 8 mumdan kısa. |
+| `LBL-LOWER-TICK` | uyarı | (P27.2) Bir üst mumun high/low'u alt mumlarının uç değerinden 1 tick farklı ([Alt zaman dilimi CSV'si](#alt-zaman-dilimi-csvsi-v21)); içe aktarmayı engellemez. |
 
 - **Eşik: 8 mum.** İstemci eşiği koda gömmez; `POST /labels/check` yanıtındaki
   `short_leg_min_candles` alanından okur.

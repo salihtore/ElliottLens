@@ -1,8 +1,9 @@
-"""P25.5/P26.1: the lower timeframe data each label needs.
+"""P25.5/P26.1/P27.3: the lower timeframe data each label needs.
 
-The generated file is ``docs/quality/P26_lower_tf_needs.json`` since P26.1 (1m -> 1s). The P25
-file is a frozen approved report (history, ``tests/test_frozen_reports.py``); it is no longer
-regenerated.
+The generated file is ``docs/quality/P27_lower_tf_needs.json`` since P27.3, made with the lower
+data the backfill added to ``data/labels``. The P25 and P26 files are frozen approved reports
+(history, ``tests/test_frozen_reports.py``); P26 is still reproduced in its own condition
+(without lower data), P25 no longer.
 """
 
 from __future__ import annotations
@@ -20,7 +21,9 @@ from elliottlens.parser.lower_tf import check_intervals
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "tests" / "fixtures" / "labels"
-NEEDS = ROOT / "docs" / "quality" / "P26_lower_tf_needs.json"
+#: P27.3: the current list (made with the lower data). The P26 file is frozen history.
+NEEDS = ROOT / "docs" / "quality" / "P27_lower_tf_needs.json"
+NEEDS_P26 = ROOT / "docs" / "quality" / "P26_lower_tf_needs.json"
 REAL_LABELS = ROOT / "data" / "labels"
 
 
@@ -55,9 +58,33 @@ def test_invalid_label_is_listed_with_a_reason() -> None:
 
 
 @pytest.mark.skipif(not REAL_LABELS.is_dir(), reason="data/labels is not in git")
-def test_committed_file_is_the_generated_one() -> None:
+@pytest.mark.skipif(not REAL_LABELS.is_dir(), reason="data/labels is not in git")
+def test_p26_file_is_reproduced_without_lower_data() -> None:
+    # P27: condition pinning, not loosening. The P26 file (frozen history) was made before the
+    # backfill added lower timeframe CSVs to data/labels, so it is reproduced without them
+    # (ignore_lower); the expected bytes are unchanged.
+    script = load_script("lower_tf_needs")
+    assert NEEDS_P26.read_text(encoding="utf-8") == script.render(
+        REAL_LABELS, ignore_lower=True
+    )
+
+
+@pytest.mark.skipif(not REAL_LABELS.is_dir(), reason="data/labels is not in git")
+def test_p27_file_is_generated_with_the_lower_data() -> None:
+    # P27.3: new lists are made with the lower data (human decision at P27).
     script = load_script("lower_tf_needs")
     assert NEEDS.read_text(encoding="utf-8") == script.render(REAL_LABELS)
+
+
+def test_p27_file_lists_every_label_with_lower_data_and_fewer_short_legs() -> None:
+    p26 = json.loads(NEEDS_P26.read_text(encoding="utf-8"))
+    p27 = json.loads(NEEDS.read_text(encoding="utf-8"))
+    assert [label["json"] for label in p27["labels"]] == [label["json"] for label in p26["labels"]]
+
+    def short(doc: dict) -> int:
+        return sum(len(c["short_legs"]) for label in doc["labels"] for c in label["counts"])
+
+    assert short(p27) <= short(p26)
 
 
 def test_committed_file_shape() -> None:

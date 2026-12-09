@@ -238,6 +238,16 @@ Kısıtlar (insan): kural belgesine dokunma, test gevşetme yok, dosya düzenlem
 - [x] P26.2 Verify hızı: `pytest --durations` ile en yavaş 20 test raporlanır; `slow` aday listesi gerekçesiyle önerilir. Hedef varsayılan verify ≤ 80 sn. Kapsam kaybı olacak değişiklik yapılmaz, öneri kapıda bırakılır — kabul: rapor + test sayısı ve süre.
 Kabul testi (insan): `docs/gates/P26.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil; PR main'e açık, merge edilmemiş.
 
+## Faz 27 — Etiket bakımı
+Amaç: altın kümedeki v1 etiketlerini v2'ye yükseltmek ve alt zaman dilimi verisinin üst mumlarla tutarlılık denetimine 1 tick'lik veri toleransı tanımak.
+Sıra (insan): Faz 26'nın ardından, P21'den (kural ayarı) önce yürütülür; dosya sırası iş sırasıdır.
+Kısıtlar (insan): kural belgesine dokunma (tick toleransı kural değil, veri tutarlılık denetimidir), test gevşetme yok, dosya düzenlemesi yalnızca Edit/Write ile. Analiz hattına dokunan commit'lerden önce `scripts/verify.py --full`. Her görev ayrı commit, dal `feat/p27-labels-v2`.
+
+- [x] P27.1 v1 → v2 yükseltme: `data/labels`'taki 3 v1 JSON'u (AVAX 1h, SOL 1m ×2) mevcut v1→v2 dönüştürücüsüyle v2 olarak yeniden yazılır; her birinin `.bak` yedeği alınır. Gold baseline ve tüm altın küme testleri değişmeden yeşil kalır; değişirse yazılmaz, fark raporlanır — kabul: test + baseline aynı.
+- [x] P27.2 Alt veri toleransı: üst mumun high/low'u ile alt mumların uç değeri arasında en fazla 1 tick fark kabul edilir; tick CSV fiyatlarının ondalık basamağından çıkarılır. Fark varsa uyarı `LBL-LOWER-TICK`; 1 tick'ten büyük fark yine hata. Motor (R-FRC-5), içe aktarma ve `/labels/check` aynı kuralı kullanır. Sözleşmeye yazılır, şema 1.7 — kabul: test; sözleşme, OpenAPI testleri ve `web/src/types.ts` güncel.
+- [x] P27.3 `docs/quality/P27_lower_tf_needs.json` üretilir — kabul: test + dosya.
+Kabul testi (insan): `docs/gates/P27.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil; PR main'e açık, merge edilmemiş.
+
 ## Faz 12 — Profesyonel arayüz
 
 Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başlamadan önce dosyayı tamamen oku.
@@ -250,7 +260,7 @@ Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başla
 - [x] P12.6 Responsive, erişilebilirlik ve görsel regresyon (Playwright ekran görüntüleri) — kabul: CI'da ekran görüntüsü testi geçer. (P16.5: CI `e2e` işi Playwright imajında; push yapılmadığı için GitHub'da çalıştırılmadı, aynı imajla yerelde geçti) Kabul testi (insan): uygulamayı aç ve şartnamedeki "kabul kontrol listesi"ni tek tek işaretle.
 - [x] P12.7 Arayüze 'Oto N' seçeneği (R-PIV-5) (P16.5)
 
-Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 12, 9, 8.
+Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 12, 9, 8.
 ## Faz 9 — Yayın
 - [ ] P9.1 Tüm altın testler CI'da regresyon olarak çalışır — kabul: CI yeşil.
 - [ ] P9.2 Dockerfile — kabul: container ayağa kalkar.

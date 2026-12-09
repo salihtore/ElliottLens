@@ -11,6 +11,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from labels_snapshot import label_snapshot
 from script_loader import load_script
 
 from elliottlens.labels.compare import Comparison, CountMatch
@@ -121,9 +122,12 @@ P19_COMMAND = "scripts/gold_report.py --phase P19 --out docs/quality/P19_gold_re
 def test_committed_p19_report_is_reproducible() -> None:
     """P19.5 (moved here in P20.0): same file as the regression test, so one xdist worker
     (``--dist loadfile``) computes the real-set N_label analyses once for both."""
-    labels = ROOT / "data" / "labels"
-    if not labels.is_dir() or not any(labels.glob("*.json")):
-        pytest.skip("data/labels/ not present (data/ is git-ignored).")
+    # P27: condition pinning, not loosening. The report was made from data/labels as it was
+    # then (v1 files, no lower timeframe data); data/labels later gained lower data and v2
+    # upgrades. It is reproduced from the pinned snapshot of that state (sha256 manifest in
+    # tests/data/labels_snapshot_P19.json); the expected text (the frozen file) is unchanged.
+    labels = label_snapshot("P19")
     report = load_script("gold_report")
     committed = (ROOT / "docs" / "quality" / "P19_gold_report.md").read_text(encoding="utf-8")
-    assert committed == report.render_report(labels, phase="P19"), f"regenerate: {P19_COMMAND}"
+    rendered = report.render_report(labels, phase="P19", shown_dir="data/labels")
+    assert committed == rendered, f"regenerate: {P19_COMMAND}"

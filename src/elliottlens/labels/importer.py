@@ -26,7 +26,11 @@ from elliottlens.labels.types import (
     LabelIssue,
     LabelPivot,
 )
-from elliottlens.parser.lower_tf import LowerTimeframeError, align_candles, check_intervals
+from elliottlens.parser.lower_tf import (
+    LowerTimeframeError,
+    check_intervals,
+    check_lower_candles,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 CONTRACTS = REPO_ROOT / "docs" / "contracts"
@@ -58,6 +62,9 @@ CANDLES_HEADER = ",".join(OHLCV_COLUMNS)
 # Contract "Alt zaman dilimi CSV'si" (v2.1): unusable lower timeframe CSV (file, interval,
 # alignment or consistency; the message carries the R-FRC-5 ``LOWER_*`` code).
 LBL_LOWER = "LBL-LOWER"
+# Contract "Alt zaman dilimi CSV'si" (P27.2): a bar's high/low within one price tick of its
+# lower candles' extreme (warning; data consistency, not an Elliott rule).
+LBL_LOWER_TICK = "LBL-LOWER-TICK"
 
 
 @lru_cache(maxsize=len(SCHEMA_PATHS))
@@ -113,6 +120,29 @@ def _convert_v1(doc: dict[str, Any], file_name: str) -> list[LabelIssue]:
                 )
             )
     return warnings
+
+
+def upgrade_v1_document(
+    doc: dict[str, Any], file_name: str
+) -> tuple[dict[str, Any], tuple[LabelIssue, ...]]:
+    """Return ``doc`` (schema_version 1) as a v2 document and the conversion warnings (P27.1).
+
+    Pure: ``doc`` is not changed. The conversion is exactly the one the importer applies on read
+    (contract "v1 → v2 farkları"); only ``schema_version`` becomes 2, key order is kept. Raises
+    ``ValueError`` unless ``doc`` is a schema-valid v1 document and the result is schema-valid v2.
+    """
+    if _schema_version(doc) != 1:
+        raise ValueError(f"{file_name}: schema_version 1 bekleniyordu")
+    issues = _schema_issues(doc, file_name)
+    if issues:
+        raise ValueError("; ".join(map(str, issues)))
+    upgraded: dict[str, Any] = json.loads(json.dumps(doc))
+    warnings = _convert_v1(upgraded, file_name)
+    upgraded["schema_version"] = 2
+    issues = _schema_issues(upgraded, file_name)
+    if issues:
+        raise ValueError("; ".join(map(str, issues)))
+    return upgraded, tuple(warnings)
 
 
 def _schema_issues(doc: Any, file_name: str) -> list[LabelIssue]:
@@ -180,36 +210,51 @@ def _load_candles(csv_path: Path, file_name: str) -> tuple[OHLCVSeries | None, l
 
 def _load_lower(
     doc: dict[str, Any], folder: Path, series: OHLCVSeries, file_name: str
-) -> tuple[OHLCVSeries | None, list[LabelIssue]]:
+) -> tuple[OHLCVSeries | None, list[LabelIssue], list[LabelIssue]]:
     """P25.4 (v2.1): the optional lower timeframe CSV, aligned and consistent (R-FRC-5).
 
-    Without ``lower_candles_file`` nothing is read. Otherwise the lower interval must properly
-    divide ``interval``, the CSV must load like the candle CSV, and every bar's high/low must
-    equal its lower candles' extremes (``align_candles``; R-MEAS-1, no tolerance).
+    Returns ``(lower_series, errors, warnings)``. Without ``lower_candles_file`` nothing is
+    read. Otherwise the lower interval must properly divide ``interval``, the CSV must load
+    like the candle CSV, and every bar's high/low must match its lower candles' extremes
+    (``check_lower_candles``, the engine's check). P27.2: within one price tick it is a
+    ``LBL-LOWER-TICK`` warning per bar side (data consistency, not an Elliott rule); more is
+    the ``LBL-LOWER`` error.
     """
     name = doc.get("lower_candles_file")
     if name is None:
-        return None, []
+        return None, [], []
     interval = doc["lower_interval"]
     try:
         check_intervals(doc["interval"], interval)
     except LowerTimeframeError as exc:
-        return None, [LabelIssue(file_name, LBL_LOWER, f"{exc.code}: {exc.message}")]
+        return None, [LabelIssue(file_name, LBL_LOWER, f"{exc.code}: {exc.message}")], []
     lower, issues = _load_candles(folder / name, file_name)
     if lower is None:
-        return None, [
+        errors = [
             replace(issue, code=LBL_LOWER, message=f"lower_candles_file: {issue.message}")
             for issue in issues
         ]
+        return None, errors, []
     try:
-        align_candles(replace(series, timeframe=doc["interval"]), lower, interval)
+        check = check_lower_candles(replace(series, timeframe=doc["interval"]), lower, interval)
     except LowerTimeframeError as exc:
-        return None, [LabelIssue(file_name, LBL_LOWER, f"{exc.code}: {exc.message}")]
-    return replace(lower, timeframe=interval), []
+        return None, [LabelIssue(file_name, LBL_LOWER, f"{exc.code}: {exc.message}")], []
+    warnings = [
+        LabelIssue(file_name, LBL_LOWER_TICK, f"{m.code}: {m.message}")
+        for m in check.tick_mismatches
+    ]
+    return replace(lower, timeframe=interval), [], warnings
 
 
-def inspect_label_file(path: Path) -> tuple[tuple[LabelIssue, ...], LabelFile | None]:
-    """Return ``(issues, label_file)``; ``label_file`` is ``None`` unless there are no issues."""
+def inspect_label_file(
+    path: Path, *, ignore_lower: bool = False
+) -> tuple[tuple[LabelIssue, ...], LabelFile | None]:
+    """Return ``(issues, label_file)``; ``label_file`` is ``None`` unless there are no issues.
+
+    ``ignore_lower`` (P27): read the file as if it had no lower timeframe CSV: the CSV is not
+    read and the ``lower_*`` fields are ``None``. Reproduces reports made before the lower data
+    existed; new analyses use the lower data.
+    """
     file_name = path.name
     if not path.is_file():
         return (LabelIssue(file_name, "LBL-FILE", f"etiket dosyası bulunamadı: {path}"),), None
@@ -229,9 +274,13 @@ def inspect_label_file(path: Path) -> tuple[tuple[LabelIssue, ...], LabelFile | 
     if series is None:
         return tuple(candle_issues), None
 
-    lower_series, lower_issues = _load_lower(doc, path.parent, series, file_name)
+    if ignore_lower:
+        doc.pop("lower_interval", None)
+        doc.pop("lower_candles_file", None)
+    lower_series, lower_issues, lower_warnings = _load_lower(doc, path.parent, series, file_name)
     if lower_issues:
         return tuple(lower_issues), None
+    warnings.extend(lower_warnings)
 
     issues = check_counts(doc, series, file_name)
     if issues:
@@ -304,6 +353,7 @@ def load_label_file(path: str | Path) -> LabelFile:
 __all__ = [
     "CANDLES_HEADER",
     "LBL_LOWER",
+    "LBL_LOWER_TICK",
     "SCHEMA_PATH",
     "SCHEMA_PATHS",
     "SUPPORTED_SCHEMA_VERSIONS",
@@ -312,5 +362,6 @@ __all__ = [
     "inspect_label_file",
     "load_label_file",
     "normalize_v1_degree",
+    "upgrade_v1_document",
     "validate_label_file",
 ]

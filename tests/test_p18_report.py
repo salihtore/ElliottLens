@@ -8,6 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from labels_snapshot import label_snapshot
 from script_loader import load_script
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -82,8 +83,11 @@ def test_main_accepts_the_phase(report, tmp_path: Path) -> None:  # type: ignore
 
 
 def test_committed_p18_report_is_reproducible(report) -> None:  # type: ignore[no-untyped-def]
-    labels = ROOT / "data" / "labels"
-    if not labels.is_dir() or not any(labels.glob("*.json")):
-        pytest.skip("data/labels/ not present (data/ is git-ignored).")
+    # P27: condition pinning, not loosening. The report was made from data/labels as it was
+    # then (v1 files, no lower timeframe data); data/labels later gained lower data and v2
+    # upgrades. It is reproduced from the pinned snapshot of that state (sha256 manifest in
+    # tests/data/labels_snapshot_P19.json); the expected text (the frozen file) is unchanged.
+    labels = label_snapshot("P19")
     committed = (ROOT / "docs" / "quality" / "P18_gold_report.md").read_text(encoding="utf-8")
-    assert committed == report.render_report(labels, phase="P18"), f"regenerate: {COMMAND}"
+    rendered = report.render_report(labels, phase="P18", shown_dir="data/labels")
+    assert committed == rendered, f"regenerate: {COMMAND}"

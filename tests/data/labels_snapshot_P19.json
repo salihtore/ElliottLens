@@ -1,0 +1,17 @@
+{
+  "note": "P27: the gold label set as the P18 and P19 gold reports were made from it (v1 files, no lower timeframe data). Copied once to data/labels_snapshots/P19 (git-ignored); the reproduction tests run from it and fail if a file is missing, extra or changed. Not edited to make a test pass.",
+  "directory": "data/labels_snapshots/P19",
+  "reports": ["docs/quality/P18_gold_report.md", "docs/quality/P19_gold_report.md"],
+  "files": {
+    "AVAXUSDT_1h_20261202T2100Z_20261206T1700Z.csv": "9a54f44c5bfbbb7ef7a38f65b94eb7e05c64b20338c6dfb0a8fc5fbc97b94034",
+    "AVAXUSDT_1h_20261202T2100Z_20261206T1700Z.json": "99d32145263f0dc3cd3f72d5d3b63a17566a04961244c4b609b75727bbca26fd",
+    "SOLUSDT_15m_20261203T1330Z_20261207T0115Z.csv": "b0c16637f0b6d468b8d0baaa2e2faa9403dff064118a0a8589af43aea18c868a",
+    "SOLUSDT_15m_20261203T1330Z_20261207T0115Z.json": "9ebe9142c2d3cd80e7b43f085e60216918843e4bf26c8db67090394a36f86837",
+    "SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1).json": "1526d71123023f509b6f2612757ef48020ed91e5fdba616795f05d688af45762",
+    "SOLUSDT_1m_20261206T1545Z_20261206T1952Z.csv": "e3e3a9989b32f526daff5185cd254a7b4eb8c37f049094eee267f435ce97f0f9",
+    "SOLUSDT_1m_20261206T1830Z_20261206T1952Z.csv": "f4f952310c1f351044ebfbc8630d8283300140856405a68db2058f5560184243",
+    "SOLUSDT_1m_20261206T1830Z_20261206T1952Z.json": "86d73da4c8247baf47b5ad624bd9fa590f0bb88ffa294fbf719e3069cc1da44c",
+    "SOLUSDT_5m_20261205T1535Z_20261206T2320Z.csv": "4ac710c7965ca9839ee082afbf1b63a5541c5c518ce0095d1dffb81a30a87496",
+    "SOLUSDT_5m_20261205T1535Z_20261206T2320Z.json": "020f659c31b0b95ace05578ebe30699d447dc893f4c1a0e38c2873e5fe6b0406"
+  }
+}

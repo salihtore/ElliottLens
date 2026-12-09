@@ -78,8 +78,9 @@ def _leg_timeframes(response_json):
 # --- schema and /health ---------------------------------------------------------------------
 
 
-def test_schema_version_is_1_6() -> None:
-    assert API_SCHEMA_VERSION == "1.6"
+def test_schema_version_is_1_6_or_later() -> None:
+    # 1.6 (P25.3) introduced these fields; 1.7 (P27.2, one-tick lower_warnings) keeps them.
+    assert API_SCHEMA_VERSION == "1.7"
 
 
 def test_health_reports_version_and_schema(tmp_path: Path) -> None:

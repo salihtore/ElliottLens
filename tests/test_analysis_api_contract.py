@@ -221,6 +221,25 @@ def test_version_history_and_contract_describe_1_6() -> None:
     assert {"HealthResponse", "LabelCheckRequest", "LabelCheckResponse"} <= examples
 
 
+def test_openapi_lists_the_1_7_additions() -> None:
+    """P27.2: one-tick lower candle differences in ``lower_warnings``."""
+    spec = create_app(store=InMemoryCountStore()).openapi()
+    schemas = spec["components"]["schemas"]
+    assert "lower_warnings" in schemas["AnalyzeResponse"]["properties"]
+    assert set(schemas["LowerWarningOut"]["properties"]) == {
+        "code", "bar", "timestamp", "side", "price", "lower_price", "tick", "message"
+    }
+
+
+def test_version_history_and_contract_describe_1_7() -> None:
+    assert "1.6 → 1.7" in TEXT
+    for term in ("`lower_warnings`", "`LOWER_CANDLES_TICK`", "`LBL-LOWER-TICK`", "1 tick"):
+        assert term in TEXT, term
+    # The tolerance is a data consistency check, not an Elliott rule.
+    assert "kural değil" in TEXT
+    assert "R-MEAS-1, tolerans yok" not in TEXT
+
+
 QUERY_ROW = re.compile(r"^\| `([a-z_]+)` \| `([^`]+)` \| (.+?) \|", re.MULTILINE)
 QUERY_ENDPOINT = re.compile(r"`(GET|POST) ([^`]+)`")
 
