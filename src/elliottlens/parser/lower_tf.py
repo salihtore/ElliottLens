@@ -9,6 +9,11 @@ the candles of one lower timeframe, when they are given:
 - the interior is verified between those two candles with the R-FRC-4 numbers (N/2, N/4,
   rounded down, at least 2; N = count scale) in lower candle units: 5 inside a 5-wave leg,
   3 inside a 3-wave leg;
+- P28 (human decision 2026-12-10, recorded in ``PROGRESS.md``; the rule text is unchanged):
+  the two end candles are pivots of every lower scale by definition (``anchored_level``),
+  also where they are no N-candle extreme (e.g. at the edge of the lower data). An interior
+  pivot of an end's kind next to it that is not more extreme than the end is dropped (R-PIV-3:
+  the extreme one is kept); one more extreme leaves the leg unverified on that scale;
 - the verified leg carries ``verified_timeframe`` and ``verified_scale``; degree and labels
   do not change;
 - R-PIV-6: for a bar that is both a high and a low pivot (outside bar), the block is lifted
@@ -467,14 +472,29 @@ class LowerTimeframeVerifier:
         blocked = self._outside_bar_block(start, end, first, last)
         if blocked is not None:
             return (), blocked
+        # P28: the ends are pivots of every lower scale; a scale with a same-kind pivot beyond
+        # an end next to it does not verify the leg (R-PIV-3) and leaves the chain.
+        anchored = [
+            anchored_level(
+                level, candles, start=(first, start.kind), end=(last, end.kind), scale=scale
+            )
+            for scale, level in zip(lower.scales, lower.levels, strict=True)
+        ]
+        usable = tuple(level for level in anchored if level is not None)
+        if not usable:
+            return (), Violation(
+                RuleId.R_PIV_3,
+                f"R-PIV-3: R-FRC-5: on every {lower.interval} scale a lower pivot next to an "
+                f"end of leg {start.index}->{end.index} goes beyond that end (R-FRC-3 holds)",
+            )
         parser = RecursiveParser(
             max_depth=self.max_depth,
             max_counts_per_span=self.max_counts_per_span,
-            sub_scales=lower.levels,
+            sub_scales=usable,
         )
         nodes = parser.verify_leg(
-            _lower_pivot(start, first, candles, lower.scales[0]),
-            _lower_pivot(end, last, candles, lower.scales[0]),
+            _lower_pivot(start, first, candles, usable[0][0].scale),
+            _lower_pivot(end, last, candles, usable[0][0].scale),
             remaining_depth=remaining_depth,
             position=position,
         )
@@ -517,6 +537,71 @@ def _breaks_leg(candle: Candle, start: Pivot, end: Pivot, up: bool) -> bool:
     if up:
         return candle.low < start.price or candle.high > end.price
     return candle.high > start.price or candle.low < end.price
+
+
+def _end_pivot(index: int, kind: str, candles: Sequence[Candle], scale: int) -> Pivot:
+    """The R-FRC-5 end candle as a pivot of ``scale`` (its wick, R-MEAS-1)."""
+    candle = candles[index]
+    return Pivot(
+        index=index,
+        timestamp=candle.timestamp,
+        price=candle.high if kind == "H" else candle.low,
+        kind=kind,  # type: ignore[arg-type]
+        scale=scale,
+    )
+
+
+def _beyond(pivot: Pivot, end: Pivot) -> bool:
+    """``pivot`` (of ``end``'s kind) is more extreme than ``end``; equality is not (R-MEAS-1)."""
+    return pivot.price > end.price if end.kind == "H" else pivot.price < end.price
+
+
+def _trim_next_to(pivots: Sequence[Pivot], end: Pivot) -> list[Pivot] | None:
+    """Drop the run of ``end``'s kind at the front of ``pivots`` (R-PIV-3), or ``None``.
+
+    ``None`` when a pivot of the run is more extreme than ``end``.
+    """
+    kept = list(pivots)
+    while kept and kept[0].kind == end.kind:
+        if _beyond(kept[0], end):
+            return None
+        kept.pop(0)
+    return kept
+
+
+def anchored_level(
+    level: Sequence[Pivot],
+    candles: Sequence[Candle],
+    *,
+    start: tuple[int, str],
+    end: tuple[int, str],
+    scale: int,
+) -> tuple[Pivot, ...] | None:
+    """One lower scale's pivots of the leg ``start -> end``, its ends being pivots (P28).
+
+    Human decision 2026-12-10 (``PROGRESS.md``, rule text unchanged): the R-FRC-5 end candles
+    (``(lower index, kind)``) are pivots by definition. The result is the start end, the
+    scale's pivots strictly between the two end candles, then the end end. A pivot of the
+    other kind on an end candle stays (outside candle, R-PIV-6 decides). An interior pivot of
+    an end's kind next to it (no other kind between) is dropped when it is not more extreme
+    than the end (R-PIV-3: the extreme one is kept); when one is more extreme the scale does
+    not verify the leg: ``None``. Pure; ``level`` is not changed.
+    """
+    first, first_kind = start
+    last, last_kind = end
+    head = _end_pivot(first, first_kind, candles, scale)
+    tail = _end_pivot(last, last_kind, candles, scale)
+    on_first = [p for p in level if p.index == first and p.kind != first_kind]
+    on_last = [p for p in level if p.index == last and p.kind != last_kind]
+    interior = [p for p in level if first < p.index < last]
+    front = _trim_next_to([*on_first, *interior], head)
+    if front is None:
+        return None
+    # From the end backwards: its candle's other-kind pivots first, then the interior.
+    back = _trim_next_to([*reversed(on_last), *reversed(front)], tail)
+    if back is None:
+        return None
+    return (head, *reversed(back), tail)
 
 
 def _lower_pivot(pivot: Pivot, index: int, candles: Sequence[Candle], scale: int) -> Pivot:
@@ -570,6 +655,7 @@ __all__ = [
     "TickMismatch",
     "align_candles",
     "align_lower_timeframe",
+    "anchored_level",
     "check_intervals",
     "check_lower_candles",
     "interval_duration",

@@ -257,6 +257,8 @@ Kısıtlar (insan): kural belgesine dokunma; kural belirsizliğinde "Kural sorul
 - [ ] P28.2 Teşhis raporu: alt veride denenip doğrulanamayan her bacak için düşen kural(lar) ölçek bazında gösterilir; `gold_report`'a yeni R-FRC-3 nedeni "(d) alt veride de doğrulanmadı" ve kısa neden eklenir. Dondurulmuş raporlar değişmez — kabul: test + dondurulmuş rapor denetimi yeşil.
 - [ ] P28.3 İçe aktarım tablosu: dosya düzeyindeki uyarılar "dosya:" önekiyle yazılır (`None:` yerine); sütun başlığı "Uyarılar" olur — kabul: test.
 - [x] P28.4 (insan kararı, P28 engeli) Alt veri ihtiyaç listesi: P27'den sonraki backfill (1s) ile `docs/quality/P28_lower_tf_needs.json` üretilir; üretim testi P27 dosyasından (dondurulmuş tarih, verisi saklanmadı) bu dosyaya taşınır. Gerçek kümedeki `LBL-LOWER-TICK` uyarıları tam 3 satıra (dosya, mum, kenar) sabitlenir — kabul: test + dosya.
+- [x] P28.5 (insan kararı, P28.1 kural sorusu) R-FRC-5 uçları alt dizide pivot: bacak uçları tanım gereği her alt ölçekte pivot sayılır; ucun yanındaki aynı tür iç pivot uçtan daha uç değilse düşer (R-PIV-3), daha uçsa bacak o ölçekte doğrulanmaz. Kural belgesi değişmez; yorum PROGRESS'te — kabul: test; dondurulmuş raporlar aynı.
+- [ ] P28.6 (insan kararı) İhtiyaç aralığı payı: `lower_tf_needs` aralığı iki yandan en büyük alt ölçek (N/2 alt mum) kadar genişletilir; `P28_lower_tf_needs.json` yeniden üretilir; kapı raporuna "crypto-chart backfill yeniden çalıştırılmalı" notu — kabul: test + dosya.
 Kabul testi (insan): `docs/gates/P28.md`'yi oku (5 etiketin tüm bacakları için yeni neden dağılımı ve P28.1 sonucu); `scripts/verify.py` ve `scripts/verify.py --full` yeşil; PR main'e açık, merge edilmemiş.
 
 ## Faz 12 — Profesyonel arayüz

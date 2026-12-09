@@ -30,7 +30,7 @@ APPROVED: P25
 APPROVED: P26
 APPROVED: P27
 ## Güncel görev
-Faz 28 (R-FRC-5 teşhisi), dal `feat/p28-frc5-diag`: P28.4 ve P28.1 bitti. Durdu: "Kural soruları" > R-FRC-5 uç mumu sorusu (P28.2'nin neden dağılımı cevaba bağlı).
+Faz 28 (R-FRC-5 teşhisi), dal `feat/p28-frc5-diag`: P28.4, P28.1, P28.5 bitti; sırada P28.6 (aralık payı), P28.2, P28.3, sonra kapı.
 ## Engeller
 - [x] P28 başlangıcı (2026-12-10): `main` (9d8697b) bu makinede kırmızı, kod değişikliği olmadan. Neden: P27 onayından sonra `data/labels`'a backfill yazıldı (00:54; `SOLUSDT_1s_*` ×2 eklendi, AVAX 5m ve SOL 1m (1635Z) CSV'leri ile 3 JSON yeniden yazıldı). Bu yüzden Faz 28 ROADMAP commit'i hook'ta durdu (değişiklik çalışma ağacında). Kırık 2 test:
   - `tests/test_label_format_v2.py::test_real_gold_set_is_all_v2_and_valid`: `warnings == ()` iddiası. Artık SOL 1m dosyalarında 3 `LBL-LOWER-TICK` uyarısı var (1s alt veri; bar 101 low, bar 200 high, bar 60 low; hepsi 1 tick = 0.01). P27.2 kararıyla kabul edilen veri uyarıları; v1 uyarısı yok. Öneri (gevşetme değil, sabitleme): iddia "v1 uyarısı (`LBL-V1-*`) yok" + tick uyarıları bu 3 satıra eşit olsun.
@@ -84,7 +84,7 @@ Faz 28 (R-FRC-5 teşhisi), dal `feat/p28-frc5-diag`: P28.4 ve P28.1 bitti. Durdu
   - 2026-12-09 Cevap (R-FRC-5 metni): engel yalnızca o mumdaki tepe ve dibe bağlı bacaklar için, alt veri sıralarını gösteriyorsa kalkar; sıra sayımın gerektirdiğinin tersiyse bacak doğrulanmaz; tepe ve dip alt veride de aynı mumdaysa engel sürer.
 - [x] P25.4 kısa bacak eşiği: check_label'daki "alt veri varsa bacak altta ≥ 8 mumsa geçer" eşiğinin belgede kimliği yok (mühendislik kuralı: eşikler kural kimliğine bağlı adlandırılmış sabit). Bu bir Elliott kuralı mı (ör. yeni R-… veya R-FRC-5 eki), yoksa yalnızca etiket formatı sözleşmesi kuralı mı (`docs/contracts/label_format.md`, kimliksiz)? Ayrıca "kısa bacak" tanımı nedir: hangi bacaklar bu denetime girer (ör. üst zaman diliminde en ince R-FRC-4 ölçeğinde atomik olan bacak mı, yoksa mum sayısı bir eşiğin altındaki bacak mı)?
   - 2026-12-09 Cevap: kural değil, etiketleme yönergesi. RuleId'ye ve kural belgesine girmez; check_label'da etiket kontrol kodu (`LBL-SHORT-LEG`), eşik `docs/contracts/label_format.md`'de.
-- [ ] R-FRC-5 uç mumu alt ölçek pivotu olmak zorunda mı? (P28.1, 2026-12-10; ayrıntı `docs/quality/P28_lower_pivots.md`)
+- [x] R-FRC-5 uç mumu alt ölçek pivotu olmak zorunda mı? (P28.1, 2026-12-10; ayrıntı `docs/quality/P28_lower_pivots.md`)
   - Metin: "Bacağın uçları, ilgili mumun içinde alt verideki uç fiyatın bulunduğu mumdur. … İç yapı bu iki uç arasında doğrulanır."
   - Motor bugün uç mumu ancak o alt ölçekte (R-PIV-1, N/2 ya da N/4 alt mum) de pivotsa kullanıyor; değilse bacak o ölçekte R-FRC-4 "iç pivot yok" ile düşüyor. Alt veriyle denenen 33 bacaktan 7'si bundan etkileniyor (12 ölçek-bacak); kullanıcının örneği SOLUSDT_15m#c1 bacak 1 bunlardan biri.
   - Seçenekler:
@@ -95,6 +95,7 @@ Faz 28 (R-FRC-5 teşhisi), dal `feat/p28-frc5-diag`: P28.4 ve P28.1 bitti. Durdu
     - (c) Başka.
   - Öneri: (b). Kurala dokunmaz, metnin "uçlar arası" tanımını uygular. Analiz hattını değiştirir; dondurulmuş raporlar `--ignore-lower` ile aynı kalır.
   - Ayrıca (kural değil, veri sözleşmesi): ihtiyaç listesinin aralığı yalnızca pivot mumları kadar (P25 kapısı madde 7). Alt pivot çıkarımı uçların iki yanında ölçek kadar alt mum ister. 7 bacağın 4'ünde uç pencere kenarında; (b) ile uç sorunu kalkar ama kenara yakın iç pivotlar yine görünmez. Öneri: `lower_tf_needs` aralığı iki yandan en büyük alt ölçek kadar (N/2 alt mum) genişletilsin; liste yeniden üretilsin, crypto-chart yeniden backfill etsin. Onay?
+  - 2026-12-10 Cevap (insan kararı; kural belgesi değişmez, yorum burada kayıtlı ve testle sabitlenir): (b) onaylı. R-FRC-5'te bacak uçları tanım gereği alt dizide pivot sayılır. Uçtan daha uç olmayan, yanındaki aynı tür iç pivot düşer (R-PIV-3). Uçtan daha uç bir iç pivot varsa bacak o ölçekte doğrulanmaz. Dondurulmuş raporlar `--ignore-lower` ile aynı kalır. Ek onay: ihtiyaç listesinin aralığı iki yandan en büyük alt ölçek (N/2 alt mum) kadar genişletilir; `P28_lower_tf_needs.json` buna göre üretilir; kapı raporuna "crypto-chart backfill yeniden çalıştırılmalı" notu eklenir.
 
 ## Günlük
 (2026-12-06 | P10.6 | Kullanıcı kararıyla güvenilir insan onaylı XRP (C) altın etiket bulunmadığından altın regresyon ertelendi; Faz 10 kapısı bekleniyor | docs)
@@ -266,3 +267,4 @@ GATE: P27 insan onayı bekliyor
 - 2026-12-10 | P27 onay | `APPROVED: P27` (insan). `scripts/freeze_reports.py --phase P27` → `frozen P27: 2 files` (`docs/gates/P27.md`, `docs/quality/P27_lower_tf_needs.json`). Dal `feat/p27-labels-v2`, PR #10 (merge edilmedi). | chore(P27)
 - 2026-12-10 | P28.4 | Başlangıç engeli (P27 sonrası 1s backfill): üretim testi `docs/quality/P28_lower_tf_needs.json`'a taşındı (P27 dosyası dondurulmuş tarih); kısa bacak 3 → 1. Gerçek kümede `LBL-LOWER-TICK` uyarıları 3 satıra (dosya, mum, kenar) sabitlendi. Varsayılan verify 1070 geçti | feat(P28.4)
 - 2026-12-10 | P28.1 | Alt veride ardışık aynı tür pivotlar hata değil: hepsi R-PIV-2 eşit fitil grupları (`tie_group`, 1s'de binlerce), parser `_sanitize_ties` ile tek pivota indiriyor, ayrıştırılan dizi dönüşümlü. Rapor `docs/quality/P28_lower_pivots.md`, test `tests/test_lower_pivot_alternation.py`. Ayrı bulgu: R-FRC-5 uç mumu alt ölçek pivotu olmak zorunda (7 bacak; 4'ü pencere kenarı) → kural sorusu, durdu | feat(P28.1)
+- 2026-12-10 | P28.5 | İnsan kararı (b): R-FRC-5 uçları her alt ölçekte pivot (`parser/lower_tf.py` `anchored_level`); yanındaki aynı tür iç pivot uçtan daha uç değilse düşer, daha uçsa o ölçek bacağı doğrulamaz (R-PIV-3; hiçbir ölçek kalmazsa neden R-PIV-3). Test `tests/test_lower_tf_anchors.py`. Dondurulmuş raporlar aynı. `verify --full` 1086 geçti | feat(P28.5)
