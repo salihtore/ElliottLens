@@ -260,6 +260,14 @@ def test_audit_with_lower_data_is_deterministic(tmp_path: Path) -> None:
         assert (leg.verified_timeframe is None) or (
             leg.verified_timeframe == "15m" and leg.frc3_cause is None
         )
+    # c1 leg "1" (bars 5->8) is not verified on the 1h scales; the 15m candles verify it
+    # (R-FRC-5) and its R-FRC-3 finding disappears.
+    leg1 = a.legs[0]
+    assert (leg1.label, leg1.verified_timeframe, leg1.verified_scale) == ("1", "15m", 2)
+    without = audit_count(label_file.series, c1, key="k")
+    assert without.legs[0].verified_scale is None
+    assert any(v.rule_id.value == "R-FRC-3" and v.leg == "1" for v in without.violations)
+    assert not any(v.rule_id.value == "R-FRC-3" and v.leg == "1" for v in a.violations)
 
 
 # --- scripts and API ------------------------------------------------------------------------
