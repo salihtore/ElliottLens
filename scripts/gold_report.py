@@ -792,13 +792,19 @@ P18_ADDITIONS = (
 
 
 def render_report(
-    directory: Path, root: Path = ROOT, *, phase: str = "P17", ignore_lower: bool = False
+    directory: Path,
+    root: Path = ROOT,
+    *,
+    phase: str = "P17",
+    ignore_lower: bool = False,
+    shown_dir: str | None = None,
 ) -> str:
     """The whole ``docs/quality/<phase>_gold_report.md`` for the gold set in ``directory``.
 
-    ``ignore_lower`` (P27): read the labels without their lower timeframe CSVs, the condition
-    the P17-P19 reports were made in (before the backfill added lower data to ``data/labels``).
-    New reports use the lower data.
+    ``ignore_lower`` (P27): read the labels without their lower timeframe CSVs (labels made
+    before the backfill added lower data to ``data/labels``). New reports use the lower data.
+    ``shown_dir`` (P27): the set's name in the text instead of ``directory``, so a pinned label
+    snapshot (``data/labels_snapshots/<phase>``) reproduces a report made from ``data/labels``.
     """
     if phase not in REPORT_PHASES:
         raise ValueError(f"phase must be one of {REPORT_PHASES}, got {phase!r}")
@@ -808,11 +814,12 @@ def render_report(
     rows = compare_gold_set(gold, cache=cache)
     p19 = phase == "P19"
     p18 = phase == "P18" or p19  # P19 is the P18 report plus the P19 additions
+    shown = shown_dir or _display(directory)
     intro = (
         "Üretim (yeniden üretilebilir, elle düzenlenmez):\n\n"
         "```\n.venv312/Scripts/python.exe scripts/gold_report.py "
         f"--phase {phase} --out docs/quality/{phase}_gold_report.md\n```\n\n"
-        f"Altın küme: `{_display(directory)}` (biçim: `docs/contracts/label_format.md`, "
+        f"Altın küme: `{shown}` (biçim: `docs/contracts/label_format.md`, "
         "schema_version 1 ve 2; v1 içe aktarımda v2'ye dönüştürülür). Kural belgesi "
         "değiştirilmedi; tablolar yalnızca raporlar."
     )
