@@ -24,7 +24,8 @@ Analiz yeni mum yeni bir pivot onaylatmadığında hızlıdır (XRP 5m, 1000 mum
 
 | Yöntem | Yol | Açıklama |
 | --- | --- | --- |
-| `GET` | `/health` | Canlılık: `{"status": "ok"}` |
+| `GET` | `/health` | Canlılık, paket sürümü ve şema sürümü (1.6): `HealthResponse` |
+| `POST` | `/labels/check` | Etiket dosyası denetimi (1.6): `200`, gövde `LabelCheckResponse` |
 | `POST` | `/sessions` | Oturum aç: `201 Created`, gövde `SessionOut` |
 | `POST` | `/sessions/{session_id}/candles` | Kapanmış mum ekle (hepsi ya da hiçbiri): `200`, gövde `SessionOut` |
 | `GET` | `/sessions/{session_id}/analysis` | Güncel mumların analizi: `200`, gövde `AnalyzeResponse` (`?include_candles=false`: mumsuz) |
@@ -32,6 +33,67 @@ Analiz yeni mum yeni bir pivot onaylatmadığında hızlıdır (XRP 5m, 1000 mum
 | `POST` | `/sessions/{session_id}/close` | Oturumu kapat (`navigator.sendBeacon` için): gövdesiz, her zaman `204 No Content` |
 
 Her istek oturumun süresini yeniler (`expires_at`).
+
+### `GET /health` (1.6)
+
+crypto-chart isteği 8. `version` paket sürümüdür (`elliottlens.__version__`), `api_schema_version` yanıt şeması sürümüdür (OpenAPI `info.version` ile aynı). İstemci şemayı `/openapi.json` indirmeden buradan okuyabilir.
+
+<!-- example: HealthResponse -->
+```json
+{"status": "ok", "version": "0.0.1", "api_schema_version": "1.6"}
+```
+
+### `POST /labels/check` (1.6)
+
+crypto-chart isteği 9. Bir etiket dosyasını (`docs/contracts/label_format.md`, `schema_version` 1 ya da 2) ElliottLens'in içe aktarma ve kural denetimiyle kontrol eder. Mantık `scripts/check_label.py` ile aynıdır (ortak modül `elliottlens.labels.check`).
+
+İstek, crypto-chart'ın önerdiği biçimdedir: `label_file` etiket JSON'u, `candles_csv` onun `candles_file` alanında adı geçen CSV'nin metnidir. `candles_file` yalnızca düz bir `*.csv` dosya adı olabilir (dizin parçası içermez); aksi halde içe aktarma `LBL-CANDLES` ya da `LBL-SCHEMA` hatası verir.
+
+<!-- example: LabelCheckRequest -->
+```json
+{
+  "label_file": {"schema_version": 2, "symbol": "SOLUSDT", "interval": "5m", "candles_file": "SOLUSDT_5m_20261205T1535Z_20261206T2320Z.csv", "counts": []},
+  "candles_csv": "timestamp,open,high,low,close,volume\n2026-12-05T15:35:00Z,233.1,233.4,232.9,233.2,1520.4\n"
+}
+```
+
+Yanıt her zaman `200`'dür (dosyadaki sorunlar HTTP hatası değildir). `ok`: hata yok, dosya içe aktarılır. `issues[]`:
+- `severity`: `error` içe aktarmayı engeller (etiket sözleşmesi kodları `LBL-*`). `warning` engellemez: v1 dönüşüm notları (`LBL-V1-*`) ve kural denetimi bulguları (`R-*`, `docs/elliott_rules.md` kimlikleri). Kural bulguları oto N (R-PIV-5) ve N_label (P19.2) için ayrı ayrı verilir; hangisi olduğu `base_scale`'dadır.
+- `count_id`, `label` (pivot etiketi), `leg_index`: bulgunun yeri. `leg_index`, sayımın o pivotta biten bacağıdır (0'dan); sayımın ilk pivotu (`0`) için ilk bacak (0). Sayıma bağlı olmayan bulguda üçü de `null`.
+- `code`, `message`: makinece okunur kod ve insan okunur açıklama.
+
+crypto-chart önerisinden farklar ve gerekçeleri:
+- `severity`, `leg_index`, `base_scale` ve `ok` eklendi. Önerideki alanlar (`count_id`, `label`, `code`, `message`) aynen duruyor. `leg_index` istemcinin "etiketten bacak bulma" kuralını sunucuda sabitler (öneri: `0`/`null` → ilk bacak; burada da öyle).
+- Uyarılar da listelenir. İstemci yalnızca `severity: "error"` maddeleri kayıt engeli saymalıdır.
+- `422 {"detail": {"issues": […]}}` kullanılmaz. `422` yalnızca istek gövdesinin şeması bozuksa gelir (FastAPI standart biçimi).
+- `check_label.py`'nin araç karşılaştırması (sayımın analizde kaçıncı sırada bulunduğu) yanıtta yok. Bu karşılaştırma her N için tam analiz ister ve saniyeler sürer; kayıt anındaki bir denetim için uygun değil. Betik aynı karşılaştırmayı vermeye devam eder.
+
+Gerçek yanıt (`tests/fixtures/labels/invalid/` dosyası):
+
+<!-- example: LabelCheckResponse -->
+```json
+{
+  "api_schema_version": "1.6",
+  "ok": false,
+  "issues": [
+    {"severity": "error", "code": "LBL-PRICE", "message": "fiyat 110.0, 2026-01-01T08:00:00Z mumunun high değeri 110.5 ile eşit değil (tolerans 1e-09)", "count_id": "c1", "label": "1", "leg_index": 0, "base_scale": null},
+    {"severity": "error", "code": "LBL-TIME", "message": "zaman 2026-01-01T18:30:00Z mum dosyasında yok", "count_id": "c1", "label": "3", "leg_index": 2, "base_scale": null}
+  ]
+}
+```
+
+### Alt zaman dilimi mumları (1.6, R-FRC-5)
+
+`POST /analyze`, `POST /sessions` ve `POST /sessions/{session_id}/candles` isteğe bağlı olarak bir alt zaman diliminin mumlarını alır. Bunlar, analiz edilen ölçeklerde (R-FRC-4) doğrulanamayan ya da R-PIV-6 engeline takılan bacakları doğrular (R-FRC-5). Sayım derecesi ve etiketler değişmez.
+
+- Alanlar: `lower_interval` (ör. `1m`) ve `lower_candles` (mum biçimi aynı). `lower_candles` gönderiliyorsa `lower_interval` zorunludur. Oturumda `lower_interval` açılışta verilir; mum ekleme isteğindeki `lower_candles` bu aralıktadır.
+- `lower_interval` analiz edilen aralığın tam ve ondan küçük bir bölenidir (`5m` için `1m`; `2m` değil). Yalnızca bir alt zaman dilimi kullanılır.
+- Tutarlılık (R-MEAS-1, tolerans yok): alt mumu olan her üst mumun `high` değeri alt mumların en yüksek `high`'ına, `low` değeri en düşük `low`'una eşit olmalıdır. Alt mum üst mumun alt ızgarasında olmalı ve sınırını aşmamalıdır. Analiz edilen aralığın dışındaki alt mumlar (ör. henüz kapanmamış üst mumun alt mumları) yok sayılır.
+- Alt veri kısmi olabilir. Alt mumu olmayan bir üst muma dokunan bacak alt veride doğrulanmaz (R-FRC-3).
+- Oturumda alt mumlar da yalnızca kapanmışsa kabul edilir. Sıra, boşluk ve idempotent yeniden gönderim kuralları üst mumlarla aynıdır. Üst ve alt parti birlikte kabul ya da reddedilir. Oturum analizi, aynı üst ve alt mumlarla `POST /analyze` yanıtıyla birebir aynıdır. Alt mum sınırı `ELLIOTTLENS_SESSION_MAX_CANDLES × (interval / lower_interval)`'dır.
+- Yanıt: alt veride doğrulanan bacağın ağaç düğümü `verified_timeframe` (alt aralık) ve `lower_subwave_count` (5 ya da 3) taşır. `verified_scale` o zaman alt mum birimindedir. Bu düğümün `children` listesi boştur: alt dalgalar alt mumların bar numaralarındadır ve ağaca eklenmez. Diğer düğümlerde iki alan da yoktur; alt veri gönderilmeyen yanıt 1.5 ile aynıdır (yalnızca `api_schema_version` farklıdır).
+- `count_id`, alt veri gönderildiyse onu da kapsar.
+- Hatalar `422`, oturum hatalarıyla aynı biçimde (`detail.code`): `LOWER_INTERVAL_INVALID`, `LOWER_INTERVAL_NOT_DIVISOR`, `LOWER_CANDLES_MISALIGNED`, `LOWER_CANDLES_INCONSISTENT` (tablo aşağıda). Mesaj `R-FRC-5:` ile başlar.
 
 ### `POST /sessions/{session_id}/close` (1.5)
 
@@ -75,7 +137,7 @@ Yanıt (`201 Created`):
 <!-- example: SessionOut -->
 ```json
 {
-  "api_schema_version": "1.5",
+  "api_schema_version": "1.6",
   "session_id": "6f1c2d0a9b8e4f3a8c7d6e5f4a3b2c1d",
   "symbol": "XRPUSDT",
   "interval": "5m",
@@ -149,7 +211,7 @@ Kısaltılmış örnek: gerçek bir yanıttan alındı (XRPUSDT 5m, 1000 mum, `p
 <!-- example-partial: AnalyzeResponse -->
 ```json
 {
-  "api_schema_version": "1.5",
+  "api_schema_version": "1.6",
   "count_id": "0f07f8278968fec5",
   "symbol": "XRPUSDT",
   "timeframe": "5m",
@@ -203,7 +265,7 @@ Kısaltılmış örnek: gerçek bir yanıttan alındı (XRPUSDT 5m, 1000 mum, `p
 
 ## Hatalar
 
-Oturum hataları tek biçimdedir. `issues[].index`, gönderilen `candles` dizisindeki konumdur (oturumdaki bar numarası değildir).
+Oturum hataları tek biçimdedir. `issues[].index`, gönderilen `candles` (alt mum hatasında `lower_candles`) dizisindeki konumdur (oturumdaki bar numarası değildir). `POST /analyze`'ın alt zaman dilimi hataları (`LOWER_*`) da bu biçimdedir (`issues: []`).
 
 <!-- example: SessionErrorDetail -->
 ```json
@@ -230,22 +292,27 @@ Oturum hataları tek biçimdedir. `issues[].index`, gönderilen `candles` dizisi
 | `IRREGULAR_INTERVAL` | 409 | Mum aralığı `interval`'dan kısa. |
 | `SESSION_NOT_FOUND` | 404 | Oturum yok ya da süresi doldu. Yeniden aç. |
 | `SESSION_LIMIT_REACHED` | 429 | Sunucudaki oturum sayısı dolu. Kullanılmayan oturumları sil ya da bekle. |
+| `LOWER_INTERVAL_INVALID` | 422 | (1.6, R-FRC-5) `lower_candles` var ama `lower_interval` yok, aralık biçimi geçersiz ya da oturum `lower_interval`'sız açılmış. `POST /analyze`'da analiz edilen `timeframe` da gereklidir. |
+| `LOWER_INTERVAL_NOT_DIVISOR` | 422 | (1.6) `lower_interval`, analiz edilen aralığın ondan küçük tam böleni değil. |
+| `LOWER_CANDLES_MISALIGNED` | 422 | (1.6) Bir alt mum üst mumun alt ızgarasında değil ya da üst mumun sınırını aşıyor. |
+| `LOWER_CANDLES_INCONSISTENT` | 422 | (1.6) Bir üst mumun `high`/`low` değeri alt mumlarının uç değerine eşit değil. Aynı kaynaktan yeniden çek. |
 
 Şema doğrulaması (eksik alan, `pivot_scale: 0`, boş `candles` listesi gibi) FastAPI'nin standart `422` biçimiyle döner: `detail` bir listedir ve `code` alanı yoktur.
 
 ## Sürümleme
 
-- Yanıt şeması sürümü: `api_schema_version` = `1.5`. Aynı değer OpenAPI `info.version` alanındadır (`GET /openapi.json`).
+- Yanıt şeması sürümü: `api_schema_version` = `1.6`. Aynı değer OpenAPI `info.version` alanındadır (`GET /openapi.json`) ve `GET /health` yanıtındadır.
 - Yeni alan eklemek küçük sürüm artışıdır. İstemci bilmediği alanları yok saymalıdır.
   - 1.2 → 1.3: `in_progress.tentative_extreme`.
   - 1.3 → 1.4: `in_progress.overshoot_extreme` ve isteğe bağlı `include_candles` sorgu parametresi (varsayılan `true`; göndermeyen istemci için yanıt değişmez).
   - 1.4 → 1.5: `AnalyzeResponse.candle_count` / `first_timestamp` / `last_timestamp`, `SessionOut.structure_changed`, `POST /sessions/{session_id}/close`; aynı değerli mumun yeniden gönderimi `409` yerine `200` (idempotent; yalnızca daha önce hata olan bir durumu kabul eder); ağaç pivotlarının `pivots` ∪ `verification_pivots` içinde bulunması sözleşmede garanti.
+  - 1.5 → 1.6: isteğe bağlı `lower_candles` / `lower_interval` (`POST /analyze`, `POST /sessions`, `POST /sessions/{session_id}/candles`; R-FRC-5), ağaç düğümünde isteğe bağlı `verified_timeframe` / `lower_subwave_count`, `LOWER_*` hata kodları, `HealthResponse.version` / `api_schema_version`, `POST /labels/check`. Alt veri göndermeyen istemci için yanıt değişmez (`api_schema_version` dışında).
 - Alan kaldırmak ya da bir alanın anlamını değiştirmek büyük sürüm artışıdır (2.0).
 - Oturum uç noktaları (`/sessions`) 1.3 ile eklendi.
 
 ## Planlanmayan istekler
 
-crypto-chart isteklerinden (`docs/elliottlens_requests.md`, crypto-chart reposu) 1–5 şema 1.5 ile karşılandı. Aşağıdakiler **planlanmadı**:
+crypto-chart isteklerinden (`docs/elliottlens_requests.md`, crypto-chart reposu) 1–5 şema 1.5 ile, 8 (`/health` sürümü) ve 9 (`POST /labels/check`) şema 1.6 ile karşılandı. 10 (alt zaman dilimi CSV'si) etiket formatı sözleşmesindedir (`docs/contracts/label_format.md`). Aşağıdakiler **planlanmadı**:
 
 - **6. Derece önerisi** (ağaç düğümlerinde Minor, Minute… gibi Elliott derecesi): planlanmadı. Kural belgesi (`docs/elliott_rules.md`) dereceyi zaman dilimine ya da `pivot_scale`'a bağlayan bir kural tanımlamıyor; ElliottLens kimliği olmayan kural uydurmaz. Ağaçtaki `degree` göreli kalır (0 = kök, her alt seviye +1). Mutlak derece adı istemcinin seçimidir (crypto-chart'ın kullanıcı seçimi ve "alt dalga bir alt derece" yaklaşımı bununla tutarlıdır).
 - **7. Aylık aralık (`1M`)**: planlanmadı. Aylık mumun süresi sabit değildir (28–31 gün); oturumun sıra denetimi (`MISSING_CANDLE`, `IRREGULAR_INTERVAL`) ve kapanış denetimi (`timestamp + interval` ≤ sunucu saati) sabit bir `interval` süresine dayanır. `1M` desteği takvim aritmetiği gerektirir ve analiz kalitesine katkısı (aylık grafikte az mum) bu değişikliği şu an gerekçelendirmiyor. `interval` biçimi değişmez: `1M` `422 INVALID_INTERVAL` ile reddedilir; `1w` ve daha kısa aralıklar desteklenir.

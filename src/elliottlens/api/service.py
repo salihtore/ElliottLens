@@ -38,6 +38,7 @@ from elliottlens.parser.lower_tf import (
     LowerTimeframeInput,
     LowerTimeframeVerifier,
     align_lower_timeframe,
+    check_intervals,
     outside_bars_of,
 )
 from elliottlens.parser.near_miss import NearMiss, TruncatedReason, search_near_misses
@@ -121,7 +122,9 @@ class AnalysisLevels:
             scale: tuple(p for p in pivots if p.index <= last)
             for scale, pivots in self.fine_levels.items()
         }
-        return replace(self, fine_levels=fine)
+        # R-FRC-5: likewise only the lower candles of bars up to the last count pivot.
+        lower = None if self.lower is None else self.lower.structural(last)
+        return replace(self, fine_levels=fine, lower=lower)
 
 
 def analysis_levels(
@@ -377,12 +380,17 @@ def prepare_lower(
     lower_candles: Sequence[CandleIn] | None,
     lower_interval: str | None,
     *,
-    symbol: str,
+    symbol: str | None,
+    timeframe: str | None,
 ) -> LowerTimeframeInput | None:
     """Validated R-FRC-5 lower timeframe candles (``None`` when none are given).
 
+    The intervals are checked first (``check_intervals`` against ``timeframe``), then the
+    candles (``validate_ohlcv``).
+
     Raises:
-        LowerTimeframeError: ``LOWER_INTERVAL_INVALID`` when candles come without interval.
+        LowerTimeframeError: ``LOWER_INTERVAL_INVALID`` (no or bad interval) or
+            ``LOWER_INTERVAL_NOT_DIVISOR``.
         OHLCVValidationError: integrity problems of the lower candles (``validate_ohlcv``).
     """
     if lower_candles is None:
@@ -391,6 +399,7 @@ def prepare_lower(
         raise LowerTimeframeError(
             LOWER_INTERVAL_INVALID, "lower candles were given without their interval"
         )
+    check_intervals(timeframe, lower_interval)
     candles = tuple(
         Candle(
             timestamp=_ensure_utc(c.timestamp),
@@ -417,9 +426,26 @@ def _ensure_utc(ts: datetime) -> datetime:
     return ts.astimezone(UTC)
 
 
+def _candle_rows(candles: Sequence[CandleIn]) -> list[list[object]]:
+    return [
+        [_ensure_utc(c.timestamp).isoformat(), c.open, c.high, c.low, c.close, c.volume]
+        for c in candles
+    ]
+
+
 def _deterministic_count_id(request: AnalyzeRequest) -> str:
+    # R-FRC-5 (P25.3): lower candles enter the id only when given (older ids are unchanged).
+    lower: dict[str, object] = (
+        {}
+        if request.lower_candles is None
+        else {
+            "lower_interval": request.lower_interval,
+            "lower_candles": _candle_rows(request.lower_candles),
+        }
+    )
     canonical = json.dumps(
         {
+            **lower,
             "symbol": request.symbol,
             "timeframe": request.timeframe,
             "analysis_mode": request.analysis_mode,
@@ -428,17 +454,7 @@ def _deterministic_count_id(request: AnalyzeRequest) -> str:
             "top_k": request.top_k,
             "truncated_start": request.truncated_start,
             "check_gaps": request.check_gaps,
-            "candles": [
-                [
-                    _ensure_utc(c.timestamp).isoformat(),
-                    c.open,
-                    c.high,
-                    c.low,
-                    c.close,
-                    c.volume,
-                ]
-                for c in request.candles
-            ],
+            "candles": _candle_rows(request.candles),
         },
         separators=(",", ":"),
         sort_keys=True,
@@ -471,7 +487,11 @@ def run_analysis(
     new pivot is confirmed.
     """
     series = prepare_series(request)
-    lower = prepare_lower(lower_candles, lower_interval, symbol=request.symbol)
+    if lower_candles is None and lower_interval is None:
+        lower_candles, lower_interval = request.lower_candles, request.lower_interval
+    lower = prepare_lower(
+        lower_candles, lower_interval, symbol=request.symbol, timeframe=request.timeframe
+    )
     base_scale = base_scale_for(request, series)
     # R-PIV-4 (2N, 4N filtered), R-FRC-4 fine scales, R-FRC-5 lower: see ``analysis_levels``.
     levels = analysis_levels(

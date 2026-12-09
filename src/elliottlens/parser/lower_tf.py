@@ -102,10 +102,33 @@ class LowerTimeframe:
     @property
     def signature(self) -> tuple[object, ...]:
         """Everything of the lower data the structural analysis reads (P20.2 equality)."""
-        return (self.interval, self.candles, self.bar_ranges, self.scales)
+        return (self.interval, self.candles, self.bar_ranges, self.scales, self.levels)
+
+    def structural(self, last_bar: int) -> LowerTimeframe:
+        """The lower data up to analyzed bar ``last_bar`` (the last count pivot, P20.2).
+
+        Every leg ends at a count pivot, so R-FRC-5 reads only the lower candles and pivots of
+        bars up to the last count pivot; later lower candles are dropped here so a full and an
+        incremental analysis read the same lower data.
+        """
+        stop = self.bar_ranges[last_bar][1] if 0 <= last_bar < len(self.bar_ranges) else 0
+        return LowerTimeframe(
+            self.interval,
+            self.candles[:stop],
+            self.bar_ranges[: max(last_bar + 1, 0)],
+            self.scales,
+            tuple(tuple(p for p in level if p.index < stop) for level in self.levels),
+        )
 
 
-def _check_intervals(upper_interval: str | None, lower_interval: str) -> tuple[timedelta, timedelta]:
+def check_intervals(
+    upper_interval: str | None, lower_interval: str
+) -> tuple[timedelta, timedelta]:
+    """Durations of both intervals; the lower one must properly divide the analyzed one.
+
+    Raises:
+        LowerTimeframeError: ``LOWER_INTERVAL_INVALID`` or ``LOWER_INTERVAL_NOT_DIVISOR``.
+    """
     upper = interval_duration(upper_interval)
     lower = interval_duration(lower_interval)
     if lower is None:
@@ -153,7 +176,27 @@ def align_lower_timeframe(
             crossing a bar boundary) or ``LOWER_CANDLES_INCONSISTENT`` (a bar's high/low is
             not its lower candles' extreme).
     """
-    upper_step, lower_step = _check_intervals(upper.timeframe, lower_interval)
+    kept, ranges = align_candles(upper, lower, lower_interval)
+    scales = tuple(sorted(fine_verification_scales(base_scale), reverse=True))
+    levels: tuple[tuple[Pivot, ...], ...] = ()
+    if scales and kept:
+        hierarchy = extract_multiscale_pivots(
+            OHLCVSeries(candles=kept, symbol=upper.symbol, timeframe=lower_interval),
+            tuple(sorted(scales)),
+        )
+        levels = tuple(hierarchy.at_scale(scale) for scale in scales)
+    return LowerTimeframe(lower_interval, kept, ranges, scales, levels)
+
+
+def align_candles(
+    upper: OHLCVSeries, lower: OHLCVSeries, lower_interval: str
+) -> tuple[tuple[Candle, ...], tuple[tuple[int, int], ...]]:
+    """The lower candles inside the analyzed bars and each bar's range of them (R-FRC-5).
+
+    Raises:
+        LowerTimeframeError: see ``align_lower_timeframe`` (every code but the pivots).
+    """
+    upper_step, lower_step = check_intervals(upper.timeframe, lower_interval)
     starts = [c.timestamp for c in upper.candles]
     kept: list[Candle] = []
     owner: list[int] = []
@@ -189,16 +232,7 @@ def align_lower_timeframe(
                 f"bar {bar} ({candle.timestamp.isoformat()}): high/low {candle.high}/"
                 f"{candle.low} but its {lower_interval} candles reach {high}/{low}",
             )
-
-    scales = tuple(sorted(fine_verification_scales(base_scale), reverse=True))
-    levels: tuple[tuple[Pivot, ...], ...] = ()
-    if scales and kept:
-        hierarchy = extract_multiscale_pivots(
-            OHLCVSeries(candles=tuple(kept), symbol=upper.symbol, timeframe=lower_interval),
-            tuple(sorted(scales)),
-        )
-        levels = tuple(hierarchy.at_scale(scale) for scale in scales)
-    return LowerTimeframe(lower_interval, tuple(kept), tuple(ranges), scales, levels)
+    return tuple(kept), tuple(ranges)
 
 
 def _extreme(candles: Sequence[Candle], begin: int, stop: int, kind: str) -> int:
@@ -368,7 +402,9 @@ __all__ = [
     "LowerTimeframeError",
     "LowerTimeframeInput",
     "LowerTimeframeVerifier",
+    "align_candles",
     "align_lower_timeframe",
+    "check_intervals",
     "interval_duration",
     "outside_bars_of",
 ]

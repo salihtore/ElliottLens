@@ -47,7 +47,7 @@ def _openapi_operations() -> set[tuple[str, str]]:
     return {
         (method.upper(), path)
         for path, item in spec["paths"].items()
-        if path == "/health" or path.startswith("/sessions")
+        if path in ("/health", "/labels/check") or path.startswith("/sessions")
         for method in item
     }
 
@@ -196,6 +196,29 @@ def test_version_history_lists_1_5_and_the_unplanned_requests() -> None:
     section = unplanned[1].split("\n## ", 1)[0]
     assert section.count("planlanmadı") >= 2
     assert "derece" in section.lower() and "`1M`" in section
+
+
+def test_openapi_lists_the_1_6_additions() -> None:
+    """P25.3: lower candles (R-FRC-5), /health version, POST /labels/check."""
+    spec = create_app(store=InMemoryCountStore()).openapi()
+    schemas = spec["components"]["schemas"]
+    for name in ("AnalyzeRequest", "SessionCreateRequest"):
+        assert {"lower_candles", "lower_interval"} <= set(schemas[name]["properties"]), name
+    assert "lower_candles" in schemas["CandlesAppendRequest"]["properties"]
+    assert {"status", "version", "api_schema_version"} == set(
+        schemas["HealthResponse"]["properties"]
+    )
+    assert "post" in spec["paths"]["/labels/check"]
+    issue = set(schemas["LabelCheckIssueOut"]["properties"])
+    assert {"count_id", "label", "code", "message", "leg_index", "severity"} <= issue
+
+
+def test_version_history_and_contract_describe_1_6() -> None:
+    assert "1.5 → 1.6" in TEXT
+    for term in ("verified_timeframe", "lower_subwave_count", "R-FRC-5", "`POST /labels/check`"):
+        assert term in TEXT, term
+    examples = {name for _, name, _ in _examples()}
+    assert {"HealthResponse", "LabelCheckRequest", "LabelCheckResponse"} <= examples
 
 
 QUERY_ROW = re.compile(r"^\| `([a-z_]+)` \| `([^`]+)` \| (.+?) \|", re.MULTILINE)

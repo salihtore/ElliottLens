@@ -17,7 +17,11 @@ from elliottlens.api.models import (
     API_SCHEMA_VERSION,
     AnalyzeResponse,
     CandlesAppendRequest,
+    HealthResponse,
     InProgressWaveOut,
+    LabelCheckIssueOut,
+    LabelCheckRequest,
+    LabelCheckResponse,
     LiveCandleIn,
     OvershootExtremeOut,
     RankedCountOut,
@@ -51,12 +55,16 @@ RESPONSES: dict[str, type[BaseModel]] = {
     "RankedCountDto": RankedCountOut,
     "AnalyzeResponseDto": AnalyzeResponse,
     "SessionDto": SessionOut,
+    "HealthResponseDto": HealthResponse,
+    "LabelCheckIssueDto": LabelCheckIssueOut,
+    "LabelCheckResponseDto": LabelCheckResponse,
 }
 #: Request DTOs: same keys, and ``?`` exactly where the model has a default.
 REQUESTS: dict[str, type[BaseModel]] = {
     "LiveCandleDto": LiveCandleIn,
     "SessionCreateRequestDto": SessionCreateRequest,
     "CandlesAppendRequestDto": CandlesAppendRequest,
+    "LabelCheckRequestDto": LabelCheckRequest,
 }
 
 
@@ -107,5 +115,12 @@ def test_session_error_codes_match_the_server() -> None:
 def test_schema_version_constant_matches_the_api() -> None:
     m = re.search(r'^export const API_SCHEMA_VERSION = "([\d.]+)";$', TYPES_TS, re.MULTILINE)
     assert m is not None
-    # 1.4 (P23.4) -> 1.5 (P24.6: candle range, structure_changed, close endpoint).
-    assert m.group(1) == API_SCHEMA_VERSION == "1.5"
+    # 1.4 (P23.4) -> 1.5 (P24.6: candle range, structure_changed, close endpoint)
+    # -> 1.6 (P25.3: lower candles R-FRC-5, /health version, POST /labels/check).
+    assert m.group(1) == API_SCHEMA_VERSION == "1.6"
+
+
+def test_wave_node_carries_the_optional_lower_timeframe_fields() -> None:
+    node = _interfaces()["WaveNodeDto"]
+    assert node["verified_timeframe"] == (True, "string")
+    assert node["lower_subwave_count"] == (True, "number")

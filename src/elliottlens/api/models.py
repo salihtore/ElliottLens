@@ -21,7 +21,10 @@ from elliottlens.scoring.ranking import DEFAULT_TOP_K
 # 1.5 (P24.6): ``candle_count`` / ``first_timestamp`` / ``last_timestamp`` (P24.3),
 # ``SessionOut.structure_changed`` (P24.5), ``POST /sessions/{id}/close`` (P24.2), idempotent
 # re-send of identical candles (P24.1), tree pivot guarantee in the contract (P24.4).
-API_SCHEMA_VERSION: str = "1.5"
+# 1.6 (P25.3): optional ``lower_candles`` + ``lower_interval`` on ``/analyze`` and sessions
+# (R-FRC-5), tree nodes verified on them carry ``verified_timeframe``; ``/health`` reports
+# ``version`` and ``api_schema_version``; ``POST /labels/check``.
+API_SCHEMA_VERSION: str = "1.6"
 
 
 class CandleIn(BaseModel):
@@ -48,6 +51,10 @@ class AnalyzeRequest(BaseModel):
     top_k: int = Field(default=DEFAULT_TOP_K, ge=1, le=10)
     truncated_start: bool = False
     check_gaps: bool = True
+    # R-FRC-5 (P25.3): candles of one lower timeframe (a proper divisor of ``timeframe``)
+    # that verify legs no R-FRC-4 scale verifies; both or neither.
+    lower_candles: list[CandleIn] | None = None
+    lower_interval: str | None = None
 
 
 class PivotOut(BaseModel):
@@ -283,12 +290,17 @@ class SessionCreateRequest(BaseModel):
     analysis_mode: Literal["recent", "full"] = "recent"
     max_depth: int = Field(default=2, ge=1, le=4)
     top_k: int = Field(default=DEFAULT_TOP_K, ge=1, le=10)
+    # R-FRC-5 (P25.3): lower timeframe of the session (closed candles only, like ``candles``).
+    lower_interval: str | None = None
+    lower_candles: list[LiveCandleIn] | None = None
 
 
 class CandlesAppendRequest(BaseModel):
     """Input payload for ``POST /sessions/{id}/candles`` (P20.1): newly closed candles."""
 
     candles: list[LiveCandleIn] = Field(min_length=1)
+    # R-FRC-5 (P25.3): newly closed lower timeframe candles (session needs ``lower_interval``).
+    lower_candles: list[LiveCandleIn] | None = None
 
 
 class SessionOut(BaseModel):
@@ -311,9 +323,49 @@ class SessionOut(BaseModel):
 
 
 class HealthResponse(BaseModel):
-    """Service liveness payload."""
+    """Service liveness payload (P25.3: package version and API schema version)."""
 
     status: Literal["ok"] = "ok"
+    version: str
+    api_schema_version: str = API_SCHEMA_VERSION
+
+
+class LabelCheckRequest(BaseModel):
+    """Input payload for ``POST /labels/check`` (P25.3, crypto-chart request 9).
+
+    ``label_file`` is a label file of ``docs/contracts/label_format.md`` (schema_version 1 or
+    2); ``candles_csv`` is the text of the CSV its ``candles_file`` names.
+    """
+
+    label_file: dict[str, Any]
+    candles_csv: str
+
+
+class LabelCheckIssueOut(BaseModel):
+    """One finding of ``POST /labels/check``.
+
+    ``severity`` "error" blocks the import (label contract ``LBL-*`` codes); "warning" does
+    not (v1 conversion notes, Elliott rule findings ``R-*`` of the audit). ``label`` is the
+    pivot label, ``leg_index`` the 0-based leg of the count ending at that pivot (the first
+    leg for the count's first pivot); ``None`` when the finding has no place in a count.
+    ``base_scale`` is the scale N of a rule finding (auto N or N_label), else ``None``.
+    """
+
+    severity: Literal["error", "warning"]
+    code: str
+    message: str
+    count_id: str | None = None
+    label: str | None = None
+    leg_index: int | None = None
+    base_scale: int | None = None
+
+
+class LabelCheckResponse(BaseModel):
+    """Output payload for ``POST /labels/check``: ``ok`` = no error (import succeeds)."""
+
+    api_schema_version: str = API_SCHEMA_VERSION
+    ok: bool
+    issues: list[LabelCheckIssueOut]
 
 
 class ReviewDecisionRequest(BaseModel):

@@ -36,6 +36,14 @@ from elliottlens.data.validation import (
     OHLCVValidationError,
     validate_ohlcv,
 )
+from elliottlens.parser.lower_tf import (
+    LOWER_CANDLES_INCONSISTENT,
+    LOWER_CANDLES_MISALIGNED,
+    LOWER_INTERVAL_NOT_DIVISOR,
+    LowerTimeframeError,
+    align_candles,
+    check_intervals,
+)
 
 #: Defaults of ``SessionConfig`` (overridable with the ``ENV_*`` environment variables).
 DEFAULT_SESSION_TTL_SECONDS: int = 1800
@@ -69,9 +77,25 @@ SESSION_ERROR_CODES: dict[str, int] = {
     "IRREGULAR_INTERVAL": 409,
     "SESSION_NOT_FOUND": 404,
     "SESSION_LIMIT_REACHED": 429,
+    # R-FRC-5 (P25.3): lower timeframe candles (codes of ``LowerTimeframeError``).
+    "LOWER_INTERVAL_INVALID": 422,
+    "LOWER_INTERVAL_NOT_DIVISOR": 422,
+    "LOWER_CANDLES_MISALIGNED": 422,
+    "LOWER_CANDLES_INCONSISTENT": 422,
 }
 
 Clock = Callable[[], datetime]
+
+
+def lower_session_error(exc: LowerTimeframeError) -> SessionError:
+    """The ``SessionError`` of a coded lower timeframe error (R-FRC-5)."""
+    if exc.code == LOWER_INTERVAL_NOT_DIVISOR:
+        return SessionError(422, "LOWER_INTERVAL_NOT_DIVISOR", exc.message)
+    if exc.code == LOWER_CANDLES_MISALIGNED:
+        return SessionError(422, "LOWER_CANDLES_MISALIGNED", exc.message)
+    if exc.code == LOWER_CANDLES_INCONSISTENT:
+        return SessionError(422, "LOWER_CANDLES_INCONSISTENT", exc.message)
+    return SessionError(422, "LOWER_INTERVAL_INVALID", exc.message)
 
 
 def _utc_now() -> datetime:
@@ -209,6 +233,39 @@ def check_sequence(
         raise SessionError(422, "INVALID_CANDLE", "invalid OHLC values", issues) from exc
 
 
+def lower_session_step(interval: str, lower_interval: str | None) -> timedelta | None:
+    """Duration of the session's lower interval (R-FRC-5), ``None`` without one.
+
+    Raises:
+        SessionError: ``LOWER_INTERVAL_INVALID`` / ``LOWER_INTERVAL_NOT_DIVISOR`` (422).
+    """
+    if lower_interval is None:
+        return None
+    try:
+        return check_intervals(interval, lower_interval)[1]
+    except LowerTimeframeError as exc:
+        raise lower_session_error(exc) from exc
+
+
+def check_lower_consistency(
+    interval: str,
+    candles: Sequence[CandleIn],
+    lower_interval: str,
+    lower_candles: Sequence[CandleIn],
+) -> None:
+    """R-FRC-5: the lower candles fit the analyzed ones (grid, high/low equality).
+
+    Raises:
+        SessionError: ``LOWER_CANDLES_MISALIGNED`` / ``LOWER_CANDLES_INCONSISTENT`` (422).
+    """
+    upper = OHLCVSeries(candles=tuple(map(_candle, candles)), timeframe=interval)
+    lower = OHLCVSeries(candles=tuple(map(_candle, lower_candles)), timeframe=lower_interval)
+    try:
+        align_candles(upper, lower, lower_interval)
+    except LowerTimeframeError as exc:
+        raise lower_session_error(exc) from exc
+
+
 def replayed_count(
     session_candles: Sequence[CandleIn], candles: Sequence[CandleIn], step: timedelta
 ) -> tuple[int, Candle | None]:
@@ -268,9 +325,13 @@ class LiveSession:
     last_access: datetime
     lock: threading.Lock = field(default_factory=threading.Lock)
     _analyzer: IncrementalAnalyzer | None = None
-    _analysis: tuple[int, AnalyzeResponse] | None = None
+    _analysis: tuple[tuple[int, int], AnalyzeResponse] | None = None
 
     cache: StructureCache[StructuralAnalysis] | None = None
+    # R-FRC-5 (P25.3): lower timeframe of the session (``None`` = none).
+    lower_interval: str | None = None
+    lower_step: timedelta | None = None
+    lower_candles: list[CandleIn] = field(default_factory=list)
 
     @property
     def analyzer(self) -> IncrementalAnalyzer:
@@ -284,8 +345,18 @@ class LiveSession:
                 max_depth=self.max_depth,
                 top_k=self.top_k,
                 cache=self.cache,
+                lower_interval=self.lower_interval,
             )
         return self._analyzer
+
+    @property
+    def _lower(self) -> list[CandleIn] | None:
+        """Lower candles passed to the analysis (``None`` when the session has none)."""
+        return self.lower_candles if self.lower_candles else None
+
+    @property
+    def _state(self) -> tuple[int, int]:
+        return len(self.candles), len(self.lower_candles)
 
     def structure_changed(self) -> bool:
         """P24.5: the next ``analysis()`` rebuilds the structure (new pivot, N or first call).
@@ -293,15 +364,22 @@ class LiveSession:
         Compared with the session's last analysis, not its last append: a change stays
         pending (true) until analyzed. Only the pivot levels are computed.
         """
-        if self._analysis is not None and self._analysis[0] == len(self.candles):
+        if self._analysis is not None and self._analysis[0] == self._state:
             return False  # the current candles are already analyzed (memoized)
-        return self.analyzer.structure_changed(self.candles)
+        try:
+            return self.analyzer.structure_changed(self.candles, self._lower)
+        except LowerTimeframeError as exc:
+            raise lower_session_error(exc) from exc
 
     def analysis(self) -> AnalyzeResponse:
         """Analysis of the current candles (equal to ``POST /analyze``); memoized per length."""
-        count = len(self.candles)
-        if self._analysis is None or self._analysis[0] != count:
-            self._analysis = (count, self.analyzer.analyze(self.candles))
+        state = self._state
+        if self._analysis is None or self._analysis[0] != state:
+            try:
+                result = self.analyzer.analyze(self.candles, self._lower)
+            except LowerTimeframeError as exc:
+                raise lower_session_error(exc) from exc
+            self._analysis = (state, result)
         return self._analysis[1]
 
 
@@ -336,13 +414,34 @@ class SessionStore:
         for sid in [s for s, v in self._sessions.items() if self._expired(v, now)]:
             del self._sessions[sid]
 
-    def _check_size(self, count: int) -> None:
-        if count > self.config.max_candles:
+    def _check_size(self, count: int, factor: int = 1) -> None:
+        """``factor``: lower candles per analyzed candle (R-FRC-5 lower list, else 1)."""
+        limit = self.config.max_candles * factor
+        if count > limit:
             raise SessionError(
                 422,
                 "SESSION_CANDLE_LIMIT",
-                f"a session holds at most {self.config.max_candles} candles, got {count}",
+                f"a session holds at most {limit} candles, got {count}",
             )
+
+    def _lower_batch(
+        self,
+        session_lower: Sequence[CandleIn],
+        candles: Sequence[LiveCandleIn],
+        lower_interval: str,
+        lower_step: timedelta,
+        factor: int,
+    ) -> list[CandleIn]:
+        """New lower candles of a batch (R-FRC-5): closed, idempotent replay, in sequence."""
+        check_closed(candles, lower_step, self._now())
+        plain = [_plain(c) for c in candles]
+        replayed, previous = (
+            replayed_count(session_lower, plain, lower_step) if session_lower else (0, None)
+        )
+        new = plain[replayed:]
+        self._check_size(len(session_lower) + len(new), factor)
+        check_sequence(previous, plain, lower_interval, lower_step)
+        return new
 
     def out(self, session: LiveSession) -> SessionOut:
         """Public state of ``session`` (P24.5: with ``structure_changed``)."""
@@ -372,6 +471,19 @@ class SessionStore:
         check_closed(request.candles, step, now)
         candles = [_plain(c) for c in request.candles]
         check_sequence(None, candles, request.interval, step)
+        lower_step = lower_session_step(request.interval, request.lower_interval)
+        if request.lower_candles and lower_step is None:
+            raise SessionError(
+                422, "LOWER_INTERVAL_INVALID", "R-FRC-5: lower candles need a lower_interval"
+            )
+        lower: list[CandleIn] = []
+        if request.lower_candles and request.lower_interval and lower_step is not None:
+            lower = self._lower_batch(
+                [], request.lower_candles, request.lower_interval, lower_step, step // lower_step
+            )
+            check_lower_consistency(
+                request.interval, candles, request.lower_interval, lower
+            )
         session = LiveSession(
             session_id=uuid.uuid4().hex,
             symbol=request.symbol,
@@ -384,6 +496,9 @@ class SessionStore:
             candles=candles,
             last_access=now,
             cache=self.cache,
+            lower_interval=request.lower_interval,
+            lower_step=lower_step,
+            lower_candles=lower,
         )
         with self._lock:
             self._sweep(now)
@@ -413,16 +528,26 @@ class SessionStore:
             session.last_access = now
             return session
 
-    def append(self, session_id: str, candles: Sequence[LiveCandleIn]) -> LiveSession:
+    def append(
+        self,
+        session_id: str,
+        candles: Sequence[LiveCandleIn],
+        lower_candles: Sequence[LiveCandleIn] | None = None,
+    ) -> LiveSession:
         """Append closed candles that continue the session; all-or-nothing.
 
         P24.1: leading candles identical to the session's (same timestamp and OHLCV) are
         skipped, so re-sending a batch is idempotent; the whole batch is still validated as
         one sequence and nothing changes if any candle is refused.
 
+        R-FRC-5 (P25.3): ``lower_candles`` follow the same rules on the session's lower
+        timeframe, and the lower candles must stay consistent with the analyzed ones; the
+        upper and lower batches are accepted or refused together.
+
         Raises:
             SessionError: unknown session, unclosed/out-of-order/invalid candles, a replayed
-                candle with other values (``DUPLICATE_TIMESTAMP``), size limit.
+                candle with other values (``DUPLICATE_TIMESTAMP``), size limit, lower
+                timeframe codes (``LOWER_*``).
         """
         session = self.get(session_id)
         with session.lock:
@@ -432,7 +557,30 @@ class SessionStore:
             new = plain[replayed:]
             self._check_size(len(session.candles) + len(new))
             check_sequence(previous, plain, session.interval, session.step)
+            new_lower: list[CandleIn] = []
+            if lower_candles:
+                if session.lower_interval is None or session.lower_step is None:
+                    raise SessionError(
+                        422,
+                        "LOWER_INTERVAL_INVALID",
+                        "R-FRC-5: the session was created without lower_interval",
+                    )
+                new_lower = self._lower_batch(
+                    session.lower_candles,
+                    lower_candles,
+                    session.lower_interval,
+                    session.lower_step,
+                    session.step // session.lower_step,
+                )
+            if session.lower_interval is not None and (session.lower_candles or new_lower):
+                check_lower_consistency(
+                    session.interval,
+                    [*session.candles, *new],
+                    session.lower_interval,
+                    [*session.lower_candles, *new_lower],
+                )
             session.candles.extend(new)
+            session.lower_candles.extend(new_lower)
         return session
 
     def analysis(self, session_id: str) -> AnalyzeResponse:
