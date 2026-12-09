@@ -1,5 +1,5 @@
-"""Lower timeframe data each gold label needs (P25.5; since P26.1
-``docs/quality/P26_lower_tf_needs.json``, the frozen P25 file is history).
+"""Lower timeframe data each gold label needs (P25.5; since P27.3
+``docs/quality/P27_lower_tf_needs.json``, the frozen P25 and P26 files are history).
 
 crypto-chart fetches lower timeframe candles for a saved label with this list (its request
 10, ``docs/elliottlens_requests.md``). For every label file: the lower interval
