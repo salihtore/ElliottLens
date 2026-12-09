@@ -41,6 +41,21 @@ def test_missing_folder_is_reported(tmp_path: Path) -> None:
     ]
 
 
+def test_p28_manifest_shape() -> None:
+    manifest = json.loads((MANIFESTS / "labels_snapshot_P28.json").read_text(encoding="utf-8"))
+    assert manifest["directory"] == "data/labels_snapshots/P28"
+    assert manifest["reports"] == [
+        "docs/quality/P28_gold_report.md",
+        "docs/quality/P28_lower_tf_needs.json",
+    ]
+    files = manifest["files"]
+    assert sum(name.endswith(".json") for name in files) == 5
+    assert not [name for name in files if ".bak" in name]
+    assert all(len(digest) == 64 for digest in files.values())
+    for report in manifest["reports"]:
+        assert (ROOT / report).is_file()
+
+
 def test_p19_manifest_shape() -> None:
     manifest = json.loads((MANIFESTS / "labels_snapshot_P19.json").read_text(encoding="utf-8"))
     assert manifest["directory"] == "data/labels_snapshots/P19"

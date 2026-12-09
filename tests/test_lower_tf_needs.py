@@ -14,6 +14,7 @@ from itertools import pairwise
 from pathlib import Path
 
 import pytest
+from labels_snapshot import label_snapshot
 from script_loader import load_script
 
 from elliottlens.labels.goldset import discover_label_set
@@ -87,9 +88,10 @@ def test_p26_file_is_reproduced_without_lower_data() -> None:
 @pytest.mark.skipif(not REAL_LABELS.is_dir(), reason="data/labels is not in git")
 def test_p28_file_is_generated_with_the_lower_data() -> None:
     # P27.3: new lists are made with the lower data (human decision at P27). P28.4: the
-    # generation test moved from the P27 file (frozen history) to the P28 file.
+    # generation test moved from the P27 file (frozen history) to the P28 file. It runs from
+    # the P28 snapshot (sha256 manifest), so the backfill this list asks for does not break it.
     script = load_script("lower_tf_needs")
-    assert NEEDS.read_text(encoding="utf-8") == script.render(REAL_LABELS)
+    assert NEEDS.read_text(encoding="utf-8") == script.render(label_snapshot("P28"))
 
 
 def test_each_list_names_the_same_labels_with_no_more_short_legs() -> None:

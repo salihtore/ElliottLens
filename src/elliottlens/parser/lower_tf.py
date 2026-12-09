@@ -43,6 +43,7 @@ from typing import Literal
 
 from elliottlens.data.schema import Candle, OHLCVSeries
 from elliottlens.data.validation import TIMEFRAME_UNIT_SECONDS
+from elliottlens.parser.near_miss import LegDiagnosis, diagnose_leg
 from elliottlens.parser.recursive import (
     DEFAULT_MAX_COUNTS_PER_SPAN,
     DEFAULT_MAX_DEPTH,
@@ -414,6 +415,34 @@ def leg_lower_candle_count(
 VerifyKey = tuple[int, int, str, str, int, WavePosition | None]
 
 
+@dataclass(frozen=True, slots=True)
+class LowerLegDiagnosis:
+    """R-FRC-5 verification of one leg explained (P28.2; reporting only).
+
+    Attributes:
+        interval: Lower interval.
+        verified: Whether ``verify`` verified the leg.
+        reason: ``verify``'s reason when not verified: R-FRC-5 (no lower candle for a bar of
+            the leg; the lower data was not tried), R-PIV-6, R-PIV-3 (every scale has a pivot
+            beyond an end, P28) or R-FRC-3 (no verified 3/5 parse); ``None`` when verified.
+        end_beyond_scales: Lower scales left out because a pivot next to an end goes beyond
+            it (R-PIV-3, P28).
+        diagnosis: ``diagnose_leg`` on the other (anchored) lower scales, in lower candle
+            indices; ``None`` when the leg was not parsed (``reason`` R-FRC-5/R-PIV-6/R-PIV-3).
+    """
+
+    interval: str
+    verified: bool
+    reason: Violation | None
+    end_beyond_scales: tuple[int, ...]
+    diagnosis: LegDiagnosis | None
+
+    @property
+    def tried(self) -> bool:
+        """Whether the lower candles cover the leg (the lower data was tried)."""
+        return self.reason is None or self.reason.rule_id is not RuleId.R_FRC_5
+
+
 @dataclass(slots=True)
 class LowerTimeframeVerifier:
     """R-FRC-5 verifier shared by a parser chain (``RecursiveParser(lower_verifier=...)``).
@@ -449,19 +478,20 @@ class LowerTimeframeVerifier:
             self._memo[key] = found
         return found
 
-    def _verify(
-        self,
-        start: Pivot,
-        end: Pivot,
-        remaining_depth: int,
-        position: WavePosition | None,
-    ) -> tuple[tuple[WaveNode, ...], Violation | None]:
+    def _prepare(
+        self, start: Pivot, end: Pivot
+    ) -> tuple[int, int, dict[int, tuple[Pivot, ...] | None]] | Violation:
+        """The lower ends and each scale's anchored pivots of a leg, or why there are none.
+
+        Shared by ``verify`` and ``diagnose``: no lower candle for a bar of the leg (R-FRC-5),
+        an R-PIV-6 block, or every scale having a pivot beyond an end (R-PIV-3, P28).
+        """
         lower = self.lower
         ranges = lower.bar_ranges
         if not lower.scales or any(
             ranges[bar][0] == ranges[bar][1] for bar in range(start.index, end.index + 1)
         ):
-            return (), Violation(
+            return Violation(
                 RuleId.R_FRC_5,
                 f"R-FRC-5: no {lower.interval} candles for every bar of leg "
                 f"{start.index}->{end.index} (R-FRC-3 holds)",
@@ -471,22 +501,66 @@ class LowerTimeframeVerifier:
         last = _extreme(candles, *ranges[end.index], end.kind)
         blocked = self._outside_bar_block(start, end, first, last)
         if blocked is not None:
-            return (), blocked
+            return blocked
         # P28: the ends are pivots of every lower scale; a scale with a same-kind pivot beyond
         # an end next to it does not verify the leg (R-PIV-3) and leaves the chain.
-        anchored = [
-            anchored_level(
+        anchored = {
+            scale: anchored_level(
                 level, candles, start=(first, start.kind), end=(last, end.kind), scale=scale
             )
             for scale, level in zip(lower.scales, lower.levels, strict=True)
-        ]
-        usable = tuple(level for level in anchored if level is not None)
-        if not usable:
-            return (), Violation(
+        }
+        if all(level is None for level in anchored.values()):
+            return Violation(
                 RuleId.R_PIV_3,
                 f"R-PIV-3: R-FRC-5: on every {lower.interval} scale a lower pivot next to an "
                 f"end of leg {start.index}->{end.index} goes beyond that end (R-FRC-3 holds)",
             )
+        return first, last, anchored
+
+    def diagnose(
+        self,
+        start: Pivot,
+        end: Pivot,
+        remaining_depth: int,
+        position: WavePosition | None,
+    ) -> LowerLegDiagnosis:
+        """Why the leg ``start -> end`` is (not) verified on the lower candles (P28.2).
+
+        Reporting only, like ``diagnose_leg`` (which it runs on the anchored lower scales,
+        the coarsest usable one as the leg's scale): nothing here changes ``verify``.
+        """
+        nodes, reason = self.verify(start, end, remaining_depth, position)
+        prepared = self._prepare(start, end)
+        if isinstance(prepared, Violation):
+            return LowerLegDiagnosis(self.lower.interval, bool(nodes), prepared, (), None)
+        first, last, anchored = prepared
+        usable = {scale: level for scale, level in anchored.items() if level is not None}
+        blocked = tuple(scale for scale, level in anchored.items() if level is None)
+        diagnosis = diagnose_leg(
+            usable,
+            start_bar=first,
+            end_bar=last,
+            scale=max(usable),
+            remaining_depth=remaining_depth,
+            wave_position=position,
+        )
+        return LowerLegDiagnosis(self.lower.interval, bool(nodes), reason, blocked, diagnosis)
+
+    def _verify(
+        self,
+        start: Pivot,
+        end: Pivot,
+        remaining_depth: int,
+        position: WavePosition | None,
+    ) -> tuple[tuple[WaveNode, ...], Violation | None]:
+        lower = self.lower
+        prepared = self._prepare(start, end)
+        if isinstance(prepared, Violation):
+            return (), prepared
+        first, last, anchored = prepared
+        candles = lower.candles
+        usable = tuple(level for level in anchored.values() if level is not None)
         parser = RecursiveParser(
             max_depth=self.max_depth,
             max_counts_per_span=self.max_counts_per_span,
@@ -648,6 +722,7 @@ __all__ = [
     "LOWER_INTERVAL_NOT_DIVISOR",
     "LOWER_TICK_TOLERANCE",
     "LowerCheck",
+    "LowerLegDiagnosis",
     "LowerTimeframe",
     "LowerTimeframeError",
     "LowerTimeframeInput",
