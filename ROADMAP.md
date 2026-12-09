@@ -217,6 +217,18 @@ Kısıtlar (insan): kural belgesine dokunma, test gevşetme yok, dosya düzenlem
 - [x] P24.6 Şema 1.5 ve sözleşme: `API_SCHEMA_VERSION` 1.4 → 1.5; sözleşme ve örnekler gerçek çıktıdan; istek 6 ve 7 "planlanmadı" (gerekçeli) — kabul: OpenAPI ve `web/src/types.ts` tutarlılık testleri yeşil.
 Kabul testi (insan): `docs/gates/P24.md`'yi oku (verify ve `--full` test sayısı ve süre; kısa oynatmada artımlı = tam, yeni alanlar dahil; uvicorn ile gerçek HTTP denemesi: yinelenen mum, close, structure_changed); PR main'e açık, merge edilmemiş.
 
+## Faz 25 — Alt zaman dilimiyle doğrulama
+Amaç: R-FRC-4 ölçeklerinde doğrulanamayan ya da R-PIV-6 engelli bacakları alt zaman dilimi mumlarıyla doğrulamak (R-FRC-5); API, sözleşme ve etiket formatını buna göre genişletmek. Kurallar: R-FRC-3, R-FRC-4, R-FRC-5, R-PIV-6, R-MEAS-1.
+Sıra (insan): Faz 24'ün ardından, P21'den (kural ayarı) önce yürütülür; dosya sırası iş sırasıdır.
+Kısıtlar (insan): kural belgesine dokunma (R-FRC-5'i insan ekledi), test gevşetme yok, dosya düzenlemesi yalnızca Edit/Write ile, kural belirsizliğinde PROGRESS "Kural soruları"na yaz ve o kısımda dur. Analiz hattına dokunan commit'lerden önce `scripts/verify.py --full`. Her görev ayrı commit, dal `feat/p25-lower-tf`.
+
+- [ ] P25.1 Kural belgesi: R-FRC-5'in varlığını ve metnini sınayan metin testleri; belgenin sha256'sına bağlı kontrol varsa yeni değer; belge insan değişikliği olarak ayrı commit — kabul: test.
+- [ ] P25.2 Motor: `run_analysis`'e isteğe bağlı alt zaman dilimi mumları; R-FRC-5 uygulaması; alt verinin üst mumlarla tutarlılık denetimi (üst mumun high/low'u alt mumların uç değerine eşit), tutarsızlıkta kodlu hata. Alt veri yoksa çıktı bayt bayt aynı (mevcut testler ve gold baseline değişmeden yeşil) — kabul: sentetik testler (üstte doğrulanamayıp altta doğrulanan bacak, altta da doğrulanamayan bacak, R-PIV-6 engelinin kalkması, tutarsız alt veri).
+- [ ] P25.3 API ve sözleşme: `/analyze` ve oturumlara isteğe bağlı `lower_candles` + `lower_interval` (oturumda yalnızca kapanmış alt mumlar; artımlı = tam eşitliği alt veriyle de); yeni alan `verified_timeframe`; `/health`'e `version` ve `schema` (crypto-chart istek 8); `POST /labels/check` (check_label mantığı JSON: hata/uyarı listesi, her maddede bacak indeksi, kod, mesaj). Şema 1.6 — kabul: test; sözleşme, OpenAPI testleri ve `web/src/types.ts` güncel.
+- [ ] P25.4 Etiket formatı: label_format v2'ye isteğe bağlı alt zaman dilimi CSV başvurusu (geriye uyumlu küçük sürüm); şema, sözleşme, import_labels, check_label ve gold_report kullanır; check_label kısa bacak kuralı: alt veri yoksa hata, varsa ve bacak altta ≥ 8 mumsa geçer — kabul: test.
+- [ ] P25.5 Altın küme ihtiyacı: her etiket için gereken alt zaman dilimi ve zaman aralığı makinece okunur listede (`docs/quality/P25_lower_tf_needs.json`; crypto-chart bu listeyle veri çeker) — kabul: test + dosya.
+Kabul testi (insan): `docs/gates/P25.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil; PR main'e açık, merge edilmemiş.
+
 ## Faz 12 — Profesyonel arayüz
 
 Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başlamadan önce dosyayı tamamen oku.
@@ -229,7 +241,7 @@ Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başla
 - [x] P12.6 Responsive, erişilebilirlik ve görsel regresyon (Playwright ekran görüntüleri) — kabul: CI'da ekran görüntüsü testi geçer. (P16.5: CI `e2e` işi Playwright imajında; push yapılmadığı için GitHub'da çalıştırılmadı, aynı imajla yerelde geçti) Kabul testi (insan): uygulamayı aç ve şartnamedeki "kabul kontrol listesi"ni tek tek işaretle.
 - [x] P12.7 Arayüze 'Oto N' seçeneği (R-PIV-5) (P16.5)
 
-Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 12, 9, 8.
+Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 12, 9, 8.
 ## Faz 9 — Yayın
 - [ ] P9.1 Tüm altın testler CI'da regresyon olarak çalışır — kabul: CI yeşil.
 - [ ] P9.2 Dockerfile — kabul: container ayağa kalkar.
