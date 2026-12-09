@@ -44,15 +44,27 @@ def test_fixture_needs() -> None:
     assert needs["short_leg_min_candles"] == SHORT_LEG_MIN_CANDLES
     (label,) = needs["labels"]
     # Pivots from 2026-01-01T05:00 (c1 "0") to 2026-01-02T01:00 (c1 "5"); 1h -> 5m.
+    # P28.6: auto N = 7 (R-PIV-5), largest lower scale N/2 = 3 -> 3 lower candles (15 min)
+    # added on both sides, so the R-FRC-5 ends can be lower pivots (R-PIV-1 needs neighbours).
     assert label["lower_interval"] == "5m"
-    assert (label["start"], label["end"]) == ("2026-01-01T05:00:00Z", "2026-01-02T02:00:00Z")
-    assert label["lower_candles"] == 21 * 12
-    assert label["lower_candles_file"] == "SYNUSDT_5m_20260101T0500Z_20260102T0155Z.csv"
+    assert label["margin_lower_candles"] == 3
+    assert (label["start"], label["end"]) == ("2026-01-01T04:45:00Z", "2026-01-02T02:15:00Z")
+    assert label["lower_candles"] == 21 * 12 + 2 * 3
+    assert label["lower_candles_file"] == "SYNUSDT_5m_20260101T0445Z_20260102T0210Z.csv"
     assert label["reason"] is None
     assert [(c["id"], c["short_legs"]) for c in label["counts"]] == [
         ("c1", ["1", "2", "3", "4", "5"]),
         ("c2", ["A", "B", "C"]),
     ]
+
+
+def test_ignore_lower_keeps_the_range_without_margin() -> None:
+    # P28.6: the P26 condition (frozen file, --ignore-lower) is the pivot range only.
+    (label,) = lower_tf_needs(discover_label_set(FIXTURES), margin=False)["labels"]
+    assert (label["start"], label["end"]) == ("2026-01-01T05:00:00Z", "2026-01-02T02:00:00Z")
+    assert label["lower_candles"] == 21 * 12
+    assert label["lower_candles_file"] == "SYNUSDT_5m_20260101T0500Z_20260102T0155Z.csv"
+    assert "margin_lower_candles" not in label
 
 
 def test_invalid_label_is_listed_with_a_reason() -> None:

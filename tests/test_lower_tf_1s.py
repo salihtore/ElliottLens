@@ -9,7 +9,7 @@ leg; the 1s candles verify A, B and C (R-FRC-5).
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -23,7 +23,11 @@ from elliottlens.api.sessions import SessionConfig, SessionStore
 from elliottlens.api.store import InMemoryCountStore
 from elliottlens.labels import load_label_file
 from elliottlens.labels.goldset import discover_label_set
-from elliottlens.labels.lower_needs import LOWER_INTERVAL_FOR, lower_tf_needs
+from elliottlens.labels.lower_needs import (
+    LOWER_INTERVAL_FOR,
+    lower_tf_needs,
+    margin_lower_candles,
+)
 from elliottlens.labels.short_leg import short_legs
 from elliottlens.parser.lower_tf import check_intervals
 
@@ -166,11 +170,17 @@ def test_one_minute_label_without_lower_csv_has_short_legs(tmp_path: Path) -> No
 
 def test_needs_map_one_minute_to_one_second(tmp_path: Path) -> None:
     assert LOWER_INTERVAL_FOR["1m"] == "1s"
-    write_1m_label(tmp_path, with_lower=False)
+    label_path = write_1m_label(tmp_path, with_lower=False)
     (label,) = lower_tf_needs(discover_label_set(tmp_path))["labels"]
     assert (label["interval"], label["lower_interval"], label["reason"]) == ("1m", "1s", None)
-    first, last = UPPER_1M[4].timestamp, UPPER_1M[14].timestamp
+    # P28.6 (human decision): N/2 lower candles of margin on both sides (auto N of the label).
+    pad = label["margin_lower_candles"]
+    assert pad == margin_lower_candles(load_label_file(label_path))
+    assert pad >= 2
+    margin = timedelta(seconds=pad)
+    first = UPPER_1M[4].timestamp - margin
+    last_open = UPPER_1M[14].timestamp + timedelta(seconds=59) + margin
     assert label["start"] == f"{first:%Y-%m-%dT%H:%M:%SZ}"
-    assert label["lower_candles"] == (14 - 4 + 1) * PER_BAR
-    # File names carry minutes only (contract naming); the last 1s candle opens at :59.
-    assert label["lower_candles_file"] == f"SYNUSDT_1s_{first:{STAMP}}_{last:{STAMP}}.csv"
+    assert label["lower_candles"] == (14 - 4 + 1) * PER_BAR + 2 * pad
+    # File names carry minutes only (contract naming).
+    assert label["lower_candles_file"] == f"SYNUSDT_1s_{first:{STAMP}}_{last_open:{STAMP}}.csv"
