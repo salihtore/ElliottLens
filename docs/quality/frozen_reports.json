@@ -29,6 +29,11 @@
     "P25": {
       "docs/gates/P25.md": "b10a2a75163e9f7e67b006315b44a7309d2ef61c865e992ac5ebc7b92f551443",
       "docs/quality/P25_lower_tf_needs.json": "e2df25eff3c64d8fed979d86f52b9ed6d6b2e876cc87f8ae41f075790d58911d"
+    },
+    "P26": {
+      "docs/gates/P26.md": "d78e24856a897fe6f0325bb35931ca27e8dea08190ee6cc7f73cdd235ed3b19f",
+      "docs/quality/P26_lower_tf_needs.json": "2ecd0cc2f7e734ac8d4de9652e7b5810417b4b827c46b1797900acb061166ceb",
+      "docs/quality/P26_verify_speed.md": "953babbe2837f2828d03c09b4d181cecfe6248bc58958920117416a49633e967"
     }
   }
 }

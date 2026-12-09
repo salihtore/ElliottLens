@@ -27,6 +27,7 @@ APPROVED: P22
 APPROVED: P23
 APPROVED: P24
 APPROVED: P25
+APPROVED: P26
 ## Güncel görev
 ## Engeller
 - [x] Faz 8 koşulu karşılanmıyor (0 etiket). Cevap: Faz 8 ertelendi; ROADMAP.md'de en sona alındı. Önce Faz 10 ve Faz 9 yapılacak, etiketler birikince Faz 8'e dönülecek.
@@ -232,3 +233,4 @@ GATE: P25 insan onayı bekliyor
 - 2026-12-09 | P26.2 | Verify hızı raporu `docs/quality/P26_verify_speed.md` (kod/test değişmedi). Varsayılan 1020 test, boş makinede 83–85 sn (hedef ≤ 80). Darboğaz tek test: `test_p15_report.py::test_real_xrp_p15_report_content` 72 sn (bölünemez, zaten ilk başlıyor); seçim dışı denemede 57 sn (ölçüldü). En yavaş 20 test ve dosya toplamları raporda. Öneri (uygulanmadı, kapsam kaybı → insan kararı): bu testi `slow` yapmak (P22.4 listesine eklemek); budama eşitliği varsayılanda `test_kind_mismatch_pruning` ile sınanmaya devam eder. Kapsam kaybı olmayan alternatif (bölümlere ayırma) değerlendirildi, kazancı daha az | docs(P26.2)
 - 2026-12-09 | GATE P26 | Kapı raporu `docs/gates/P26.md`. `verify --full` 1025 geçti (91 sn); varsayılan 1020 geçti, 5 seçilmedi (100 sn `--full` ardından; boş makinede 83–85 sn, hedefin üstünde: insan kararı, `slow` önerisi). Açık maddeler raporda | docs(gate)
 GATE: P26 insan onayı bekliyor
+- 2026-12-09 | P26 onay | `APPROVED: P26` (insan). İnsan kararıyla `test_p15_report.py::test_real_xrp_p15_report_content` `slow` yapıldı; `test_only_the_agreed_tests_are_slow` listesine `test_p15_report.py` eklendi (P22.4 listesi). Varsayılan verify (bir ölçüm): 1019 geçti, 6 seçilmedi, 74,6 sn pytest / 76 sn duvar (hedef ≤ 80 sn). Ölçüm koşusunda `test_frozen_reports` P26 henüz dondurulmadığı için düştü (sıralama); dondurmadan sonra 1019 geçti, 75,3 sn. `scripts/freeze_reports.py --phase P26` → `frozen P26: 3 files` (`docs/gates/P26.md`, `docs/quality/P26_lower_tf_needs.json`, `docs/quality/P26_verify_speed.md`). Dal `feat/p26-maint`, PR #9 (merge edilmedi). | chore(P26)
