@@ -243,7 +243,7 @@ Amaç: altın kümedeki v1 etiketlerini v2'ye yükseltmek ve alt zaman dilimi ve
 Sıra (insan): Faz 26'nın ardından, P21'den (kural ayarı) önce yürütülür; dosya sırası iş sırasıdır.
 Kısıtlar (insan): kural belgesine dokunma (tick toleransı kural değil, veri tutarlılık denetimidir), test gevşetme yok, dosya düzenlemesi yalnızca Edit/Write ile. Analiz hattına dokunan commit'lerden önce `scripts/verify.py --full`. Her görev ayrı commit, dal `feat/p27-labels-v2`.
 
-- [ ] P27.1 v1 → v2 yükseltme: `data/labels`'taki 3 v1 JSON'u (AVAX 1h, SOL 1m ×2) mevcut v1→v2 dönüştürücüsüyle v2 olarak yeniden yazılır; her birinin `.bak` yedeği alınır. Gold baseline ve tüm altın küme testleri değişmeden yeşil kalır; değişirse yazılmaz, fark raporlanır — kabul: test + baseline aynı.
+- [x] P27.1 v1 → v2 yükseltme: `data/labels`'taki 3 v1 JSON'u (AVAX 1h, SOL 1m ×2) mevcut v1→v2 dönüştürücüsüyle v2 olarak yeniden yazılır; her birinin `.bak` yedeği alınır. Gold baseline ve tüm altın küme testleri değişmeden yeşil kalır; değişirse yazılmaz, fark raporlanır — kabul: test + baseline aynı.
 - [ ] P27.2 Alt veri toleransı: üst mumun high/low'u ile alt mumların uç değeri arasında en fazla 1 tick fark kabul edilir; tick CSV fiyatlarının ondalık basamağından çıkarılır. Fark varsa uyarı `LBL-LOWER-TICK`; 1 tick'ten büyük fark yine hata. Motor (R-FRC-5), içe aktarma ve `/labels/check` aynı kuralı kullanır. Sözleşmeye yazılır, şema 1.7 — kabul: test; sözleşme, OpenAPI testleri ve `web/src/types.ts` güncel.
 - [ ] P27.3 `docs/quality/P27_lower_tf_needs.json` üretilir — kabul: test + dosya.
 Kabul testi (insan): `docs/gates/P27.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil; PR main'e açık, merge edilmemiş.

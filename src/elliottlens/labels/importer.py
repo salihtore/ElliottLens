@@ -115,6 +115,29 @@ def _convert_v1(doc: dict[str, Any], file_name: str) -> list[LabelIssue]:
     return warnings
 
 
+def upgrade_v1_document(
+    doc: dict[str, Any], file_name: str
+) -> tuple[dict[str, Any], tuple[LabelIssue, ...]]:
+    """Return ``doc`` (schema_version 1) as a v2 document and the conversion warnings (P27.1).
+
+    Pure: ``doc`` is not changed. The conversion is exactly the one the importer applies on read
+    (contract "v1 → v2 farkları"); only ``schema_version`` becomes 2, key order is kept. Raises
+    ``ValueError`` unless ``doc`` is a schema-valid v1 document and the result is schema-valid v2.
+    """
+    if _schema_version(doc) != 1:
+        raise ValueError(f"{file_name}: schema_version 1 bekleniyordu")
+    issues = _schema_issues(doc, file_name)
+    if issues:
+        raise ValueError("; ".join(map(str, issues)))
+    upgraded: dict[str, Any] = json.loads(json.dumps(doc))
+    warnings = _convert_v1(upgraded, file_name)
+    upgraded["schema_version"] = 2
+    issues = _schema_issues(upgraded, file_name)
+    if issues:
+        raise ValueError("; ".join(map(str, issues)))
+    return upgraded, tuple(warnings)
+
+
 def _schema_issues(doc: Any, file_name: str) -> list[LabelIssue]:
     version = _schema_version(doc)
     if version is None:
@@ -236,6 +259,9 @@ def inspect_label_file(
     if series is None:
         return tuple(candle_issues), None
 
+    if ignore_lower:
+        doc.pop("lower_interval", None)
+        doc.pop("lower_candles_file", None)
     lower_series, lower_issues = _load_lower(doc, path.parent, series, file_name)
     if lower_issues:
         return tuple(lower_issues), None
@@ -259,9 +285,6 @@ def inspect_label_file(
                     time=parse_utc(pivot["time"]),
                     price=float(pivot["price"]),
                     kind=pivot["kind"],
-    if ignore_lower:
-        doc.pop("lower_interval", None)
-        doc.pop("lower_candles_file", None)
                     label=pivot["label"],
                     bar=bar_by_time[parse_utc(pivot["time"])],
                 )
@@ -322,5 +345,6 @@ __all__ = [
     "inspect_label_file",
     "load_label_file",
     "normalize_v1_degree",
+    "upgrade_v1_document",
     "validate_label_file",
 ]

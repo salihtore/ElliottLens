@@ -209,14 +209,17 @@ def test_v1_warnings_do_not_make_the_file_invalid(tmp_path: Path) -> None:
     assert validate_label_file(_write(tmp_path, doc)) == ()
 
 
-def test_real_gold_set_holds_both_versions_and_is_valid() -> None:
+def test_real_gold_set_is_all_v2_and_valid() -> None:
+    # P27.1 (human decision): the real set was upgraded to v2 (scripts/upgrade_labels.py, the
+    # originals kept as .bak); v1 import stays covered by the fixture tests above.
     if not REAL_LABELS.is_dir() or not any(REAL_LABELS.glob("*.json")):
         pytest.skip("data/labels/ not present (data/ is git-ignored).")
     gold = discover_label_set(REAL_LABELS)
     problems = [str(issue) for entry in gold.entries for issue in entry.issues]
     assert gold.ok, problems
     files = [entry.label_file for entry in gold.entries if entry.label_file is not None]
-    assert {f.schema_version for f in files} == {1, 2}
+    assert {f.schema_version for f in files} == {2}
+    assert all(f.warnings == () for f in files)
     structures = {c.root_structure for f in files for c in f.counts}
     assert "wxyxz" in structures
     assert not structures & {"leading_diagonal", "ending_diagonal"}
