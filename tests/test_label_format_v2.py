@@ -8,6 +8,7 @@ exactly as the contract's "v1 → v2 farkları" section says, with a warning for
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from pathlib import Path
 from typing import Any
@@ -17,6 +18,7 @@ import pytest
 from elliottlens.labels import LabelIssue, load_label_file, validate_label_file
 from elliottlens.labels.goldset import discover_label_set
 from elliottlens.labels.importer import (
+    LBL_LOWER_TICK,
     SCHEMA_PATHS,
     SUPPORTED_SCHEMA_VERSIONS,
     WAVE_DEGREES,
@@ -29,6 +31,8 @@ STEM = "SYNUSDT_1h_20260101T0000Z_20260102T0700Z"
 CSV_NAME = f"{STEM}.csv"
 JSON_NAME = f"{STEM}.json"
 REAL_LABELS = ROOT / "data" / "labels"
+#: Bar and side of a LOWER_CANDLES_TICK message ("bar 101 (...): low 62.0 but ...").
+_TICK_BAR_SIDE = re.compile(r"bar (\d+) \([^)]*\): (high|low) ")
 
 
 def _v1_doc() -> dict[str, Any]:
@@ -219,7 +223,26 @@ def test_real_gold_set_is_all_v2_and_valid() -> None:
     assert gold.ok, problems
     files = [entry.label_file for entry in gold.entries if entry.label_file is not None]
     assert {f.schema_version for f in files} == {2}
-    assert all(f.warnings == () for f in files)
+    warnings = [
+        (entry.json_path.name, w)
+        for entry in gold.entries
+        if entry.label_file is not None
+        for w in entry.label_file.warnings
+    ]
+    assert not [w for _, w in warnings if w.code.startswith("LBL-V1-")]
+    # P28 blocker (human decision 2026-12-10): the 1s backfill gives exactly these one-tick
+    # data warnings (P27.2); a new or different tick warning, or any other warning, breaks it.
+    tick = [
+        (name, *_TICK_BAR_SIDE.search(w.message).groups())  # type: ignore[union-attr]
+        for name, w in warnings
+        if w.code == LBL_LOWER_TICK
+    ]
+    assert tick == [
+        ("SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1).json", "101", "low"),
+        ("SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1).json", "200", "high"),
+        ("SOLUSDT_1m_20261206T1830Z_20261206T1952Z.json", "60", "low"),
+    ]
+    assert len(warnings) == len(tick)
     structures = {c.root_structure for f in files for c in f.counts}
     assert "wxyxz" in structures
     assert not structures & {"leading_diagonal", "ending_diagonal"}

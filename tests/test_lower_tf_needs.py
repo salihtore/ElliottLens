@@ -1,14 +1,16 @@
-"""P25.5/P26.1/P27.3: the lower timeframe data each label needs.
+"""P25.5/P26.1/P27.3/P28.4: the lower timeframe data each label needs.
 
-The generated file is ``docs/quality/P27_lower_tf_needs.json`` since P27.3, made with the lower
-data the backfill added to ``data/labels``. The P25 and P26 files are frozen approved reports
-(history, ``tests/test_frozen_reports.py``); P26 is still reproduced in its own condition
-(without lower data), P25 no longer.
+The generated file is ``docs/quality/P28_lower_tf_needs.json`` since P28.4, made with the lower
+data in ``data/labels`` (including the backfill after P27's approval). The P25, P26 and P27
+files are frozen approved reports (history, ``tests/test_frozen_reports.py``); P26 is still
+reproduced in its own condition (without lower data). P25 and P27 no longer: the data they were
+made from was not kept (P28 blocker, human decision 2026-12-10).
 """
 
 from __future__ import annotations
 
 import json
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -21,8 +23,9 @@ from elliottlens.parser.lower_tf import check_intervals
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "tests" / "fixtures" / "labels"
-#: P27.3: the current list (made with the lower data). The P26 file is frozen history.
-NEEDS = ROOT / "docs" / "quality" / "P27_lower_tf_needs.json"
+#: P28.4: the current list (made with the lower data). The P26 and P27 files are frozen history.
+NEEDS = ROOT / "docs" / "quality" / "P28_lower_tf_needs.json"
+NEEDS_P27 = ROOT / "docs" / "quality" / "P27_lower_tf_needs.json"
 NEEDS_P26 = ROOT / "docs" / "quality" / "P26_lower_tf_needs.json"
 REAL_LABELS = ROOT / "data" / "labels"
 
@@ -70,21 +73,26 @@ def test_p26_file_is_reproduced_without_lower_data() -> None:
 
 
 @pytest.mark.skipif(not REAL_LABELS.is_dir(), reason="data/labels is not in git")
-def test_p27_file_is_generated_with_the_lower_data() -> None:
-    # P27.3: new lists are made with the lower data (human decision at P27).
+def test_p28_file_is_generated_with_the_lower_data() -> None:
+    # P27.3: new lists are made with the lower data (human decision at P27). P28.4: the
+    # generation test moved from the P27 file (frozen history) to the P28 file.
     script = load_script("lower_tf_needs")
     assert NEEDS.read_text(encoding="utf-8") == script.render(REAL_LABELS)
 
 
-def test_p27_file_lists_every_label_with_lower_data_and_fewer_short_legs() -> None:
-    p26 = json.loads(NEEDS_P26.read_text(encoding="utf-8"))
-    p27 = json.loads(NEEDS.read_text(encoding="utf-8"))
-    assert [label["json"] for label in p27["labels"]] == [label["json"] for label in p26["labels"]]
+def test_each_list_names_the_same_labels_with_no_more_short_legs() -> None:
+    docs = [json.loads(p.read_text(encoding="utf-8")) for p in (NEEDS_P26, NEEDS_P27, NEEDS)]
 
     def short(doc: dict) -> int:
         return sum(len(c["short_legs"]) for label in doc["labels"] for c in label["counts"])
 
-    assert short(p27) <= short(p26)
+    for older, newer in pairwise(docs):
+        assert [label["json"] for label in newer["labels"]] == [
+            label["json"] for label in older["labels"]
+        ]
+        assert short(newer) <= short(older)
+    # P28.4: the backfill after P27 left one short leg (SOLUSDT_5m c2 "4").
+    assert short(docs[-1]) == 1
 
 
 def test_committed_file_shape() -> None:

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Write the lower timeframe data each gold label needs (P25.5).
 
-    .venv312/Scripts/python.exe scripts/lower_tf_needs.py --out docs/quality/P27_lower_tf_needs.json
+    .venv312/Scripts/python.exe scripts/lower_tf_needs.py --out docs/quality/P28_lower_tf_needs.json
 
-(P27.3: the current list, made with the lower data in ``data/labels``; the P25 and P26 files
-are frozen history and ``frozen_guard`` refuses to overwrite them. ``--ignore-lower``
+(P28.4: the current list, made with the lower data in ``data/labels``; the P25, P26 and P27
+files are frozen history and ``frozen_guard`` refuses to overwrite them. ``--ignore-lower``
 reproduces P26's condition.)
 
 Reads ``data/labels`` (``--dir``); without ``--out`` prints the JSON. crypto-chart fetches the
