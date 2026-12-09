@@ -229,6 +229,15 @@ Kısıtlar (insan): kural belgesine dokunma (R-FRC-5'i insan ekledi), test gevş
 - [x] P25.5 Altın küme ihtiyacı: her etiket için gereken alt zaman dilimi ve zaman aralığı makinece okunur listede (`docs/quality/P25_lower_tf_needs.json`; crypto-chart bu listeyle veri çeker) — kabul: test + dosya.
 Kabul testi (insan): `docs/gates/P25.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil; PR main'e açık, merge edilmemiş.
 
+## Faz 26 — Bakım
+Amaç: P25 kapısındaki açık maddeler: 1m etiketlerin alt zaman dilimi (1s) ve varsayılan verify süresi.
+Sıra (insan): Faz 25'in ardından, P21'den (kural ayarı) önce yürütülür; dosya sırası iş sırasıdır.
+Kısıtlar (insan): kural belgesine dokunma, test gevşetme yok, dosya düzenlemesi yalnızca Edit/Write ile. Analiz hattına dokunan commit'lerden önce `scripts/verify.py --full`. Kapsam kaybı olacak değişiklik yapılmaz; önerilir ve kapıda bırakılır. Her görev ayrı commit, dal `feat/p26-maint`.
+
+- [x] P26.1 1m → 1s alt zaman dilimi eşlemesi: `1s` aralığı motor, API, etiket formatı ve `lower_tf_needs`'te desteklenir; liste yeni dosyada yeniden üretilir (`docs/quality/P26_lower_tf_needs.json`; P25 dosyası dondurulmuş tarihtir, üretim testi P26 dosyasına taşınır) — kabul: test + dosya.
+- [x] P26.2 Verify hızı: `pytest --durations` ile en yavaş 20 test raporlanır; `slow` aday listesi gerekçesiyle önerilir. Hedef varsayılan verify ≤ 80 sn. Kapsam kaybı olacak değişiklik yapılmaz, öneri kapıda bırakılır — kabul: rapor + test sayısı ve süre.
+Kabul testi (insan): `docs/gates/P26.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil; PR main'e açık, merge edilmemiş.
+
 ## Faz 12 — Profesyonel arayüz
 
 Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başlamadan önce dosyayı tamamen oku.
@@ -241,7 +250,7 @@ Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başla
 - [x] P12.6 Responsive, erişilebilirlik ve görsel regresyon (Playwright ekran görüntüleri) — kabul: CI'da ekran görüntüsü testi geçer. (P16.5: CI `e2e` işi Playwright imajında; push yapılmadığı için GitHub'da çalıştırılmadı, aynı imajla yerelde geçti) Kabul testi (insan): uygulamayı aç ve şartnamedeki "kabul kontrol listesi"ni tek tek işaretle.
 - [x] P12.7 Arayüze 'Oto N' seçeneği (R-PIV-5) (P16.5)
 
-Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 12, 9, 8.
+Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 12, 9, 8.
 ## Faz 9 — Yayın
 - [ ] P9.1 Tüm altın testler CI'da regresyon olarak çalışır — kabul: CI yeşil.
 - [ ] P9.2 Dockerfile — kabul: container ayağa kalkar.

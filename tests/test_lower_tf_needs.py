@@ -1,4 +1,9 @@
-"""P25.5: ``docs/quality/P25_lower_tf_needs.json`` — the lower timeframe data each label needs."""
+"""P25.5/P26.1: the lower timeframe data each label needs.
+
+The generated file is ``docs/quality/P26_lower_tf_needs.json`` since P26.1 (1m -> 1s). The P25
+file is a frozen approved report (history, ``tests/test_frozen_reports.py``); it is no longer
+regenerated.
+"""
 
 from __future__ import annotations
 
@@ -15,12 +20,15 @@ from elliottlens.parser.lower_tf import check_intervals
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "tests" / "fixtures" / "labels"
-NEEDS = ROOT / "docs" / "quality" / "P25_lower_tf_needs.json"
+NEEDS = ROOT / "docs" / "quality" / "P26_lower_tf_needs.json"
 REAL_LABELS = ROOT / "data" / "labels"
 
 
 def test_mapping_is_crypto_charts_and_every_value_divides_its_key() -> None:
-    assert LOWER_INTERVAL_FOR == {"5m": "1m", "15m": "5m", "1h": "5m", "4h": "15m", "1d": "1h"}
+    # crypto-chart's mapping (P25.5) plus 1m -> 1s (P26.1).
+    assert LOWER_INTERVAL_FOR == {
+        "1m": "1s", "5m": "1m", "15m": "5m", "1h": "5m", "4h": "15m", "1d": "1h"
+    }
     for upper, lower in LOWER_INTERVAL_FOR.items():
         check_intervals(upper, lower)  # R-FRC-5: proper divisor, else LowerTimeframeError
 

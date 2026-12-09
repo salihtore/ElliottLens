@@ -1,0 +1,162 @@
+{
+  "format_version": 1,
+  "generated_by": "scripts/lower_tf_needs.py",
+  "contract": "docs/contracts/label_format.md (v2.1: lower_interval, lower_candles_file)",
+  "range": "start = first pivot candle open time; end = last pivot candle close time (exclusive); lower candles are every lower candle in [start, end)",
+  "short_leg_min_candles": 8,
+  "lower_interval_for": {
+    "1m": "1s",
+    "5m": "1m",
+    "15m": "5m",
+    "1h": "5m",
+    "4h": "15m",
+    "1d": "1h"
+  },
+  "labels": [
+    {
+      "json": "AVAXUSDT_1h_20261202T2100Z_20261206T1700Z.json",
+      "symbol": "AVAXUSDT",
+      "interval": "1h",
+      "lower_interval": "5m",
+      "start": "2026-12-04T23:00:00Z",
+      "end": "2026-12-06T17:00:00Z",
+      "lower_candles": 504,
+      "lower_candles_file": "AVAXUSDT_5m_20261204T2300Z_20261206T1655Z.csv",
+      "reason": null,
+      "counts": [
+        {
+          "id": "c1",
+          "start": "2026-12-04T23:00:00Z",
+          "end_pivot": "2026-12-06T16:00:00Z",
+          "short_legs": [
+            "B"
+          ]
+        }
+      ]
+    },
+    {
+      "json": "SOLUSDT_15m_20261203T1330Z_20261207T0115Z.json",
+      "symbol": "SOLUSDT",
+      "interval": "15m",
+      "lower_interval": "5m",
+      "start": "2026-12-06T16:30:00Z",
+      "end": "2026-12-07T01:15:00Z",
+      "lower_candles": 105,
+      "lower_candles_file": "SOLUSDT_5m_20261206T1630Z_20261207T0110Z.csv",
+      "reason": null,
+      "counts": [
+        {
+          "id": "c1",
+          "start": "2026-12-06T16:30:00Z",
+          "end_pivot": "2026-12-07T01:00:00Z",
+          "short_legs": [
+            "2",
+            "4",
+            "5"
+          ]
+        }
+      ]
+    },
+    {
+      "json": "SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1).json",
+      "symbol": "SOLUSDT",
+      "interval": "1m",
+      "lower_interval": "1s",
+      "start": "2026-12-06T16:35:00Z",
+      "end": "2026-12-06T19:21:00Z",
+      "lower_candles": 9960,
+      "lower_candles_file": "SOLUSDT_1s_20261206T1635Z_20261206T1920Z.csv",
+      "reason": null,
+      "counts": [
+        {
+          "id": "c1",
+          "start": "2026-12-06T16:35:00Z",
+          "end_pivot": "2026-12-06T17:46:00Z",
+          "short_legs": [
+            "4"
+          ]
+        },
+        {
+          "id": "c2",
+          "start": "2026-12-06T16:35:00Z",
+          "end_pivot": "2026-12-06T19:20:00Z",
+          "short_legs": []
+        },
+        {
+          "id": "c3",
+          "start": "2026-12-06T17:31:00Z",
+          "end_pivot": "2026-12-06T19:20:00Z",
+          "short_legs": []
+        }
+      ]
+    },
+    {
+      "json": "SOLUSDT_1m_20261206T1830Z_20261206T1952Z.json",
+      "symbol": "SOLUSDT",
+      "interval": "1m",
+      "lower_interval": "1s",
+      "start": "2026-12-06T19:20:00Z",
+      "end": "2026-12-06T19:53:00Z",
+      "lower_candles": 1980,
+      "lower_candles_file": "SOLUSDT_1s_20261206T1920Z_20261206T1952Z.csv",
+      "reason": null,
+      "counts": [
+        {
+          "id": "c1",
+          "start": "2026-12-06T19:20:00Z",
+          "end_pivot": "2026-12-06T19:52:00Z",
+          "short_legs": [
+            "Y"
+          ]
+        }
+      ]
+    },
+    {
+      "json": "SOLUSDT_5m_20261205T1535Z_20261206T2320Z.json",
+      "symbol": "SOLUSDT",
+      "interval": "5m",
+      "lower_interval": "1m",
+      "start": "2026-12-06T16:35:00Z",
+      "end": "2026-12-06T20:40:00Z",
+      "lower_candles": 245,
+      "lower_candles_file": "SOLUSDT_1m_20261206T1635Z_20261206T2039Z.csv",
+      "reason": null,
+      "counts": [
+        {
+          "id": "c1",
+          "start": "2026-12-06T16:35:00Z",
+          "end_pivot": "2026-12-06T19:20:00Z",
+          "short_legs": [
+            "2",
+            "4",
+            "5"
+          ]
+        },
+        {
+          "id": "c2",
+          "start": "2026-12-06T16:35:00Z",
+          "end_pivot": "2026-12-06T17:45:00Z",
+          "short_legs": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5"
+          ]
+        },
+        {
+          "id": "c3",
+          "start": "2026-12-06T19:20:00Z",
+          "end_pivot": "2026-12-06T20:35:00Z",
+          "short_legs": [
+            "W",
+            "X",
+            "Y",
+            "XX",
+            "Z"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -67,7 +67,7 @@ def test_roadmap_phase_order_is_preserved() -> None:
     order = [pid for pid, _ in nt.parse_roadmap(ROADMAP)]
     assert order == [
         "P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P10", "P11", "P13", "P14", "P15",
-        "P16", "P17", "P18", "P19", "P20", "P22", "P23", "P24", "P25", "P12", "P9", "P8",
+        "P16", "P17", "P18", "P19", "P20", "P22", "P23", "P24", "P25", "P26", "P12", "P9", "P8",
     ]
 
 

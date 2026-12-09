@@ -124,7 +124,7 @@ Makine tarafından okunabilir şema: [`label_format.schema.json`](label_format.s
 | `symbol` | string | Büyük harf sembol, ör. `BTCUSDT`. |
 | `interval` | string | Mum aralığı, ör. `15m`, `1h`, `4h`, `1d`. |
 | `candles_file` | string | Eşlik eden CSV'nin dosya adı. |
-| `lower_interval` | string, isteğe bağlı (v2.1) | Alt zaman dilimi CSV'sinin aralığı; `interval`'ın tam böleni ve ondan küçük (ör. `1h` altında `15m`). `lower_candles_file` ile birlikte yazılır. |
+| `lower_interval` | string, isteğe bağlı (v2.1) | Alt zaman dilimi CSV'sinin aralığı; `interval`'ın tam böleni ve ondan küçük (ör. `1h` altında `15m`, `1m` altında `1s`). `lower_candles_file` ile birlikte yazılır. |
 | `lower_candles_file` | string, isteğe bağlı (v2.1) | Alt zaman dilimi CSV'sinin dosya adı (`candles_file` ile aynı adlandırma ve biçim). `lower_interval` ile birlikte yazılır. |
 | `labeler` | string | Etiketleyen kişinin adı (serbest metin). |
 | `created_at` | string | Kaydın oluşturulma zamanı, ISO-8601 UTC saniyeli `Z`. |
@@ -229,7 +229,9 @@ yoktur.
 
 - `lower_interval` ve `lower_candles_file` **ikisi birlikte** yazılır ya da hiç yazılmaz.
 - Alt CSV, [Mum CSV'si](#mum-csvsi) ile aynı biçimdedir (başlık, ISO-8601 UTC açılış zamanı,
-  8 ondalık, yalnızca kapanışı doğrulanmış mumlar). Kapsamı serbesttir (yalnızca bazı
+  8 ondalık, yalnızca kapanışı doğrulanmış mumlar). `1s` desteklenir (P26.1, `1m` etiketlerin
+  alt zaman dilimi). Dosya adındaki `başlangıç`/`bitiş` dakika hassasiyetindedir; `1s` CSV'de
+  saniyeler adda yer almaz (ör. son mum `19:20:59` → `…T1920Z`). Kapsamı serbesttir (yalnızca bazı
   bacakları kapsayabilir); ana CSV'nin dışında kalan alt mumlar yok sayılır.
 - ElliottLens içe aktarırken (kod `LBL-LOWER`, mesajda R-FRC-5 `LOWER_*` kodu) şunları
   denetler: `lower_interval`, `interval`'ın tam böleni (`LOWER_INTERVAL_NOT_DIVISOR`); her alt

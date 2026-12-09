@@ -52,6 +52,9 @@ def test_descent_toggle_restores_the_flag() -> None:
 
 
 @pytest.mark.skipif(not REAL_CSV.is_file(), reason="real XRP CSV not available (git-ignored)")
+# P26 (human decision at the P26 gate): ~72 s, the default verify's critical path; runs with
+# ``verify --full``. Pruning on/off equality stays in the default run (test_kind_mismatch_pruning).
+@pytest.mark.slow
 def test_real_xrp_p15_report_content() -> None:
     report = dr.build_p15_report(REAL_CSV, baseline=BASELINE, timings=False)
     # N=15 had no count before P15 and has counts now (17 at P15; 15 since P18.2, where the
