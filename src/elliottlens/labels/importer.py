@@ -208,8 +208,15 @@ def _load_lower(
     return replace(lower, timeframe=interval), []
 
 
-def inspect_label_file(path: Path) -> tuple[tuple[LabelIssue, ...], LabelFile | None]:
-    """Return ``(issues, label_file)``; ``label_file`` is ``None`` unless there are no issues."""
+def inspect_label_file(
+    path: Path, *, ignore_lower: bool = False
+) -> tuple[tuple[LabelIssue, ...], LabelFile | None]:
+    """Return ``(issues, label_file)``; ``label_file`` is ``None`` unless there are no issues.
+
+    ``ignore_lower`` (P27): read the file as if it had no lower timeframe CSV: the CSV is not
+    read and the ``lower_*`` fields are ``None``. Reproduces reports made before the lower data
+    existed; new analyses use the lower data.
+    """
     file_name = path.name
     if not path.is_file():
         return (LabelIssue(file_name, "LBL-FILE", f"etiket dosyası bulunamadı: {path}"),), None
@@ -252,6 +259,9 @@ def inspect_label_file(path: Path) -> tuple[tuple[LabelIssue, ...], LabelFile | 
                     time=parse_utc(pivot["time"]),
                     price=float(pivot["price"]),
                     kind=pivot["kind"],
+    if ignore_lower:
+        doc.pop("lower_interval", None)
+        doc.pop("lower_candles_file", None)
                     label=pivot["label"],
                     bar=bar_by_time[parse_utc(pivot["time"])],
                 )

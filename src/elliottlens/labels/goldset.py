@@ -71,10 +71,13 @@ def _referenced_csvs(json_path: Path) -> set[str]:
     return {name for name in names if isinstance(name, str)}
 
 
-def discover_label_set(directory: str | Path) -> GoldSet:
+def discover_label_set(directory: str | Path, *, ignore_lower: bool = False) -> GoldSet:
     """Import every ``*.json`` label file directly under ``directory``.
 
     CSV files that no JSON references are reported as ``orphan_csvs`` (not an error).
+    ``ignore_lower`` (P27): every file is read without its lower timeframe CSV, as before the
+    lower data existed (``inspect_label_file``); a CSV named as ``lower_candles_file`` is still
+    not an orphan (``lower_needs.discover_without_lower`` hides the rest of the lower data).
     """
     root = Path(directory)
     entries: list[GoldEntry] = []
@@ -82,7 +85,7 @@ def discover_label_set(directory: str | Path) -> GoldSet:
     for json_path in sorted(root.glob("*.json"), key=lambda p: p.name):
         csv_name = _referenced_csv(json_path)
         referenced |= _referenced_csvs(json_path)
-        issues, label_file = inspect_label_file(json_path)
+        issues, label_file = inspect_label_file(json_path, ignore_lower=ignore_lower)
         entries.append(GoldEntry(json_path, csv_name, issues, label_file))
     orphans = tuple(
         path

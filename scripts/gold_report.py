@@ -58,6 +58,7 @@ from elliottlens.labels.compare import (
 )
 from elliottlens.labels.goldset import GoldSet, discover_label_set
 from elliottlens.labels.label_scale import LabelScale, label_scales
+from elliottlens.labels.lower_needs import discover_without_lower
 from elliottlens.labels.resolution import CountResolution, count_resolution
 from elliottlens.pivots import extract_pivots
 from elliottlens.pivots.multiscale import MIN_FINE_SCALE
@@ -790,11 +791,18 @@ P18_ADDITIONS = (
 )
 
 
-def render_report(directory: Path, root: Path = ROOT, *, phase: str = "P17") -> str:
-    """The whole ``docs/quality/<phase>_gold_report.md`` for the gold set in ``directory``."""
+def render_report(
+    directory: Path, root: Path = ROOT, *, phase: str = "P17", ignore_lower: bool = False
+) -> str:
+    """The whole ``docs/quality/<phase>_gold_report.md`` for the gold set in ``directory``.
+
+    ``ignore_lower`` (P27): read the labels without their lower timeframe CSVs, the condition
+    the P17-P19 reports were made in (before the backfill added lower data to ``data/labels``).
+    New reports use the lower data.
+    """
     if phase not in REPORT_PHASES:
         raise ValueError(f"phase must be one of {REPORT_PHASES}, got {phase!r}")
-    gold = discover_label_set(directory)
+    gold = discover_without_lower(directory) if ignore_lower else discover_label_set(directory)
     audits = audit_gold_set(gold)
     cache = shared_comparison_cache()  # P19.6: analyses shared within the process
     rows = compare_gold_set(gold, cache=cache)
@@ -952,6 +960,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--phase", choices=REPORT_PHASES, required=True)
     parser.add_argument("--out", type=Path, default=None)
     parser.add_argument("--progress", type=Path, default=DEFAULT_PROGRESS)
+    parser.add_argument(
+        "--ignore-lower",
+        action="store_true",
+        help="read the labels without their lower timeframe CSVs (reproduce older reports)",
+    )
     args = parser.parse_args(argv)
     if args.out is not None:
         refusal = output_refusal(args.out, args.phase, approved_phases(args.progress))
@@ -960,7 +973,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 1
         if refuse_if_frozen(args.out, "gold_report"):
             return 1
-    text = render_report(args.dir, phase=args.phase)
+    text = render_report(args.dir, phase=args.phase, ignore_lower=args.ignore_lower)
     if args.out is None:
         if hasattr(sys.stdout, "reconfigure"):
             sys.stdout.reconfigure(encoding="utf-8")  # Windows consoles default to cp125x

@@ -25,14 +25,19 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from frozen_guard import refuse_if_frozen
 
 from elliottlens.labels.goldset import discover_label_set
-from elliottlens.labels.lower_needs import lower_tf_needs
+from elliottlens.labels.lower_needs import discover_without_lower, lower_tf_needs
 
 DEFAULT_DIR = ROOT / "data" / "labels"
 
 
-def render(directory: Path) -> str:
-    """The needs JSON text of the label set in ``directory``."""
-    needs = lower_tf_needs(discover_label_set(directory))
+def render(directory: Path, *, ignore_lower: bool = False) -> str:
+    """The needs JSON text of the label set in ``directory``.
+
+    ``ignore_lower`` (P27): read the labels without their lower timeframe CSVs, the condition
+    the P26 file was made in (before the backfill added lower data to ``data/labels``).
+    """
+    gold = discover_without_lower(directory) if ignore_lower else discover_label_set(directory)
+    needs = lower_tf_needs(gold)
     return json.dumps(needs, ensure_ascii=False, indent=2) + "\n"
 
 
@@ -41,10 +46,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dir", type=Path, default=DEFAULT_DIR)
     parser.add_argument("--out", type=Path, default=None)
+    parser.add_argument(
+        "--ignore-lower",
+        action="store_true",
+        help="read the labels without their lower timeframe CSVs (reproduce older lists)",
+    )
     args = parser.parse_args(argv)
     if args.out is not None and refuse_if_frozen(args.out, "lower_tf_needs"):
         return 1
-    text = render(args.dir)
+    text = render(args.dir, ignore_lower=args.ignore_lower)
     if args.out is None:
         if hasattr(sys.stdout, "reconfigure"):
             sys.stdout.reconfigure(encoding="utf-8")  # Windows consoles default to cp125x

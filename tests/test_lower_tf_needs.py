@@ -56,8 +56,11 @@ def test_invalid_label_is_listed_with_a_reason() -> None:
 
 @pytest.mark.skipif(not REAL_LABELS.is_dir(), reason="data/labels is not in git")
 def test_committed_file_is_the_generated_one() -> None:
+    # P27: condition pinning, not loosening. The P26 file was made before the backfill added
+    # lower timeframe CSVs to data/labels, so it is reproduced without them (ignore_lower);
+    # the expected bytes (the frozen file) are unchanged.
     script = load_script("lower_tf_needs")
-    assert NEEDS.read_text(encoding="utf-8") == script.render(REAL_LABELS)
+    assert NEEDS.read_text(encoding="utf-8") == script.render(REAL_LABELS, ignore_lower=True)
 
 
 def test_committed_file_shape() -> None:

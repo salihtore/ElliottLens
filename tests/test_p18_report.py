@@ -86,4 +86,8 @@ def test_committed_p18_report_is_reproducible(report) -> None:  # type: ignore[n
     if not labels.is_dir() or not any(labels.glob("*.json")):
         pytest.skip("data/labels/ not present (data/ is git-ignored).")
     committed = (ROOT / "docs" / "quality" / "P18_gold_report.md").read_text(encoding="utf-8")
-    assert committed == report.render_report(labels, phase="P18"), f"regenerate: {COMMAND}"
+    # P27: condition pinning, not loosening. The report was made before the backfill added
+    # lower timeframe CSVs to data/labels, so it is reproduced without them (ignore_lower);
+    # the expected text (the frozen file) is unchanged.
+    rendered = report.render_report(labels, phase="P18", ignore_lower=True)
+    assert committed == rendered, f"regenerate: {COMMAND}"

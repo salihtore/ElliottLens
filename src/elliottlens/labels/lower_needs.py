@@ -11,10 +11,12 @@ per count. Pure and deterministic; nothing is fetched here.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
-from elliottlens.labels.goldset import GoldSet
+from elliottlens.labels.goldset import GoldSet, discover_label_set
 from elliottlens.labels.short_leg import SHORT_LEG_MIN_CANDLES, short_legs
 from elliottlens.labels.types import LabelFile
 from elliottlens.parser.lower_tf import check_intervals, interval_duration
@@ -115,4 +117,28 @@ def lower_tf_needs(gold: GoldSet) -> dict[str, Any]:
     }
 
 
-__all__ = ["LOWER_INTERVAL_FOR", "NEEDS_FORMAT_VERSION", "label_needs", "lower_tf_needs"]
+def discover_without_lower(directory: str | Path) -> GoldSet:
+    """The gold set as it was before lower timeframe data existed (P27, ``--ignore-lower``).
+
+    Files are read without their lower CSVs (``discover_label_set(ignore_lower=True)``), and the
+    lower CSVs this list names for them (``lower_candles_file`` of ``label_needs``, the names the
+    backfill writes) are not listed as orphans either: in that condition they did not exist.
+    Used to reproduce reports made before the backfill; new reports use the lower data.
+    """
+    gold = discover_label_set(directory, ignore_lower=True)
+    named = {
+        label_needs(entry.json_path.name, entry.label_file)["lower_candles_file"]
+        for entry in gold.entries
+        if entry.label_file is not None
+    }
+    orphans = tuple(path for path in gold.orphan_csvs if path.name not in named)
+    return replace(gold, orphan_csvs=orphans)
+
+
+__all__ = [
+    "LOWER_INTERVAL_FOR",
+    "NEEDS_FORMAT_VERSION",
+    "discover_without_lower",
+    "label_needs",
+    "lower_tf_needs",
+]

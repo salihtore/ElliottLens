@@ -29,7 +29,11 @@ APPROVED: P24
 APPROVED: P25
 APPROVED: P26
 ## Güncel görev
+P27.1 (v1 → v2 yükseltme) — engel cevaplandı, devam.
 ## Engeller
+- [x] P27.1: v1 → v2 yükseltme bir altın küme testini değiştiriyor; talimat gereği yazılmadı (`data/labels` v1 halinde, `.bak` yok). `scripts/upgrade_labels.py` (+ `tests/test_upgrade_labels.py`) yazıldı; denemede 3 dosya da yüklenince aynı içeriği verdi (sayımlar, mumlar, alt veri), gold baseline bayt bayt aynı, `P26_lower_tf_needs` üretimi aynı. Değişen tek test: `tests/test_label_format_v2.py::test_real_gold_set_holds_both_versions_and_is_valid` — gerçek kümede `{1, 2}` sürümlerinin ikisinin de olmasını şart koşuyor; yükseltmeden sonra küme yalnızca `{2}`. Soru: bu iddia `{2}` olarak güncellensin mi (v1 içe aktarma kapsamı `tests/fixtures/labels` v1 dosyasıyla sürüyor)?
+  - Ayrıca (yükseltmeden bağımsız, main'de de var): `--full` kapsamında 3 test gerçek `data/labels` ile kırık: `test_gold_regression.py::test_committed_p19_report_is_reproducible`, `test_p18_report.py::test_committed_p18_report_is_reproducible` (kapsam/R-PIV-6 sayısı 18 → 27), `test_lower_tf_needs.py::test_committed_file_is_the_generated_one` (P26 dosyasındaki bir `short_legs` listesi değişiyor). v1 dosyaları geri yüklenince de aynı 3 hata var; P26 onayından sonra `data/labels` değişmiş görünüyor.
+  - Cevap (insan, 2026-12-09): 1) Gerçek kümede yalnızca v2 olabilir; test "gerçek küme tamamen v2 ve geçerli" olur, v1 içe aktarma fixture testleriyle sınanır; 3 dosya `.bak` ile yükseltilir. 2) Neden backfill'in `data/labels`'a alt veri eklemesi; raporlar alt veri yokken üretildi. `gold_report` ve `lower_tf_needs`'e `--ignore-lower`; P18, P19, P26 yeniden üretim testleri bu koşulda koşar, beklenen değerler ve dondurulmuş dosyalar değişmez (gevşetme değil, koşul sabitleme). P27 ve sonraki raporlar alt veriyle üretilir.
 - [x] Faz 8 koşulu karşılanmıyor (0 etiket). Cevap: Faz 8 ertelendi; ROADMAP.md'de en sona alındı. Önce Faz 10 ve Faz 9 yapılacak, etiketler birikince Faz 8'e dönülecek.
 - [x] P10.6 altın sayımı ertelendi. Kullanıcı, üç onaylı etiketin de kötü olduğunu belirtti; hiçbiri `tests/golden/` için referans alınmayacak. Faz 10 kapısına geçildi.
 
