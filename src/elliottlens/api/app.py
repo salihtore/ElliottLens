@@ -35,7 +35,6 @@ from elliottlens.api.sessions import SessionConfig, SessionError, SessionStore
 from elliottlens.api.store import CountStore, InMemoryCountStore, JsonFileCountStore
 from elliottlens.data.validation import OHLCVValidationError
 from elliottlens.labeling import SQLiteLabelStore
-from elliottlens.labels.check import check_label_file
 from elliottlens.parser.lower_tf import LowerTimeframeError
 
 #: CORS origins allowed to call the API (P20.6): comma-separated list, "*" = any origin.
@@ -81,6 +80,10 @@ def check_label_request(request: LabelCheckRequest) -> LabelCheckResponse:
     the same way under ``lower_candles_file`` (fallback ``FALLBACK_LOWER_CSV_NAME``, then the
     import reports ``LBL-LOWER`` or ``LBL-SCHEMA``). Nothing outside the directory is read.
     """
+    # Imported here, not at module level: labels.audit -> api.service -> api/__init__ -> api.app
+    # would otherwise import labels.check -> labels.audit half loaded (P27, import cycle).
+    from elliottlens.labels.check import check_label_file
+
     csv_name = _safe_csv_name(request.label_file.get("candles_file"), FALLBACK_CSV_NAME)
     lower_name = _safe_csv_name(
         request.label_file.get("lower_candles_file"), FALLBACK_LOWER_CSV_NAME
