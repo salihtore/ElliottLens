@@ -261,6 +261,17 @@ Kısıtlar (insan): kural belgesine dokunma; kural belirsizliğinde "Kural sorul
 - [x] P28.6 (insan kararı) İhtiyaç aralığı payı: `lower_tf_needs` aralığı iki yandan en büyük alt ölçek (N/2 alt mum) kadar genişletilir; `P28_lower_tf_needs.json` yeniden üretilir; kapı raporuna "crypto-chart backfill yeniden çalıştırılmalı" notu — kabul: test + dosya.
 Kabul testi (insan): `docs/gates/P28.md`'yi oku (5 etiketin tüm bacakları için yeni neden dağılımı ve P28.1 sonucu); `scripts/verify.py` ve `scripts/verify.py --full` yeşil; PR main'e açık, merge edilmemiş.
 
+## Faz 29 — Alt veride R-PIV-6 dış mum teşhisi (yalnızca ölçüm, kural değişmez)
+Amaç: alt veride R-PIV-6 dış mumuna takılan (d) bacaklarında dış mumların türünü ve kaldırılmalarının etkisini ölçmek.
+Sıra (insan): Faz 28'in ardından, P21'den (kural ayarı) önce yürütülür; dosya sırası iş sırasıdır.
+Kısıtlar (insan): yalnızca ölçüm; motor ve kural belgesi değişmez, tahminle kural değiştirilmez. Canlı veri testi kırılırsa gevşetilmez, durulup raporlanır. Kapıda dur; push ve PR yok. Dal `feat/p29-piv6-lower`. Rapor `docs/quality/P29_piv6_lower.md`.
+
+- [ ] P29.1 Güncel veri: güncel `data/labels` ile `gold_report --phase P28` dondurulmuş yolun dışına üretilir; P28 raporuyla farkı özetlenir — kabul: fark özeti raporda, canlı veri testleri yeşil.
+- [ ] P29.2 Dış mum sınıfları: (d) bacaklarında R-PIV-6'ya takılan her (bacak, ölçek) için dış mumlar sınıflanır: (i) gerçek tek mum tepe+dip, (ii) en az biri R-PIV-2 eşit fitil grubu üyesi, (iii) high == low düz mum. Sınıf başına sayı ve örnek; (ii)/(iii) sayılmasaydı engelden kurtulacak bacak sayısı yalnızca betikte ölçülür — kabul: test + rapor; motor değişmez.
+- [ ] P29.3 Karar soruları `PROGRESS.md` > "Kural soruları"na yazılır — kabul: sorular ölçümlere dayanır, kural değişmez.
+- [ ] P29.4 (insan, veri hazırlık ayarı; kural değil) `lower_tf_needs.py` aralığı tam üst mumlara yuvarlar (`start` aşağı, `end` yukarı; N/2 alt mumluk payın tamamını kapsar). Yeni liste `docs/quality/P29_lower_tf_needs.json`; dondurulmuş P28 dosyası değişmez — kabul: etiket denetiminin (`LBL-LOWER`) aralığı kabul ettiği test + dosya.
+Kabul testi (insan): `docs/quality/P29_piv6_lower.md` ve `docs/gates/P29.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.
+
 ## Faz 12 — Profesyonel arayüz
 
 Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başlamadan önce dosyayı tamamen oku.
@@ -273,7 +284,7 @@ Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başla
 - [x] P12.6 Responsive, erişilebilirlik ve görsel regresyon (Playwright ekran görüntüleri) — kabul: CI'da ekran görüntüsü testi geçer. (P16.5: CI `e2e` işi Playwright imajında; push yapılmadığı için GitHub'da çalıştırılmadı, aynı imajla yerelde geçti) Kabul testi (insan): uygulamayı aç ve şartnamedeki "kabul kontrol listesi"ni tek tek işaretle.
 - [x] P12.7 Arayüze 'Oto N' seçeneği (R-PIV-5) (P16.5)
 
-Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 12, 9, 8.
+Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 12, 9, 8.
 ## Faz 9 — Yayın
 - [ ] P9.1 Tüm altın testler CI'da regresyon olarak çalışır — kabul: CI yeşil.
 - [ ] P9.2 Dockerfile — kabul: container ayağa kalkar.
