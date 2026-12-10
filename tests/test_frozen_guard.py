@@ -36,6 +36,7 @@ WRITERS: dict[str, Callable[[ModuleType, Path], list[str]]] = {
     "live_replay": lambda m, out: ["--out", str(out)],
     "lower_tf_needs": lambda m, out: ["--out", str(out)],  # P25.5
     "p16_report": lambda m, out: ["--out", str(out)],
+    "piv6_lower_report": lambda m, out: ["--out", str(out)],  # P29.2
     "quality_report": lambda m, out: ["--out", str(out)],
     "run_summary": lambda m, out: ["--out", str(out)],
     "export_labels": lambda m, out: ["--output", str(out)],

@@ -266,8 +266,8 @@ Amaç: alt veride R-PIV-6 dış mumuna takılan (d) bacaklarında dış mumları
 Sıra (insan): Faz 28'in ardından, P21'den (kural ayarı) önce yürütülür; dosya sırası iş sırasıdır.
 Kısıtlar (insan): yalnızca ölçüm; motor ve kural belgesi değişmez, tahminle kural değiştirilmez. Canlı veri testi kırılırsa gevşetilmez, durulup raporlanır. Kapıda dur; push ve PR yok. Dal `feat/p29-piv6-lower`. Rapor `docs/quality/P29_piv6_lower.md`.
 
-- [ ] P29.1 Güncel veri: güncel `data/labels` ile `gold_report --phase P28` dondurulmuş yolun dışına üretilir; P28 raporuyla farkı özetlenir — kabul: fark özeti raporda, canlı veri testleri yeşil.
-- [ ] P29.2 Dış mum sınıfları: (d) bacaklarında R-PIV-6'ya takılan her (bacak, ölçek) için dış mumlar sınıflanır: (i) gerçek tek mum tepe+dip, (ii) en az biri R-PIV-2 eşit fitil grubu üyesi, (iii) high == low düz mum. Sınıf başına sayı ve örnek; (ii)/(iii) sayılmasaydı engelden kurtulacak bacak sayısı yalnızca betikte ölçülür — kabul: test + rapor; motor değişmez.
+- [x] P29.1 Güncel veri: güncel `data/labels` ile `gold_report --phase P28` dondurulmuş yolun dışına üretilir; P28 raporuyla farkı özetlenir — kabul: fark özeti raporda, canlı veri testleri yeşil.
+- [x] P29.2 Dış mum sınıfları: (d) bacaklarında R-PIV-6'ya takılan her (bacak, ölçek) için dış mumlar sınıflanır: (i) gerçek tek mum tepe+dip, (ii) en az biri R-PIV-2 eşit fitil grubu üyesi, (iii) high == low düz mum. Sınıf başına sayı ve örnek; (ii)/(iii) sayılmasaydı engelden kurtulacak bacak sayısı yalnızca betikte ölçülür — kabul: test + rapor; motor değişmez.
 - [ ] P29.3 Karar soruları `PROGRESS.md` > "Kural soruları"na yazılır — kabul: sorular ölçümlere dayanır, kural değişmez.
 - [ ] P29.4 (insan, veri hazırlık ayarı; kural değil) `lower_tf_needs.py` aralığı tam üst mumlara yuvarlar (`start` aşağı, `end` yukarı; N/2 alt mumluk payın tamamını kapsar). Yeni liste `docs/quality/P29_lower_tf_needs.json`; dondurulmuş P28 dosyası değişmez — kabul: etiket denetiminin (`LBL-LOWER`) aralığı kabul ettiği test + dosya.
 Kabul testi (insan): `docs/quality/P29_piv6_lower.md` ve `docs/gates/P29.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.

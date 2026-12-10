@@ -31,7 +31,7 @@ APPROVED: P26
 APPROVED: P27
 APPROVED: P28
 ## Güncel görev
-P28 onaylandı ve raporları donduruldu; sıradaki faz insanın talimatını bekliyor.
+Faz 29 (alt veride R-PIV-6 dış mum teşhisi, yalnızca ölçüm), dal `feat/p29-piv6-lower`.
 ## Engeller
 - [x] P28 başlangıcı (2026-12-10): `main` (9d8697b) bu makinede kırmızı, kod değişikliği olmadan. Neden: P27 onayından sonra `data/labels`'a backfill yazıldı (00:54; `SOLUSDT_1s_*` ×2 eklendi, AVAX 5m ve SOL 1m (1635Z) CSV'leri ile 3 JSON yeniden yazıldı). Bu yüzden Faz 28 ROADMAP commit'i hook'ta durdu (değişiklik çalışma ağacında). Kırık 2 test:
   - `tests/test_label_format_v2.py::test_real_gold_set_is_all_v2_and_valid`: `warnings == ()` iddiası. Artık SOL 1m dosyalarında 3 `LBL-LOWER-TICK` uyarısı var (1s alt veri; bar 101 low, bar 200 high, bar 60 low; hepsi 1 tick = 0.01). P27.2 kararıyla kabul edilen veri uyarıları; v1 uyarısı yok. Öneri (gevşetme değil, sabitleme): iddia "v1 uyarısı (`LBL-V1-*`) yok" + tick uyarıları bu 3 satıra eşit olsun.
@@ -276,3 +276,5 @@ GATE: P27 insan onayı bekliyor
 GATE: P28 insan onayı bekliyor
 - 2026-12-10 | P28 sonrası düzeltme | İnsan onayıyla: `migrate_database` eşzamanlı ilk açılış yarışı (P7.1'den beri; PR #11 push CI'ında `table counts already exists`). Sürüm kontrolü ve tablo oluşturma tek `BEGIN IMMEDIATE` işleminde; şema aynı. Test eski kodda düştü, yeni kodda 5/5 geçti (`tests/test_labeling_database.py`). | fix
 - 2026-12-10 | P28 onay | `APPROVED: P28` (insan). İnsan kararıyla P28 rapor yeniden üretim testi `slow` (`test_only_the_agreed_tests_are_slow` listesine `test_gold_regression.py` eklendi); 3 tick uyarısı satırı `data/labels_snapshots/P28`'e sabitlendi (beklenen değer aynı). Varsayılan verify 77,1 sn (1094 test; hedef ≤ 80 sn). `scripts/freeze_reports.py --phase P28` → 4 dosya (`docs/gates/P28.md`, `docs/quality/P28_gold_report.md`, `docs/quality/P28_lower_pivots.md`, `docs/quality/P28_lower_tf_needs.json`). Dal `feat/p28-frc5-diag`, PR #11 (merge edilmedi). | chore(P28)
+- 2026-12-10 | P29.1 | Genişletilmiş backfill'li güncel `data/labels` ile `gold_report --phase P28`: dondurulmuş P28 raporuyla satır satır aynı. 5 alt CSV'nin iki ucuna tam üst mumlar halinde mum eklendi; eski alt mumlar aynı. Canlı veri testleri yeşil (tick uyarıları aynı 3 satır). Veri `data/labels_snapshots/P29`'a kopyalandı (git dışı; manifest `tests/data/labels_snapshot_P29.json`); `.bak`'lara dokunulmadı. | feat(P29.1)
+- 2026-12-10 | P29.2 | `scripts/piv6_lower_report.py` → `docs/quality/P29_piv6_lower.md` (motor değişmedi). R-PIV-6'ya takılan 16 (d) bacak, 30 (bacak, ölçek), 252 dış mum geçişi: (i) 1, (ii) 251, (iii) 0. (ii) sayılmasa 29/30 çiftin engeli kalkar (15/16 bacak), ama yalnızca 2 bacak doğrulanır; 9 bacak her alt ölçekte arama sınırını (40 pivot) aşar, sonucu ölçülemedi. | feat(P29.2)
