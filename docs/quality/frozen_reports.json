@@ -44,6 +44,11 @@
       "docs/quality/P28_gold_report.md": "c9876c7b9860644c926ad797e769f6fab329ff34cdd336a43546003893b14c93",
       "docs/quality/P28_lower_pivots.md": "ab2837e154a4b3c603d7b94d30d2c7b239ff1e7673a95873fc931e07cff0db1f",
       "docs/quality/P28_lower_tf_needs.json": "6927434de7f82cc598bdfc5504400b305fe1c77487e8585cb9963ee6523a7827"
+    },
+    "P29": {
+      "docs/gates/P29.md": "e55262a3de65aec3746a244c3e88375e4675d545afc2109ddeeacdd56920583c",
+      "docs/quality/P29_lower_tf_needs.json": "4ea63f4e802fd71e73c2a95eb32f902f3e4b7cc3ff75e48c995d736ee9d0f6db",
+      "docs/quality/P29_piv6_lower.md": "0d27a4fe78a01de78e6d66cd81621c0a4cc2b26fb23e1480d0de59666fbc4d23"
     }
   }
 }

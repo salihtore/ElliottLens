@@ -11,7 +11,7 @@ Fiyat yönü: "yukarı" = fiyat artışı. Tüm karşılaştırmalar fiyat üzer
 - **R-PIV-3** Pivotlar sırayla tepe/dip olarak değişir. Ardışık aynı tip pivotta uç olan korunur.
 - **R-PIV-4** Anlamlılık: pivotlar arası salınım 2 × ATR(14)'ten küçükse üst derece pivotu sayılmaz, alt dereceye ait kalır. Çok ölçek (N) mantığı korunur. ATR(14), salınımın bitiş pivotunun barında ölçülür. Küçük salınımda her iki uç pivot birden düşer (tepe/dip sırası bozulmaz, R-PIV-3). Filtre yalnızca üst ölçeklere (2N, 4N) uygulanır; temel N filtresiz kalır. ATR(14) tanımsız olan ilk 13 barda salınım filtrelenmez, korunur.
 - **R-PIV-5** Otomatik ölçek seçimi: kullanıcı N vermediyse N adayları 5–30 arasından seçilir; temel ölçekte 1000 mum başına 20–60 pivot veren en küçük N kullanılır. Kullanıcı N verirse otomatik seçim yapılmaz. Hiçbir N adayı 20–60/1000 aralığına girmezse, aralığa en yakın yoğunluğu veren N seçilir (eşitlikte küçük N). Adaylar 5–30 arasındaki tüm tam sayılardır.
-- **R-PIV-6** Aynı mumda hem tepe hem dip pivotu oluşuyorsa mum içi sıra bilinmez. O ölçekte bu mumdan başlayan veya biten bacaklar doğrulanmaz (başka bir ölçekte doğrulanabilir). Pivotlar değiştirilmez.
+- **R-PIV-6** Aynı mumda hem tepe hem dip pivotu oluşuyorsa mum içi sıra bilinmez. O ölçekte bu mumdan başlayan veya biten bacaklar doğrulanmaz (başka bir ölçekte doğrulanabilir). Engel, dış mumu uç olarak taşıyan ya da içinden geçen bacağa uygulanır. Pivotlar değiştirilmez.
 
 ## 2. İtki (5 dalga, iç yapı 5-3-5-3-5)
 - **R-IMP-1** 2. dalga 1. dalganın başlangıcını geçemez.

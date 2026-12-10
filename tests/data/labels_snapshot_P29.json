@@ -1,0 +1,22 @@
+{
+  "note": "P29: the gold label set as the P29 reports were made from it (the P28 set after the widened backfill of 2026-12-10: margin added on both sides, whole upper candles; JSON files and older lower candles unchanged). Copied once to data/labels_snapshots/P29 (git-ignored; .bak files left out); the reproduction tests run from it and fail if a file is missing, extra or changed. Not edited to make a test pass.",
+  "directory": "data/labels_snapshots/P29",
+  "reports": ["docs/quality/P29_lower_tf_needs.json", "docs/quality/P29_piv6_lower.md"],
+  "files": {
+    "AVAXUSDT_1h_20261202T2100Z_20261206T1700Z.csv": "9a54f44c5bfbbb7ef7a38f65b94eb7e05c64b20338c6dfb0a8fc5fbc97b94034",
+    "AVAXUSDT_1h_20261202T2100Z_20261206T1700Z.json": "a473574f4207f8a5072143f7a674a6fac4ad4f6f723cd6fb2fdcced1dcbf3fd4",
+    "AVAXUSDT_5m_20261204T2300Z_20261206T1655Z.csv": "e72a087008d2b6c91012c6b87cdcb424335f612f9ba73fb52b5b03063d278798",
+    "SOLUSDT_15m_20261203T1330Z_20261207T0115Z.csv": "b0c16637f0b6d468b8d0baaa2e2faa9403dff064118a0a8589af43aea18c868a",
+    "SOLUSDT_15m_20261203T1330Z_20261207T0115Z.json": "f0a216bdfcbabcd2ed4c7a1dd836f175a531b5bb1b23d471c4bbfb7c875b108c",
+    "SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1).json": "f2e95710da443a10da90c9ec354c6858d0760ecb7575a8349f6f5446877a57eb",
+    "SOLUSDT_1m_20261206T1545Z_20261206T1952Z.csv": "e3e3a9989b32f526daff5185cd254a7b4eb8c37f049094eee267f435ce97f0f9",
+    "SOLUSDT_1m_20261206T1635Z_20261206T2039Z.csv": "e6ece7445a9bf9d256c72854c512fc37f198efeebb09b8f3790b77e674792372",
+    "SOLUSDT_1m_20261206T1830Z_20261206T1952Z.csv": "f4f952310c1f351044ebfbc8630d8283300140856405a68db2058f5560184243",
+    "SOLUSDT_1m_20261206T1830Z_20261206T1952Z.json": "efa141679582221a0617a9ebdb05c4ab2e94ffd3a47aa8c35504f6d27c91bcd7",
+    "SOLUSDT_1s_20261206T1635Z_20261206T1920Z.csv": "66e1ad436f065633b47e8a43af1e718d71a689a8dd3c6f892dfc3881d8672fc9",
+    "SOLUSDT_1s_20261206T1920Z_20261206T1952Z.csv": "005a9494fc8ffc41d2dc367cbfb92244f7d8715205e658c119d2ea5ac4f18692",
+    "SOLUSDT_5m_20261205T1535Z_20261206T2320Z.csv": "4ac710c7965ca9839ee082afbf1b63a5541c5c518ce0095d1dffb81a30a87496",
+    "SOLUSDT_5m_20261205T1535Z_20261206T2320Z.json": "2d8305e7a80df71119af28d5b7d7033ba5559c2560fe19173f62f4699568753e",
+    "SOLUSDT_5m_20261206T1630Z_20261207T0110Z.csv": "3eb609e58a5d5f085f459534a53562739626fda0c93ba397a58d1baf33f03253"
+  }
+}

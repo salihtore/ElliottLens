@@ -41,6 +41,25 @@ def test_missing_folder_is_reported(tmp_path: Path) -> None:
     ]
 
 
+def test_p29_manifest_differs_from_p28_only_in_the_lower_csvs() -> None:
+    p28, p29 = (
+        json.loads((MANIFESTS / f"labels_snapshot_{phase}.json").read_text(encoding="utf-8"))
+        for phase in ("P28", "P29")
+    )
+    assert p29["directory"] == "data/labels_snapshots/P29"
+    assert list(p29["files"]) == list(p28["files"])
+    changed = [name for name in p29["files"] if p29["files"][name] != p28["files"][name]]
+    assert changed == [  # the five lower timeframe CSVs (widened backfill)
+        "AVAXUSDT_5m_20261204T2300Z_20261206T1655Z.csv",
+        "SOLUSDT_1m_20261206T1635Z_20261206T2039Z.csv",
+        "SOLUSDT_1s_20261206T1635Z_20261206T1920Z.csv",
+        "SOLUSDT_1s_20261206T1920Z_20261206T1952Z.csv",
+        "SOLUSDT_5m_20261206T1630Z_20261207T0110Z.csv",
+    ]
+    for report in p29["reports"]:
+        assert (ROOT / report).is_file()
+
+
 def test_p28_manifest_shape() -> None:
     manifest = json.loads((MANIFESTS / "labels_snapshot_P28.json").read_text(encoding="utf-8"))
     assert manifest["directory"] == "data/labels_snapshots/P28"

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Write the lower timeframe data each gold label needs (P25.5).
 
-    .venv312/Scripts/python.exe scripts/lower_tf_needs.py --out docs/quality/P28_lower_tf_needs.json
+    .venv312/Scripts/python.exe scripts/lower_tf_needs.py --out docs/quality/P29_lower_tf_needs.json
 
-(P28.4: the current list, made with the lower data in ``data/labels``; P28.6: its ranges have
-a margin of N/2 lower candles on both sides. The P25, P26 and P27 files are frozen history
-and ``frozen_guard`` refuses to overwrite them. ``--ignore-lower`` reproduces P26's
-condition, without margin.)
+(The current list, made with the lower data in ``data/labels``; P28.6: its ranges have a margin
+of N/2 lower candles on both sides; P29.4: rounded outwards to whole upper candles. The P25-P28
+files are frozen history and ``frozen_guard`` refuses to overwrite them. ``--ignore-lower``
+reproduces P26's condition, without margin; ``--partial-bars`` P28's, without rounding.)
 
 Reads ``data/labels`` (``--dir``); without ``--out`` prints the JSON. crypto-chart fetches the
 lower candles with this list. Deterministic: the same labels give the same bytes.
@@ -32,15 +32,16 @@ from elliottlens.labels.lower_needs import discover_without_lower, lower_tf_need
 DEFAULT_DIR = ROOT / "data" / "labels"
 
 
-def render(directory: Path, *, ignore_lower: bool = False) -> str:
+def render(directory: Path, *, ignore_lower: bool = False, whole_bars: bool = True) -> str:
     """The needs JSON text of the label set in ``directory``.
 
     ``ignore_lower`` (P27): read the labels without their lower timeframe CSVs, the condition
     the P26 file was made in (before the backfill added lower data to ``data/labels``).
+    ``whole_bars=False`` (P29.4): no rounding to whole upper candles, the P28 file's condition.
     """
     gold = discover_without_lower(directory) if ignore_lower else discover_label_set(directory)
     # P28.6: the margin is part of the current list; the P26 condition has none.
-    needs = lower_tf_needs(gold, margin=not ignore_lower)
+    needs = lower_tf_needs(gold, margin=not ignore_lower, whole_bars=whole_bars)
     return json.dumps(needs, ensure_ascii=False, indent=2) + "\n"
 
 
@@ -54,10 +55,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         action="store_true",
         help="read the labels without their lower timeframe CSVs (reproduce older lists)",
     )
+    parser.add_argument(
+        "--partial-bars",
+        action="store_true",
+        help="do not round the range to whole upper candles (reproduce the P28 list)",
+    )
     args = parser.parse_args(argv)
     if args.out is not None and refuse_if_frozen(args.out, "lower_tf_needs"):
         return 1
-    text = render(args.dir, ignore_lower=args.ignore_lower)
+    text = render(args.dir, ignore_lower=args.ignore_lower, whole_bars=not args.partial_bars)
     if args.out is None:
         if hasattr(sys.stdout, "reconfigure"):
             sys.stdout.reconfigure(encoding="utf-8")  # Windows consoles default to cp125x

@@ -176,11 +176,11 @@ def test_needs_map_one_minute_to_one_second(tmp_path: Path) -> None:
     # P28.6 (human decision): N/2 lower candles of margin on both sides (auto N of the label).
     pad = label["margin_lower_candles"]
     assert pad == margin_lower_candles(load_label_file(label_path))
-    assert pad >= 2
-    margin = timedelta(seconds=pad)
-    first = UPPER_1M[4].timestamp - margin
-    last_open = UPPER_1M[14].timestamp + timedelta(seconds=59) + margin
+    assert 2 <= pad <= PER_BAR
+    # P29.4 (human decision): rounded outwards to whole 1m candles, here one on each side.
+    first = UPPER_1M[3].timestamp
+    last_open = UPPER_1M[15].timestamp + timedelta(seconds=59)
     assert label["start"] == f"{first:%Y-%m-%dT%H:%M:%SZ}"
-    assert label["lower_candles"] == (14 - 4 + 1) * PER_BAR + 2 * pad
+    assert label["lower_candles"] == (15 - 3 + 1) * PER_BAR
     # File names carry minutes only (contract naming).
     assert label["lower_candles_file"] == f"SYNUSDT_1s_{first:{STAMP}}_{last_open:{STAMP}}.csv"
