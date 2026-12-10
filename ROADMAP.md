@@ -273,7 +273,15 @@ Kısıtlar (insan): yalnızca ölçüm; motor ve kural belgesi değişmez, tahmi
 Kabul testi (insan): `docs/quality/P29_piv6_lower.md` ve `docs/gates/P29.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.
 
 ## Faz 30 — 1m etiketler için kaba alt veri ölçümü (1s→5s/15s yerel toplama) ve eşit fitil–R-PIV-6 yeniden ölçümü
-Sıra (insan): Faz 29'un ardından, P21'den (kural ayarı) önce yürütülür; görevler henüz yazılmadı.
+Sıra (insan): Faz 29'un ardından, P21'den (kural ayarı) önce yürütülür; dosya sırası iş sırasıdır.
+Kısıtlar (insan): motor, API eşlemesi (1m→1s) ve kural belgesi değişmez; her şey ölçüm betiğinde. `data/labels`'a yazılmaz. Aynı test 3 kez kalırsa dur. Dosya düzenlemeleri yalnızca Edit/Write ile. Kapıda dur; push ve PR yok. Dal `feat/p30-coarse-lower`. Rapor `docs/quality/P30_coarse_lower.md`.
+
+- [ ] P30.1 Kaba alt mumlar: iki 1m etiketin 1s alt CSV'sinden yerelde 5s ve 15s mum üretilir (OHLC toplama, eksik saniye raporlanır); çıktı `data/labels_snapshots/P30` altında, sha256 sabit — kabul: toplama ve eksik saniye testi, manifest, yeniden üretim testi.
+- [ ] P30.2 R-FRC-5 karşılaştırması: bu etiketlerin tüm bacaklarında R-FRC-5 1s, 5s ve 15s ile ayrı ayrı çalıştırılır (ölçekler R-FRC-4 sayıları, alt mum biriminde). Bacak başına: doğrulandı / (d) + düşen kural / arama sınırı — kabul: test + raporda karşılaştırma tablosu.
+- [ ] P30.3 Dış mumlar: her alt aralıkta R-PIV-6 dış mumları P29.2 sınıflarıyla sayılır; "eşit fitiller önce tek pivota indirilip sonra R-PIV-6 bakılsa" varyantı yalnızca ölçüm olarak uygulanır, kaç bacağın doğrulandığı yazılır — kabul: test + rapor; motor değişmez.
+- [ ] P30.4 Varsayılan verify'daki en yavaş 10 test süreleriyle listelenir, `slow` adayı önerilir; işaretleme uygulanmaz (karar insanın) — kabul: rapor.
+- [ ] P30.5 Bulgulara göre karar soruları `PROGRESS.md` > "Kural soruları"na yazılır — kabul: sorular ölçümlere dayanır, kural değişmez.
+Kabul testi (insan): `docs/quality/P30_coarse_lower.md` ve `docs/gates/P30.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.
 
 ## Faz 12 — Profesyonel arayüz
 
