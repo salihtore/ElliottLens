@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Write the lower timeframe data each gold label needs (P25.5).
 
-    .venv312/Scripts/python.exe scripts/lower_tf_needs.py --out docs/quality/P27_lower_tf_needs.json
+    .venv312/Scripts/python.exe scripts/lower_tf_needs.py --out docs/quality/P28_lower_tf_needs.json
 
-(P27.3: the current list, made with the lower data in ``data/labels``; the P25 and P26 files
-are frozen history and ``frozen_guard`` refuses to overwrite them. ``--ignore-lower``
-reproduces P26's condition.)
+(P28.4: the current list, made with the lower data in ``data/labels``; P28.6: its ranges have
+a margin of N/2 lower candles on both sides. The P25, P26 and P27 files are frozen history
+and ``frozen_guard`` refuses to overwrite them. ``--ignore-lower`` reproduces P26's
+condition, without margin.)
 
 Reads ``data/labels`` (``--dir``); without ``--out`` prints the JSON. crypto-chart fetches the
 lower candles with this list. Deterministic: the same labels give the same bytes.
@@ -38,7 +39,8 @@ def render(directory: Path, *, ignore_lower: bool = False) -> str:
     the P26 file was made in (before the backfill added lower data to ``data/labels``).
     """
     gold = discover_without_lower(directory) if ignore_lower else discover_label_set(directory)
-    needs = lower_tf_needs(gold)
+    # P28.6: the margin is part of the current list; the P26 condition has none.
+    needs = lower_tf_needs(gold, margin=not ignore_lower)
     return json.dumps(needs, ensure_ascii=False, indent=2) + "\n"
 
 

@@ -1,0 +1,143 @@
+{
+  "format_version": 1,
+  "generated_by": "scripts/lower_tf_needs.py",
+  "contract": "docs/contracts/label_format.md (v2.1: lower_interval, lower_candles_file)",
+  "range": "start = first pivot candle open time - margin; end = last pivot candle close time + margin (exclusive); margin = margin_lower_candles lower candles (the largest lower scale, N/2 of the label's auto N); lower candles are every lower candle in [start, end)",
+  "short_leg_min_candles": 8,
+  "lower_interval_for": {
+    "1m": "1s",
+    "5m": "1m",
+    "15m": "5m",
+    "1h": "5m",
+    "4h": "15m",
+    "1d": "1h"
+  },
+  "labels": [
+    {
+      "json": "AVAXUSDT_1h_20261202T2100Z_20261206T1700Z.json",
+      "symbol": "AVAXUSDT",
+      "interval": "1h",
+      "lower_interval": "5m",
+      "start": "2026-12-04T22:45:00Z",
+      "end": "2026-12-06T17:15:00Z",
+      "lower_candles": 510,
+      "lower_candles_file": "AVAXUSDT_5m_20261204T2245Z_20261206T1710Z.csv",
+      "reason": null,
+      "counts": [
+        {
+          "id": "c1",
+          "start": "2026-12-04T23:00:00Z",
+          "end_pivot": "2026-12-06T16:00:00Z",
+          "short_legs": []
+        }
+      ],
+      "margin_lower_candles": 3
+    },
+    {
+      "json": "SOLUSDT_15m_20261203T1330Z_20261207T0115Z.json",
+      "symbol": "SOLUSDT",
+      "interval": "15m",
+      "lower_interval": "5m",
+      "start": "2026-12-06T16:10:00Z",
+      "end": "2026-12-07T01:35:00Z",
+      "lower_candles": 113,
+      "lower_candles_file": "SOLUSDT_5m_20261206T1610Z_20261207T0130Z.csv",
+      "reason": null,
+      "counts": [
+        {
+          "id": "c1",
+          "start": "2026-12-06T16:30:00Z",
+          "end_pivot": "2026-12-07T01:00:00Z",
+          "short_legs": []
+        }
+      ],
+      "margin_lower_candles": 4
+    },
+    {
+      "json": "SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1).json",
+      "symbol": "SOLUSDT",
+      "interval": "1m",
+      "lower_interval": "1s",
+      "start": "2026-12-06T16:34:52Z",
+      "end": "2026-12-06T19:21:08Z",
+      "lower_candles": 9976,
+      "lower_candles_file": "SOLUSDT_1s_20261206T1634Z_20261206T1921Z.csv",
+      "reason": null,
+      "counts": [
+        {
+          "id": "c1",
+          "start": "2026-12-06T16:35:00Z",
+          "end_pivot": "2026-12-06T17:46:00Z",
+          "short_legs": []
+        },
+        {
+          "id": "c2",
+          "start": "2026-12-06T16:35:00Z",
+          "end_pivot": "2026-12-06T19:20:00Z",
+          "short_legs": []
+        },
+        {
+          "id": "c3",
+          "start": "2026-12-06T17:31:00Z",
+          "end_pivot": "2026-12-06T19:20:00Z",
+          "short_legs": []
+        }
+      ],
+      "margin_lower_candles": 8
+    },
+    {
+      "json": "SOLUSDT_1m_20261206T1830Z_20261206T1952Z.json",
+      "symbol": "SOLUSDT",
+      "interval": "1m",
+      "lower_interval": "1s",
+      "start": "2026-12-06T19:19:51Z",
+      "end": "2026-12-06T19:53:09Z",
+      "lower_candles": 1998,
+      "lower_candles_file": "SOLUSDT_1s_20261206T1919Z_20261206T1953Z.csv",
+      "reason": null,
+      "counts": [
+        {
+          "id": "c1",
+          "start": "2026-12-06T19:20:00Z",
+          "end_pivot": "2026-12-06T19:52:00Z",
+          "short_legs": []
+        }
+      ],
+      "margin_lower_candles": 9
+    },
+    {
+      "json": "SOLUSDT_5m_20261205T1535Z_20261206T2320Z.json",
+      "symbol": "SOLUSDT",
+      "interval": "5m",
+      "lower_interval": "1m",
+      "start": "2026-12-06T16:32:00Z",
+      "end": "2026-12-06T20:43:00Z",
+      "lower_candles": 251,
+      "lower_candles_file": "SOLUSDT_1m_20261206T1632Z_20261206T2042Z.csv",
+      "reason": null,
+      "counts": [
+        {
+          "id": "c1",
+          "start": "2026-12-06T16:35:00Z",
+          "end_pivot": "2026-12-06T19:20:00Z",
+          "short_legs": []
+        },
+        {
+          "id": "c2",
+          "start": "2026-12-06T16:35:00Z",
+          "end_pivot": "2026-12-06T17:45:00Z",
+          "short_legs": [
+            "4"
+          ]
+        },
+        {
+          "id": "c3",
+          "start": "2026-12-06T19:20:00Z",
+          "end_pivot": "2026-12-06T20:35:00Z",
+          "short_legs": []
+        }
+      ],
+      "margin_lower_candles": 3
+    }
+  ]
+}

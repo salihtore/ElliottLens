@@ -24,13 +24,19 @@ class SavedDecision:
 
 
 def migrate_database(database_path: str | Path) -> None:
-    """Create or upgrade the SQLite database to the current schema version."""
+    """Create or upgrade the SQLite database to the current schema version.
+
+    Safe when several processes open the same new file at once: the version check and the table
+    creation are one ``BEGIN IMMEDIATE`` transaction, so a second opener waits for the write
+    lock and then sees the applied version.
+    """
     path = str(database_path)
     if path != ":memory:":
         Path(path).parent.mkdir(parents=True, exist_ok=True)
 
     with sqlite3.connect(path) as connection:
         connection.execute("PRAGMA foreign_keys = ON")
+        connection.execute("BEGIN IMMEDIATE")
         connection.execute(
             """
             CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -39,8 +45,6 @@ def migrate_database(database_path: str | Path) -> None:
             )
             """
         )
-        connection.commit()
-
         applied_versions = {
             row[0] for row in connection.execute("SELECT version FROM schema_migrations")
         }
@@ -48,31 +52,30 @@ def migrate_database(database_path: str | Path) -> None:
             return
 
         applied_at = datetime.now(UTC).isoformat()
-        with connection:
-            connection.execute(
-                """
-                CREATE TABLE counts (
-                    count_id TEXT PRIMARY KEY,
-                    payload_json TEXT NOT NULL,
-                    created_at TEXT NOT NULL
-                )
-                """
+        connection.execute(
+            """
+            CREATE TABLE counts (
+                count_id TEXT PRIMARY KEY,
+                payload_json TEXT NOT NULL,
+                created_at TEXT NOT NULL
             )
-            connection.execute(
-                """
-                CREATE TABLE decisions (
-                    decision_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    count_id TEXT NOT NULL REFERENCES counts(count_id) ON DELETE CASCADE,
-                    decision TEXT NOT NULL CHECK (decision IN ('approve', 'reject', 'correct')),
-                    reason TEXT,
-                    created_at TEXT NOT NULL
-                )
-                """
+            """
+        )
+        connection.execute(
+            """
+            CREATE TABLE decisions (
+                decision_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                count_id TEXT NOT NULL REFERENCES counts(count_id) ON DELETE CASCADE,
+                decision TEXT NOT NULL CHECK (decision IN ('approve', 'reject', 'correct')),
+                reason TEXT,
+                created_at TEXT NOT NULL
             )
-            connection.execute(
-                "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)",
-                (MIGRATION_VERSION, applied_at),
-            )
+            """
+        )
+        connection.execute(
+            "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)",
+            (MIGRATION_VERSION, applied_at),
+        )
 
 
 class SQLiteLabelStore:

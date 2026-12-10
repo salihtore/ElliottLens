@@ -20,8 +20,8 @@ from itertools import pairwise
 from elliottlens.api.service import analysis_levels
 from elliottlens.data.schema import OHLCVSeries
 from elliottlens.labels.goldset import GoldSet
-from elliottlens.labels.types import LabelCount
-from elliottlens.parser.lower_tf import LowerTimeframeInput
+from elliottlens.labels.types import LabelCount, LabelPivot
+from elliottlens.parser.lower_tf import LowerTimeframeInput, LowerTimeframeVerifier
 from elliottlens.parser.near_miss import (
     LegDiagnosis,
     NearMissViolation,
@@ -53,12 +53,15 @@ class AuditStatus(StrEnum):
 class Frc3Cause(StrEnum):
     """Why a leg is not verified (R-FRC-3), for reporting only (P18.5; rules unchanged).
 
-    The first three are the report categories; the last two keep the rest apart.
+    The first three are the report categories; P28.2 adds (d); the last two keep the rest
+    apart. (d) replaces the R-FRC-4 cause of a leg the lower candles were tried on (they
+    cover every bar of the leg, R-FRC-5) and did not verify either.
     """
 
     RESOLUTION_LIMIT = "resolution_limit"  # (a) atomic down to the finest R-FRC-4 scale
     OUTSIDE_BAR = "outside_bar"  # (b) R-PIV-6: a scale was blocked by an outside bar
     STRUCTURE_MISMATCH = "structure_mismatch"  # (c) interior pivots, no verified 3/5 count
+    LOWER_UNVERIFIED = "lower_unverified"  # (d) R-FRC-5 tried on the lower data, not verified
     NO_ENDPOINT_SCALE = "no_endpoint_scale"  # the endpoints are pivots of no common scale
     OTHER = "other"  # missing endpoint below, depth budget or search bound
 
@@ -115,6 +118,26 @@ class LegLevel:
 
 
 @dataclass(frozen=True, slots=True)
+class LowerLegAudit:
+    """P28.2: why the lower candles did not verify a leg either (cause (d); reporting only).
+
+    Attributes:
+        interval: Lower interval.
+        rule_id: The reason of R-FRC-5 verification: R-FRC-3 (no verified 3/5 parse on any
+            lower scale), R-PIV-6 (outside bar order) or R-PIV-3 (every scale has a pivot
+            beyond an end, P28).
+        end_beyond_scales: Lower scales left out for a pivot beyond an end (R-PIV-3, P28).
+        levels: The leg on the other lower scales (``diagnose_leg``, lower candle units),
+            coarsest first, with the best candidate's violated rules.
+    """
+
+    interval: str
+    rule_id: RuleId
+    end_beyond_scales: tuple[int, ...]
+    levels: tuple[LegLevel, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class LegAudit:
     """R-FRC-3/4 verification of one leg of a gold count.
 
@@ -129,6 +152,7 @@ class LegAudit:
         frc3_cause: Why the leg is not verified (``None`` when verified), see ``Frc3Cause``.
         verified_timeframe: R-FRC-5 (P25.4): the lower interval that verified the leg when no
             R-FRC-4 scale did (``verified_scale`` is then in lower candle units); else ``None``.
+        lower: P28.2: for cause (d), why the lower candles did not verify the leg either.
     """
 
     label: str
@@ -140,6 +164,7 @@ class LegAudit:
     levels: tuple[LegLevel, ...]
     frc3_cause: Frc3Cause | None = None
     verified_timeframe: str | None = None
+    lower: LowerLegAudit | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -265,13 +290,48 @@ def _lower_verified(
     )
 
 
+def _label_leg(a: LabelPivot, b: LabelPivot) -> tuple[Pivot, Pivot]:
+    """The hand-made leg ``a -> b`` as pivots (no detector scale)."""
+    return (
+        Pivot(a.bar, a.time, a.price, a.kind, LABEL_PIVOT_SCALE),
+        Pivot(b.bar, b.time, b.price, b.kind, LABEL_PIVOT_SCALE),
+    )
+
+
+def _lower_audit(
+    verifier: LowerTimeframeVerifier | None, a: LabelPivot, b: LabelPivot, max_depth: int
+) -> LowerLegAudit | None:
+    """P28.2: an unverified leg the lower candles were tried on and did not verify, or ``None``.
+
+    ``None`` without lower data, when the lower candles do not cover every bar of the leg
+    (R-FRC-5 was not tried) or when they verify it. Reporting only.
+    """
+    if verifier is None:
+        return None
+    found = verifier.diagnose(*_label_leg(a, b), max_depth - 1, wave_position_for_label(b.label))
+    if found.verified or not found.tried or found.reason is None:
+        return None
+    return LowerLegAudit(
+        interval=found.interval,
+        rule_id=found.reason.rule_id,
+        end_beyond_scales=found.end_beyond_scales,
+        levels=() if found.diagnosis is None else _leg_levels(found.diagnosis),
+    )
+
+
 def frc3_cause_counts(audits: Sequence[CountAudit]) -> dict[Frc3Cause, int]:
-    """Unverified legs of ``audits`` per R-FRC-3 cause, every cause listed (P18.5)."""
+    """Unverified legs of ``audits`` per R-FRC-3 cause (P18.5).
+
+    Every cause is listed, except (d) ``LOWER_UNVERIFIED`` (P28.2) when no leg has it: sets
+    without lower data (the frozen P18/P19 reports) keep their table.
+    """
     counts = dict.fromkeys(Frc3Cause, 0)
     for audit in audits:
         for leg in audit.legs:
             if leg.frc3_cause is not None:
                 counts[leg.frc3_cause] += 1
+    if counts[Frc3Cause.LOWER_UNVERIFIED] == 0:
+        del counts[Frc3Cause.LOWER_UNVERIFIED]
     return counts
 
 
@@ -331,17 +391,26 @@ def audit_count(
         if lower_verifier is not None:
             # R-FRC-5 is tried only when no R-FRC-4 scale verifies the leg (checked below).
             lower_nodes, _ = lower_verifier.verify(
-                Pivot(a.bar, a.time, a.price, a.kind, LABEL_PIVOT_SCALE),
-                Pivot(b.bar, b.time, b.price, b.kind, LABEL_PIVOT_SCALE),
-                max_depth - 1,
-                wave_position_for_label(b.label),
+                *_label_leg(a, b), max_depth - 1, wave_position_for_label(b.label)
             )
         if endpoint_scale is None:
+            if lower_nodes:
+                legs.append(_lower_verified(b.label, a.bar, b.bar, None, (), lower_nodes))
+                continue
+            lower_audit = _lower_audit(lower_verifier, a, b, max_depth)
             legs.append(
-                _lower_verified(b.label, a.bar, b.bar, None, (), lower_nodes)
-                if lower_nodes
-                else LegAudit(
-                    b.label, a.bar, b.bar, None, None, (), (), Frc3Cause.NO_ENDPOINT_SCALE
+                LegAudit(
+                    b.label,
+                    a.bar,
+                    b.bar,
+                    None,
+                    None,
+                    (),
+                    (),
+                    Frc3Cause.NO_ENDPOINT_SCALE
+                    if lower_audit is None
+                    else Frc3Cause.LOWER_UNVERIFIED,
+                    lower=lower_audit,
                 )
             )
             continue
@@ -365,6 +434,12 @@ def audit_count(
                 _lower_verified(b.label, a.bar, b.bar, endpoint_scale, leg_levels, lower_nodes)
             )
             continue
+        cause = (
+            None
+            if diagnosis.verified_scale is not None
+            else classify_frc3_cause(endpoint_scale, leg_levels)
+        )
+        lower_audit = None if cause is None else _lower_audit(lower_verifier, a, b, max_depth)
         legs.append(
             LegAudit(
                 b.label,
@@ -374,9 +449,8 @@ def audit_count(
                 diagnosis.verified_scale,
                 verified_structures,
                 leg_levels,
-                None
-                if diagnosis.verified_scale is not None
-                else classify_frc3_cause(endpoint_scale, leg_levels),
+                Frc3Cause.LOWER_UNVERIFIED if lower_audit is not None else cause,
+                lower=lower_audit,
             )
         )
 
@@ -502,6 +576,7 @@ __all__ = [
     "Frc3Cause",
     "LegAudit",
     "LegLevel",
+    "LowerLegAudit",
     "PivotPresence",
     "audit_count",
     "audit_gold_set",

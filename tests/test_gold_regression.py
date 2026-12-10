@@ -131,3 +131,17 @@ def test_committed_p19_report_is_reproducible() -> None:
     committed = (ROOT / "docs" / "quality" / "P19_gold_report.md").read_text(encoding="utf-8")
     rendered = report.render_report(labels, phase="P19", shown_dir="data/labels")
     assert committed == rendered, f"regenerate: {P19_COMMAND}"
+
+
+P28_COMMAND = "scripts/gold_report.py --phase P28 --out docs/quality/P28_gold_report.md"
+
+
+@pytest.mark.slow
+def test_committed_p28_report_is_reproducible() -> None:
+    """P28.2: the report with the lower timeframe data and cause (d), from the P28 snapshot
+    (the label set as the report was made; a later backfill changes data/labels, not this)."""
+    labels = label_snapshot("P28")
+    report = load_script("gold_report")
+    committed = (ROOT / "docs" / "quality" / "P28_gold_report.md").read_text(encoding="utf-8")
+    rendered = report.render_report(labels, phase="P28", shown_dir="data/labels")
+    assert committed == rendered, f"regenerate: {P28_COMMAND}"

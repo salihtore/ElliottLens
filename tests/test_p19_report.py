@@ -71,7 +71,10 @@ def test_cause_table_counts_both_n(report) -> None:  # type: ignore[no-untyped-d
     auto = frc3_cause_counts(audits)
     same = frc3_cause_counts([a for a in audits if a.key in label_audits])
     fit = frc3_cause_counts(list(label_audits.values()))
-    for cause in Frc3Cause:
+    # P28.2: without lower data there is no (d) row (frozen P19 table unchanged).
+    assert Frc3Cause.LOWER_UNVERIFIED not in auto
+    assert report.FRC3_CAUSE_TEXT[Frc3Cause.LOWER_UNVERIFIED] not in table
+    for cause in auto:
         row = next(
             line for line in table.splitlines() if line.startswith(f"| {report.FRC3_CAUSE_TEXT[cause]} |")
         )

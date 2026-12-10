@@ -42,6 +42,7 @@ from elliottlens.labels.audit import (
     CountAudit,
     Frc3Cause,
     LegAudit,
+    LowerLegAudit,
     audit_gold_set,
     audit_gold_set_at_scales,
     frc3_cause_counts,
@@ -103,10 +104,41 @@ def pivot_note(
     return "yok"
 
 
+LOWER_LEVEL_TEXT: dict[str, str] = {
+    "atomic": "atomik",
+    "outside_bar": "R-PIV-6 dış mum",
+    "missing_endpoint": "uç yok",
+    "depth_budget": "derinlik bütçesi",
+    "search_bound": "arama sınırı",
+}
+
+
+def lower_reason(lower: LowerLegAudit) -> str:
+    """P28.2: why the lower candles did not verify a leg either, scale by scale (cause (d))."""
+    if not lower.levels and not lower.end_beyond_scales:
+        return f"alt veri {lower.interval}: {lower.rule_id.value}"
+    parts = [f"ölçek {s}: uç aşılıyor (R-PIV-3)" for s in lower.end_beyond_scales]
+    parts.extend(
+        f"ölçek {lv.scale}: {lv.best or LOWER_LEVEL_TEXT.get(lv.status, lv.status)}"
+        for lv in lower.levels
+    )
+    return f"alt veri {lower.interval}: " + "; ".join(parts)
+
+
 def leg_reason(leg: LegAudit) -> str:
-    """Why a leg is (not) verified on the scales of the set (R-FRC-3, R-FRC-4, R-PIV-6)."""
+    """Why a leg is (not) verified on the scales of the set (R-FRC-3, R-FRC-4, R-PIV-6).
+
+    P28.2: for cause (d) the lower data's reason comes first, then the R-FRC-4 one.
+    """
     if leg.verified_scale is not None:
         return ""
+    if leg.lower is not None:
+        upper = _upper_reason(leg)
+        return lower_reason(leg.lower) + (f" | üst: {upper}" if upper else "")
+    return _upper_reason(leg)
+
+
+def _upper_reason(leg: LegAudit) -> str:
     if leg.endpoint_scale is None:
         return "uç pivotlar hiçbir ölçekte birlikte yok"
     blocked = [lv.scale for lv in leg.levels if lv.status == "outside_bar"]
@@ -128,6 +160,7 @@ FRC3_CAUSE_TEXT: dict[Frc3Cause, str] = {
     Frc3Cause.RESOLUTION_LIMIT: "(a) çözünürlük sınırı",
     Frc3Cause.OUTSIDE_BAR: "(b) R-PIV-6 dış mum",
     Frc3Cause.STRUCTURE_MISMATCH: "(c) gerçek yapı uyumsuzluğu",
+    Frc3Cause.LOWER_UNVERIFIED: "(d) alt veride de doğrulanmadı",
     Frc3Cause.NO_ENDPOINT_SCALE: "diğer: uç pivotlar ortak ölçekte yok",
     Frc3Cause.OTHER: "diğer: alt ölçekte uç yok / bütçe",
 }
@@ -138,6 +171,8 @@ FRC3_CAUSE_MEANING: dict[Frc3Cause, str] = {
     "dış mumuna dokunuyor (başladığı, bittiği ya da içerdiği mum)",
     Frc3Cause.STRUCTURE_MISMATCH: "en az bir ölçekte iç pivot var ve alt sayım arandı, ama "
     "3'lü/5'li olarak doğrulanmadı",
+    Frc3Cause.LOWER_UNVERIFIED: "alt zaman dilimi mumları bacağın her mumunu kapsıyor; "
+    "R-FRC-5 denendi, alt veride de doğrulanmadı (P28.2; neden bacak tablosunda)",
     Frc3Cause.NO_ENDPOINT_SCALE: "bacağın iki ucu aynı ölçekte (aynı türde) pivot değil",
     Frc3Cause.OTHER: "iniş, ince ölçekte eksik uç, derinlik bütçesi ya da arama sınırıyla durdu",
 }
@@ -603,17 +638,34 @@ def render_gold_set_table(gold: GoldSet) -> str:
     return "\n".join(lines)
 
 
-def render_import_table(gold: GoldSet) -> str:
-    """P18.3: schema version, structures, degrees and v1 -> v2 warnings of each valid file."""
+#: Warnings column of the import table: the frozen P18/P19 reports keep theirs; P28.3 uses
+#: "Uyarılar" (file-level warnings such as LBL-LOWER-TICK are not v1 -> v2 warnings).
+IMPORT_WARNINGS_HEADER = "Uyarılar (v1 → v2)"
+P28_IMPORT_WARNINGS_HEADER = "Uyarılar"
+#: P28.3: prefix of a warning that belongs to the file, not to a count (``count_id`` None).
+FILE_WARNING_PREFIX = "dosya"
+
+
+def render_import_table(gold: GoldSet, *, header: str = IMPORT_WARNINGS_HEADER) -> str:
+    """P18.3: schema version, structures, degrees and warnings of each valid file.
+
+    P28.3: a warning without a count (e.g. ``LBL-LOWER-TICK``) is written ``dosya: <code>``.
+    """
     lines = [
-        "| JSON | Sürüm | Sayım | Yapılar | Dereceler | Uyarılar (v1 → v2) |",
+        f"| JSON | Sürüm | Sayım | Yapılar | Dereceler | {header} |",
         "| --- | --- | --- | --- | --- | --- |",
     ]
     for entry in gold.entries:
         lf = entry.label_file
         if lf is None:
             continue
-        warnings = "; ".join(f"{w.count_id}: {w.code}" for w in lf.warnings) or "yok"
+        warnings = (
+            "; ".join(
+                f"{FILE_WARNING_PREFIX if w.count_id is None else w.count_id}: {w.code}"
+                for w in lf.warnings
+            )
+            or "yok"
+        )
         cells = [
             entry.json_path.name,
             str(lf.schema_version),
@@ -690,10 +742,12 @@ def render_frc3_cause_comparison(
         "| --- | --- | --- | --- | --- |",
         f"| sayım | {n_all} | {n_fit} | {n_fit} | denetlenen altın sayım |",
     ]
+    # P28.2: (d) is listed only when some leg has it (frc3_cause_counts).
     lines.extend(
-        f"| {FRC3_CAUSE_TEXT[cause]} | {auto[cause]} | {same[cause]} | {fit[cause]} "
-        f"| {FRC3_CAUSE_MEANING[cause]} |"
+        f"| {FRC3_CAUSE_TEXT[cause]} | {auto.get(cause, 0)} | {same.get(cause, 0)} "
+        f"| {fit.get(cause, 0)} | {FRC3_CAUSE_MEANING[cause]} |"
         for cause in Frc3Cause
+        if cause in auto or cause in fit
     )
     lines.append(
         f"| toplam doğrulanamayan bacak | {sum(auto.values())} | {sum(same.values())} "
@@ -763,7 +817,84 @@ def render_p19_summary(
     return "\n".join(lines)
 
 
-REPORT_PHASES: tuple[str, ...] = ("P17", "P18", "P19")
+REPORT_PHASES: tuple[str, ...] = ("P17", "P18", "P19", "P28")
+P28_ADDITIONS = (
+    "P28 ekleri (P19 biçimine): alt zaman dilimi verisiyle (R-FRC-5) üretilir. P28.5 insan "
+    "kararıyla bacak uçları alt dizide pivottur. P28.2: R-FRC-3 nedenlerine (d) 'alt veride de "
+    "doğrulanmadı' eklendi: alt mumlar bacağın her mumunu kapsıyorsa ve bacağı orada da "
+    "doğrulamıyorsa (a)/(b)/(c) yerine (d) yazılır, nedeni alt ölçek bazında verilir."
+)
+P28_LOWER_TEXT = (
+    "Her bacak tek bir satıra düşer: R-FRC-4 ile doğrulandı, R-FRC-5 (alt veri) ile doğrulandı "
+    "ya da R-FRC-3 nedeni (oto N). (d) bacaklarında alt ölçek bazında durum: aranan ölçekte en "
+    "iyi adayın yapısı ve düşen kuralları (kural(alt bacak)); 'R-PIV-6 dış mum' o ölçekte "
+    "bacağın içinde tepe ve dibi aynı alt mumda olan bir mum var; 'uç aşılıyor (R-PIV-3)' "
+    "ucun yanındaki aynı tür alt pivot uçtan daha uç (P28.5); 'arama sınırı' ölçekte 40'tan "
+    "fazla pivot. Ölçekler alt mum birimindedir."
+)
+LEG_OUTCOMES: tuple[str, ...] = ("R-FRC-4", "R-FRC-5")
+
+
+def leg_outcome(leg: LegAudit) -> str:
+    """P28.2: how a leg ends: verified by R-FRC-4 or R-FRC-5, or its R-FRC-3 cause text."""
+    if leg.verified_scale is not None:
+        return "R-FRC-5" if leg.verified_timeframe is not None else "R-FRC-4"
+    assert leg.frc3_cause is not None
+    return FRC3_CAUSE_TEXT[leg.frc3_cause]
+
+
+def render_leg_outcome_table(gold: GoldSet, audits: Sequence[CountAudit]) -> str:
+    """P28.2: every leg of every label file per outcome (verified or R-FRC-3 cause)."""
+    columns = [*LEG_OUTCOMES, *(FRC3_CAUSE_TEXT[c] for c in Frc3Cause)]
+    by_file: dict[str, Counter[str]] = {}
+    for audit in audits:
+        name = audit.key.split("#", 1)[0]
+        counter = by_file.setdefault(name, Counter())
+        counter.update(leg_outcome(leg) for leg in audit.legs)
+    shown = [c for c in columns if any(counter[c] for counter in by_file.values())]
+    lower = {
+        entry.json_path.stem: entry.label_file.lower_interval
+        for entry in gold.entries
+        if entry.label_file is not None
+    }
+    lines = [
+        "| Etiket | Alt | Bacak sayısı | " + " | ".join(shown) + " |",
+        "| --- | --- | --- | " + " | ".join("---" for _ in shown) + " |",
+    ]
+    total: Counter[str] = Counter()
+    for name, counter in by_file.items():
+        total.update(counter)
+        cells = [name, lower.get(name) or NONE, str(sum(counter.values()))]
+        cells.extend(str(counter[c]) for c in shown)
+        lines.append("| " + " | ".join(_cell(c) for c in cells) + " |")
+    cells = ["toplam", "", str(sum(total.values())), *(str(total[c]) for c in shown)]
+    lines.append("| " + " | ".join(cells) + " |")
+    return "\n".join(lines)
+
+
+def render_lower_unverified_table(audits: Sequence[CountAudit]) -> str:
+    """P28.2: the (d) legs, the lower reason scale by scale."""
+    lines = [
+        "| Altın sayım | Bacak | Barlar | Alt | Neden (R-FRC-5) | Alt ölçekler |",
+        "| --- | --- | --- | --- | --- | --- |",
+    ]
+    for audit in audits:
+        for leg in audit.legs:
+            if leg.lower is None:
+                continue
+            reason = lower_reason(leg.lower).split(": ", 1)[1]
+            cells = [
+                audit.key,
+                leg.label,
+                f"{leg.start_bar}→{leg.end_bar}",
+                leg.lower.interval,
+                leg.lower.rule_id.value,
+                reason,
+            ]
+            lines.append("| " + " | ".join(_cell(c) for c in cells) + " |")
+    if len(lines) == 2:
+        lines.append("| " + " | ".join([NONE] * 6) + " |")
+    return "\n".join(lines)
 P19_ADDITIONS = (
     "P19 ekleri (P18 biçimine): P19.2 etiket-uyumlu N (N_label: 2..30 içinde sayımın tüm "
     "pivotlarının pivot olduğu en büyük N; ölçüm seçeneği, kural değil) ile denetim ve "
@@ -812,7 +943,8 @@ def render_report(
     audits = audit_gold_set(gold)
     cache = shared_comparison_cache()  # P19.6: analyses shared within the process
     rows = compare_gold_set(gold, cache=cache)
-    p19 = phase == "P19"
+    p28 = phase == "P28"
+    p19 = phase == "P19" or p28  # P28 is the P19 report plus the P28 additions
     p18 = phase == "P18" or p19  # P19 is the P18 report plus the P19 additions
     shown = shown_dir or _display(directory)
     intro = (
@@ -862,6 +994,16 @@ def render_report(
             ),
             render_frc3_cause_comparison(audits, label_audits),
         ]
+    if p28:
+        intro += "\n\n" + P28_ADDITIONS
+        p19_sections += [
+            "## P28.2 — Alt veride de doğrulanmayan bacaklar (R-FRC-5)",
+            P28_LOWER_TEXT,
+            "### Bacak sonuçları (oto N, tüm etiketler)",
+            render_leg_outcome_table(gold, audits),
+            "### (d) bacakları: alt ölçek bazında neden",
+            render_lower_unverified_table(audits),
+        ]
     import_section = (
         [
             "## P18.3 — İçe aktarım (schema_version 1 ve 2)",
@@ -871,7 +1013,9 @@ def render_report(
                 "`leading_diagonal` / `ending_diagonal` → `diagonal` (LBL-V1-DIAGONAL). "
                 "Uyarılar içe aktarımı engellemez."
             ),
-            render_import_table(gold),
+            render_import_table(
+                gold, header=P28_IMPORT_WARNINGS_HEADER if p28 else IMPORT_WARNINGS_HEADER
+            ),
         ]
         if p18
         else []

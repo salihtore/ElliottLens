@@ -56,6 +56,8 @@ def test_only_the_agreed_tests_are_slow() -> None:
 
     P26 (human decision at the P26 gate): ``test_p15_report.py`` added (its real XRP report
     test, ~72 s, was the default verify's critical path).
+    P28 (human decision at the P28 gate): ``test_gold_regression.py`` added (only its P28 report
+    reproduction test, ~30 s).
     """
     marker = "pytest.mark." + "slow"  # split so this file does not match itself
     marked = sorted(
@@ -64,6 +66,7 @@ def test_only_the_agreed_tests_are_slow() -> None:
         if marker in path.read_text(encoding="utf-8")
     )
     assert marked == [
+        "test_gold_regression.py",
         "test_incremental_analysis.py",
         "test_incremental_real_xrp.py",
         "test_p15_report.py",

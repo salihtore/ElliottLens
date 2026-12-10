@@ -90,7 +90,8 @@ def test_every_frc3_violation_has_exactly_one_cause() -> None:
     unverified = sum(1 for a in audits for leg in a.legs if leg.verified_scale is None)
     assert sum(counts.values()) == unverified
     assert frc3 <= unverified
-    assert list(counts) == list(Frc3Cause)
+    # P28.2: (d) is listed only when some leg has it; the fixture set has no lower data.
+    assert list(counts) == [c for c in Frc3Cause if c is not Frc3Cause.LOWER_UNVERIFIED]
 
 
 @pytest.fixture(scope="module")
