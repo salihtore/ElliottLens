@@ -15,6 +15,16 @@ from script_loader import load_script
 
 from elliottlens.data.loader import load_csv
 from elliottlens.data.schema import Candle, OHLCVSeries
+from elliottlens.labels.audit import audit_count
+from elliottlens.labels.goldset import discover_label_set
+from elliottlens.parser.near_miss import (
+    LegScaleDiagnosis,
+    LegScaleStatus,
+    NearMiss,
+    NearMissViolation,
+)
+from elliottlens.rules import RuleId
+from elliottlens.validators.types import StructureKind
 
 ROOT = Path(__file__).resolve().parent.parent
 START = datetime(2026, 1, 1, tzinfo=UTC)
@@ -83,6 +93,70 @@ def test_pinned_coarse_candles_are_reproducible() -> None:
     assert sorted(files) == sorted(p.name for p in folder.iterdir())
     for name, text in files.items():
         assert (folder / name).read_bytes() == text.encode("utf-8"), name
+
+
+def _level(status: str, *violations: tuple[str, str | None], scale: int = 8) -> LegScaleDiagnosis:
+    """One diagnosed scale; ``violations`` are those of its only candidate (none: no candidate)."""
+    candidates = ()
+    if violations:
+        found = tuple(NearMissViolation(RuleId(rule), "x", leg) for rule, leg in violations)
+        candidates = (NearMiss(StructureKind.ZIGZAG, scale, 0, 9, (0, 9), (), found),)
+    return LegScaleDiagnosis(scale, 5, LegScaleStatus(status), True, False, candidates)
+
+
+@pytest.mark.parametrize(
+    ("levels", "expected"),
+    [
+        ((_level("search_bound"), _level("search_bound", scale=4)), ("BOUND", "")),
+        ((_level("outside_bar"), _level("search_bound", scale=4)), ("UNVERIFIED", "R-PIV-6")),
+        (
+            (_level("outside_bar"), _level("searched", ("R-ZZ-1", "C"), scale=4)),
+            ("UNVERIFIED", "zigzag: R-ZZ-1(C)"),
+        ),
+        (  # the candidate with the fewest violations speaks, whatever its scale
+            (
+                _level("searched", ("R-FRC-3", "A"), ("R-FRC-3", "C")),
+                _level("searched", ("R-FRC-3", "B"), scale=4),
+            ),
+            ("UNVERIFIED", "zigzag: R-FRC-3(B)"),
+        ),
+        ((_level("atomic"), _level("atomic", scale=4)), ("UNVERIFIED", "R-FRC-3 (atomik)")),
+        ((_level("atomic"), _level("search_bound", scale=4)), ("BOUND", "")),
+    ],
+)
+def test_outcome_of_an_unverified_leg(
+    levels: tuple[LegScaleDiagnosis, ...], expected: tuple[str, str]
+) -> None:
+    outcome, rule = report.unverified_outcome(levels)
+    assert (outcome.name, rule) == expected
+
+
+def test_every_leg_is_measured_on_every_interval_with_the_frc4_numbers() -> None:
+    legs = report.measured_legs(label_snapshot("P29"))
+    assert len(legs) == 18  # two 1m labels: 3 x 5 legs and W-X-Y
+    for leg in legs:
+        assert list(leg.today) == ["1s", "5s", "15s"]
+        expected = {8, 4} if leg.base_scale == 17 else {9, 4}  # N/2, N/4 in lower candles
+        for result in leg.today.values():
+            assert set(result.scales) == expected
+
+
+def test_1s_results_are_the_audited_ones() -> None:
+    """On 1s the measurement is today's engine: same verified legs as the label audit."""
+    labels = label_snapshot("P29")
+    audited = {
+        (key, leg.label): leg.verified_timeframe is not None or leg.lower is None
+        for key, label_file, count in discover_label_set(labels).gold_counts()
+        if label_file.interval == "1m"
+        for leg in audit_count(
+            label_file.analysis_series(), count, key=key, lower=label_file.lower
+        ).legs
+    }
+    measured = {
+        (leg.key, leg.label): leg.today["1s"].verified or leg.upper_scale is not None
+        for leg in report.measured_legs(labels)
+    }
+    assert measured == audited
 
 
 def test_committed_report_is_reproducible() -> None:
