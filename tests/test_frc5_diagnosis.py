@@ -9,12 +9,13 @@ reports) keep their tables: (d) is listed only when some leg has it.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 from script_loader import load_script
 from test_label_lower_tf import LOWER_NAME, PER_BAR, write_label
 
-from elliottlens.labels import load_label_file
+from elliottlens.labels import LabelIssue, load_label_file
 from elliottlens.labels.audit import (
     Frc3Cause,
     LegAudit,
@@ -115,6 +116,33 @@ def test_reports_without_lower_data_have_no_cause_d(tmp_path: Path) -> None:
         text = gold_report.render_report(tmp_path, phase=phase, shown_dir="t")
         assert "(d)" not in text
         assert "P28" not in text
+
+
+def test_import_table_prefixes_file_level_warnings(tmp_path: Path) -> None:
+    # P28.3: a warning of no count (e.g. LBL-LOWER-TICK) is "dosya: <code>", not "None: <code>".
+    write_label(tmp_path)
+    gold = discover_label_set(tmp_path)
+    (entry,) = gold.entries
+    assert entry.label_file is not None
+    issues = (
+        LabelIssue(entry.json_path.name, "LBL-LOWER-TICK", "m"),
+        LabelIssue(entry.json_path.name, "LBL-V1-DEGREE", "m", "c1"),
+    )
+    patched = replace(entry, label_file=replace(entry.label_file, warnings=issues))
+    gold = replace(gold, entries=(patched,))
+    p28 = gold_report.render_import_table(gold, header="Uyarılar")
+    assert "| Uyarılar |" in p28.splitlines()[0]
+    assert "dosya: LBL-LOWER-TICK; c1: LBL-V1-DEGREE" in p28
+    assert "None" not in p28
+    # Frozen phases keep their header (P18/P19 reports are history).
+    assert "| Uyarılar (v1 → v2) |" in gold_report.render_import_table(gold).splitlines()[0]
+
+
+def test_p28_report_uses_the_new_import_header(tmp_path: Path) -> None:
+    write_label(tmp_path)
+    text = gold_report.render_report(tmp_path, phase="P28", shown_dir="t")
+    assert "| Dereceler | Uyarılar |" in text
+    assert "Uyarılar (v1 → v2)" not in text
 
 
 def test_leg_outcomes_cover_every_leg(tmp_path: Path) -> None:

@@ -42,12 +42,12 @@ P28 ekleri (P19 biçimine): alt zaman dilimi verisiyle (R-FRC-5) üretilir. P28.
 
 v1 dosyaları sözleşmenin 'v1 → v2 farkları' bölümüne göre v2'ye dönüştürülür: derece metni listedeki bir adla eşleşmezse null (LBL-V1-DEGREE), `leading_diagonal` / `ending_diagonal` → `diagonal` (LBL-V1-DIAGONAL). Uyarılar içe aktarımı engellemez.
 
-| JSON | Sürüm | Sayım | Yapılar | Dereceler | Uyarılar (v1 → v2) |
+| JSON | Sürüm | Sayım | Yapılar | Dereceler | Uyarılar |
 | --- | --- | --- | --- | --- | --- |
 | AVAXUSDT_1h_20261202T2100Z_20261206T1700Z.json | 2 | 1 | flat | — | yok |
 | SOLUSDT_15m_20261203T1330Z_20261207T0115Z.json | 2 | 1 | diagonal | minor | yok |
-| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1).json | 2 | 3 | diagonal, diagonal, diagonal | —, —, — | None: LBL-LOWER-TICK; None: LBL-LOWER-TICK |
-| SOLUSDT_1m_20261206T1830Z_20261206T1952Z.json | 2 | 1 | wxy | — | None: LBL-LOWER-TICK |
+| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1).json | 2 | 3 | diagonal, diagonal, diagonal | —, —, — | dosya: LBL-LOWER-TICK; dosya: LBL-LOWER-TICK |
+| SOLUSDT_1m_20261206T1830Z_20261206T1952Z.json | 2 | 1 | wxy | — | dosya: LBL-LOWER-TICK |
 | SOLUSDT_5m_20261205T1535Z_20261206T2320Z.json | 2 | 3 | diagonal, diagonal, wxyxz | micro, submicro, micro | yok |
 
 ## P19.2 — Etiket-uyumlu N: oto N ve N_label yan yana

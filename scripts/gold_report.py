@@ -638,17 +638,34 @@ def render_gold_set_table(gold: GoldSet) -> str:
     return "\n".join(lines)
 
 
-def render_import_table(gold: GoldSet) -> str:
-    """P18.3: schema version, structures, degrees and v1 -> v2 warnings of each valid file."""
+#: Warnings column of the import table: the frozen P18/P19 reports keep theirs; P28.3 uses
+#: "Uyarılar" (file-level warnings such as LBL-LOWER-TICK are not v1 -> v2 warnings).
+IMPORT_WARNINGS_HEADER = "Uyarılar (v1 → v2)"
+P28_IMPORT_WARNINGS_HEADER = "Uyarılar"
+#: P28.3: prefix of a warning that belongs to the file, not to a count (``count_id`` None).
+FILE_WARNING_PREFIX = "dosya"
+
+
+def render_import_table(gold: GoldSet, *, header: str = IMPORT_WARNINGS_HEADER) -> str:
+    """P18.3: schema version, structures, degrees and warnings of each valid file.
+
+    P28.3: a warning without a count (e.g. ``LBL-LOWER-TICK``) is written ``dosya: <code>``.
+    """
     lines = [
-        "| JSON | Sürüm | Sayım | Yapılar | Dereceler | Uyarılar (v1 → v2) |",
+        f"| JSON | Sürüm | Sayım | Yapılar | Dereceler | {header} |",
         "| --- | --- | --- | --- | --- | --- |",
     ]
     for entry in gold.entries:
         lf = entry.label_file
         if lf is None:
             continue
-        warnings = "; ".join(f"{w.count_id}: {w.code}" for w in lf.warnings) or "yok"
+        warnings = (
+            "; ".join(
+                f"{FILE_WARNING_PREFIX if w.count_id is None else w.count_id}: {w.code}"
+                for w in lf.warnings
+            )
+            or "yok"
+        )
         cells = [
             entry.json_path.name,
             str(lf.schema_version),
@@ -996,7 +1013,9 @@ def render_report(
                 "`leading_diagonal` / `ending_diagonal` → `diagonal` (LBL-V1-DIAGONAL). "
                 "Uyarılar içe aktarımı engellemez."
             ),
-            render_import_table(gold),
+            render_import_table(
+                gold, header=P28_IMPORT_WARNINGS_HEADER if p28 else IMPORT_WARNINGS_HEADER
+            ),
         ]
         if p18
         else []
