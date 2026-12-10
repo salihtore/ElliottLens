@@ -32,7 +32,9 @@ APPROVED: P27
 APPROVED: P28
 APPROVED: P29
 ## Güncel görev
-P29 onaylandı ve raporları donduruldu; Faz 30'un görevleri insan tarafından yazılacak.
+Faz 30 (yalnızca ölçüm; motor, API eşlemesi ve kural belgesi değişmez). Betik `scripts/coarse_lower_report.py`.
+- P30.1: 1s → 5s/15s OHLC toplama, eksik saniye listesi, `data/labels_snapshots/P30` + sha256 manifesti. Girdi `data/labels_snapshots/P29` (güncel `data/labels` ile aynı).
+- P30.2–P30.3: 18 bacakta R-FRC-5 1s/5s/15s; dış mum sınıfları ve eşit fitil indirgeme varyantı.
 ## Engeller
 - [x] P28 başlangıcı (2026-12-10): `main` (9d8697b) bu makinede kırmızı, kod değişikliği olmadan. Neden: P27 onayından sonra `data/labels`'a backfill yazıldı (00:54; `SOLUSDT_1s_*` ×2 eklendi, AVAX 5m ve SOL 1m (1635Z) CSV'leri ile 3 JSON yeniden yazıldı). Bu yüzden Faz 28 ROADMAP commit'i hook'ta durdu (değişiklik çalışma ağacında). Kırık 2 test:
   - `tests/test_label_format_v2.py::test_real_gold_set_is_all_v2_and_valid`: `warnings == ()` iddiası. Artık SOL 1m dosyalarında 3 `LBL-LOWER-TICK` uyarısı var (1s alt veri; bar 101 low, bar 200 high, bar 60 low; hepsi 1 tick = 0.01). P27.2 kararıyla kabul edilen veri uyarıları; v1 uyarısı yok. Öneri (gevşetme değil, sabitleme): iddia "v1 uyarısı (`LBL-V1-*`) yok" + tick uyarıları bu 3 satıra eşit olsun.
@@ -303,3 +305,4 @@ GATE: P28 insan onayı bekliyor
 - 2026-12-10 | GATE P29 | Kapı raporu `docs/gates/P29.md`. `verify --full` 1119 geçti (118,5 sn); varsayılan 1112 geçti (77,3 sn). Push ve PR yok (insan talimatı). | docs(gate)
 GATE: P29 insan onayı bekliyor
 - 2026-12-10 | P29 onay | `APPROVED: P29` (insan). Üç kural sorusu karara bağlandı ("Kural soruları"); R-PIV-6 metnine insan talimatıyla tek cümle eklendi. Faz 30 yol haritasına başlık olarak eklendi (görevsiz). `scripts/freeze_reports.py --phase P29` → 3 dosya (`docs/gates/P29.md`, `docs/quality/P29_lower_tf_needs.json`, `docs/quality/P29_piv6_lower.md`). P28 son turunda Bash ile düzenlenen dosyalar `git diff` ile gözden geçirildi: korunan dosya değişmemiş, tek `APPROVED` farkı insanın yazdığı P28 satırı. Dal `feat/p29-piv6-lower`, main'e PR (merge edilmedi). | chore(P29)
+- 2026-12-10 | P30.1 | `scripts/coarse_lower_report.py --write-candles`: iki 1m etiketin 1s CSV'sinden 5s (2016 ve 420 mum) ve 15s (672 ve 140 mum); eksik saniye 0. Çıktı `data/labels_snapshots/P30` (git dışı; manifest `tests/data/labels_snapshot_P30.json`), `data/labels`'a yazılmadı. | feat(P30.1)
