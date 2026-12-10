@@ -30,8 +30,9 @@ APPROVED: P25
 APPROVED: P26
 APPROVED: P27
 APPROVED: P28
+APPROVED: P29
 ## Güncel görev
-Faz 29 (alt veride R-PIV-6 dış mum teşhisi, yalnızca ölçüm), dal `feat/p29-piv6-lower`: görevler bitti (P29.1–P29.4); 3 kural sorusu açık, GATE P29 insan onayı bekliyor.
+P29 onaylandı ve raporları donduruldu; Faz 30'un görevleri insan tarafından yazılacak.
 ## Engeller
 - [x] P28 başlangıcı (2026-12-10): `main` (9d8697b) bu makinede kırmızı, kod değişikliği olmadan. Neden: P27 onayından sonra `data/labels`'a backfill yazıldı (00:54; `SOLUSDT_1s_*` ×2 eklendi, AVAX 5m ve SOL 1m (1635Z) CSV'leri ile 3 JSON yeniden yazıldı). Bu yüzden Faz 28 ROADMAP commit'i hook'ta durdu (değişiklik çalışma ağacında). Kırık 2 test:
   - `tests/test_label_format_v2.py::test_real_gold_set_is_all_v2_and_valid`: `warnings == ()` iddiası. Artık SOL 1m dosyalarında 3 `LBL-LOWER-TICK` uyarısı var (1s alt veri; bar 101 low, bar 200 high, bar 60 low; hepsi 1 tick = 0.01). P27.2 kararıyla kabul edilen veri uyarıları; v1 uyarısı yok. Öneri (gevşetme değil, sabitleme): iddia "v1 uyarısı (`LBL-V1-*`) yok" + tick uyarıları bu 3 satıra eşit olsun.
@@ -97,22 +98,25 @@ Faz 29 (alt veride R-PIV-6 dış mum teşhisi, yalnızca ölçüm), dal `feat/p2
   - Öneri: (b). Kurala dokunmaz, metnin "uçlar arası" tanımını uygular. Analiz hattını değiştirir; dondurulmuş raporlar `--ignore-lower` ile aynı kalır.
   - Ayrıca (kural değil, veri sözleşmesi): ihtiyaç listesinin aralığı yalnızca pivot mumları kadar (P25 kapısı madde 7). Alt pivot çıkarımı uçların iki yanında ölçek kadar alt mum ister. 7 bacağın 4'ünde uç pencere kenarında; (b) ile uç sorunu kalkar ama kenara yakın iç pivotlar yine görünmez. Öneri: `lower_tf_needs` aralığı iki yandan en büyük alt ölçek kadar (N/2 alt mum) genişletilsin; liste yeniden üretilsin, crypto-chart yeniden backfill etsin. Onay?
   - 2026-12-10 Cevap (insan kararı; kural belgesi değişmez, yorum burada kayıtlı ve testle sabitlenir): (b) onaylı. R-FRC-5'te bacak uçları tanım gereği alt dizide pivot sayılır. Uçtan daha uç olmayan, yanındaki aynı tür iç pivot düşer (R-PIV-3). Uçtan daha uç bir iç pivot varsa bacak o ölçekte doğrulanmaz. Dondurulmuş raporlar `--ignore-lower` ile aynı kalır. Ek onay: ihtiyaç listesinin aralığı iki yandan en büyük alt ölçek (N/2 alt mum) kadar genişletilir; `P28_lower_tf_needs.json` buna göre üretilir; kapı raporuna "crypto-chart backfill yeniden çalıştırılmalı" notu eklenir.
-- [ ] R-PIV-6 ve eşit fitil (P29.3, 2026-12-10; ayrıntı `docs/quality/P29_piv6_lower.md`): tepe ya da dip pivotu bir R-PIV-2 eşit fitil grubunun üyesi olan mum, alt veride dış mum sayılsın mı?
+- [x] R-PIV-6 ve eşit fitil (P29.3, 2026-12-10; ayrıntı `docs/quality/P29_piv6_lower.md`): tepe ya da dip pivotu bir R-PIV-2 eşit fitil grubunun üyesi olan mum, alt veride dış mum sayılsın mı?
   - Ölçüm: engelleyen 252 dış mum geçişinin 251'i bu türden, 1'i gerçek tek mum tepe+dip, 0'ı düz mum. Sayılmasa 16 bacağın 15'inde en az bir ölçekte engel kalkar. Yalnızca 2'si doğrulanır (SOLUSDT_5m c1 "4" ve c2 "3"); 9'u her ölçekte 40 pivotluk arama sınırını aşar, sonucu bilinmiyor.
   - Seçenekler:
     - (a) Bugünkü gibi: R-PIV-6 eşit fitilden bağımsız uygulanır.
     - (b) Eşit fitilli mum dış mum sayılmaz. O zaman bu mumun pivotlarına ne olacağı da yazılmalı: ikisi de o ölçekte sınır olmaktan çıkar (ölçümdeki varsayım) ya da eşit fiyatlı diğer mum seçilir.
     - (c) Yalnızca eşit fitil indirgemesinden sonra hâlâ iki pivotu taşıyan mum dış mum sayılır (251'in 136'sı).
   - Öneri: (a). Kazanç 2 bacak; eşit fitil 1s verisinde çok yaygın olduğu için (b) R-PIV-6'yı orada neredeyse tümüyle kaldırır.
-- [ ] R-PIV-6 kapsamı (P29.3): engel yalnızca dış mumda başlayan veya biten bacak için mi, yoksa içinden dış mum geçen bacak için de mi?
+  - 2026-12-10 Karar (insan): ertelendi; P30'da kaba alt veriyle yeniden ölçülecek. O zamana kadar davranış değişmez.
+- [x] R-PIV-6 kapsamı (P29.3): engel yalnızca dış mumda başlayan veya biten bacak için mi, yoksa içinden dış mum geçen bacak için de mi?
   - Metin: "O ölçekte bu mumdan başlayan veya biten bacaklar doğrulanmaz." Motor, içinde dış mum olan bacağı da o ölçekte doğrulamıyor (`_verify_on_finer`; gerekçe: o mumdan geçen alt bacak sayısı bilinmeyen sıraya bağlı).
   - Ölçüm: engelli 30 (bacak, ölçek) çiftinin 23'ünde dış mum yalnızca bacağın içinde, 7'sinde ucunda.
   - Seçenekler: (a) bugünkü gibi, içinden geçen de engellenir (metne eklenmeli); (b) yalnızca uçtaki engeller. (b)'de içerideki dış mum alt bacak sınırı olamaz; alt bacak sayısının nasıl bulunacağı da yazılmalı.
   - Öneri: (a) ve metnin netleştirilmesi (belgeyi insan düzenler).
-- [ ] 1s alt veride ölçek (P29.3): 1m etiketlerin bacakları 1s veride teşhisin arayabileceğinden çok pivot içeriyor; bu bacaklar nasıl ele alınsın?
+  - 2026-12-10 Karar (insan): motor davranışı kalır, metin netleşir. R-PIV-6'ya insan talimatıyla ajan tek cümle ekledi: "Engel, dış mumu uç olarak taşıyan ya da içinden geçen bacağa uygulanır." Başka satır değişmedi (koruma kaldır → düzenle → geri koy; `guard_edits.py` c6022dca… ve `.claude/settings.json` c051b6e4… sha256 öncesiyle eşit; `elliott_rules.md` 2318d747… → 040724ee…; koruma geri geldi, Edit denemesi engellendi).
+- [x] 1s alt veride ölçek (P29.3): 1m etiketlerin bacakları 1s veride teşhisin arayabileceğinden çok pivot içeriyor; bu bacaklar nasıl ele alınsın?
   - Ölçüm: dış mum engeli kalksa bile 11 bacağın 9'unda her alt ölçekte 68–218 pivot var (sınır 40). Kalan 2 bacak kaba ölçekte arandı, doğrulanmadı.
   - Seçenekler: (a) bugünkü gibi "doğrulanmadı" kalır; (b) 1m etiketler için 1s'den kaba bir alt zaman dilimi (ör. 1s'den birleştirilmiş 5s ya da 15s; veri eşlemesi, kural değil); (c) R-FRC-5 ölçekleri zaman dilimi oranıyla büyür (kural değişikliği; 2026-12-09'da oranla çarpma reddedilmişti).
   - Öneri: (b), önce yalnızca ölçüm olarak denenir.
+  - 2026-12-10 Karar (insan): (b) P30'da yalnızca ölçüm olarak denenecek (1s→5s/15s yerel toplama).
 
 ## Günlük
 (2026-12-06 | P10.6 | Kullanıcı kararıyla güvenilir insan onaylı XRP (C) altın etiket bulunmadığından altın regresyon ertelendi; Faz 10 kapısı bekleniyor | docs)
@@ -298,3 +302,4 @@ GATE: P28 insan onayı bekliyor
 - 2026-12-10 | P29.3 | Üç karar sorusu "Kural soruları"na yazıldı (eşit fitilli dış mum, R-PIV-6 kapsamı, 1s ölçeği). Kural ve motor değişmedi. | docs(gate)
 - 2026-12-10 | GATE P29 | Kapı raporu `docs/gates/P29.md`. `verify --full` 1119 geçti (118,5 sn); varsayılan 1112 geçti (77,3 sn). Push ve PR yok (insan talimatı). | docs(gate)
 GATE: P29 insan onayı bekliyor
+- 2026-12-10 | P29 onay | `APPROVED: P29` (insan). Üç kural sorusu karara bağlandı ("Kural soruları"); R-PIV-6 metnine insan talimatıyla tek cümle eklendi. Faz 30 yol haritasına başlık olarak eklendi (görevsiz). `scripts/freeze_reports.py --phase P29` → 3 dosya (`docs/gates/P29.md`, `docs/quality/P29_lower_tf_needs.json`, `docs/quality/P29_piv6_lower.md`). P28 son turunda Bash ile düzenlenen dosyalar `git diff` ile gözden geçirildi: korunan dosya değişmemiş, tek `APPROVED` farkı insanın yazdığı P28 satırı. Dal `feat/p29-piv6-lower`, main'e PR (merge edilmedi). | chore(P29)

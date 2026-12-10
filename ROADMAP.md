@@ -272,6 +272,9 @@ Kısıtlar (insan): yalnızca ölçüm; motor ve kural belgesi değişmez, tahmi
 - [x] P29.4 (insan, veri hazırlık ayarı; kural değil) `lower_tf_needs.py` aralığı tam üst mumlara yuvarlar (`start` aşağı, `end` yukarı; N/2 alt mumluk payın tamamını kapsar). Yeni liste `docs/quality/P29_lower_tf_needs.json`; dondurulmuş P28 dosyası değişmez — kabul: etiket denetiminin (`LBL-LOWER`) aralığı kabul ettiği test + dosya.
 Kabul testi (insan): `docs/quality/P29_piv6_lower.md` ve `docs/gates/P29.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.
 
+## Faz 30 — 1m etiketler için kaba alt veri ölçümü (1s→5s/15s yerel toplama) ve eşit fitil–R-PIV-6 yeniden ölçümü
+Sıra (insan): Faz 29'un ardından, P21'den (kural ayarı) önce yürütülür; görevler henüz yazılmadı.
+
 ## Faz 12 — Profesyonel arayüz
 
 Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başlamadan önce dosyayı tamamen oku.
@@ -284,7 +287,7 @@ Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başla
 - [x] P12.6 Responsive, erişilebilirlik ve görsel regresyon (Playwright ekran görüntüleri) — kabul: CI'da ekran görüntüsü testi geçer. (P16.5: CI `e2e` işi Playwright imajında; push yapılmadığı için GitHub'da çalıştırılmadı, aynı imajla yerelde geçti) Kabul testi (insan): uygulamayı aç ve şartnamedeki "kabul kontrol listesi"ni tek tek işaretle.
 - [x] P12.7 Arayüze 'Oto N' seçeneği (R-PIV-5) (P16.5)
 
-Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 12, 9, 8.
+Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 12, 9, 8.
 ## Faz 9 — Yayın
 - [ ] P9.1 Tüm altın testler CI'da regresyon olarak çalışır — kabul: CI yeşil.
 - [ ] P9.2 Dockerfile — kabul: container ayağa kalkar.

@@ -62,14 +62,14 @@ def test_roadmap_phase_15_tasks_are_parseable() -> None:
 def test_roadmap_phase_order_is_preserved() -> None:
     # Faz 13-20 are worked before Faz 12. Faz 22 (live API v1.4) follows Faz 20; Faz 23
     # (maintenance) follows Faz 22; Faz 24 (live API 1.5) follows Faz 23; Faz 25 (lower
-    # timeframe verification) follows Faz 24; Faz 26, Faz 27, Faz 28 and Faz 29 (maintenance,
-    # label upkeep, R-FRC-5 diagnosis, R-PIV-6 on the lower data) follow. All precede P21 (rule
-    # tuning, not yet in the file); number 21 is reserved for it.
+    # timeframe verification) follows Faz 24; Faz 26-30 (maintenance, label upkeep, R-FRC-5
+    # diagnosis, R-PIV-6 on the lower data, coarser lower data for 1m labels) follow. All
+    # precede P21 (rule tuning, not yet in the file); number 21 is reserved for it.
     order = [pid for pid, _ in nt.parse_roadmap(ROADMAP)]
     assert order == [
         "P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P10", "P11", "P13", "P14", "P15",
         "P16", "P17", "P18", "P19", "P20", "P22", "P23", "P24", "P25", "P26", "P27", "P28",
-        "P29", "P12", "P9", "P8",
+        "P29", "P30", "P12", "P9", "P8",
     ]
 
 
