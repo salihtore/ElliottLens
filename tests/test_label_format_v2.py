@@ -14,9 +14,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from labels_snapshot import label_snapshot
 
 from elliottlens.labels import LabelIssue, load_label_file, validate_label_file
-from elliottlens.labels.goldset import discover_label_set
+from elliottlens.labels.goldset import GoldSet, discover_label_set
 from elliottlens.labels.importer import (
     LBL_LOWER_TICK,
     SCHEMA_PATHS,
@@ -213,6 +214,15 @@ def test_v1_warnings_do_not_make_the_file_invalid(tmp_path: Path) -> None:
     assert validate_label_file(_write(tmp_path, doc)) == ()
 
 
+def _file_warnings(gold: GoldSet) -> list[tuple[str, LabelIssue]]:
+    return [
+        (entry.json_path.name, w)
+        for entry in gold.entries
+        if entry.label_file is not None
+        for w in entry.label_file.warnings
+    ]
+
+
 def test_real_gold_set_is_all_v2_and_valid() -> None:
     # P27.1 (human decision): the real set was upgraded to v2 (scripts/upgrade_labels.py, the
     # originals kept as .bak); v1 import stays covered by the fixture tests above.
@@ -223,15 +233,23 @@ def test_real_gold_set_is_all_v2_and_valid() -> None:
     assert gold.ok, problems
     files = [entry.label_file for entry in gold.entries if entry.label_file is not None]
     assert {f.schema_version for f in files} == {2}
-    warnings = [
-        (entry.json_path.name, w)
-        for entry in gold.entries
-        if entry.label_file is not None
-        for w in entry.label_file.warnings
-    ]
-    assert not [w for _, w in warnings if w.code.startswith("LBL-V1-")]
+    # No v1 warning and no other kind: only one-tick data warnings (P27.2), whose exact rows are
+    # pinned on the P28 snapshot below.
+    assert not [w for _, w in _file_warnings(gold) if w.code != LBL_LOWER_TICK]
+    structures = {c.root_structure for f in files for c in f.counts}
+    assert "wxyxz" in structures
+    assert not structures & {"leading_diagonal", "ending_diagonal"}
+    assert not (ROOT / "data" / "labels_v2").exists()
+
+
+def test_p28_snapshot_has_exactly_the_pinned_tick_warnings() -> None:
     # P28 blocker (human decision 2026-12-10): the 1s backfill gives exactly these one-tick
     # data warnings (P27.2); a new or different tick warning, or any other warning, breaks it.
+    # P28 gate (human decision): condition pinning, not loosening. Read from the P28 snapshot,
+    # because a later backfill changes data/labels; the expected rows are unchanged.
+    gold = discover_label_set(label_snapshot("P28"))
+    assert gold.ok
+    warnings = _file_warnings(gold)
     tick = [
         (name, *_TICK_BAR_SIDE.search(w.message).groups())  # type: ignore[union-attr]
         for name, w in warnings
@@ -243,10 +261,6 @@ def test_real_gold_set_is_all_v2_and_valid() -> None:
         ("SOLUSDT_1m_20261206T1830Z_20261206T1952Z.json", "60", "low"),
     ]
     assert len(warnings) == len(tick)
-    structures = {c.root_structure for f in files for c in f.counts}
-    assert "wxyxz" in structures
-    assert not structures & {"leading_diagonal", "ending_diagonal"}
-    assert not (ROOT / "data" / "labels_v2").exists()
 
 
 def test_import_script_shows_version_degree_and_v1_warnings(

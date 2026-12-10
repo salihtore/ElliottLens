@@ -38,6 +38,12 @@
     "P27": {
       "docs/gates/P27.md": "62989fa68b42669a152d4a1de980c54dc6565a3b1ca3dd22b8a97e4660e8c496",
       "docs/quality/P27_lower_tf_needs.json": "952dcb96b6893684f3ae910a3308df2fce8664a9b88ddb88c9d16f63ee9a5feb"
+    },
+    "P28": {
+      "docs/gates/P28.md": "b19461bc9c42a559b0aaa8d8e409792352c3fde4a7dca66fc2c361dc88b8cf20",
+      "docs/quality/P28_gold_report.md": "c9876c7b9860644c926ad797e769f6fab329ff34cdd336a43546003893b14c93",
+      "docs/quality/P28_lower_pivots.md": "ab2837e154a4b3c603d7b94d30d2c7b239ff1e7673a95873fc931e07cff0db1f",
+      "docs/quality/P28_lower_tf_needs.json": "6927434de7f82cc598bdfc5504400b305fe1c77487e8585cb9963ee6523a7827"
     }
   }
 }

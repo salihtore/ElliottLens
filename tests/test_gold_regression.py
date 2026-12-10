@@ -136,6 +136,7 @@ def test_committed_p19_report_is_reproducible() -> None:
 P28_COMMAND = "scripts/gold_report.py --phase P28 --out docs/quality/P28_gold_report.md"
 
 
+@pytest.mark.slow
 def test_committed_p28_report_is_reproducible() -> None:
     """P28.2: the report with the lower timeframe data and cause (d), from the P28 snapshot
     (the label set as the report was made; a later backfill changes data/labels, not this)."""
