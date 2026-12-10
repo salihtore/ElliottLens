@@ -1,5 +1,5 @@
-"""Lower timeframe data each gold label needs (P25.5; since P28.4
-``docs/quality/P28_lower_tf_needs.json``, the frozen P25, P26 and P27 files are history).
+"""Lower timeframe data each gold label needs (P25.5; since P29.4
+``docs/quality/P29_lower_tf_needs.json``, the frozen P25-P28 files are history).
 
 crypto-chart fetches lower timeframe candles for a saved label with this list (its request
 10, ``docs/elliottlens_requests.md``). For every label file: the lower interval
@@ -8,8 +8,11 @@ range R-FRC-5 reads, i.e. every bar from the first to the last pivot of the file
 (each leg ends at a count pivot). P28.6 (human decision 2026-12-10): the range is widened on
 both sides by the largest lower scale (N/2 lower candles, N = the label's automatic count
 scale, R-PIV-5), so lower pivots near the ends can be found (R-PIV-1 needs that many
-neighbours). This is a data-fetch convention, not an Elliott rule. Without the margin
-(``margin=False``) the list is the pivot range of the frozen P26 file. The ``LBL-SHORT-LEG``
+neighbours). P29.4 (human decision 2026-12-10): the widened range is rounded outwards to whole
+upper candles that cover the whole margin; a partly covered upper candle would lack its high or
+low and the import would reject the file (``LBL-LOWER``). This is a data-fetch convention, not
+an Elliott rule. Without the rounding (``whole_bars=False``) the list is the frozen P28 file's,
+without the margin (``margin=False``) the pivot range of the frozen P26 file. The ``LBL-SHORT-LEG``
 legs (without lower data) are listed per count. Pure and deterministic; nothing is fetched.
 """
 
@@ -56,11 +59,12 @@ def margin_lower_candles(label_file: LabelFile) -> int:
 
 
 def label_needs(
-    json_name: str, label_file: LabelFile, *, margin: bool = True
+    json_name: str, label_file: LabelFile, *, margin: bool = True, whole_bars: bool = True
 ) -> dict[str, Any]:
     """The lower timeframe need of one label file (see the module docstring).
 
     ``margin=False``: the pivot range only (the frozen P26 condition, ``--ignore-lower``).
+    ``whole_bars=False``: the margin without rounding (the frozen P28 condition).
     """
     pivots = [p for count in label_file.counts for p in count.pivots]
     first = min(p.time for p in pivots) if pivots else None
@@ -98,8 +102,13 @@ def label_needs(
     _, lower_step = check_intervals(label_file.interval, lower_interval)
     end = last + step  # the last pivot bar closes here (exclusive)
     pad = margin_lower_candles(label_file) if margin else 0
-    first -= lower_step * pad
-    end += lower_step * pad
+    widening = lower_step * pad
+    if whole_bars:
+        # P29.4: ``first`` and ``end`` are upper candle boundaries, so whole upper steps keep
+        # them on the grid; rounded up, they cover the whole margin.
+        widening = step * -(-widening // step)
+    first -= widening
+    end += widening
     entry.update(
         lower_interval=lower_interval,
         start=_iso(first),
@@ -115,10 +124,13 @@ def label_needs(
     return entry
 
 
-def lower_tf_needs(gold: GoldSet, *, margin: bool = True) -> dict[str, Any]:
+def lower_tf_needs(
+    gold: GoldSet, *, margin: bool = True, whole_bars: bool = True
+) -> dict[str, Any]:
     """The whole needs document of a gold set, in gold-set (file name) order.
 
     ``margin=False``: pivot ranges only, the frozen P26 file's condition.
+    ``whole_bars=False``: the margin without rounding, the frozen P28 file's condition.
     """
     labels = []
     for entry in gold.entries:
@@ -127,7 +139,11 @@ def lower_tf_needs(gold: GoldSet, *, margin: bool = True) -> dict[str, Any]:
                 {"json": entry.json_path.name, "reason": "içe aktarılamadı", "counts": []}
             )
             continue
-        labels.append(label_needs(entry.json_path.name, entry.label_file, margin=margin))
+        labels.append(
+            label_needs(
+                entry.json_path.name, entry.label_file, margin=margin, whole_bars=whole_bars
+            )
+        )
     range_text = (
         "start = first pivot candle open time; end = last pivot candle close time "
         "(exclusive); lower candles are every lower candle in [start, end)"
@@ -138,6 +154,14 @@ def lower_tf_needs(gold: GoldSet, *, margin: bool = True) -> dict[str, Any]:
             "time + margin (exclusive); margin = margin_lower_candles lower candles (the "
             "largest lower scale, N/2 of the label's auto N); lower candles are every lower "
             "candle in [start, end)"
+        )
+    if margin and whole_bars:
+        range_text = (
+            "start = first pivot candle open time - margin, rounded down to an upper candle "
+            "open; end = last pivot candle close time + margin, rounded up to an upper candle "
+            "close (exclusive); margin = margin_lower_candles lower candles (the largest lower "
+            "scale, N/2 of the label's auto N); lower candles are every lower candle in "
+            "[start, end), so every upper candle touched is covered completely"
         )
     return {
         "format_version": NEEDS_FORMAT_VERSION,
@@ -159,12 +183,15 @@ def discover_without_lower(directory: str | Path) -> GoldSet:
     Used to reproduce reports made before the backfill; new reports use the lower data.
     """
     gold = discover_label_set(directory, ignore_lower=True)
-    # The names of both ranges (P28.6 margin or not): a backfill may have written either.
+    # The names of every range (pivots only, P28.6 margin, P29.4 whole candles): a backfill may
+    # have written any of them.
     named = {
-        label_needs(entry.json_path.name, entry.label_file, margin=margin)["lower_candles_file"]
+        label_needs(
+            entry.json_path.name, entry.label_file, margin=margin, whole_bars=whole_bars
+        )["lower_candles_file"]
         for entry in gold.entries
         if entry.label_file is not None
-        for margin in (False, True)
+        for margin, whole_bars in ((False, False), (True, False), (True, True))
     }
     orphans = tuple(path for path in gold.orphan_csvs if path.name not in named)
     return replace(gold, orphan_csvs=orphans)

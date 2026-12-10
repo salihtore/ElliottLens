@@ -233,11 +233,13 @@ yoktur.
   alt zaman dilimi). Dosya adındaki `başlangıç`/`bitiş` dakika hassasiyetindedir; `1s` CSV'de
   saniyeler adda yer almaz (ör. son mum `19:20:59` → `…T1920Z`). Kapsamı serbesttir (yalnızca bazı
   bacakları kapsayabilir); ana CSV'nin dışında kalan alt mumlar yok sayılır.
-- Önerilen kapsam (P28.6, veri sözleşmesi; Elliott kuralı değil): `scripts/lower_tf_needs.py`
+- Önerilen kapsam (P28.6, P29.4; veri sözleşmesi, Elliott kuralı değil): `scripts/lower_tf_needs.py`
   listesindeki aralık. İlk pivot mumunun açılışından `margin_lower_candles` alt mum öncesinden,
   son pivot mumunun kapanışından o kadar alt mum sonrasına kadar. Pay, etiketin otomatik N'inin
   (R-PIV-5) en büyük alt ölçeğidir (N/2, aşağı yuvarlama); alt pivot çıkarımı (R-PIV-1) uçların
-  iki yanında bu kadar mum ister.
+  iki yanında bu kadar mum ister. Aralık tam üst mumlara yuvarlanır (`start` aşağı, `end` yukarı;
+  P29.4): yarım kapsanan bir üst mumun high'ı ya da low'u alt mumlarda bulunmayabilir ve dosya
+  `LBL-LOWER` (`LOWER_CANDLES_INCONSISTENT`) ile reddedilir.
 - ElliottLens içe aktarırken (kod `LBL-LOWER`, mesajda R-FRC-5 `LOWER_*` kodu) şunları
   denetler: `lower_interval`, `interval`'ın tam böleni (`LOWER_INTERVAL_NOT_DIVISOR`); her alt
   mum kendi üst mumunun alt ızgarasında (`LOWER_CANDLES_MISALIGNED`); alt mumu olan her üst
