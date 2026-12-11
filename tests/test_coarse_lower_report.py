@@ -6,6 +6,7 @@ nor the rules.
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -209,6 +210,55 @@ def test_outside_candles_on_1s_are_those_of_p29() -> None:
         for scale, found in leg.outside["1s"].items()
     }
     assert mine == p29
+
+
+DURATIONS = """\
+============================= slowest durations =============================
+10.08s call     tests/test_a.py::test_x
+0.50s setup    tests/test_a.py::test_x
+2.00s call     tests/test_b.py::test_y[1]
+1.25s call     tests/test_a.py::test_z
+0.01s teardown tests/test_b.py::test_y[1]
+=========== 2 failed, 1131 passed, 16 deselected in 81.20s (0:01:21) ===========
+"""
+
+
+def test_durations_are_summed_per_test_and_per_file() -> None:
+    found = report.parse_durations(DURATIONS)
+    assert found["tests"] == [
+        {"test": "tests/test_a.py::test_x", "seconds": 10.58},
+        {"test": "tests/test_b.py::test_y[1]", "seconds": 2.01},
+        {"test": "tests/test_a.py::test_z", "seconds": 1.25},
+    ]
+    assert found["files"] == [
+        {"file": "tests/test_a.py", "seconds": 11.83},
+        {"file": "tests/test_b.py", "seconds": 2.01},
+    ]
+    assert found["summary"] == "2 failed, 1131 passed, 16 deselected in 81.20s (0:01:21)"
+    quiet = report.parse_durations("1131 passed, 17 deselected, 16 warnings in 85.43s (0:01:25)")
+    assert quiet["summary"] == "1131 passed, 17 deselected, 16 warnings in 85.43s (0:01:25)"
+
+
+def test_slow_test_measurement_is_the_default_verify() -> None:
+    """Same command as ``scripts/verify.py`` (slow excluded), with durations. The report's own
+    reproduction test is left out: it reads the file this run writes."""
+    command = report.slow_test_command("python")
+    assert command == [
+        *report.build_commands("python")[1],
+        "--durations=0",
+        "--durations-min=0",
+        f"--deselect={report.SELF_TEST}",
+    ]
+    assert "not slow" in command
+
+
+def test_slow_test_measurement_is_committed_and_suggests_without_marking() -> None:
+    record = json.loads(report.SLOW_TESTS.read_text(encoding="utf-8"))
+    assert len(record["tests"]) == len(record["files"]) == report.SLOWEST
+    assert record["exit_code"] == 0
+    assert "passed" in record["summary"]
+    for name in ("test_kind_mismatch_pruning.py", "test_coarse_lower_report.py"):  # not marked
+        assert "pytest.mark." + "slow" not in (ROOT / "tests" / name).read_text(encoding="utf-8")
 
 
 def test_committed_report_is_reproducible() -> None:

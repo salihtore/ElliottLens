@@ -114,3 +114,46 @@ Varyant (yalnızca bu betikte; motor değişmedi): bugün ayrıştırıcı R-PIV
 | 1m 20261206T1545Z (1)#c3 | 5 | 5s | (d) R-PIV-6 | (d) diagonal: R-FRC-3(4) | doğrulandı (diagonal, ölçek 8) |
 | 1m 20261206T1830Z#c1 | W | 1s | (d) R-PIV-6 | (d) R-PIV-6 | (d) zigzag: R-FRC-3(C) |
 | 1m 20261206T1830Z#c1 | Y | 1s | (d) R-PIV-6 | (d) R-PIV-6 | (d) diagonal: R-DIA-5 |
+
+## P30.4 — Varsayılan verify'da en yavaş testler
+
+Ölçüm: `scripts/coarse_lower_report.py --slow-tests` (pytest: `python -m pytest -q -n auto --dist loadfile -m not slow --durations=0 --durations-min=0 --deselect=tests/test_coarse_lower_report.py::test_committed_report_is_reproducible`). Sonuç: 1134 passed, 16 warnings in 81.21s (0:01:21), çıkış kodu 0. Süreler pytest'in setup + call + teardown toplamı; paralel koşuda (xdist) ölçüldü, makineye bağlı.
+
+### En yavaş 10 test
+
+| # | Test | Süre (sn) |
+| --- | --- | --- |
+| 1 | `tests/test_gold_regression.py::test_gold_ranks_do_not_get_worse[data/labels]` | 52.19 |
+| 2 | `tests/test_kind_mismatch_pruning.py::test_real_xrp_valid_count_sets_equal_with_and_without_pruning[10]` | 34.79 |
+| 3 | `tests/test_gold_regression.py::test_committed_p19_report_is_reproducible` | 24.04 |
+| 4 | `tests/test_diagnosis_report.py::test_real_xrp_full_ranking_matches_the_api_top_10` | 19.62 |
+| 5 | `tests/test_coarse_lower_report.py::test_every_leg_is_measured_on_every_interval_with_the_frc4_numbers` | 19.48 |
+| 6 | `tests/test_live_replay.py::test_replay_equals_full_analysis_and_counts_steps` | 15.42 |
+| 7 | `tests/test_fractal_verification.py::test_invariant_5_real_xrp_has_no_zigzag_with_three_leg_impulses` | 15.19 |
+| 8 | `tests/test_diagnosis_report.py::test_real_xrp_verified_ratio_section_has_before_after_rows` | 13.38 |
+| 9 | `tests/test_live_replay.py::test_report_lists_the_measurements` | 12.76 |
+| 10 | `tests/test_kind_mismatch_pruning.py::test_real_xrp_valid_count_sets_equal_with_and_without_pruning[15]` | 11.10 |
+
+### En yavaş 10 dosya (bir dosya tek işçide koşar, `--dist loadfile`)
+
+| # | Dosya | Toplam (sn) |
+| --- | --- | --- |
+| 1 | `tests/test_gold_regression.py` | 76.46 |
+| 2 | `tests/test_kind_mismatch_pruning.py` | 52.13 |
+| 3 | `tests/test_diagnosis_report.py` | 35.39 |
+| 4 | `tests/test_live_replay.py` | 28.20 |
+| 5 | `tests/test_coarse_lower_report.py` | 25.33 |
+| 6 | `tests/test_fine_verification.py` | 24.15 |
+| 7 | `tests/test_incremental_analysis.py` | 19.50 |
+| 8 | `tests/test_fractal_verification.py` | 19.19 |
+| 9 | `tests/test_coverage_ranking.py` | 18.73 |
+| 10 | `tests/test_structure_changed.py` | 15.05 |
+
+Öneri (uygulanmadı; karar insanın). Varsayılan verify bu ölçümde 81,2 sn, 80 sn hedefinin üstünde (P29 kapısında 77,3 sn). Duvar süresini en yavaş dosya belirler; o da `test_gold_regression.py` (76 sn, dosyanın P28 rapor testi zaten `slow`). `slow` adayları, kazanç sırasıyla:
+
+1. `test_gold_regression.py::test_gold_ranks_do_not_get_worse[data/labels]` (52 sn): canlı `data/labels` ile sıra gerilemesi. En büyük kazanç; dosya 76 sn'den yaklaşık 24 sn'ye iner.
+2. `test_kind_mismatch_pruning.py::test_real_xrp_valid_count_sets_equal_with_and_without_pruning` (N=10 35 sn, N=15 11 sn): P15.4 budamasının eşitlik ispatı, gerçek XRP; budama kodu değişmedikçe sonucu değişmez.
+3. `test_gold_regression.py::test_committed_p19_report_is_reproducible` (24 sn): dondurulmuş P19 raporu. P28 rapor testi gibi `slow` olabilir.
+4. `test_coarse_lower_report.py` (P30, 25 sn): süre `measured_legs` önbelleğini ilk dolduran teste yazılır (19 sn). Ölçüm betiğinin testleri motoru korumaz; birim testleri hariç gerçek veri testleri `slow` olabilir.
+
+1 ve 3 aynı dosyada; ikisi birlikte işaretlenirse o dosya kritik yoldan çıkar. `tests/test_verify_script.py`'deki `slow` listesine yeni dosya eklenmesi de karar ister (2 ve 4).

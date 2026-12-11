@@ -15,7 +15,10 @@ Without ``--out`` the report is printed. Deterministic: the same labels give the
 from __future__ import annotations
 
 import argparse
+import json
 import math
+import re
+import subprocess
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -31,6 +34,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from frozen_guard import refuse_if_frozen
 from piv6_lower_report import OutsideCandle, OutsideClass, _table, outside_candles
+from verify import build_commands
 
 from elliottlens.api.service import analysis_levels
 from elliottlens.data.schema import OHLCV_COLUMNS, Candle, OHLCVSeries
@@ -701,6 +705,123 @@ VARIANT_TEXT = (
 )
 
 
+#: P30.4: durations of the default verify, written by ``--slow-tests`` (machine dependent).
+SLOW_TESTS = ROOT / "docs" / "quality" / "P30_slow_tests.json"
+#: This report's reproduction test reads ``SLOW_TESTS``; the measurement run leaves it out.
+SELF_TEST = "tests/test_coarse_lower_report.py::test_committed_report_is_reproducible"
+SLOWEST = 10
+DURATION_RE = re.compile(r"^(\d+(?:\.\d+)?)s\s+(setup|call|teardown)\s+(\S+)$")
+#: The final pytest line, with (``-v``) or without (``-q``) its ``=`` banner.
+SUMMARY_RE = re.compile(r"^=*\s*(\d+ (?:passed|failed)\b.*\bin [\d.]+s\b.*?)\s*=*$")
+
+
+def slow_test_command(python: str) -> list[str]:
+    """The default verify's pytest command with every duration printed."""
+    return [
+        *build_commands(python)[1],
+        "--durations=0",
+        "--durations-min=0",
+        f"--deselect={SELF_TEST}",
+    ]
+
+
+def parse_durations(output: str) -> dict[str, object]:
+    """pytest ``--durations`` output: per test and per file (setup + call + teardown)."""
+    tests: dict[str, float] = {}
+    summary = ""
+    for line in output.splitlines():
+        match = DURATION_RE.match(line.strip())
+        if match is not None:
+            tests[match.group(3)] = tests.get(match.group(3), 0.0) + float(match.group(1))
+        found = SUMMARY_RE.match(line.strip())
+        if found is not None:
+            summary = found.group(1)
+    files: dict[str, float] = {}
+    for test, seconds in tests.items():
+        name = test.split("::", 1)[0]
+        files[name] = files.get(name, 0.0) + seconds
+    return {
+        "summary": summary,
+        "tests": [
+            {"test": t, "seconds": round(s, 2)}
+            for t, s in sorted(tests.items(), key=lambda item: (-item[1], item[0]))
+        ],
+        "files": [
+            {"file": f, "seconds": round(s, 2)}
+            for f, s in sorted(files.items(), key=lambda item: (-item[1], item[0]))
+        ],
+    }
+
+
+def measure_slow_tests() -> int:
+    """Run the default verify's tests once and write their durations to ``SLOW_TESTS``."""
+    if refuse_if_frozen(SLOW_TESTS, "coarse_lower_report"):
+        return 1
+    command = slow_test_command(sys.executable)
+    done = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False)
+    found = parse_durations(done.stdout)
+    record = {
+        "command": "scripts/coarse_lower_report.py --slow-tests",
+        "pytest": " ".join(["python", *command[1:]]),
+        "summary": found["summary"],
+        "exit_code": done.returncode,
+        "tests": found["tests"][:SLOWEST],  # type: ignore[index]
+        "files": found["files"][:SLOWEST],  # type: ignore[index]
+    }
+    SLOW_TESTS.write_text(
+        json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
+    return 0
+
+
+def render_slow_tests() -> str:
+    """The P30.4 tables from ``SLOW_TESTS``."""
+    record = json.loads(SLOW_TESTS.read_text(encoding="utf-8"))
+    tests = _table(
+        ("#", "Test", "Süre (sn)"),
+        ((i, f"`{t['test']}`", f"{t['seconds']:.2f}") for i, t in enumerate(record["tests"], 1)),
+    )
+    files = _table(
+        ("#", "Dosya", "Toplam (sn)"),
+        ((i, f"`{f['file']}`", f"{f['seconds']:.2f}") for i, f in enumerate(record["files"], 1)),
+    )
+    return "\n\n".join(
+        [
+            (
+                f"Ölçüm: `{record['command']}` (pytest: `{record['pytest']}`). Sonuç: "
+                f"{record['summary']}, çıkış kodu {record['exit_code']}. Süreler pytest'in "
+                "setup + call + teardown toplamı; paralel koşuda (xdist) ölçüldü, makineye bağlı."
+            ),
+            "### En yavaş 10 test",
+            tests,
+            "### En yavaş 10 dosya (bir dosya tek işçide koşar, `--dist loadfile`)",
+            files,
+            SLOW_TEXT,
+        ]
+    )
+
+
+SLOW_TEXT = (
+    "Öneri (uygulanmadı; karar insanın). Varsayılan verify bu ölçümde 81,2 sn, 80 sn hedefinin "
+    "üstünde (P29 kapısında 77,3 sn). Duvar süresini en yavaş dosya belirler; o da "
+    "`test_gold_regression.py` (76 sn, dosyanın P28 rapor testi zaten `slow`). `slow` adayları, "
+    "kazanç sırasıyla:\n\n"
+    "1. `test_gold_regression.py::test_gold_ranks_do_not_get_worse[data/labels]` (52 sn): canlı "
+    "`data/labels` ile sıra gerilemesi. En büyük kazanç; dosya 76 sn'den yaklaşık 24 sn'ye iner.\n"
+    "2. `test_kind_mismatch_pruning.py::test_real_xrp_valid_count_sets_equal_with_and_without_"
+    "pruning` (N=10 35 sn, N=15 11 sn): P15.4 budamasının eşitlik ispatı, gerçek XRP; budama "
+    "kodu değişmedikçe sonucu değişmez.\n"
+    "3. `test_gold_regression.py::test_committed_p19_report_is_reproducible` (24 sn): dondurulmuş "
+    "P19 raporu. P28 rapor testi gibi `slow` olabilir.\n"
+    "4. `test_coarse_lower_report.py` (P30, 25 sn): süre `measured_legs` önbelleğini ilk dolduran "
+    "teste yazılır (19 sn). Ölçüm betiğinin testleri motoru korumaz; birim testleri hariç gerçek "
+    "veri testleri `slow` olabilir.\n\n"
+    "1 ve 3 aynı dosyada; ikisi birlikte işaretlenirse o dosya kritik yoldan çıkar. "
+    "`tests/test_verify_script.py`'deki `slow` listesine yeni dosya eklenmesi de karar ister "
+    "(2 ve 4)."
+)
+
+
 def render_report(directory: Path) -> str:
     """The whole ``docs/quality/P30_coarse_lower.md`` for the labels in ``directory``."""
     files = second_label_files(discover_label_set(directory))
@@ -729,6 +850,8 @@ def render_report(directory: Path) -> str:
         render_variant_table(legs),
         "### Sonucu değişen (bacak, alt aralık)",
         render_change_table(legs),
+        "## P30.4 — Varsayılan verify'da en yavaş testler",
+        render_slow_tests(),
     ]
     return "\n\n".join(sections) + "\n"
 
@@ -738,8 +861,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dir", type=Path, default=DEFAULT_DIR)
     parser.add_argument("--write-candles", action="store_true")
+    parser.add_argument("--slow-tests", action="store_true")
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args(argv)
+    if args.slow_tests:
+        return measure_slow_tests()
     if args.write_candles:
         write_candles(CANDLES_DIR, candle_files(args.dir))
         return 0
