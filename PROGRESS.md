@@ -118,12 +118,6 @@ P30 onaylandı ve raporları donduruldu. Açık soru (1m alt aralığı) Faz 21'
   - Seçenekler: (a) bugünkü gibi "doğrulanmadı" kalır; (b) 1m etiketler için 1s'den kaba bir alt zaman dilimi (ör. 1s'den birleştirilmiş 5s ya da 15s; veri eşlemesi, kural değil); (c) R-FRC-5 ölçekleri zaman dilimi oranıyla büyür (kural değişikliği; 2026-12-09'da oranla çarpma reddedilmişti).
   - Öneri: (b), önce yalnızca ölçüm olarak denenir.
   - 2026-12-10 Karar (insan): (b) P30'da yalnızca ölçüm olarak denenecek (1s→5s/15s yerel toplama).
-- [ ] R-FRC-5 alt zaman dilimi, 1m etiketler (P30.5, 2026-12-11; ayrıntı `docs/quality/P30_coarse_lower.md`): 1m için alt veri 1s mi kalsın, 15s ya da 5s mi olsun?
-  - Ölçüm (2 etiket, 18 bacak, bugünkü motor): doğrulanan bacak 1s'te 0, 5s'te 1, 15s'te 6. 1m'de R-FRC-4 ile doğrulanmayan 11 bacaktan 0, 1 ve 5'i. Yalnızca R-PIV-6'ya takılan bacak 18, 6, 5. 15s'te doğrulanan 6 bacağın yapısı etiketin yerine uyuyor (1: itki/diyagonal; 2, 4, W, Y: düzeltici). Kalanlar çoğunlukla R-FRC-3 (bir alt bacak doğrulanmıyor).
-  - Dikkat: kaba veride bacak başına pivot az; 15s'teki 6 doğrulamanın 5'i düzeltici. Daha kaba veri doğrulamayı kolaylaştırıyor olabilir. Bunu ayırt edecek altın alt sayım yok.
-  - Seçenekler: (a) 1s kalır (1m bacakları alt veride doğrulanmaz); (b) 1m için 15s (API eşlemesi ve backfill değişir, kural değişmez; R-FRC-5'in "tek alt zaman dilimi" şartı korunur); (c) 5s; (d) 15s, ama önce daha çok 1m etiketle yeniden ölçülür.
-  - Öneri: (d). İki etiket ve 18 bacak, eşlemeyi değiştirmek için az; 15s yönü açık.
-  - 2026-12-12 Karar (insan): 1s kalır. Faz 21'e ertelendi: Faz 21'de daha çok 1m etiketle yeniden ölçülecek; soru o zamana kadar açık kalır.
 - [x] R-PIV-6 ve eşit fitil, yeniden (P30.5; P29'da ertelendi): kaba veride de eşit fitilli dış mum sayılsın mı?
   - Ölçüm (18 bacak): dış mum geçişi 1s 614 ((ii) 605), 5s 29 ((ii) 24), 15s 12 ((ii) 10). Oran yine (ii) ağırlıklı, ama sayı kaba veride çok düşük. "Önce eşit fitil indirgemesi, sonra R-PIV-6" (yalnızca betikte): V1, art arda eşit fitil (ayrıştırıcının bugünkü indirgemesi): hiçbir bacak değişmiyor. V2, R-PIV-2 eşit fitil grubu (arada karşı tür pivot olabilir): 5s'te 3 yeni bacak (1 → 4), 1s'te 0, 15s'te 0; kaybedilen yok.
   - Seçenekler: (a) bugünkü gibi (R-PIV-6 ham ölçekte); (b) V1 (kazanç yok); (c) V2 (R-PIV-6/R-PIV-2 ilişkisinde kural değişikliği; dış mumun hangi üyesi kalacağı da yazılmalı).
@@ -133,6 +127,15 @@ P30 onaylandı ve raporları donduruldu. Açık soru (1m alt aralığı) Faz 21'
   - Adaylar (`docs/quality/P30_coarse_lower.md` > P30.4): 1) `test_gold_regression.py::test_gold_ranks_do_not_get_worse[data/labels]` 52 sn; 2) `test_kind_mismatch_pruning.py` gerçek XRP eşitlik testi 35+11 sn; 3) `test_gold_regression.py::test_committed_p19_report_is_reproducible` 24 sn; 4) `test_coarse_lower_report.py` gerçek veri testleri 25 sn (P30).
   - Öneri: 1 ve 3 (ikisi aynı dosyada, yeni dosya `slow` listesine girmez; kritik yoldaki dosya 76 sn'den yaklaşık 0'a iner). Uygulanmadı.
   - 2026-12-12 Karar (insan): `test_gold_regression.py`'deki gold sıra testi (`test_gold_ranks_do_not_get_worse`) ve P19 rapor testi (`test_committed_p19_report_is_reproducible`) ile P30 ölçüm test dosyası (`test_coarse_lower_report.py`) `slow` olur. Başka teste dokunulmaz.
+
+## Ertelenen sorular
+İnsan kararıyla sonraki bir faza ertelenen açık sorular. Buradaki açık maddeler (`- [ ]`) `scripts/next_task.py`'de BLOCKED sayılmaz.
+- [ ] R-FRC-5 alt zaman dilimi, 1m etiketler (P30.5, 2026-12-11; ayrıntı `docs/quality/P30_coarse_lower.md`): 1m için alt veri 1s mi kalsın, 15s ya da 5s mi olsun?
+  - Ölçüm (2 etiket, 18 bacak, bugünkü motor): doğrulanan bacak 1s'te 0, 5s'te 1, 15s'te 6. 1m'de R-FRC-4 ile doğrulanmayan 11 bacaktan 0, 1 ve 5'i. Yalnızca R-PIV-6'ya takılan bacak 18, 6, 5. 15s'te doğrulanan 6 bacağın yapısı etiketin yerine uyuyor (1: itki/diyagonal; 2, 4, W, Y: düzeltici). Kalanlar çoğunlukla R-FRC-3 (bir alt bacak doğrulanmıyor).
+  - Dikkat: kaba veride bacak başına pivot az; 15s'teki 6 doğrulamanın 5'i düzeltici. Daha kaba veri doğrulamayı kolaylaştırıyor olabilir. Bunu ayırt edecek altın alt sayım yok.
+  - Seçenekler: (a) 1s kalır (1m bacakları alt veride doğrulanmaz); (b) 1m için 15s (API eşlemesi ve backfill değişir, kural değişmez; R-FRC-5'in "tek alt zaman dilimi" şartı korunur); (c) 5s; (d) 15s, ama önce daha çok 1m etiketle yeniden ölçülür.
+  - Öneri: (d). İki etiket ve 18 bacak, eşlemeyi değiştirmek için az; 15s yönü açık.
+  - 2026-12-12 Karar (insan): 1s kalır. Faz 21'e ertelendi: Faz 21'de daha çok 1m etiketle yeniden ölçülecek; soru o zamana kadar açık kalır.
 
 ## Günlük
 (2026-12-06 | P10.6 | Kullanıcı kararıyla güvenilir insan onaylı XRP (C) altın etiket bulunmadığından altın regresyon ertelendi; Faz 10 kapısı bekleniyor | docs)
