@@ -15,6 +15,8 @@ TASK_RE = re.compile(r"^-\s+\[( |x)\]\s+(P\d+\.\d+)\s+(.*)$")
 APPROVED_RE = re.compile(r"^APPROVED:\s*(P\d+)\s*$")
 OPEN_RE = re.compile(r"^-\s+\[ \]\s+(.*)$")
 SECTION_RE = re.compile(r"^##\s+(.*)$")
+# Open items block only in these sections; "Ertelenen sorular" (human-deferred questions) and
+# every other section never block.
 BLOCK_SECTIONS = ("Engeller", "Kural soruları")
 
 
