@@ -1,0 +1,11 @@
+{
+  "note": "P30: 5s and 15s candles aggregated locally from the 1s lower CSVs of the two 1m labels in data/labels_snapshots/P29 (scripts/coarse_lower_report.py --write-candles). Measurement material only: no label file refers to them and nothing was written to data/labels. Kept in data/labels_snapshots/P30 (git-ignored). Not edited to make a test pass.",
+  "directory": "data/labels_snapshots/P30",
+  "reports": ["docs/quality/P30_coarse_lower.md"],
+  "files": {
+    "SOLUSDT_15s_20261206T1635Z_20261206T1920Z.csv": "e671656ca4f3e1ac080e12ec402003d7324e6444be8827013569f05f3b0c2137",
+    "SOLUSDT_15s_20261206T1920Z_20261206T1952Z.csv": "01f57633b3529d02e9cafacd181bfc2f6880795021859afaf1241628ba6e46c0",
+    "SOLUSDT_5s_20261206T1635Z_20261206T1920Z.csv": "a46ba3c814167b1b343ec089321470cf6633a8211c3fae3451be960e251fcd2e",
+    "SOLUSDT_5s_20261206T1920Z_20261206T1952Z.csv": "d471ba8493af208139b1b20eb6c4d6974b38ada209f1aec69bc1bc4756e0713e"
+  }
+}

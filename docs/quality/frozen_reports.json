@@ -49,6 +49,11 @@
       "docs/gates/P29.md": "e55262a3de65aec3746a244c3e88375e4675d545afc2109ddeeacdd56920583c",
       "docs/quality/P29_lower_tf_needs.json": "4ea63f4e802fd71e73c2a95eb32f902f3e4b7cc3ff75e48c995d736ee9d0f6db",
       "docs/quality/P29_piv6_lower.md": "0d27a4fe78a01de78e6d66cd81621c0a4cc2b26fb23e1480d0de59666fbc4d23"
+    },
+    "P30": {
+      "docs/gates/P30.md": "85d24c7f02be51b9094b7365acde3a83bb167174a323ba30dcd8f50178413bcf",
+      "docs/quality/P30_coarse_lower.md": "45e9e5a7ee73c09b0b51803e8364f9ffa9e8a6a1db8a27f521f02098b13b3db4",
+      "docs/quality/P30_slow_tests.json": "2f66b8dccd1f97275ad59c5a03ef53dcb26416d2e3e89675921f60a9a70ed7bd"
     }
   }
 }

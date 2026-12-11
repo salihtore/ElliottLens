@@ -77,6 +77,10 @@ def test_roadmap_phase_29_tasks_are_parseable() -> None:
     assert [tid for _, tid, _ in _phases()["P29"]] == [f"P29.{i}" for i in range(1, 5)]
 
 
+def test_roadmap_phase_30_tasks_are_parseable() -> None:
+    assert [tid for _, tid, _ in _phases()["P30"]] == [f"P30.{i}" for i in range(1, 6)]
+
+
 def test_roadmap_phase_19_tasks_are_parseable() -> None:
     assert [tid for _, tid, _ in _phases()["P19"]] == [f"P19.{i}" for i in range(1, 8)]
 

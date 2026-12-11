@@ -1,0 +1,90 @@
+{
+  "command": "scripts/coarse_lower_report.py --slow-tests",
+  "pytest": "python -m pytest -q -n auto --dist loadfile -m not slow --durations=0 --durations-min=0 --deselect=tests/test_coarse_lower_report.py::test_committed_report_is_reproducible",
+  "summary": "1134 passed, 16 warnings in 81.21s (0:01:21)",
+  "exit_code": 0,
+  "tests": [
+    {
+      "test": "tests/test_gold_regression.py::test_gold_ranks_do_not_get_worse[data/labels]",
+      "seconds": 52.19
+    },
+    {
+      "test": "tests/test_kind_mismatch_pruning.py::test_real_xrp_valid_count_sets_equal_with_and_without_pruning[10]",
+      "seconds": 34.79
+    },
+    {
+      "test": "tests/test_gold_regression.py::test_committed_p19_report_is_reproducible",
+      "seconds": 24.04
+    },
+    {
+      "test": "tests/test_diagnosis_report.py::test_real_xrp_full_ranking_matches_the_api_top_10",
+      "seconds": 19.62
+    },
+    {
+      "test": "tests/test_coarse_lower_report.py::test_every_leg_is_measured_on_every_interval_with_the_frc4_numbers",
+      "seconds": 19.48
+    },
+    {
+      "test": "tests/test_live_replay.py::test_replay_equals_full_analysis_and_counts_steps",
+      "seconds": 15.42
+    },
+    {
+      "test": "tests/test_fractal_verification.py::test_invariant_5_real_xrp_has_no_zigzag_with_three_leg_impulses",
+      "seconds": 15.19
+    },
+    {
+      "test": "tests/test_diagnosis_report.py::test_real_xrp_verified_ratio_section_has_before_after_rows",
+      "seconds": 13.38
+    },
+    {
+      "test": "tests/test_live_replay.py::test_report_lists_the_measurements",
+      "seconds": 12.76
+    },
+    {
+      "test": "tests/test_kind_mismatch_pruning.py::test_real_xrp_valid_count_sets_equal_with_and_without_pruning[15]",
+      "seconds": 11.1
+    }
+  ],
+  "files": [
+    {
+      "file": "tests/test_gold_regression.py",
+      "seconds": 76.46
+    },
+    {
+      "file": "tests/test_kind_mismatch_pruning.py",
+      "seconds": 52.13
+    },
+    {
+      "file": "tests/test_diagnosis_report.py",
+      "seconds": 35.39
+    },
+    {
+      "file": "tests/test_live_replay.py",
+      "seconds": 28.2
+    },
+    {
+      "file": "tests/test_coarse_lower_report.py",
+      "seconds": 25.33
+    },
+    {
+      "file": "tests/test_fine_verification.py",
+      "seconds": 24.15
+    },
+    {
+      "file": "tests/test_incremental_analysis.py",
+      "seconds": 19.5
+    },
+    {
+      "file": "tests/test_fractal_verification.py",
+      "seconds": 19.19
+    },
+    {
+      "file": "tests/test_coverage_ranking.py",
+      "seconds": 18.73
+    },
+    {
+      "file": "tests/test_structure_changed.py",
+      "seconds": 15.05
+    }
+  ]
+}

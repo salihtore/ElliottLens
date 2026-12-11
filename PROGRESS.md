@@ -31,8 +31,9 @@ APPROVED: P26
 APPROVED: P27
 APPROVED: P28
 APPROVED: P29
+APPROVED: P30
 ## Güncel görev
-P29 onaylandı ve raporları donduruldu; Faz 30'un görevleri insan tarafından yazılacak.
+P30 onaylandı ve raporları donduruldu. Açık soru (1m alt aralığı) Faz 21'e ertelendi; o açık kaldıkça `next_task.py` BLOCKED döner.
 ## Engeller
 - [x] P28 başlangıcı (2026-12-10): `main` (9d8697b) bu makinede kırmızı, kod değişikliği olmadan. Neden: P27 onayından sonra `data/labels`'a backfill yazıldı (00:54; `SOLUSDT_1s_*` ×2 eklendi, AVAX 5m ve SOL 1m (1635Z) CSV'leri ile 3 JSON yeniden yazıldı). Bu yüzden Faz 28 ROADMAP commit'i hook'ta durdu (değişiklik çalışma ağacında). Kırık 2 test:
   - `tests/test_label_format_v2.py::test_real_gold_set_is_all_v2_and_valid`: `warnings == ()` iddiası. Artık SOL 1m dosyalarında 3 `LBL-LOWER-TICK` uyarısı var (1s alt veri; bar 101 low, bar 200 high, bar 60 low; hepsi 1 tick = 0.01). P27.2 kararıyla kabul edilen veri uyarıları; v1 uyarısı yok. Öneri (gevşetme değil, sabitleme): iddia "v1 uyarısı (`LBL-V1-*`) yok" + tick uyarıları bu 3 satıra eşit olsun.
@@ -117,6 +118,21 @@ P29 onaylandı ve raporları donduruldu; Faz 30'un görevleri insan tarafından 
   - Seçenekler: (a) bugünkü gibi "doğrulanmadı" kalır; (b) 1m etiketler için 1s'den kaba bir alt zaman dilimi (ör. 1s'den birleştirilmiş 5s ya da 15s; veri eşlemesi, kural değil); (c) R-FRC-5 ölçekleri zaman dilimi oranıyla büyür (kural değişikliği; 2026-12-09'da oranla çarpma reddedilmişti).
   - Öneri: (b), önce yalnızca ölçüm olarak denenir.
   - 2026-12-10 Karar (insan): (b) P30'da yalnızca ölçüm olarak denenecek (1s→5s/15s yerel toplama).
+- [ ] R-FRC-5 alt zaman dilimi, 1m etiketler (P30.5, 2026-12-11; ayrıntı `docs/quality/P30_coarse_lower.md`): 1m için alt veri 1s mi kalsın, 15s ya da 5s mi olsun?
+  - Ölçüm (2 etiket, 18 bacak, bugünkü motor): doğrulanan bacak 1s'te 0, 5s'te 1, 15s'te 6. 1m'de R-FRC-4 ile doğrulanmayan 11 bacaktan 0, 1 ve 5'i. Yalnızca R-PIV-6'ya takılan bacak 18, 6, 5. 15s'te doğrulanan 6 bacağın yapısı etiketin yerine uyuyor (1: itki/diyagonal; 2, 4, W, Y: düzeltici). Kalanlar çoğunlukla R-FRC-3 (bir alt bacak doğrulanmıyor).
+  - Dikkat: kaba veride bacak başına pivot az; 15s'teki 6 doğrulamanın 5'i düzeltici. Daha kaba veri doğrulamayı kolaylaştırıyor olabilir. Bunu ayırt edecek altın alt sayım yok.
+  - Seçenekler: (a) 1s kalır (1m bacakları alt veride doğrulanmaz); (b) 1m için 15s (API eşlemesi ve backfill değişir, kural değişmez; R-FRC-5'in "tek alt zaman dilimi" şartı korunur); (c) 5s; (d) 15s, ama önce daha çok 1m etiketle yeniden ölçülür.
+  - Öneri: (d). İki etiket ve 18 bacak, eşlemeyi değiştirmek için az; 15s yönü açık.
+  - 2026-12-12 Karar (insan): 1s kalır. Faz 21'e ertelendi: Faz 21'de daha çok 1m etiketle yeniden ölçülecek; soru o zamana kadar açık kalır.
+- [x] R-PIV-6 ve eşit fitil, yeniden (P30.5; P29'da ertelendi): kaba veride de eşit fitilli dış mum sayılsın mı?
+  - Ölçüm (18 bacak): dış mum geçişi 1s 614 ((ii) 605), 5s 29 ((ii) 24), 15s 12 ((ii) 10). Oran yine (ii) ağırlıklı, ama sayı kaba veride çok düşük. "Önce eşit fitil indirgemesi, sonra R-PIV-6" (yalnızca betikte): V1, art arda eşit fitil (ayrıştırıcının bugünkü indirgemesi): hiçbir bacak değişmiyor. V2, R-PIV-2 eşit fitil grubu (arada karşı tür pivot olabilir): 5s'te 3 yeni bacak (1 → 4), 1s'te 0, 15s'te 0; kaybedilen yok.
+  - Seçenekler: (a) bugünkü gibi (R-PIV-6 ham ölçekte); (b) V1 (kazanç yok); (c) V2 (R-PIV-6/R-PIV-2 ilişkisinde kural değişikliği; dış mumun hangi üyesi kalacağı da yazılmalı).
+  - Öneri: (a). Önerilen 15s'te hiçbir varyant sonucu değiştirmiyor; 5s seçilirse (c) yeniden konuşulur.
+  - 2026-12-12 Karar (insan): (a) bugünkü davranış kalır; soru kapandı.
+- [x] Varsayılan verify süresi (P30.4; kural değil, test düzeni): varsayılan verify 81,2 sn, 80 sn hedefinin üstünde. Hangi testler `slow` olsun?
+  - Adaylar (`docs/quality/P30_coarse_lower.md` > P30.4): 1) `test_gold_regression.py::test_gold_ranks_do_not_get_worse[data/labels]` 52 sn; 2) `test_kind_mismatch_pruning.py` gerçek XRP eşitlik testi 35+11 sn; 3) `test_gold_regression.py::test_committed_p19_report_is_reproducible` 24 sn; 4) `test_coarse_lower_report.py` gerçek veri testleri 25 sn (P30).
+  - Öneri: 1 ve 3 (ikisi aynı dosyada, yeni dosya `slow` listesine girmez; kritik yoldaki dosya 76 sn'den yaklaşık 0'a iner). Uygulanmadı.
+  - 2026-12-12 Karar (insan): `test_gold_regression.py`'deki gold sıra testi (`test_gold_ranks_do_not_get_worse`) ve P19 rapor testi (`test_committed_p19_report_is_reproducible`) ile P30 ölçüm test dosyası (`test_coarse_lower_report.py`) `slow` olur. Başka teste dokunulmaz.
 
 ## Günlük
 (2026-12-06 | P10.6 | Kullanıcı kararıyla güvenilir insan onaylı XRP (C) altın etiket bulunmadığından altın regresyon ertelendi; Faz 10 kapısı bekleniyor | docs)
@@ -303,3 +319,11 @@ GATE: P28 insan onayı bekliyor
 - 2026-12-10 | GATE P29 | Kapı raporu `docs/gates/P29.md`. `verify --full` 1119 geçti (118,5 sn); varsayılan 1112 geçti (77,3 sn). Push ve PR yok (insan talimatı). | docs(gate)
 GATE: P29 insan onayı bekliyor
 - 2026-12-10 | P29 onay | `APPROVED: P29` (insan). Üç kural sorusu karara bağlandı ("Kural soruları"); R-PIV-6 metnine insan talimatıyla tek cümle eklendi. Faz 30 yol haritasına başlık olarak eklendi (görevsiz). `scripts/freeze_reports.py --phase P29` → 3 dosya (`docs/gates/P29.md`, `docs/quality/P29_lower_tf_needs.json`, `docs/quality/P29_piv6_lower.md`). P28 son turunda Bash ile düzenlenen dosyalar `git diff` ile gözden geçirildi: korunan dosya değişmemiş, tek `APPROVED` farkı insanın yazdığı P28 satırı. Dal `feat/p29-piv6-lower`, main'e PR (merge edilmedi). | chore(P29)
+- 2026-12-10 | P30.1 | `scripts/coarse_lower_report.py --write-candles`: iki 1m etiketin 1s CSV'sinden 5s (2016 ve 420 mum) ve 15s (672 ve 140 mum); eksik saniye 0. Çıktı `data/labels_snapshots/P30` (git dışı; manifest `tests/data/labels_snapshot_P30.json`), `data/labels`'a yazılmadı. | feat(P30.1)
+- 2026-12-10 | P30.2 | 18 bacakta bugünkü R-FRC-5: 1s'te 0, 5s'te 1, 15s'te 6 doğrulandı (1m'de doğrulanmayan 11 bacaktan 0, 1, 5). Yalnızca R-PIV-6'ya takılan: 18, 6, 5. Tamamı arama sınırında kalan bacak yok. | feat(P30.2)
+- 2026-12-11 | P30.3 | Dış mumlar (18 bacak): 1s 614 geçiş ((i) 9, (ii) 605), 5s 29 ((i) 5, (ii) 24), 15s 12 ((i) 2, (ii) 10); düz mum yok. "Önce eşit fitil indirgemesi, sonra R-PIV-6" varyantı yalnızca betikte, iki okumayla: V1 (art arda eşit fitil, ayrıştırıcının bugünkü indirgemesi) hiçbir bacağı doğrulamıyor; V2 (R-PIV-2 eşit fitil grubu) 5s'te 3 yeni bacak doğruluyor (1 → 4), 1s'te 0, 15s'te değişiklik yok; kaybedilen yok. Motor değişmedi. | feat(P30.3)
+- 2026-12-11 | P30.4 | `coarse_lower_report.py --slow-tests` → `docs/quality/P30_slow_tests.json`; raporda en yavaş 10 test ve 10 dosya. Varsayılan verify 81,2 sn (hedef 80; P29'da 77,3). `slow` adayları (uygulanmadı, karar insanın): gold sıra testi (52 sn), P15.4 budama eşitliği (35+11 sn), P19 rapor testi (24 sn), P30 ölçüm testleri (25 sn). | feat(P30.4)
+- 2026-12-11 | P30.5 | Üç karar sorusu "Kural soruları"na yazıldı (1m için alt zaman dilimi, eşit fitil ve R-PIV-6, `slow` adayları). Kural ve motor değişmedi. | docs(gate)
+- 2026-12-11 | GATE P30 | Kapı raporu `docs/gates/P30.md`. `verify --full` 1143 geçti (157,4 sn); varsayılan 1136 geçti (111,6 ve 111,0 sn; P30.4 ölçümünde 81,2 sn, kapıda makine her testte ~%20 yavaştı). Push ve PR yok (insan talimatı). | docs(gate)
+GATE: P30 insan onayı bekliyor
+- 2026-12-12 | P30 onay | `APPROVED: P30` (insan). Kararlar "Kural soruları"nda: 1m alt aralığı 1s kalır (Faz 21'e ertelendi, soru açık); eşit fitil ve R-PIV-6 bugünkü gibi (kapandı); gold sıra testi, P19 rapor testi ve `test_coarse_lower_report.py` `slow`. Varsayılan verify 56,9 ve 52,6 sn (hedef ≤ 80). `scripts/freeze_reports.py --phase P30`. Dal `feat/p30-coarse-lower`, main'e PR (merge edilmedi). | chore(P30)

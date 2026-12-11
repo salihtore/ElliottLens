@@ -30,6 +30,7 @@ FROZEN_TEXT = "approved report: history\n"
 
 #: Scripts that write files, and the argv that asks them to write ``out``.
 WRITERS: dict[str, Callable[[ModuleType, Path], list[str]]] = {
+    "coarse_lower_report": lambda m, out: ["--out", str(out)],  # P30
     "coverage_report": lambda m, out: ["--out", str(out)],
     "diagnosis_report": lambda m, out: ["--out", str(out)],
     "gold_report": lambda m, out: ["--phase", m.REPORT_PHASES[-1], "--out", str(out)],
