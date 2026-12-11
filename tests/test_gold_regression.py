@@ -90,6 +90,7 @@ def test_baseline_file_covers_the_configured_sets() -> None:
     assert entry["10"]["exact"] == 1
 
 
+@pytest.mark.slow  # P30 (human decision at the P30 gate)
 @pytest.mark.parametrize("set_name", BASELINE_SETS)
 def test_gold_ranks_do_not_get_worse(set_name: str) -> None:
     directory = ROOT / set_name
@@ -119,6 +120,7 @@ def test_baseline_is_recorded_in_the_primary_full_mode() -> None:
 P19_COMMAND = "scripts/gold_report.py --phase P19 --out docs/quality/P19_gold_report.md"
 
 
+@pytest.mark.slow  # P30 (human decision at the P30 gate)
 def test_committed_p19_report_is_reproducible() -> None:
     """P19.5 (moved here in P20.0): same file as the regression test, so one xdist worker
     (``--dist loadfile``) computes the real-set N_label analyses once for both."""

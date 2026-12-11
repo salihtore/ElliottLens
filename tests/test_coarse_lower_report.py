@@ -33,6 +33,9 @@ START = datetime(2026, 1, 1, tzinfo=UTC)
 
 report = load_script("coarse_lower_report")
 
+# P30 (human decision at the P30 gate): the whole P30 measurement file runs only with --full.
+pytestmark = pytest.mark.slow
+
 
 def _seconds(rows: dict[int, tuple[float, float, float, float]]) -> OHLCVSeries:
     """1s candles at the given second offsets (open, high, low, close), volume 1."""
@@ -252,13 +255,15 @@ def test_slow_test_measurement_is_the_default_verify() -> None:
     assert "not slow" in command
 
 
-def test_slow_test_measurement_is_committed_and_suggests_without_marking() -> None:
+def test_slow_test_measurement_is_committed() -> None:
+    """P30.4 only suggested; the marking is the human decision at the P30 gate (gold ranks,
+    P19 report, this file). The other candidate stays in the default verify."""
     record = json.loads(report.SLOW_TESTS.read_text(encoding="utf-8"))
     assert len(record["tests"]) == len(record["files"]) == report.SLOWEST
     assert record["exit_code"] == 0
     assert "passed" in record["summary"]
-    for name in ("test_kind_mismatch_pruning.py", "test_coarse_lower_report.py"):  # not marked
-        assert "pytest.mark." + "slow" not in (ROOT / "tests" / name).read_text(encoding="utf-8")
+    pruning = (ROOT / "tests" / "test_kind_mismatch_pruning.py").read_text(encoding="utf-8")
+    assert "pytest.mark." + "slow" not in pruning
 
 
 def test_committed_report_is_reproducible() -> None:

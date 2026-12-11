@@ -31,8 +31,9 @@ APPROVED: P26
 APPROVED: P27
 APPROVED: P28
 APPROVED: P29
+APPROVED: P30
 ## Güncel görev
-GATE P30: insan onayı ve 3 karar sorusu bekleniyor.
+P30 onaylandı ve raporları donduruldu. Açık soru (1m alt aralığı) Faz 21'e ertelendi; o açık kaldıkça `next_task.py` BLOCKED döner.
 ## Engeller
 - [x] P28 başlangıcı (2026-12-10): `main` (9d8697b) bu makinede kırmızı, kod değişikliği olmadan. Neden: P27 onayından sonra `data/labels`'a backfill yazıldı (00:54; `SOLUSDT_1s_*` ×2 eklendi, AVAX 5m ve SOL 1m (1635Z) CSV'leri ile 3 JSON yeniden yazıldı). Bu yüzden Faz 28 ROADMAP commit'i hook'ta durdu (değişiklik çalışma ağacında). Kırık 2 test:
   - `tests/test_label_format_v2.py::test_real_gold_set_is_all_v2_and_valid`: `warnings == ()` iddiası. Artık SOL 1m dosyalarında 3 `LBL-LOWER-TICK` uyarısı var (1s alt veri; bar 101 low, bar 200 high, bar 60 low; hepsi 1 tick = 0.01). P27.2 kararıyla kabul edilen veri uyarıları; v1 uyarısı yok. Öneri (gevşetme değil, sabitleme): iddia "v1 uyarısı (`LBL-V1-*`) yok" + tick uyarıları bu 3 satıra eşit olsun.
@@ -122,13 +123,16 @@ GATE P30: insan onayı ve 3 karar sorusu bekleniyor.
   - Dikkat: kaba veride bacak başına pivot az; 15s'teki 6 doğrulamanın 5'i düzeltici. Daha kaba veri doğrulamayı kolaylaştırıyor olabilir. Bunu ayırt edecek altın alt sayım yok.
   - Seçenekler: (a) 1s kalır (1m bacakları alt veride doğrulanmaz); (b) 1m için 15s (API eşlemesi ve backfill değişir, kural değişmez; R-FRC-5'in "tek alt zaman dilimi" şartı korunur); (c) 5s; (d) 15s, ama önce daha çok 1m etiketle yeniden ölçülür.
   - Öneri: (d). İki etiket ve 18 bacak, eşlemeyi değiştirmek için az; 15s yönü açık.
-- [ ] R-PIV-6 ve eşit fitil, yeniden (P30.5; P29'da ertelendi): kaba veride de eşit fitilli dış mum sayılsın mı?
+  - 2026-12-12 Karar (insan): 1s kalır. Faz 21'e ertelendi: Faz 21'de daha çok 1m etiketle yeniden ölçülecek; soru o zamana kadar açık kalır.
+- [x] R-PIV-6 ve eşit fitil, yeniden (P30.5; P29'da ertelendi): kaba veride de eşit fitilli dış mum sayılsın mı?
   - Ölçüm (18 bacak): dış mum geçişi 1s 614 ((ii) 605), 5s 29 ((ii) 24), 15s 12 ((ii) 10). Oran yine (ii) ağırlıklı, ama sayı kaba veride çok düşük. "Önce eşit fitil indirgemesi, sonra R-PIV-6" (yalnızca betikte): V1, art arda eşit fitil (ayrıştırıcının bugünkü indirgemesi): hiçbir bacak değişmiyor. V2, R-PIV-2 eşit fitil grubu (arada karşı tür pivot olabilir): 5s'te 3 yeni bacak (1 → 4), 1s'te 0, 15s'te 0; kaybedilen yok.
   - Seçenekler: (a) bugünkü gibi (R-PIV-6 ham ölçekte); (b) V1 (kazanç yok); (c) V2 (R-PIV-6/R-PIV-2 ilişkisinde kural değişikliği; dış mumun hangi üyesi kalacağı da yazılmalı).
   - Öneri: (a). Önerilen 15s'te hiçbir varyant sonucu değiştirmiyor; 5s seçilirse (c) yeniden konuşulur.
-- [ ] Varsayılan verify süresi (P30.4; kural değil, test düzeni): varsayılan verify 81,2 sn, 80 sn hedefinin üstünde. Hangi testler `slow` olsun?
+  - 2026-12-12 Karar (insan): (a) bugünkü davranış kalır; soru kapandı.
+- [x] Varsayılan verify süresi (P30.4; kural değil, test düzeni): varsayılan verify 81,2 sn, 80 sn hedefinin üstünde. Hangi testler `slow` olsun?
   - Adaylar (`docs/quality/P30_coarse_lower.md` > P30.4): 1) `test_gold_regression.py::test_gold_ranks_do_not_get_worse[data/labels]` 52 sn; 2) `test_kind_mismatch_pruning.py` gerçek XRP eşitlik testi 35+11 sn; 3) `test_gold_regression.py::test_committed_p19_report_is_reproducible` 24 sn; 4) `test_coarse_lower_report.py` gerçek veri testleri 25 sn (P30).
   - Öneri: 1 ve 3 (ikisi aynı dosyada, yeni dosya `slow` listesine girmez; kritik yoldaki dosya 76 sn'den yaklaşık 0'a iner). Uygulanmadı.
+  - 2026-12-12 Karar (insan): `test_gold_regression.py`'deki gold sıra testi (`test_gold_ranks_do_not_get_worse`) ve P19 rapor testi (`test_committed_p19_report_is_reproducible`) ile P30 ölçüm test dosyası (`test_coarse_lower_report.py`) `slow` olur. Başka teste dokunulmaz.
 
 ## Günlük
 (2026-12-06 | P10.6 | Kullanıcı kararıyla güvenilir insan onaylı XRP (C) altın etiket bulunmadığından altın regresyon ertelendi; Faz 10 kapısı bekleniyor | docs)
@@ -322,3 +326,4 @@ GATE: P29 insan onayı bekliyor
 - 2026-12-11 | P30.5 | Üç karar sorusu "Kural soruları"na yazıldı (1m için alt zaman dilimi, eşit fitil ve R-PIV-6, `slow` adayları). Kural ve motor değişmedi. | docs(gate)
 - 2026-12-11 | GATE P30 | Kapı raporu `docs/gates/P30.md`. `verify --full` 1143 geçti (157,4 sn); varsayılan 1136 geçti (111,6 ve 111,0 sn; P30.4 ölçümünde 81,2 sn, kapıda makine her testte ~%20 yavaştı). Push ve PR yok (insan talimatı). | docs(gate)
 GATE: P30 insan onayı bekliyor
+- 2026-12-12 | P30 onay | `APPROVED: P30` (insan). Kararlar "Kural soruları"nda: 1m alt aralığı 1s kalır (Faz 21'e ertelendi, soru açık); eşit fitil ve R-PIV-6 bugünkü gibi (kapandı); gold sıra testi, P19 rapor testi ve `test_coarse_lower_report.py` `slow`. Varsayılan verify 56,9 ve 52,6 sn (hedef ≤ 80). `scripts/freeze_reports.py --phase P30`. Dal `feat/p30-coarse-lower`, main'e PR (merge edilmedi). | chore(P30)
