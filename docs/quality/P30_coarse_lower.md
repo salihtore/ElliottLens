@@ -74,3 +74,43 @@ Yalnızca ölçüm: motor, API eşlemesi (1m→1s) ve kural belgesi değişmedi.
 | 1m 20261206T1830Z#c1 | W | 9: R-PIV-6; 4: R-PIV-6 | 9: flat: R-FRC-3(C); 4: R-PIV-6 | 9: doğrulandı (corrective); 4: impulse: R-IMP-2(3), R-IMP-3(4) |
 | 1m 20261206T1830Z#c1 | X | 9: R-PIV-6; 4: R-PIV-6 | 9: zigzag: R-FRC-3(C); 4: impulse: R-FRC-3(3) | 9: impulse: R-IMP-2(3), R-IMP-3(4); 4: zigzag: R-FRC-3(C) |
 | 1m 20261206T1830Z#c1 | Y | 9: R-PIV-6; 4: R-PIV-6 | 9: doğrulandı (corrective); 4: zigzag: R-FRC-3(A), R-FRC-3(B) | 9: atomik; 4: doğrulandı (corrective) |
+
+## P30.3 — R-PIV-6 dış mumları ve eşit fitil indirgemesi
+
+Dış mum ve sınıflar P29.2'deki gibi: o alt ölçekte bacağın (uçları pivot sayılan, P28) dizisinde hem tepe hem dip pivotu olan alt mum; öncelik (iii), (ii), (i). Burada 18 bacağın hepsi sayıldı (P29.2 yalnızca (d) bacaklarını saymıştı; 1s'te o bacaklar için sayılar P29.2 ile aynı, test eder). Aynı mum her bacak ve ölçekte ayrı sayılır.
+
+| Alt aralık | Engelli (bacak, ölçek) | En az bir ölçekte engelli bacak | Dış mum geçişi | (i) gerçek tek mum tepe+dip | (ii) eşit fitil grubu üyesi (R-PIV-2) | (iii) düz mum (high == low) | Art arda eşit fitil indirgemesinden sonra da tepe+dip |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1s | 36 | 18 | 614 | 9 | 605 | 0 | 349 |
+| 5s | 17 | 11 | 29 | 5 | 24 | 0 | 25 |
+| 15s | 12 | 7 | 12 | 2 | 10 | 0 | 12 |
+
+Varyant (yalnızca bu betikte; motor değişmedi): bugün ayrıştırıcı R-PIV-6'yı ham alt ölçekte okur, eşit fitilleri sonra indirger. Varyantta her alt ölçek önce indirgenir (kaba ölçekten inceye; bacak uçları ve bir üst ölçeğin pivotları korunur), uçlar yeniden pivot yapılır (P28), sonra R-FRC-5 bugünkü gibi çalışır. 'Eşit fitil' iki türlü okunabildiği için iki varyant ölçüldü. V1: ayrıştırıcının bugünkü indirgemesi (`_sanitize_ties`): art arda gelen, aynı tür eşit fiyatlı pivotlardan biri kalır. V2: R-PIV-2 eşit fitil grubundan (`tie_group`, aralarında karşı tür pivot olabilir) biri kalır, sonra R-PIV-3 yeniden uygulanır. Korunan üye yoksa ilk üye kalır.
+
+| Varyant | Alt aralık | Doğrulanan bacak | Bugüne göre yeni | Bugüne göre kaybedilen | Doğrulananlardan 1m'de (R-FRC-4) doğrulanmamış olan | R-PIV-6 engelli (bacak, ölçek) |
+| --- | --- | --- | --- | --- | --- | --- |
+| bugün | 1s | 0 |  |  | 0 | 36 |
+| bugün | 5s | 1 |  |  | 1 | 17 |
+| bugün | 15s | 6 |  |  | 5 | 12 |
+| V1 art arda eşit fitil | 1s | 0 | 0 | 0 | 0 | 35 |
+| V1 art arda eşit fitil | 5s | 1 | 0 | 0 | 1 | 15 |
+| V1 art arda eşit fitil | 15s | 6 | 0 | 0 | 5 | 12 |
+| V2 eşit fitil grubu | 1s | 0 | 0 | 0 | 0 | 20 |
+| V2 eşit fitil grubu | 5s | 4 | 3 | 0 | 4 | 12 |
+| V2 eşit fitil grubu | 15s | 6 | 0 | 0 | 5 | 8 |
+
+### Sonucu değişen (bacak, alt aralık)
+
+| Altın sayım | Bacak | Alt aralık | Bugün | V1 art arda eşit fitil | V2 eşit fitil grubu |
+| --- | --- | --- | --- | --- | --- |
+| 1m 20261206T1545Z (1)#c1 | 1 | 5s | (d) R-PIV-6 | (d) R-PIV-6 | (d) diagonal: R-FRC-3(1) |
+| 1m 20261206T1545Z (1)#c1 | 2 | 5s | (d) zigzag: R-FRC-3(A), R-FRC-3(C) | (d) zigzag: R-FRC-3(A), R-FRC-3(C) | (d) impulse: R-IMP-3(4) |
+| 1m 20261206T1545Z (1)#c1 | 3 | 1s | (d) R-PIV-6 | (d) R-PIV-6 | arama sınırı |
+| 1m 20261206T1545Z (1)#c1 | 4 | 5s | (d) R-PIV-6 | (d) R-PIV-6 | doğrulandı (corrective, ölçek 8) |
+| 1m 20261206T1545Z (1)#c1 | 4 | 15s | (d) R-PIV-6 | (d) R-PIV-6 | (d) R-FRC-3 (atomik) |
+| 1m 20261206T1545Z (1)#c1 | 5 | 15s | (d) zigzag: R-FRC-3(C) | (d) zigzag: R-FRC-3(C) | (d) zigzag: R-FRC-3(A), R-ZZ-1(C) |
+| 1m 20261206T1545Z (1)#c2 | 5 | 5s | (d) R-PIV-6 | (d) diagonal: R-FRC-3(4) | doğrulandı (diagonal, ölçek 8) |
+| 1m 20261206T1545Z (1)#c3 | 1 | 15s | (d) zigzag: R-FRC-3(C) | (d) zigzag: R-FRC-3(C) | (d) zigzag: R-FRC-3(A), R-ZZ-1(C) |
+| 1m 20261206T1545Z (1)#c3 | 5 | 5s | (d) R-PIV-6 | (d) diagonal: R-FRC-3(4) | doğrulandı (diagonal, ölçek 8) |
+| 1m 20261206T1830Z#c1 | W | 1s | (d) R-PIV-6 | (d) R-PIV-6 | (d) zigzag: R-FRC-3(C) |
+| 1m 20261206T1830Z#c1 | Y | 1s | (d) R-PIV-6 | (d) R-PIV-6 | (d) diagonal: R-DIA-5 |

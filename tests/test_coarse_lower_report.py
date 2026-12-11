@@ -23,6 +23,7 @@ from elliottlens.parser.near_miss import (
     NearMiss,
     NearMissViolation,
 )
+from elliottlens.pivots.types import Pivot
 from elliottlens.rules import RuleId
 from elliottlens.validators.types import StructureKind
 
@@ -157,6 +158,57 @@ def test_1s_results_are_the_audited_ones() -> None:
         for leg in report.measured_legs(labels)
     }
     assert measured == audited
+
+
+def _pivots(*items: tuple[int, str, float]) -> tuple[Pivot, ...]:
+    return tuple(Pivot(i, START + timedelta(seconds=i), price, kind, 4) for i, kind, price in items)
+
+
+def test_run_reduction_keeps_one_pivot_of_neighbouring_equal_wicks() -> None:
+    # Candle 4 is a high and a low; its high equals the neighbouring high of candle 2.
+    level = _pivots((0, "L", 1), (2, "H", 5), (4, "H", 5), (4, "L", 3), (6, "H", 7))
+    reduced = report.reduce_runs(level, frozenset({0, 6}))
+    assert [(p.index, p.kind) for p in reduced] == [(0, "L"), (2, "H"), (4, "L"), (6, "H")]
+    kept = report.reduce_runs(level, frozenset({0, 4, 6}))  # a coarser pivot wins its run
+    assert [(p.index, p.kind) for p in kept][1] == (4, "H")
+
+
+def test_group_reduction_also_joins_equal_wicks_across_the_other_kind() -> None:
+    level = _pivots((0, "L", 1), (2, "H", 5), (3, "L", 3), (4, "H", 5), (4, "L", 2), (6, "H", 7))
+    runs = report.reduce_runs(level, frozenset({0, 6}))
+    assert len(runs) == len(level)  # a low lies between the equal highs: no run
+    groups = report.reduce_groups(level, frozenset({0, 6}))
+    assert [(p.index, p.kind) for p in groups] == [(0, "L"), (2, "H"), (4, "L"), (6, "H")]
+
+
+def test_variant_verifier_without_reduction_is_the_engine() -> None:
+    """The variants differ from today only by the reduction step."""
+    labels = label_snapshot("P29")
+    for label_file in report.second_label_files(discover_label_set(labels)):
+        engine = report.verifiers_of(label_file)["15s"]
+        same = report.TieReducedVerifier(
+            engine.lower, engine.outside_bars, engine.max_depth, reduce=lambda level, _: level
+        )
+        for count in label_file.counts:
+            for leg in report.label_legs(count):
+                assert report.leg_result(same, *leg) == report.leg_result(engine, *leg)
+
+
+def test_outside_candles_on_1s_are_those_of_p29() -> None:
+    labels = label_snapshot("P29")
+    p29 = {
+        (leg.key, leg.label, scale): [(c.index, c.cls.name) for c in found]
+        for leg in load_script("piv6_lower_report").measure(discover_label_set(labels))[0]
+        if leg.lower.interval == "1s"
+        for scale, found in leg.blocked.items()
+    }
+    mine = {
+        (leg.key, leg.label, scale): [(c.index, c.cls.name) for c in found]
+        for leg in report.measured_legs(labels)
+        if leg.upper_scale is None  # P29 measured only the (d) legs
+        for scale, found in leg.outside["1s"].items()
+    }
+    assert mine == p29
 
 
 def test_committed_report_is_reproducible() -> None:

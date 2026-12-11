@@ -17,8 +17,8 @@ from __future__ import annotations
 import argparse
 import math
 import sys
-from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from enum import Enum
 from functools import cache
@@ -30,6 +30,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from frozen_guard import refuse_if_frozen
+from piv6_lower_report import OutsideCandle, OutsideClass, _table, outside_candles
 
 from elliottlens.api.service import analysis_levels
 from elliottlens.data.schema import OHLCV_COLUMNS, Candle, OHLCVSeries
@@ -40,12 +41,19 @@ from elliottlens.labels.audit import (
     wave_position_for_label,
 )
 from elliottlens.labels.goldset import GoldSet, discover_label_set
-from elliottlens.labels.types import LabelFile
-from elliottlens.parser.lower_tf import LowerTimeframeInput, LowerTimeframeVerifier
+from elliottlens.labels.types import LabelCount, LabelFile
+from elliottlens.parser.lower_tf import (
+    LowerTimeframeInput,
+    LowerTimeframeVerifier,
+    anchored_level,
+)
 from elliottlens.parser.near_miss import LegScaleDiagnosis, LegScaleStatus, NearMiss
+from elliottlens.parser.recursive import _sanitize_ties, same_bar_high_low_bars
+from elliottlens.pivots.alternation import enforce_alternation
 from elliottlens.pivots.scale_selection import select_pivot_scale
+from elliottlens.pivots.ties import mark_tie_groups
 from elliottlens.pivots.types import Pivot
-from elliottlens.rules import RuleId
+from elliottlens.rules import RuleId, Violation
 from elliottlens.validators.types import WavePosition
 
 #: The pinned label set (equal to ``data/labels`` on 2026-12-10).
@@ -191,6 +199,8 @@ class MeasuredLeg:
         base_scale: Count scale N (R-PIV-5) of the label's candles.
         upper_scale: 1m scale that verifies the leg without lower data (R-FRC-4), or ``None``.
         today: Result per lower interval with the engine as it is.
+        outside: Per lower interval, the R-PIV-6 outside candles of each blocked lower scale.
+        variants: Per P30.3 variant, the result per lower interval.
     """
 
     key: str
@@ -199,6 +209,8 @@ class MeasuredLeg:
     base_scale: int
     upper_scale: int | None
     today: dict[str, LegResult]
+    outside: dict[str, dict[int, tuple[OutsideCandle, ...]]]
+    variants: dict[str, dict[str, LegResult]]
 
 
 def _candidate_text(candidate: NearMiss) -> str:
@@ -287,43 +299,171 @@ def lower_inputs(label_file: LabelFile) -> tuple[LowerTimeframeInput, ...]:
     )
 
 
+Reducer = Callable[[Sequence[Pivot], frozenset[int]], Sequence[Pivot]]
+
+
+def reduce_runs(level: Sequence[Pivot], keep: frozenset[int]) -> tuple[Pivot, ...]:
+    """The parser's equal-wick reduction (``_sanitize_ties``): one pivot per same-kind run.
+
+    The member at a ``keep`` candle (a leg end or a pivot of the coarser scale) wins, else the
+    first one.
+    """
+    return _sanitize_ties(level, keep)
+
+
+def reduce_groups(level: Sequence[Pivot], keep: frozenset[int]) -> tuple[Pivot, ...]:
+    """One pivot per R-PIV-2 equal-wick group, also across pivots of the other kind.
+
+    The member at a ``keep`` candle wins, else the first one; the others leave and R-PIV-3 is
+    applied again (the most extreme of a same-kind run stays).
+    """
+    marked = mark_tie_groups(level)
+    chosen: dict[int, Pivot] = {}
+    for pivot in marked:
+        if pivot.tie_group is not None:
+            current = chosen.get(pivot.tie_group)
+            if current is None or (current.index not in keep and pivot.index in keep):
+                chosen[pivot.tie_group] = pivot
+    kept = [p for p in marked if p.tie_group is None or chosen[p.tie_group] is p]
+    return enforce_alternation([replace(p, tie_group=None) for p in kept])
+
+
+@dataclass(slots=True)
+class TieReducedVerifier(LowerTimeframeVerifier):
+    """R-FRC-5 with one measurement change: equal wicks are reduced before R-PIV-6 is read.
+
+    Today the parser reads R-PIV-6 on the raw lower scale and reduces equal wicks afterwards.
+    Here every anchored lower scale of a leg is reduced first (``reduce``; coarsest scale first,
+    keeping the leg ends and the coarser scale's pivots), the leg ends are anchored again (P28),
+    and then everything runs as today. Measurement only; not used by the engine.
+    """
+
+    reduce: Reducer = reduce_runs
+
+    def _prepare(
+        self, start: Pivot, end: Pivot
+    ) -> tuple[int, int, dict[int, tuple[Pivot, ...] | None]] | Violation:
+        prepared = LowerTimeframeVerifier._prepare(self, start, end)
+        if isinstance(prepared, Violation):
+            return prepared
+        first, last, anchored = prepared
+        keep = frozenset({first, last})
+        reduced: dict[int, tuple[Pivot, ...] | None] = {}
+        for scale, level in anchored.items():
+            again = None
+            if level is not None:
+                again = anchored_level(
+                    self.reduce(level, keep),
+                    self.lower.candles,
+                    start=(first, start.kind),
+                    end=(last, end.kind),
+                    scale=scale,
+                )
+            reduced[scale] = again
+            if again is not None:
+                keep = frozenset(p.index for p in again)
+        if all(level is None for level in reduced.values()):
+            return Violation(
+                RuleId.R_PIV_3,
+                f"R-PIV-3: no {self.lower.interval} scale keeps the ends of leg "
+                f"{start.index}->{end.index} after the equal-wick reduction",
+            )
+        return first, last, reduced
+
+
+#: Measurement variants of P30.3: name and reduction.
+VARIANTS: tuple[tuple[str, Reducer], ...] = (
+    ("V1 art arda eşit fitil", reduce_runs),
+    ("V2 eşit fitil grubu", reduce_groups),
+)
+
+LegEnds = tuple[Pivot, Pivot, WavePosition]
+
+
+def label_legs(count: LabelCount) -> tuple[LegEnds, ...]:
+    """Each hand-made leg of ``count`` as pivots and its wave position."""
+    return tuple(
+        (
+            Pivot(a.bar, a.time, a.price, a.kind, LABEL_PIVOT_SCALE),
+            Pivot(b.bar, b.time, b.price, b.kind, LABEL_PIVOT_SCALE),
+            wave_position_for_label(b.label),
+        )
+        for a, b in pairwise(count.pivots)
+    )
+
+
+def verifiers_of(label_file: LabelFile) -> dict[str, LowerTimeframeVerifier]:
+    """Today's R-FRC-5 verifier per lower interval (automatic N)."""
+    series = label_file.analysis_series()
+    n = select_pivot_scale(series)
+    out: dict[str, LowerTimeframeVerifier] = {}
+    for lower in lower_inputs(label_file):
+        verifier = analysis_levels(series, n, lower=lower).lower_verifier(DEFAULT_MAX_DEPTH)
+        assert verifier is not None
+        out[lower.interval] = verifier
+    return out
+
+
+def leg_outside_candles(
+    verifier: LowerTimeframeVerifier, start: Pivot, end: Pivot
+) -> dict[int, tuple[OutsideCandle, ...]]:
+    """R-PIV-6 outside candles of the leg on each lower scale where it has any (P29.2 classes).
+
+    Empty when the lower data was not prepared for the leg (no candles, an analyzed outside
+    bar, every end beyond), as in P29.2.
+    """
+    prepared = verifier._prepare(start, end)
+    if isinstance(prepared, Violation):
+        return {}
+    first, last, anchored = prepared
+    lower = verifier.lower
+    out: dict[int, tuple[OutsideCandle, ...]] = {}
+    for scale, level in zip(lower.scales, lower.levels, strict=True):
+        found = anchored[scale]
+        if found is not None and same_bar_high_low_bars(found):
+            out[scale] = outside_candles(found, level, lower.candles, first=first, last=last)
+    return out
+
+
 @cache
 def measured_legs(directory: Path) -> tuple[MeasuredLeg, ...]:
     """Every leg of the 1m labels in ``directory`` on 1s, 5s and 15s (automatic N)."""
     gold = discover_label_set(directory)
-    verifiers: dict[str, dict[str, LowerTimeframeVerifier]] = {}
-    scales: dict[str, int] = {}
-    for label_file in second_label_files(gold):
-        series = label_file.analysis_series()
-        name = label_file.path.name
-        scales[name] = select_pivot_scale(series)
-        verifiers[name] = {}
-        for lower in lower_inputs(label_file):
-            verifier = analysis_levels(series, scales[name], lower=lower).lower_verifier(
-                DEFAULT_MAX_DEPTH
-            )
-            assert verifier is not None
-            verifiers[name][lower.interval] = verifier
+    verifiers = {f.path.name: verifiers_of(f) for f in second_label_files(gold)}
+    # One verifier per file, interval and variant: counts sharing a leg share its memo.
+    reduced = {
+        file_name: {
+            name: {
+                interval: TieReducedVerifier(v.lower, v.outside_bars, v.max_depth, reduce=reducer)
+                for interval, v in by_interval.items()
+            }
+            for name, reducer in VARIANTS
+        }
+        for file_name, by_interval in verifiers.items()
+    }
     legs: list[MeasuredLeg] = []
     for key, label_file, count in gold.gold_counts():
-        name = label_file.path.name
-        if name not in verifiers:
+        mine = verifiers.get(label_file.path.name)
+        if mine is None:
             continue
+        variants = reduced[label_file.path.name]
         upper = audit_count(label_file.analysis_series(), count, key=key)
-        for audited, (a, b) in zip(upper.legs, pairwise(count.pivots), strict=True):
-            start = Pivot(a.bar, a.time, a.price, a.kind, LABEL_PIVOT_SCALE)
-            end = Pivot(b.bar, b.time, b.price, b.kind, LABEL_PIVOT_SCALE)
-            position = wave_position_for_label(b.label)
+        for audited, ends in zip(upper.legs, label_legs(count), strict=True):
             legs.append(
                 MeasuredLeg(
                     key,
-                    b.label,
-                    (a.bar, b.bar),
-                    scales[name],
+                    audited.label,
+                    (audited.start_bar, audited.end_bar),
+                    upper.base_scale,
                     audited.verified_scale,
+                    {interval: leg_result(v, *ends) for interval, v in mine.items()},
                     {
-                        interval: leg_result(verifier, start, end, position)
-                        for interval, verifier in verifiers[name].items()
+                        interval: leg_outside_candles(v, ends[0], ends[1])
+                        for interval, v in mine.items()
+                    },
+                    {
+                        name: {interval: leg_result(v, *ends) for interval, v in by.items()}
+                        for name, by in variants.items()
                     },
                 )
             )
@@ -400,12 +540,108 @@ def render_scale_table(legs: Sequence[MeasuredLeg]) -> str:
     )
 
 
-def _row(cells: Iterable[object]) -> str:
-    return "| " + " | ".join(str(c) for c in cells) + " |"
+def render_outside_table(legs: Sequence[MeasuredLeg]) -> str:
+    """R-PIV-6 outside candles of all legs per lower interval, in the P29.2 classes."""
+    rows = []
+    for interval in legs[0].today:
+        pairs = [found for leg in legs for found in leg.outside[interval].values()]
+        found = [c for pair in pairs for c in pair]
+        rows.append(
+            (
+                interval,
+                len(pairs),
+                sum(bool(leg.outside[interval]) for leg in legs),
+                len(found),
+                *(sum(c.cls is cls for c in found) for cls in OutsideClass),
+                sum(c.both_after_ties for c in found),
+            )
+        )
+    return _table(
+        (
+            "Alt aralık",
+            "Engelli (bacak, ölçek)",
+            "En az bir ölçekte engelli bacak",
+            "Dış mum geçişi",
+            *(cls.value for cls in OutsideClass),
+            "Art arda eşit fitil indirgemesinden sonra da tepe+dip",
+        ),
+        rows,
+    )
 
 
-def _table(header: Sequence[str], rows: Iterable[Iterable[object]]) -> str:
-    return "\n".join([_row(header), _row("---" for _ in header), *(_row(r) for r in rows)])
+def render_variant_table(legs: Sequence[MeasuredLeg]) -> str:
+    """Verified legs today and with each variant, per lower interval."""
+    rows = []
+    for interval in legs[0].today:
+        today = [leg.today[interval] for leg in legs]
+        rows.append(
+            (
+                "bugün",
+                interval,
+                sum(r.verified for r in today),
+                "",
+                "",
+                sum(r.verified and leg.upper_scale is None for r, leg in zip(today, legs)),
+                sum(text == RuleId.R_PIV_6.value for r in today for text in r.scales.values()),
+            )
+        )
+    for name, _ in VARIANTS:
+        for interval in legs[0].today:
+            pairs = [(leg.today[interval], leg.variants[name][interval]) for leg in legs]
+            rows.append(
+                (
+                    name,
+                    interval,
+                    sum(v.verified for _, v in pairs),
+                    sum(v.verified and not t.verified for t, v in pairs),
+                    sum(t.verified and not v.verified for t, v in pairs),
+                    sum(
+                        leg.variants[name][interval].verified and leg.upper_scale is None
+                        for leg in legs
+                    ),
+                    sum(
+                        text == RuleId.R_PIV_6.value
+                        for _, v in pairs
+                        for text in v.scales.values()
+                    ),
+                )
+            )
+    return _table(
+        (
+            "Varyant",
+            "Alt aralık",
+            "Doğrulanan bacak",
+            "Bugüne göre yeni",
+            "Bugüne göre kaybedilen",
+            "Doğrulananlardan 1m'de (R-FRC-4) doğrulanmamış olan",
+            "R-PIV-6 engelli (bacak, ölçek)",
+        ),
+        rows,
+    )
+
+
+def render_change_table(legs: Sequence[MeasuredLeg]) -> str:
+    """Each (leg, lower interval) whose result some variant changes."""
+    rows = []
+    for leg in legs:
+        for interval, today in leg.today.items():
+            results = [leg.variants[name][interval] for name, _ in VARIANTS]
+            if all(r.text == today.text for r in results):
+                continue
+            rows.append(
+                (
+                    _name(leg.key),
+                    leg.label,
+                    interval,
+                    today.text,
+                    *(r.text for r in results),
+                )
+            )
+    if not rows:
+        return "Hiçbir varyant hiçbir bacağın sonucunu değiştirmedi."
+    return _table(
+        ("Altın sayım", "Bacak", "Alt aralık", "Bugün", *(name for name, _ in VARIANTS)), rows
+    )
 
 
 def render_candle_table(files: Sequence[LabelFile]) -> str:
@@ -447,6 +683,24 @@ LEGS_TEXT = (
 )
 
 
+OUTSIDE_TEXT = (
+    "Dış mum ve sınıflar P29.2'deki gibi: o alt ölçekte bacağın (uçları pivot sayılan, P28) "
+    "dizisinde hem tepe hem dip pivotu olan alt mum; öncelik (iii), (ii), (i). Burada 18 bacağın "
+    "hepsi sayıldı (P29.2 yalnızca (d) bacaklarını saymıştı; 1s'te o bacaklar için sayılar "
+    "P29.2 ile aynı, test eder). Aynı mum her bacak ve ölçekte ayrı sayılır."
+)
+VARIANT_TEXT = (
+    "Varyant (yalnızca bu betikte; motor değişmedi): bugün ayrıştırıcı R-PIV-6'yı ham alt "
+    "ölçekte okur, eşit fitilleri sonra indirger. Varyantta her alt ölçek önce indirgenir "
+    "(kaba ölçekten inceye; bacak uçları ve bir üst ölçeğin pivotları korunur), uçlar yeniden "
+    "pivot yapılır (P28), sonra R-FRC-5 bugünkü gibi çalışır. 'Eşit fitil' iki türlü "
+    "okunabildiği için iki varyant ölçüldü. V1: ayrıştırıcının bugünkü indirgemesi "
+    "(`_sanitize_ties`): art arda gelen, aynı tür eşit fiyatlı pivotlardan biri kalır. V2: "
+    "R-PIV-2 eşit fitil grubundan (`tie_group`, aralarında karşı tür pivot olabilir) biri kalır, "
+    "sonra R-PIV-3 yeniden uygulanır. Korunan üye yoksa ilk üye kalır."
+)
+
+
 def render_report(directory: Path) -> str:
     """The whole ``docs/quality/P30_coarse_lower.md`` for the labels in ``directory``."""
     files = second_label_files(discover_label_set(directory))
@@ -468,6 +722,13 @@ def render_report(directory: Path) -> str:
         render_leg_table(legs),
         "### Alt ölçekler",
         render_scale_table(legs),
+        "## P30.3 — R-PIV-6 dış mumları ve eşit fitil indirgemesi",
+        OUTSIDE_TEXT,
+        render_outside_table(legs),
+        VARIANT_TEXT,
+        render_variant_table(legs),
+        "### Sonucu değişen (bacak, alt aralık)",
+        render_change_table(legs),
     ]
     return "\n\n".join(sections) + "\n"
 
