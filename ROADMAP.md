@@ -280,7 +280,7 @@ Kısıtlar (insan): motor, API eşlemesi (1m→1s) ve kural belgesi değişmez; 
 - [x] P30.2 R-FRC-5 karşılaştırması: bu etiketlerin tüm bacaklarında R-FRC-5 1s, 5s ve 15s ile ayrı ayrı çalıştırılır (ölçekler R-FRC-4 sayıları, alt mum biriminde). Bacak başına: doğrulandı / (d) + düşen kural / arama sınırı — kabul: test + raporda karşılaştırma tablosu.
 - [x] P30.3 Dış mumlar: her alt aralıkta R-PIV-6 dış mumları P29.2 sınıflarıyla sayılır; "eşit fitiller önce tek pivota indirilip sonra R-PIV-6 bakılsa" varyantı yalnızca ölçüm olarak uygulanır, kaç bacağın doğrulandığı yazılır — kabul: test + rapor; motor değişmez.
 - [x] P30.4 Varsayılan verify'daki en yavaş 10 test süreleriyle listelenir, `slow` adayı önerilir; işaretleme uygulanmaz (karar insanın) — kabul: rapor.
-- [ ] P30.5 Bulgulara göre karar soruları `PROGRESS.md` > "Kural soruları"na yazılır — kabul: sorular ölçümlere dayanır, kural değişmez.
+- [x] P30.5 Bulgulara göre karar soruları `PROGRESS.md` > "Kural soruları"na yazılır — kabul: sorular ölçümlere dayanır, kural değişmez.
 Kabul testi (insan): `docs/quality/P30_coarse_lower.md` ve `docs/gates/P30.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.
 
 ## Faz 12 — Profesyonel arayüz
