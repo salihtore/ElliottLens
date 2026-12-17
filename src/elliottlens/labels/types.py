@@ -22,6 +22,12 @@ STRUCTURE_LABELS: dict[str, tuple[str, ...]] = {
     "zigzag": ("0", "A", "B", "C"),
     "flat": ("0", "A", "B", "C"),
     "triangle": ("0", "A", "B", "C", "D", "E"),
+    # v2.2 (P31.5, R-WXY-1): the four complex types.
+    "double_zigzag": ("0", "W", "X", "Y"),
+    "double_combo": ("0", "W", "X", "Y"),
+    "triple_zigzag": ("0", "W", "X", "Y", "XX", "Z"),
+    "triple_combo": ("0", "W", "X", "Y", "XX", "Z"),
+    # Old names, read only: the type is open (``UNTYPED_COMPLEX_LABELS``).
     "wxy": ("0", "W", "X", "Y"),
     "wxyxz": ("0", "W", "X", "Y", "XX", "Z"),
 }
