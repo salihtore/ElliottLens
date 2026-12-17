@@ -1,0 +1,792 @@
+{
+ "AVAXUSDT_1h_20261202T2100Z_20261206T1700Z#c1": {
+  "structure": "flat",
+  "valid": false,
+  "price_violations": [],
+  "price_messages": [],
+  "legs": {
+   "A": [],
+   "B": [],
+   "C": []
+  },
+  "violations": [
+   "R-FRC-3 (A)",
+   "R-FRC-3 (B)",
+   "R-FRC-3 (C)"
+  ],
+  "rankings": {
+   "oto": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   },
+   "10": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   },
+   "15": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   },
+   "20": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   }
+  }
+ },
+ "SOLUSDT_15m_20261203T1330Z_20261207T0115Z#c1": {
+  "structure": "diagonal",
+  "valid": false,
+  "price_violations": [],
+  "price_messages": [],
+  "legs": {
+   "1": [
+    "diagonal"
+   ],
+   "2": [
+    "corrective"
+   ],
+   "3": [
+    "impulse"
+   ],
+   "4": [],
+   "5": [
+    "corrective"
+   ]
+  },
+  "violations": [
+   "R-FRC-3 (4)"
+  ],
+  "rankings": {
+   "oto": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 2,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   },
+   "10": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   },
+   "15": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   },
+   "20": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   }
+  }
+ },
+ "SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1": {
+  "structure": "diagonal",
+  "valid": false,
+  "price_violations": [],
+  "price_messages": [],
+  "legs": {
+   "1": [],
+   "2": [
+    "corrective"
+   ],
+   "3": [],
+   "4": [],
+   "5": []
+  },
+  "violations": [
+   "R-FRC-3 (1)",
+   "R-FRC-3 (3)",
+   "R-FRC-3 (4)",
+   "R-FRC-3 (5)"
+  ],
+  "rankings": {
+   "oto": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   },
+   "10": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 16,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   },
+   "15": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   },
+   "20": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   },
+   "N_label": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   }
+  }
+ },
+ "SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c2": {
+  "structure": "diagonal",
+  "valid": false,
+  "price_violations": [],
+  "price_messages": [],
+  "legs": {
+   "1": [
+    "diagonal"
+   ],
+   "2": [
+    "corrective"
+   ],
+   "3": [
+    "corrective"
+   ],
+   "4": [],
+   "5": []
+  },
+  "violations": [
+   "R-DIA-3",
+   "R-FRC-3 (4)",
+   "R-FRC-3 (5)"
+  ],
+  "rankings": {
+   "oto": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   },
+   "10": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 16,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   },
+   "15": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   },
+   "20": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   },
+   "N_label": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   }
+  }
+ },
+ "SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c3": {
+  "structure": "diagonal",
+  "valid": false,
+  "price_violations": [],
+  "price_messages": [],
+  "legs": {
+   "1": [],
+   "2": [
+    "corrective"
+   ],
+   "3": [
+    "corrective"
+   ],
+   "4": [],
+   "5": []
+  },
+  "violations": [
+   "R-FRC-3 (1)",
+   "R-FRC-3 (4)",
+   "R-FRC-3 (5)"
+  ],
+  "rankings": {
+   "oto": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   },
+   "10": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 16,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   },
+   "15": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   },
+   "20": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   }
+  }
+ },
+ "SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1": {
+  "structure": "wxy",
+  "valid": false,
+  "price_violations": [],
+  "price_messages": [],
+  "legs": {
+   "W": [],
+   "X": [
+    "corrective"
+   ],
+   "Y": []
+  },
+  "violations": [
+   "R-FRC-3 (W)",
+   "R-FRC-3 (Y)"
+  ],
+  "rankings": {
+   "oto": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   },
+   "10": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   },
+   "15": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   },
+   "20": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   }
+  }
+ },
+ "SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1": {
+  "structure": "diagonal",
+  "valid": false,
+  "price_violations": [],
+  "price_messages": [],
+  "legs": {
+   "1": [
+    "diagonal"
+   ],
+   "2": [
+    "corrective"
+   ],
+   "3": [],
+   "4": [],
+   "5": [
+    "corrective"
+   ]
+  },
+  "violations": [
+   "R-DIA-3",
+   "R-FRC-3 (3)",
+   "R-FRC-3 (4)"
+  ],
+  "rankings": {
+   "oto": {
+    "full": {
+     "valid_counts": 14,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 97,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   },
+   "10": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 28,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   },
+   "15": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 4,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   },
+   "20": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   },
+   "N_label": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 33,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   }
+  }
+ },
+ "SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2": {
+  "structure": "diagonal",
+  "valid": false,
+  "price_violations": [],
+  "price_messages": [],
+  "legs": {
+   "1": [
+    "impulse",
+    "diagonal"
+   ],
+   "2": [
+    "corrective"
+   ],
+   "3": [],
+   "4": [],
+   "5": [
+    "corrective"
+   ]
+  },
+  "violations": [
+   "R-DIA-3",
+   "R-FRC-3 (3)",
+   "R-FRC-3 (4)"
+  ],
+  "rankings": {
+   "oto": {
+    "full": {
+     "valid_counts": 14,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 97,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   },
+   "10": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 28,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   },
+   "15": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 4,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   },
+   "20": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   },
+   "N_label": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 16,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   }
+  }
+ },
+ "SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c3": {
+  "structure": "wxyxz",
+  "valid": false,
+  "price_violations": [],
+  "price_messages": [],
+  "legs": {
+   "W": [
+    "corrective"
+   ],
+   "X": [
+    "corrective"
+   ],
+   "Y": [
+    "corrective"
+   ],
+   "XX": [],
+   "Z": []
+  },
+  "violations": [
+   "R-FRC-3 (XX)",
+   "R-FRC-3 (Z)",
+   "R-WXY-2 (W)",
+   "R-WXY-2 (Y)"
+  ],
+  "rankings": {
+   "oto": {
+    "full": {
+     "valid_counts": 14,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 97,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   },
+   "10": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 28,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   },
+   "15": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 4,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   },
+   "20": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   },
+   "N_label": {
+    "full": {
+     "valid_counts": 0,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    },
+    "recent": {
+     "valid_counts": 35,
+     "exact": null,
+     "tolerant": null,
+     "error": null
+    }
+   }
+  }
+ }
+}

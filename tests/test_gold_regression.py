@@ -150,3 +150,13 @@ def test_committed_p28_report_is_reproducible() -> None:
     rendered = report.render_report(labels, phase="P28", shown_dir="data/labels")
     # P31: the frozen text plus the listed line changes of rule set v2 (``rule_changes.py``).
     assert with_rule_changes("P28", committed) == rendered, P28_COMMAND
+
+
+@pytest.mark.slow
+def test_committed_p31_rules_impact_is_reproducible() -> None:
+    """P31.6: old rules (recorded) against the current ones, on the P31 snapshot. Here so that
+    the analyses of the gold set are shared with the tests above."""
+    script = load_script("rules_impact")
+    old = json.loads(script.OLD_RECORD.read_text(encoding="utf-8"))
+    rendered = script.render(old, script.measure(discover_label_set(label_snapshot("P31"))))
+    assert script.DEFAULT_OUT.read_text(encoding="utf-8") == rendered, "scripts/rules_impact.py"

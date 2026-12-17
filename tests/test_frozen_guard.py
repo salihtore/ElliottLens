@@ -40,6 +40,7 @@ WRITERS: dict[str, Callable[[ModuleType, Path], list[str]]] = {
     "p16_report": lambda m, out: ["--out", str(out)],
     "piv6_lower_report": lambda m, out: ["--out", str(out)],  # P29.2
     "quality_report": lambda m, out: ["--out", str(out)],
+    "rules_impact": lambda m, out: ["--out", str(out)],  # P31.6
     "run_summary": lambda m, out: ["--out", str(out)],
     "export_labels": lambda m, out: ["--output", str(out)],
 }
