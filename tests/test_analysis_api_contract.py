@@ -240,6 +240,22 @@ def test_version_history_and_contract_describe_1_7() -> None:
     assert "R-MEAS-1, tolerans yok" not in TEXT
 
 
+def test_openapi_and_contract_describe_1_8() -> None:
+    """P31.1: ``possible_role`` (R-DIA-8) and the four complex structure names (R-WXY-1)."""
+    spec = create_app(store=InMemoryCountStore()).openapi()
+    role = spec["components"]["schemas"]["RankedCountOut"]["properties"]["possible_role"]
+    assert {"const": "diagonal_wave_1", "type": "string"} in role["anyOf"]
+    assert {"type": "null"} in role["anyOf"]
+    assert "1.7 → 1.8" in TEXT
+    for term in (
+        "`possible_role`", '`"diagonal_wave_1"`', "R-DIA-8", "`triangle_ended`",
+        "`double_zigzag`", "`triple_zigzag`", "`double_combo`", "`triple_combo`",
+    ):
+        assert term in TEXT, term
+    (data,) = [d for _, name, d in _examples() if name == "AnalyzeResponse"]
+    assert data["ranked_counts"][0]["possible_role"] is None
+
+
 QUERY_ROW = re.compile(r"^\| `([a-z_]+)` \| `([^`]+)` \| (.+?) \|", re.MULTILINE)
 QUERY_ENDPOINT = re.compile(r"`(GET|POST) ([^`]+)`")
 

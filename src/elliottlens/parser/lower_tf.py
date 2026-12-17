@@ -703,6 +703,7 @@ def _lifted(node: WaveNode, start: Pivot, end: Pivot, interval: str) -> WaveNode
         diagonal_variant=node.diagonal_variant,
         verified_timeframe=interval,
         lower_subwave_count=len(node.children),
+        triangle_ended=node.is_triangle_ended,  # R-CMB-4: the children stay in lower bars
     )
 
 

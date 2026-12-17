@@ -7,7 +7,8 @@ collects every violation of each candidate:
 
 * one ``R-FRC-3`` violation per leg whose internal structure cannot be verified (on any lower
   scale, R-FRC-4); such a leg is then evaluated only on its prices;
-* every violation of the pattern's validator (R-IMP, R-DIA, R-ZZ, R-FLT, R-TRI, R-WXY);
+* every violation of the pattern's validator (R-IMP, R-DIA, R-ZZ, R-FLT, R-TRI, R-WXY,
+  R-MZZ, R-CMB);
 * when every leg is verified: every ``check_wave_fractal`` violation (R-FRC-1..3) and an
   own-leg invalidation breach (P11.7).
 
@@ -22,7 +23,7 @@ import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from enum import StrEnum
-from itertools import pairwise
+from itertools import pairwise, product
 from typing import Literal
 
 from elliottlens.parser import recursive
@@ -33,20 +34,19 @@ from elliottlens.parser.recursive import (
     ABC_LABELS,
     ABC_POSITIONS,
     ATOMIC_LEG_COUNT,
+    DOUBLE_POSITIONS,
     FIVE_LEG_COUNT,
     IMPULSE_LABELS,
     IMPULSE_POSITIONS,
     THREE_LEG_COUNT,
     TRIANGLE_LABELS,
     TRIANGLE_POSITIONS,
-    WXY_3_LABELS,
-    WXY_3_POSITIONS,
-    WXY_5_LABELS,
-    WXY_5_POSITIONS,
+    TRIPLE_POSITIONS,
     LegVerifier,
     RecursiveParser,
     WaveNode,
     _base_leaf,
+    _option_key,
     _sanitize_ties,
     leg_kinds_match,
     same_bar_high_low_bars,
@@ -54,12 +54,23 @@ from elliottlens.parser.recursive import (
 )
 from elliottlens.pivots.types import Pivot
 from elliottlens.rules import RuleId, Violation
+from elliottlens.validators.complex import (
+    DOUBLE_LABELS,
+    SINGLE_PATTERNS,
+    TRIPLE_LABELS,
+    is_double_combo,
+    is_double_zigzag,
+    is_triple_combo,
+    is_triple_zigzag,
+)
 from elliottlens.validators.diagonal import is_diagonal
 from elliottlens.validators.flat import is_flat
 from elliottlens.validators.fractal import check_wave_fractal
 from elliottlens.validators.impulse import is_impulse
 from elliottlens.validators.triangle import is_triangle
 from elliottlens.validators.types import (
+    COMBO_STRUCTURES,
+    COMPLEX_STRUCTURES,
     CORRECTIVE_STRUCTURES,
     MOTIVE_STRUCTURES,
     Leg,
@@ -68,7 +79,6 @@ from elliottlens.validators.types import (
     Wave,
     WavePosition,
 )
-from elliottlens.validators.wxy import is_wxy
 from elliottlens.validators.zigzag import is_zigzag
 
 APPLIED_RULES: tuple[RuleId, ...] = (RuleId.R_DEC_2, RuleId.R_FRC_3, RuleId.R_FRC_4)
@@ -92,7 +102,7 @@ _BUDGET_CHECK_EVERY: int = 64
 
 _MOTIVE: str = "M"
 _CORRECTIVE: str = "C"
-_WAVE_LABEL_RE = re.compile(r"\b[Ww]ave ([1-5]|[A-E]|X[12]|[WXYZ])\b")
+_WAVE_LABEL_RE = re.compile(r"\b[Ww]ave ([1-5]|[A-E]|XX|[WXYZ])\b")
 _FRACTAL_LEG_RE = re.compile(r"^Leg (\d+)")
 
 
@@ -163,10 +173,17 @@ _FAMILIES: tuple[_Family, ...] = (
             ("M", "C", "M", "C", "M"), is_diagonal),
     _Family(StructureKind.DIAGONAL, IMPULSE_LABELS, IMPULSE_POSITIONS, ("C",) * 5, is_diagonal),
     _Family(StructureKind.TRIANGLE, TRIANGLE_LABELS, TRIANGLE_POSITIONS, ("C",) * 5, is_triangle),
-    _Family(StructureKind.WXYXZ, WXY_5_LABELS, WXY_5_POSITIONS, ("C",) * 5, is_wxy),
+    # R-WXY-1: the four complex types.
+    _Family(StructureKind.TRIPLE_ZIGZAG, TRIPLE_LABELS, TRIPLE_POSITIONS, ("C",) * 5,
+            is_triple_zigzag),
+    _Family(StructureKind.TRIPLE_COMBO, TRIPLE_LABELS, TRIPLE_POSITIONS, ("C",) * 5,
+            is_triple_combo),
     _Family(StructureKind.ZIGZAG, ABC_LABELS, ABC_POSITIONS, ("M", "C", "M"), is_zigzag),
     _Family(StructureKind.FLAT, ABC_LABELS, ABC_POSITIONS, ("C", "C", "M"), is_flat),
-    _Family(StructureKind.WXY, WXY_3_LABELS, WXY_3_POSITIONS, ("C",) * 3, is_wxy),
+    _Family(StructureKind.DOUBLE_ZIGZAG, DOUBLE_LABELS, DOUBLE_POSITIONS, ("C",) * 3,
+            is_double_zigzag),
+    _Family(StructureKind.DOUBLE_COMBO, DOUBLE_LABELS, DOUBLE_POSITIONS, ("C",) * 3,
+            is_double_combo),
 )
 _FAMILY_ORDER: dict[StructureKind, int] = {
     StructureKind.IMPULSE: 0,
@@ -174,9 +191,11 @@ _FAMILY_ORDER: dict[StructureKind, int] = {
     StructureKind.ZIGZAG: 3,
     StructureKind.FLAT: 4,
     StructureKind.TRIANGLE: 5,
-    StructureKind.WXY: 6,
-    StructureKind.WXYXZ: 7,
-    StructureKind.CORRECTIVE: 8,  # geometric 3 sub-legs (leg diagnosis only, P14.1)
+    StructureKind.DOUBLE_ZIGZAG: 6,
+    StructureKind.DOUBLE_COMBO: 7,
+    StructureKind.TRIPLE_ZIGZAG: 8,
+    StructureKind.TRIPLE_COMBO: 9,
+    StructureKind.CORRECTIVE: 10,  # geometric 3 sub-legs (leg diagnosis only, P14.1)
 }
 # Hypothetical structure of an unverified leg, so only its prices are judged.
 _HYPOTHETICAL: dict[str, StructureKind] = {
@@ -185,13 +204,97 @@ _HYPOTHETICAL: dict[str, StructureKind] = {
 }
 
 
-def _pick(options: tuple[WaveNode, ...], slot: str) -> WaveNode | None:
-    """Option fitting the slot (motive or corrective) first, else any verified option."""
+# W, Y, Z of a combo are not all zigzags (R-CMB-1, R-CMB-2), so an unverified one may also be
+# judged as a flat.
+_HYPOTHETICAL_COMBO_COMPONENTS: tuple[StructureKind, ...] = (
+    StructureKind.ZIGZAG,
+    StructureKind.FLAT,
+)
+
+
+@dataclass(frozen=True, slots=True)
+class _LegChoice:
+    """One candidate reading of a leg: a verified parse, or a hypothetical structure."""
+
+    structure: StructureKind
+    node: WaveNode | None = None
+
+    def leg(self, start: Pivot, end: Pivot) -> Leg:
+        ended = self.node is not None and self.node.is_triangle_ended
+        return Leg(start=start, end=end, structure=self.structure, triangle_ended=ended)
+
+
+def _choices(options: Sequence[WaveNode], family: _Family, index: int) -> tuple[_LegChoice, ...]:
+    """Readings of leg ``index``: the verified options fitting the slot, the first preferred.
+
+    Only what the family's rules distinguish is kept (structure, triangle-ended combo). An
+    option of the other kind is used only when none fits; without any verified option the leg
+    is hypothetical, so only its prices are judged. W, Y, Z of a complex correction keep their
+    single patterns (R-WXY-2); its X waves need one reading, not triangle-like if possible
+    (no other reading of X can break a rule, R-WXY-1, R-WXY-7).
+    """
+    slot = family.slots[index]
+    is_complex = family.structure in COMPLEX_STRUCTURES
+    component = is_complex and index % 2 == 0
+    if not options:
+        if component and family.structure in COMBO_STRUCTURES:
+            return tuple(_LegChoice(kind) for kind in _HYPOTHETICAL_COMBO_COMPONENTS)
+        return (_LegChoice(_HYPOTHETICAL[slot]),)
     wanted = MOTIVE_STRUCTURES if slot == _MOTIVE else CORRECTIVE_STRUCTURES
+    unique: dict[tuple[StructureKind, bool], WaveNode] = {}
     for node in options:
         if node.structure in wanted:
-            return node
-    return options[0] if options else None
+            unique.setdefault(_option_key(node), node)
+    fitting = list(unique.values())
+    if component:
+        fitting = [n for n in fitting if n.structure in SINGLE_PATTERNS] or fitting[:1]
+    elif is_complex:
+        plain = [
+            n
+            for n in fitting
+            if n.structure is not StructureKind.TRIANGLE and not n.is_triangle_ended
+        ]
+        fitting = (plain or fitting)[:1]
+    return tuple(_LegChoice(n.structure, n) for n in fitting or options[:1])
+
+
+def _select(
+    family: _Family,
+    endpoints: Sequence[tuple[Pivot, Pivot]],
+    choices: Sequence[tuple[_LegChoice, ...]],
+    position: WavePosition | None,
+) -> tuple[tuple[_LegChoice, ...], Result]:
+    """The readings with the fewest validator violations (the first ones on equality).
+
+    The structure rules of the simple patterns look at each leg alone, so legs are improved
+    one after another; the rules of a complex correction relate W, Y and Z (R-MZZ-1,
+    R-CMB-1/2), so all their combinations are tried.
+    """
+
+    def _validate(selected: tuple[_LegChoice, ...]) -> Result:
+        legs = tuple(
+            choice.leg(start, end)
+            for choice, (start, end) in zip(selected, endpoints, strict=True)
+        )
+        return family.validate(Wave(legs=legs, position=position))
+
+    best = tuple(options[0] for options in choices)
+    result = _validate(best)
+    if result.valid or all(len(options) == 1 for options in choices):
+        return best, result
+    if family.structure in COMPLEX_STRUCTURES:
+        for trial in product(*choices):
+            found = _validate(trial)
+            if len(found.violations) < len(result.violations):
+                best, result = trial, found
+        return best, result
+    for index, options in enumerate(choices):
+        for option in options[1:]:
+            trial = (*best[:index], option, *best[index + 1 :])
+            found = _validate(trial)
+            if len(found.violations) < len(result.violations):
+                best, result = trial, found
+    return best, result
 
 
 def _groupings(
@@ -272,13 +375,9 @@ class _ScaleSearch:
     ) -> NearMiss:
         violations: list[NearMissViolation] = []
         children: list[WaveNode] = []
-        legs: list[Leg] = []
         out_legs: list[NearMissLeg] = []
-        for (a, b), label, position, slot in zip(
-            pairwise(bounds), family.labels, family.positions, family.slots, strict=True
-        ):
-            start, end = self.pivots[a], self.pivots[b]
-            chosen = _pick(
+        choices = [
+            _choices(
                 self.parser.leg_options(
                     self.pivots,
                     start_pos=a,
@@ -286,9 +385,17 @@ class _ScaleSearch:
                     remaining_depth=self.max_depth - 1,
                     position=position,
                 ),
-                slot,
+                family,
+                index,
             )
-            if chosen is None:
+            for index, ((a, b), position) in enumerate(
+                zip(pairwise(bounds), family.positions, strict=True)
+            )
+        ]
+        endpoints = [(self.pivots[a], self.pivots[b]) for a, b in pairwise(bounds)]
+        selected, validated = _select(family, endpoints, choices, wave_position)
+        for (start, end), label, choice in zip(endpoints, family.labels, selected, strict=True):
+            if choice.node is None:
                 violations.append(
                     NearMissViolation(
                         RuleId.R_FRC_3,
@@ -297,18 +404,16 @@ class _ScaleSearch:
                         label,
                     )
                 )
-                structure = _HYPOTHETICAL[slot]
                 children.append(_base_leaf(start, end))
             else:
-                structure = chosen.structure
-                children.append(chosen)
-            legs.append(Leg(start=start, end=end, structure=structure))
+                children.append(choice.node)
             out_legs.append(
-                NearMissLeg(label, start.index, end.index, chosen is not None, structure)
+                NearMissLeg(
+                    label, start.index, end.index, choice.node is not None, choice.structure
+                )
             )
 
-        wave = Wave(legs=tuple(legs), position=wave_position)
-        violations.extend(self._from_result(family.validate(wave), family.labels))
+        violations.extend(self._from_result(validated, family.labels))
         bars = tuple(self.pivots[i].index for i in bounds)
         if all(leg.verified for leg in out_legs):
             node = WaveNode(
@@ -575,7 +680,7 @@ def evaluate_prices(
     """Violations of the structure's validator judged on the boundary prices only (P17.3).
 
     Every leg gets the hypothetical structure of its slot (motive -> impulse, corrective ->
-    zigzag), exactly as an unverified leg in ``evaluate_pattern``, so no fractal rule fires;
+    zigzag; W, Y, Z of a combo zigzag or flat), exactly as an unverified leg in ``evaluate_pattern``, so no fractal rule fires;
     the pivots need not belong to any scale. With several families (diagonal) the
     family with the fewest violations is returned.
 
@@ -589,15 +694,9 @@ def evaluate_prices(
         raise ValueError(f"no {structure.value} family with {len(pivots) - 1} legs")
     best: tuple[NearMissViolation, ...] | None = None
     for family in families:
-        legs = tuple(
-            Leg(start=a, end=b, structure=_HYPOTHETICAL[slot])
-            for (a, b), slot in zip(pairwise(pivots), family.slots, strict=True)
-        )
-        found = tuple(
-            _ScaleSearch._from_result(
-                family.validate(Wave(legs=legs, position=wave_position)), family.labels
-            )
-        )
+        choices = [_choices((), family, index) for index in range(len(family.labels))]
+        _, result = _select(family, tuple(pairwise(pivots)), choices, wave_position)
+        found = tuple(_ScaleSearch._from_result(result, family.labels))
         if best is None or len(found) < len(best):
             best = found
     assert best is not None

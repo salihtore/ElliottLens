@@ -283,6 +283,20 @@ Kısıtlar (insan): motor, API eşlemesi (1m→1s) ve kural belgesi değişmez; 
 - [x] P30.5 Bulgulara göre karar soruları `PROGRESS.md` > "Kural soruları"na yazılır — kabul: sorular ölçümlere dayanır, kural değişmez.
 Kabul testi (insan): `docs/quality/P30_coarse_lower.md` ve `docs/gates/P30.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.
 
+## Faz 31 — Kural seti v2 (P21'den önce)
+Amaç: kullanıcının yeni kural kararlarını (`docs/rules_draft_P31.md`) koda, API'ye, puanlamaya ve etiket formatına uygulamak.
+Sıra (insan): Faz 30'un ardından, P21'den (kural ayarı) önce yürütülür; dosya sırası iş sırasıdır.
+Ön koşul (insan): taslaktaki "Açık sorular" cevaplanır ve `docs/elliott_rules.md` insan tarafından düzenlenir. Belge düzenlenmeden P31.1'e başlanmaz.
+Kısıtlar (insan): ajan kural belgesine dokunmaz; kural belirsizliğinde "Kural soruları"na yaz ve dur. Önce test; test gevşetme yok (eski kural metnini sabitleyen testler yeni metne göre güncellenir, gerekçesi PROGRESS'e yazılır). Analiz hattına dokunan commit'lerden önce `scripts/verify.py --full`. Dondurulmuş raporlar değişmez. Dal `feat/p31-rules`.
+
+- [x] P31.1 Kompleks düzeltmenin 4 türe ayrılması: `RuleId`/`GuidelineId` yeni belgeyle eşlenir (insanın belge düzenlemesiyle aynı commit; kalkan kimlikler koddan çıkar, `.agents/rules/domain.md` kimlik listesi güncellenir). `wxy`/`wxyxz` yerine `double_zigzag`, `triple_zigzag`, `double_combo`, `triple_combo`: yapı türleri, parser, doğrulayıcılar, geçersizleşme seviyesi ve API şeması (`ranked_counts[].possible_role` dahil, R-DIA-8; taslak B.7). API ve sayım ağacı şema sürümleri artar — kabul: test; kural sözleşmesi ve OpenAPI testleri yeşil, `docs/contracts/analysis_api.md` ve `web/src/types.ts` güncel.
+- [x] P31.2 Diğer kural değişiklikleri: R-MEAS-2 ölçümü (P11.7 iç pivot denetimi bitiş pivotuna çekilir), itki, diyagonal (4→1 örtüşme zorunlu, bitişi aşılan üçlü yapının yeniden etiketlenmesi), flat (B/A sınırları ve türleri), üçgen (bacaklar ve konum) — kabul: test; her ihlal yeni kural kimliğini taşır.
+- [x] P31.3 Puanlama değişiklikleri: alternasyon yalnızca itkide (G-ALT-1, R-DEC-1) ve yeni sert/yatay sınıflarıyla, diyagonal biçim yönergesi, flat B/A ve C/A hedefleri, B/A > 1,382 cezası, flatın A ve B'sinde üçlü yapı yönergesi; `config/scoring.yaml` güncellenir — kabul: test; sayılar belgeden ya da ayardan gelir.
+- [x] P31.4 Her yeni ve değişen kural için en az bir olumlu ve bir olumsuz sentetik fikstür testi; eşitlik sınırları (0,786; 1,0; 1,236; 1,382; tam değme) ayrıca — kabul: kural kimliği → test eşlemesi eksiksiz, eksik kimlikte test kırılır.
+- [x] P31.5 Etiket formatı ve `import_labels` yeni türleri tanır (format sürümü ve JSON şeması güncellenir). Eski `wxy`/`wxyxz` etiketlerinde tür fiyattan çıkarılabiliyorsa atanır, çıkarılamıyorsa dosya ve sayım adıyla raporlanır; tahmin edilmez, `data/labels` bu görevde yeniden yazılmaz — kabul: test + geçiş listesi; sözleşme güncel, crypto-chart tarafında gereken değişiklik kapı raporunda.
+- [x] P31.6 Altın küme ve snapshot etkisi raporu `docs/quality/P31_rules_impact.md`: sayım başına eski ve yeni kural setiyle geçerlilik, düşen kural ve sıra. Koşul sabitleme: eski raporlar ve `tests/gold/baseline.json` sessizce yeniden yazılmaz; yeni koşul `data/labels_snapshots/P31` ve sha256 manifestiyle sabitlenir, eski kural setine bağlı yeniden üretim testleri için öneri rapora yazılır — kabul: rapor + test; baseline değişikliği insan kararı.
+Kabul testi (insan): `docs/gates/P31.md` ve `docs/quality/P31_rules_impact.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.
+
 ## Faz 12 — Profesyonel arayüz
 
 Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başlamadan önce dosyayı tamamen oku.
@@ -295,7 +309,7 @@ Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başla
 - [x] P12.6 Responsive, erişilebilirlik ve görsel regresyon (Playwright ekran görüntüleri) — kabul: CI'da ekran görüntüsü testi geçer. (P16.5: CI `e2e` işi Playwright imajında; push yapılmadığı için GitHub'da çalıştırılmadı, aynı imajla yerelde geçti) Kabul testi (insan): uygulamayı aç ve şartnamedeki "kabul kontrol listesi"ni tek tek işaretle.
 - [x] P12.7 Arayüze 'Oto N' seçeneği (R-PIV-5) (P16.5)
 
-Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 12, 9, 8.
+Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 12, 9, 8.
 ## Faz 9 — Yayın
 - [ ] P9.1 Tüm altın testler CI'da regresyon olarak çalışır — kabul: CI yeşil.
 - [ ] P9.2 Dockerfile — kabul: container ayağa kalkar.

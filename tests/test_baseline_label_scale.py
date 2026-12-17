@@ -10,6 +10,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from labels_snapshot import label_snapshot
 
 from elliottlens.labels.compare import Comparison, CountMatch
 from elliottlens.labels.goldset import discover_label_set
@@ -78,6 +79,10 @@ def test_baseline_label_scales_match_the_gold_set() -> None:
         directory = ROOT / name
         if not directory.is_dir() or not any(directory.glob("*.json")):
             continue
+        if name == "data/labels":
+            # P31: condition pinning. The baseline covers the 9 counts of the P31 snapshot and is
+            # not rewritten (human decision at the P31 gate); later labels are not in it.
+            directory = label_snapshot("P31")
         scales = label_scales(discover_label_set(directory))
         recorded = {k: v[LABEL_KEY]["base_scale"] for k, v in data["sets"][name].items()}
         assert recorded == {k: s.n for k, s in scales.items()}, name

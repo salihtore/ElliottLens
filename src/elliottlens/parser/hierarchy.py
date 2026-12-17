@@ -17,10 +17,10 @@ from dataclasses import replace
 from elliottlens.parser.invalidation import invalidation_breached_by_own_legs
 from elliottlens.parser.recursive import (
     ABC_POSITIONS,
+    DOUBLE_POSITIONS,
     IMPULSE_POSITIONS,
     TRIANGLE_POSITIONS,
-    WXY_3_POSITIONS,
-    WXY_5_POSITIONS,
+    TRIPLE_POSITIONS,
     RecursiveParser,
     WaveNode,
     _redegree,
@@ -30,27 +30,32 @@ from elliottlens.parser.recursive import (
 )
 from elliottlens.pivots.types import Pivot
 from elliottlens.rules import RuleId
+from elliottlens.validators.complex import (
+    is_double_combo,
+    is_double_zigzag,
+    is_triple_combo,
+    is_triple_zigzag,
+)
 from elliottlens.validators.diagonal import is_diagonal
 from elliottlens.validators.flat import is_flat
 from elliottlens.validators.fractal import check_wave_fractal
 from elliottlens.validators.impulse import is_impulse
 from elliottlens.validators.triangle import is_triangle
-from elliottlens.validators.types import Result, StructureKind, Wave, WavePosition
-from elliottlens.validators.wxy import is_wxy
+from elliottlens.validators.types import (
+    CORRECTIVE_STRUCTURES,
+    DOUBLE_STRUCTURES,
+    TRIPLE_STRUCTURES,
+    Result,
+    StructureKind,
+    Wave,
+    WavePosition,
+)
 from elliottlens.validators.zigzag import is_zigzag
 
 APPLIED_RULES: tuple[RuleId, ...] = (RuleId.R_DEC_7, RuleId.R_FRC_3, RuleId.R_FRC_4)
 
 # A generic geometric three may become any named correction, provided the parent still holds.
-CORRECTIVE_KINDS: frozenset[StructureKind] = frozenset(
-    {
-        StructureKind.ZIGZAG,
-        StructureKind.FLAT,
-        StructureKind.TRIANGLE,
-        StructureKind.WXY,
-        StructureKind.WXYXZ,
-    }
-)
+CORRECTIVE_KINDS: frozenset[StructureKind] = CORRECTIVE_STRUCTURES - {StructureKind.CORRECTIVE}
 FIVE_LEG_COUNT: int = 5
 
 _VALIDATORS: dict[StructureKind, Callable[[Wave], Result]] = {
@@ -59,8 +64,10 @@ _VALIDATORS: dict[StructureKind, Callable[[Wave], Result]] = {
     StructureKind.ZIGZAG: is_zigzag,
     StructureKind.FLAT: is_flat,
     StructureKind.TRIANGLE: is_triangle,
-    StructureKind.WXY: is_wxy,
-    StructureKind.WXYXZ: is_wxy,
+    StructureKind.DOUBLE_ZIGZAG: is_double_zigzag,
+    StructureKind.TRIPLE_ZIGZAG: is_triple_zigzag,
+    StructureKind.DOUBLE_COMBO: is_double_combo,
+    StructureKind.TRIPLE_COMBO: is_triple_combo,
 }
 
 
@@ -73,10 +80,10 @@ def _child_positions(node: WaveNode) -> tuple[WavePosition | None, ...]:
         return ABC_POSITIONS
     if node.structure is StructureKind.TRIANGLE:
         return TRIANGLE_POSITIONS
-    if node.structure is StructureKind.WXYXZ:
-        return WXY_5_POSITIONS
-    if node.structure is StructureKind.WXY:
-        return WXY_3_POSITIONS
+    if node.structure in TRIPLE_STRUCTURES:
+        return TRIPLE_POSITIONS
+    if node.structure in DOUBLE_STRUCTURES:
+        return DOUBLE_POSITIONS
     return (None,) * count
 
 

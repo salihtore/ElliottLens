@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 from labels_snapshot import label_snapshot
+from rule_changes import with_rule_changes
 from script_loader import load_script
 
 from elliottlens.data.loader import load_csv
@@ -267,5 +268,7 @@ def test_slow_test_measurement_is_committed() -> None:
 
 
 def test_committed_report_is_reproducible() -> None:
+    """The frozen text plus exactly the recorded P31 rule changes (``rule_changes``)."""
     committed = (ROOT / "docs" / "quality" / "P30_coarse_lower.md").read_text(encoding="utf-8")
-    assert committed == report.render_report(label_snapshot("P29")), f"regenerate: {report.COMMAND}"
+    expected = with_rule_changes("P30", committed)
+    assert expected == report.render_report(label_snapshot("P29")), report.COMMAND

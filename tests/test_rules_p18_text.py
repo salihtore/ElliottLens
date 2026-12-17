@@ -1,8 +1,9 @@
-"""Bind the P18 rule texts (single diagonal structure, WXYXZ triple three).
+"""Bind the rule texts of the single diagonal structure and the complex corrections.
 
 Human decisions (P18.2): ``leading_diagonal``/``ending_diagonal`` merge into one ``diagonal``
-(5-3-5-3-5 or 3-3-3-3-3, never mixed; positions 1, 5, A, C, never 3) and the triple three
-W-X-Y-XX-Z extends R-WXY-1..4. This module pins the wording so a silent edit is caught.
+(5-3-5-3-5 or 3-3-3-3-3, never mixed; positions 1, 5, A, C, never 3). P31 (human decision):
+the W-X-Y / W-X-Y-XX-Z family is four types (R-WXY, R-MZZ, R-CMB) and R-WXY-5 is gone. This
+module pins the wording so a silent edit is caught.
 """
 
 from __future__ import annotations
@@ -53,46 +54,39 @@ def test_r_dia_3_internal_structure_not_mixed(phrase: str) -> None:
 
 def test_r_dia_5_positions() -> None:
     line = _rule_line("R-DIA-5")
-    assert "1., 5., A ve C dalgası olabilir" in line
+    assert "diyagonal itkinin 1. ya da 5. dalgası" in line
+    assert "zigzagın A'sı, zigzagın ya da flatın C'si olabilir" in line
     assert "3. dalga olamaz" in line
 
 
-@pytest.mark.parametrize(
-    "rule_id",
-    ["R-DIA-1", "R-DIA-4", "R-DIA-6", "G-DIA-1", "R-WXY-1", "R-WXY-2", "R-WXY-3", "R-WXY-4"],
-)
-def test_other_rules_are_unchanged(rule_id: str) -> None:
-    unchanged = {
-        "R-DIA-1": "4. dalga 1. dalga bölgesine girebilir (örtüşme serbest). 3. dalga en kısa "
-        "olamaz.",
-        "R-DIA-4": "Diyagonalde 2. ve 4. dalgalar flat OLAMAZ (zigzag veya zigzag türevi "
-        "olmalı).",
-        "R-DIA-6": "2. dalga 1. dalganın başlangıcını geçemez.",
-        "G-DIA-1": "Diyagonalde (öncü ve bitiş) 4. dalga 1. dalganın fiyat alanına girmiyorsa",
-        "R-WXY-1": "Çift/üçlü düzeltme: W-X-Y(-X-Z); X bağlantı dalgası üçlüdür.",
-        "R-WXY-2": "W, Y, Z basit düzeltmelerdir (zigzag, flat); üçgen yalnızca son bileşen "
-        "(Y/Z) olarak olabilir.",
-        "R-WXY-3": "X dalgası W'nin başlangıcını geçemez (X, W'yi %100'den az geri alır). W ve "
-        "Y aynı yöndedir.",
-        "R-WXY-4": "W-X-Y sayımının geçersizleşme seviyesi W'nin başlangıcıdır.",
-    }
-    assert unchanged[rule_id] in _rule_line(rule_id)
+RULE_TEXTS: dict[str, str] = {
+    "R-DIA-1": "3. dalga 1., 3. ve 5. dalgalar arasında en kısa olamaz.",
+    "R-DIA-4": "Diyagonalin düzeltici bacakları:",
+    "R-DIA-6": "2. dalga 1. dalganın başlangıcını geçemez.",
+    "R-WXY-1": "İkili yapının etiketleri W-X-Y, üçlü yapınınki W-X-Y-XX-Z'dir",
+    "R-WXY-2": "W, Y ve Z tekil desendir: zigzag, flat ya da üçgen.",
+    "R-WXY-3": "W, Y ve Z aynı yöndedir.",
+    "R-WXY-4": "Geçersizleşme seviyesi dört türde de W'nin başlangıcıdır.",
+    "R-WXY-6": "ikinci X (XX), birinci X'in bittiği yeri geçemez.",
+    "R-WXY-7": "en fazla bir üçgen bulunur",
+    "R-MZZ-1": "W, Y ve (üçlüde) Z zigzagdır.",
+    "R-MZZ-2": "X (üçlüde X ve XX), W'nin başlangıcını geçemez.",
+    "R-CMB-1": "Zigzag-X-zigzag ikili zigzagdır (R-MZZ-1).",
+    "R-CMB-2": "W, Y ve Z içinde en fazla bir zigzag bulunur.",
+    "R-CMB-3": "X (üçlüde X ve XX), W'nin başlangıcını geçemez.",
+    "R-CMB-4": "Kombonun yerleri:",
+}
 
 
-@pytest.mark.parametrize(
-    "phrase",
-    [
-        "Üçlü üç (`wxyxz`, etiketler W-X-Y-XX-Z)",
-        "R-WXY-1–4 aynı mantıkla genişletilir",
-        "X ve XX bağlantı dalgaları üçlüdür",
-        "üçgen yalnızca son bileşen (Z) olabilir",
-        "X ve XX, W'nin başlangıcını geçemez",
-        "Geçersizleşme seviyesi W'nin başlangıcıdır",
-    ],
-)
-def test_r_wxy_5_triple_three(phrase: str) -> None:
-    assert phrase in _rule_line("R-WXY-5")
+@pytest.mark.parametrize("rule_id", sorted(RULE_TEXTS))
+def test_rule_texts_are_pinned(rule_id: str) -> None:
+    line = _rule_line(rule_id)
+    assert "[KURAL]" in line
+    assert RULE_TEXTS[rule_id] in line
 
 
-def test_r_wxy_5_is_a_rule_id() -> None:
-    assert RuleId("R-WXY-5") is RuleId.R_WXY_5
+@pytest.mark.parametrize("gone", ["R-WXY-5", "R-CMB-5"])
+def test_removed_ids_are_not_reused(gone: str) -> None:
+    """P31: R-WXY-5 was split; R-CMB-5 was dropped from the draft (R-CMB-3 covers it, D3)."""
+    assert gone not in RULES_DOC.read_text(encoding="utf-8")
+    assert gone not in {rule.value for rule in RuleId}

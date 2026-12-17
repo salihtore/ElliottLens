@@ -175,9 +175,10 @@ def test_p26_file_is_reproduced_without_lower_data() -> None:
     # P27: condition pinning, not loosening. The P26 file (frozen history) was made before the
     # backfill added lower timeframe CSVs to data/labels, so it is reproduced without them
     # (ignore_lower); the expected bytes are unchanged.
+    # P31: from the P31 snapshot; a label saved to data/labels later is not in the P26 file.
     script = load_script("lower_tf_needs")
     assert NEEDS_P26.read_text(encoding="utf-8") == script.render(
-        REAL_LABELS, ignore_lower=True
+        label_snapshot("P31"), ignore_lower=True
     )
 
 

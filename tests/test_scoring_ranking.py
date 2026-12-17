@@ -36,9 +36,10 @@ def _pivots_from_prices(prices: tuple[float, ...]) -> tuple[Pivot, ...]:
 
 def test_rank_counts_returns_at_most_top_3_deterministically() -> None:
     """Repeated calls produce identical top-3 ordering with descending confidence."""
-    # Internally structured (3-5-3-5-5) sequence with > 3 valid impulse/diagonal readings.
+    # Internally structured sequence with > 3 valid zigzag and double zigzag readings. (P31.2: a
+    # diagonal without 4 -> 1 overlap is no count any more, R-DIA-7, so the old fixture had one.)
     pivots = _pivots_from_prices(
-        fractal_prices((100.0, 120.0, 107.64, 140.0, 127.64, 147.64), "35355")
+        fractal_prices((100.0, 120.0, 110.0, 150.0, 120.0, 165.0), "5155z")
     )
     outcome = analyze_pivots(pivots, max_depth=2)
     assert len(outcome.counts) > 3
@@ -75,15 +76,15 @@ def test_invalidation_levels_match_wave_rules() -> None:
     assert imp_rc.invalidation.price == 100.0
     assert imp_rc.invalidation.rule_id is RuleId.R_IMP_1
 
-    # Bearish expanded flat: A = 100 -> 80 (len 20), max B retracement = 138% -> 107.6 (R-FLT-3)
+    # Bearish expanded flat: A = 100 -> 80, B ends at 106, beyond A's start (R-FLT-4)
     flat_pivots = _pivots_from_prices(fractal_prices((100.0, 80.0, 106.0, 72.0), "335"))
     flat_outcome = analyze_pivots(flat_pivots, max_depth=1)
     flat_node = next(
         n for n in flat_outcome.counts if n.structure is StructureKind.FLAT
     )
     flat_inv = compute_invalidation_level(flat_node, {p.index: p for p in flat_pivots})
-    assert flat_inv.price == pytest.approx(107.6)
-    assert flat_inv.rule_id is RuleId.R_FLT_3
+    assert flat_inv.price == 106.0
+    assert flat_inv.rule_id is RuleId.R_FLT_4
 
 
 def test_rank_counts_preserves_uncertain_fallback_and_validates_top_k() -> None:

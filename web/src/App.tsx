@@ -12,23 +12,36 @@ const RULE_SUMMARIES_TR: Record<string, string> = {
   "R-IMP-1": "2. dalga, 1. dalganın başlangıcını aşamaz.",
   "R-IMP-2": "3. dalga, 1., 3. ve 5. dalgaların en kısası olamaz.",
   "R-IMP-3": "4. dalga, 1. dalganın fiyat bölgesine giremez.",
-  "R-IMP-4": "İtkinin iç dalgaları doğrulanmış 5-3-5-3-5 yapısında olmalı.",
+  "R-IMP-4": "İtkinin iç dalgaları doğrulanmış 5-3-5-3-5 yapısında olmalı; 2. dalga üçgen olamaz.",
   "R-DIA-1": "Diyagonalde 3. dalga en kısa olamaz.",
-  "R-DIA-2": "Bitiş diyagonali kama yapısına uymalı.",
-  "R-DIA-3": "Öncü diyagonal, izin verilen iç yapıya ve kama sınırlarına uymalı.",
-  "R-DIA-4": "Diyagonalin 2. ve 4. dalgaları zigzag türü düzeltme olmalı.",
-  "R-DIA-5": "Bitiş diyagonali bu dalga konumunda kullanılamaz.",
+  "R-DIA-2": "Diyagonal beş bacaklı tek yapıdır.",
+  "R-DIA-3": "Diyagonalin iç yapısı 5-3-5-3-5 ya da 3-3-3-3-3 olmalı.",
+  "R-DIA-4": "Diyagonalin 2. ve 4. dalgaları zigzag türü ya da kombo olmalı; hiçbir bacağı üçgen olamaz.",
+  "R-DIA-5": "Diyagonal bu dalga konumunda kullanılamaz ya da 3. dalgası itki değil.",
   "R-DIA-6": "2. dalga, 1. dalganın başlangıcını aşamaz.",
+  "R-DIA-7": "Diyagonalde 4. dalga, 1. dalganın fiyat bölgesine girmeli.",
+  "R-DIA-9": "Diyagonalde 3. dalga 1.'nin bitişini geçmeli, 4. dalga 2.'nin bitişini geçmemeli.",
   "R-ZZ-1": "Zigzag A ve C bacakları doğrulanmış itki veya diyagonal olmalı.",
   "R-ZZ-2": "Zigzag B dalgası, A dalgasının başlangıcını aşamaz.",
   "R-ZZ-3": "Kısalmış C dalgasının iç sayımı doğrulanamadı.",
-  "R-FLT-1": "Flat yapısının A-B-C alt dalgaları doğrulanamadı.",
-  "R-FLT-2": "Flat B dalgası, A dalgasının en az %80'ini geri almalı.",
-  "R-FLT-3": "Flat B dalgası, A dalgasına göre izin verilen üst sınırı aşıyor.",
-  "R-TRI-1": "Üçgenin A-B-C-D-E dalgaları ve trend çizgileri kurala uymalı.",
-  "R-TRI-2": "Üçgen yalnızca 4, B, X konumunda veya W-X-Y(-X-Z) kombinasyonunun son bileşeni (Y/Z) olabilir.",
-  "R-WXY-1": "W-X-Y bağlantı dalgaları izin verilen düzeltme yapısında olmalı.",
-  "R-WXY-2": "W, Y ve Z dalgaları basit düzeltme (zigzag, flat) olmalı; üçgen yalnızca son bileşen olabilir.",
+  "R-FLT-1": "Flat 3-3-5 olmalı; A ve B üçgen ya da üçgenle biten kombo olamaz.",
+  "R-FLT-2": "Flat B dalgası, A dalgasının en az 0,786'sını geri almalı.",
+  "R-FLT-3": "Flatın türü B/A oranına uymuyor (1,236 altı koşan, üstü genişleyen).",
+  "R-FLT-4": "Flatın geçersizleşme seviyesi A'nın başı ile B'nin sonundan daha uçta olanıdır.",
+  "R-TRI-1": "Üçgen daralmalı; bacakları zigzag, ikili/üçlü zigzag ya da flat olmalı.",
+  "R-TRI-2": "Üçgen yalnızca 4, B, X konumunda ya da kombonun son bileşeni (Y/Z) olabilir.",
+  "R-WXY-1": "X ve XX düzeltme olmalı; üçlü yapıda birinci X üçgen olamaz.",
+  "R-WXY-2": "W, Y ve Z tekil desen (zigzag, flat, üçgen) olmalı; W üçgen olamaz.",
+  "R-WXY-3": "W, Y ve Z aynı yönde olmalı.",
+  "R-WXY-4": "Kompleks düzeltmenin geçersizleşme seviyesi W'nin başlangıcıdır.",
+  "R-WXY-6": "İkinci X (XX), birinci X'in bittiği yeri geçemez.",
+  "R-WXY-7": "W, X, Y, XX ve Z içinde en fazla bir üçgen olabilir.",
+  "R-MZZ-1": "İkili ve üçlü zigzagda W, Y ve Z zigzag olmalı.",
+  "R-MZZ-2": "İkili ve üçlü zigzagda X, W'nin başlangıcını geçemez.",
+  "R-CMB-1": "İkili kombonun bileşenleri izin verilen dizilimde olmalı.",
+  "R-CMB-2": "Üçlü komboda en fazla bir zigzag olabilir; Y üçgen olamaz.",
+  "R-CMB-3": "Komboda X, W'nin başlangıcını geçemez.",
+  "R-CMB-4": "Kombo bu dalga konumunda kullanılamaz.",
   "R-FRC-1": "İtki bacağının iç yapısı beş alt dalga olmalı.",
   "R-FRC-2": "Bu bacağın iç yapısı doğrulanmış düzeltme olarak çözümlenemedi.",
   "R-FRC-3": "İtki etiketi için gerekli iç yapı doğrulanamadı.",
@@ -395,6 +408,15 @@ export function App() {
                             title="R-DEC-5: bitiş pivotu sonradan sayım yönünde aşıldı; son dalga açık (sayım geçerli)"
                           >
                             Açık ?
+                          </span>
+                        )}
+                        {count.possible_role === "diagonal_wave_1" && (
+                          <span
+                            className="provisional-badge"
+                            data-testid={`possible-role-badge-${count.rank}`}
+                            title="R-DIA-8: bitişi geri çekilmeden sonra aşıldı; düzeltme değil, 3-3-3-3-3 diyagonalin olası 1. dalgası"
+                          >
+                            Olası diyagonal 1. dalgası
                           </span>
                         )}
                         {count.tie_group != null && (

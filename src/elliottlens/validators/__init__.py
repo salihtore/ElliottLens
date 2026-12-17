@@ -2,6 +2,14 @@
 
 from __future__ import annotations
 
+from elliottlens.validators.complex import (
+    complex_structure,
+    is_complex,
+    is_double_combo,
+    is_double_zigzag,
+    is_triple_combo,
+    is_triple_zigzag,
+)
 from elliottlens.validators.diagonal import DiagonalVariant, diagonal_variant, is_diagonal
 from elliottlens.validators.flat import FlatKind, classify_flat, is_flat
 from elliottlens.validators.fractal import (
@@ -22,7 +30,6 @@ from elliottlens.validators.types import (
     Wave,
     WavePosition,
 )
-from elliottlens.validators.wxy import is_wxy
 from elliottlens.validators.zigzag import is_zigzag
 
 __all__ = [
@@ -41,11 +48,16 @@ __all__ = [
     "check_wave_fractal",
     "classify_flat",
     "classify_leg_fractal",
+    "complex_structure",
     "diagonal_variant",
+    "is_complex",
     "is_diagonal",
+    "is_double_combo",
+    "is_double_zigzag",
     "is_flat",
     "is_impulse",
     "is_triangle",
-    "is_wxy",
+    "is_triple_combo",
+    "is_triple_zigzag",
     "is_zigzag",
 ]

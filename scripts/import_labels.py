@@ -19,6 +19,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
+from elliottlens.labels.complex_types import untyped_counts
 from elliottlens.labels.goldset import GoldSet, discover_label_set
 
 DEFAULT_DIR = ROOT / "data" / "labels"
@@ -69,6 +70,17 @@ def summarize(gold: GoldSet) -> dict[str, Any]:
         "files": files,
         "orphan_csvs": [path.name for path in gold.orphan_csvs],
         "gold_counts": gold_counts,
+        # P31.5 (R-WXY-1): old ``wxy``/``wxyxz`` labels, typed from the candles or reported.
+        "old_complex_labels": [
+            {
+                "key": item.key,
+                "root_structure": item.root_structure,
+                "assigned": None if item.assigned is None else item.assigned.value,
+                "possible": [kind.value for kind in item.possible],
+                "reason": item.reason,
+            }
+            for item in untyped_counts(gold)
+        ],
     }
 
 
@@ -103,6 +115,11 @@ def _print_text(summary: dict[str, Any]) -> None:
             f"degree={count['degree'] or '-'} "
             f"[{' '.join(count['pivots'])}]"
         )
+    if summary["old_complex_labels"]:
+        print("Old complex labels (R-WXY-1; the files are not changed):")
+    for item in summary["old_complex_labels"]:
+        new = item["assigned"] or f"type open ({' / '.join(item['possible']) or 'none'})"
+        print(f"  {item['key']}: {item['root_structure']} -> {new}; {item['reason']}")
     print("OK" if summary["ok"] else "FAILED")
 
 

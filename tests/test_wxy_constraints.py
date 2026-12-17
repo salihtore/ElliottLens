@@ -1,7 +1,7 @@
-"""P11.7: WXY and related constraints in the parser (R-WXY-3/4, R-TRI-1/2, R-FLT-2).
+"""P11.7: WXY and related constraints in the parser (R-MZZ-2, R-WXY-4, R-TRI-1/2, R-FLT-2).
 
 End-to-end invariants covered here:
-    3. (validator part in test_validator_wxy.py) WXY validity depends on price relations.
+    3. (validator part in test_validator_complex.py) validity depends on price relations.
     4. No count's invalidation level is already breached by the count's own legs.
 """
 
@@ -18,6 +18,7 @@ from elliottlens.rules import RuleId
 from elliottlens.scoring import compute_invalidation_level as ranking_invalidation
 from elliottlens.scoring import rank_counts
 from elliottlens.validators import StructureKind, WavePosition
+from elliottlens.validators.types import COMPLEX_STRUCTURES, TRIPLE_STRUCTURES
 
 
 def _walk(node: WaveNode) -> Iterator[WaveNode]:
@@ -27,8 +28,8 @@ def _walk(node: WaveNode) -> Iterator[WaveNode]:
 
 
 def _span_prices(node: WaveNode, by_bar: dict[int, Pivot]) -> list[float]:
-    bars = {i for sub in _walk(node) for i in sub.pivot_indices}
-    return [by_bar[i].price for i in bars]
+    """End prices of the node's own legs (R-MEAS-2: an extreme inside a leg is no violation)."""
+    return [by_bar[child.end_pivot_index].price for child in node.children]
 
 
 def _assert_invalidation_not_breached(node: WaveNode, by_bar: dict[int, Pivot]) -> None:
@@ -47,7 +48,7 @@ def test_r_wxy_4_invalidation_is_w_start() -> None:
     outcome = analyze_pivots(pivots, max_depth=2)
     by_bar = {p.index: p for p in pivots}
 
-    wxy = [c for c in outcome.counts if c.structure is StructureKind.WXY]
+    wxy = [c for c in outcome.counts if c.structure is StructureKind.DOUBLE_ZIGZAG]
     assert wxy
     level = compute_invalidation_level(wxy[0], by_bar)
     assert level.price == 100.0
@@ -55,11 +56,11 @@ def test_r_wxy_4_invalidation_is_w_start() -> None:
     assert ranking_invalidation(wxy[0], by_bar) == level
 
 
-def test_r_wxy_3_parser_rejects_x_beyond_w_start() -> None:
-    """R-WXY-3: a W-X-Y whose X moves beyond W's start is never counted."""
+def test_r_mzz_2_parser_rejects_x_beyond_w_start() -> None:
+    """R-MZZ-2, R-CMB-3: a W-X-Y whose X moves beyond W's start is never counted."""
     pivots = pivots_from_prices(fractal_prices((100.0, 80.0, 104.0, 72.0), "z3z"))
     outcome = analyze_pivots(pivots, max_depth=2)
-    assert all(c.structure is not StructureKind.WXY for c in outcome.counts)
+    assert all(c.structure not in COMPLEX_STRUCTURES for c in outcome.counts)
 
 
 def test_r_tri_2_root_triangle_requires_known_position() -> None:
@@ -73,23 +74,28 @@ def test_r_tri_2_root_triangle_requires_known_position() -> None:
     assert any(c.structure is StructureKind.TRIANGLE for c in wave4.counts)
 
 
-def test_children_positions_follow_parent_type_so_x_may_be_a_triangle() -> None:
-    """R-TRI-2: children of a W-X-Y-X-Z get W/X/Y/X/Z positions, so X may be a triangle."""
-    prices = (
-        fractal_prices((100.0, 80.0), "z")  # W: zigzag down
-        + fractal_prices((80.0, 92.0, 84.0, 90.0, 86.0, 88.0), "33333")[1:]  # X1: triangle
-        + fractal_prices((88.0, 70.0, 78.0, 60.0), "z3z")[1:]  # Y, X2, Z
+def test_children_positions_follow_parent_type_so_xx_may_be_a_triangle() -> None:
+    """R-TRI-2, R-WXY-1: in W-X-Y-XX-Z the second connector may be a triangle, the first not."""
+    xx_triangle = (
+        fractal_prices((100.0, 80.0, 90.0, 70.0), "z3z")  # W, X, Y
+        + fractal_prices((70.0, 82.0, 74.0, 80.0, 76.0, 78.0), "33333")[1:]  # XX: triangle
+        + fractal_prices((78.0, 60.0), "z")[1:]  # Z
     )
-    pivots = pivots_from_prices(prices)
+    x_triangle = (
+        fractal_prices((100.0, 80.0), "z")  # W
+        + fractal_prices((80.0, 92.0, 84.0, 90.0, 86.0, 88.0), "33333")[1:]  # X: triangle
+        + fractal_prices((88.0, 70.0, 78.0, 60.0), "z3z")[1:]  # Y, XX, Z
+    )
 
-    outcome = analyze_pivots(pivots, max_depth=2)
+    def triples(prices: tuple[float, ...]) -> list[WaveNode]:
+        outcome = analyze_pivots(pivots_from_prices(prices), max_depth=2)
+        return [c for c in outcome.counts if c.structure in TRIPLE_STRUCTURES]
 
-    # R-WXY-5 (P18.2): the five-component combination is ``wxyxz``, connectors X and XX.
-    triples = [c for c in outcome.counts if c.structure is StructureKind.WXYXZ]
-    assert triples
-    assert any(c.children[1].structure is StructureKind.TRIANGLE for c in triples)
-    for count in triples:
+    found = triples(xx_triangle)
+    assert any(c.children[3].structure is StructureKind.TRIANGLE for c in found)
+    for count in (*found, *triples(x_triangle)):
         assert [child.label for child in count.children] == ["W", "X", "Y", "XX", "Z"]
+        assert count.children[1].structure is not StructureKind.TRIANGLE
 
 
 def test_invariant_4_invalidation_never_breached_by_own_legs() -> None:
@@ -120,13 +126,16 @@ def test_invariant_4_invalidation_never_breached_by_own_legs() -> None:
     assert checked > 0
 
 
-def test_invariant_4_interior_breach_of_wave_one_start_rejects_impulse() -> None:
-    """R-IMP-1: wave 2's interior may not break wave 1's start either (wick, R-MEAS-1)."""
-    # Wave 2 (120 -> 105) first drops to 98, below wave 1's start (100).
+def test_invariant_4_wave_two_ending_below_wave_one_start_rejects_impulse() -> None:
+    """R-IMP-1, R-MEAS-2: wave 2's END may not lie beyond wave 1's start.
+
+    P31.2: an extreme inside wave 2 is no violation any more (R-MEAS-2); that positive case is
+    ``test_rules_p31_validators.test_r_meas_2_an_interior_extreme_is_no_violation``.
+    """
     prices = (
         fractal_prices((100.0, 120.0), "5")
-        + (98.0, 110.0, 105.0)
-        + fractal_prices((105.0, 150.0, 130.0, 165.0), "535")[1:]
+        + (105.0, 110.0, 98.0)
+        + fractal_prices((98.0, 150.0, 130.0, 165.0), "535")[1:]
     )
     pivots = pivots_from_prices(prices)
     outcome = analyze_pivots(pivots, max_depth=1)

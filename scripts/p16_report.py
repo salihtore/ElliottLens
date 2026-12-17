@@ -18,8 +18,6 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from elliottlens.scoring.config import load_scoring_config
-
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
@@ -169,16 +167,14 @@ def verify_timing_section(data: Mapping[str, Any]) -> list[str]:
 
 
 def weight_section() -> list[str]:
-    """G-DIA-1 weight: raw value in config/scoring.yaml and normalized share."""
-    raw = load_scoring_config().weights
-    # ScoringWeights normalizes the raw YAML values (0.50/0.30/0.20/0.20) to sum to 1.
+    """G-DIA-1 weight of P16: raw value in config/scoring.yaml and normalized share.
+
+    The values are P16 history (G-DIA-1 was removed in P31), so they are not read from the
+    current config.
+    """
     raw_values = {"fibonacci": 0.50, "alternation": 0.30, "time_ratio": 0.20, "G-DIA-1": 0.20}
-    normalized = {
-        "fibonacci": raw.fibonacci,
-        "alternation": raw.alternation,
-        "time_ratio": raw.time_ratio,
-        "G-DIA-1": raw.diagonal_overlap,
-    }
+    raw_sum = sum(raw_values.values())
+    normalized = {name: value / raw_sum for name, value in raw_values.items()}
     lines = [
         ("G-DIA-1 bileşeni: ağaçtaki 5 alt dalgalı her diyagonal düğüm (kök ve iç, öncü ve "
         "bitiş) için 4. dalga 1. dalganın fiyat alanına giriyorsa 1, girmiyorsa 0; bileşen "
@@ -194,7 +190,7 @@ def weight_section() -> list[str]:
     lines += [
         "",
         ("Ağırlık G-TIME-1 ile aynı (en küçük mevcut ağırlık). Örtüşmesiz tek diyagonallı bir "
-        f"ağacın toplam puanı {_num(raw.diagonal_overlap)} düşer; diyagonalsiz ağaçların "
+        f"ağacın toplam puanı {_num(normalized['G-DIA-1'])} düşer; diyagonalsiz ağaçların "
         "puanları ortak bir doğrusal dönüşümle değişir (aralarındaki sıra korunur)."),
     ]
     return lines

@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 from labels_snapshot import label_snapshot
+from rule_changes import with_rule_changes
 from script_loader import load_script
 
 from elliottlens.labels.compare import Comparison, CountMatch
@@ -110,10 +111,9 @@ def test_baseline_is_recorded_in_the_primary_full_mode() -> None:
 
     data = _baseline()
     assert baseline_mode(data) == PRIMARY_MODE == "full"
-    labels = ROOT / "data" / "labels"
-    if not labels.is_dir() or not any(labels.glob("*.json")):
-        pytest.skip("data/labels/ not present (data/ is git-ignored).")
-    keys = {key for key, _, _ in discover_label_set(labels).gold_counts()}
+    # P31: condition pinning. The baseline covers the 9 counts of the P31 snapshot and is not
+    # rewritten (human decision at the P31 gate); labels saved later are not in it.
+    keys = {key for key, _, _ in discover_label_set(label_snapshot("P31")).gold_counts()}
     assert set(data["sets"]["data/labels"]) == keys
 
 
@@ -132,7 +132,8 @@ def test_committed_p19_report_is_reproducible() -> None:
     report = load_script("gold_report")
     committed = (ROOT / "docs" / "quality" / "P19_gold_report.md").read_text(encoding="utf-8")
     rendered = report.render_report(labels, phase="P19", shown_dir="data/labels")
-    assert committed == rendered, f"regenerate: {P19_COMMAND}"
+    # P31: the frozen text plus the listed line changes of rule set v2 (``rule_changes.py``).
+    assert with_rule_changes("P19", committed) == rendered, P19_COMMAND
 
 
 P28_COMMAND = "scripts/gold_report.py --phase P28 --out docs/quality/P28_gold_report.md"
@@ -146,4 +147,15 @@ def test_committed_p28_report_is_reproducible() -> None:
     report = load_script("gold_report")
     committed = (ROOT / "docs" / "quality" / "P28_gold_report.md").read_text(encoding="utf-8")
     rendered = report.render_report(labels, phase="P28", shown_dir="data/labels")
-    assert committed == rendered, f"regenerate: {P28_COMMAND}"
+    # P31: the frozen text plus the listed line changes of rule set v2 (``rule_changes.py``).
+    assert with_rule_changes("P28", committed) == rendered, P28_COMMAND
+
+
+@pytest.mark.slow  # P31 (human decision at the P31 gate)
+def test_committed_p31_rules_impact_is_reproducible() -> None:
+    """P31.6: old rules (recorded) against the current ones, on the P31 snapshot. Here so that
+    the analyses of the gold set are shared with the tests above."""
+    script = load_script("rules_impact")
+    old = json.loads(script.OLD_RECORD.read_text(encoding="utf-8"))
+    rendered = script.render(old, script.measure(discover_label_set(label_snapshot("P31"))))
+    assert script.DEFAULT_OUT.read_text(encoding="utf-8") == rendered, "scripts/rules_impact.py"

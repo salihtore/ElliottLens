@@ -1,4 +1,4 @@
-"""Impulse wave validator implementing R-IMP-1..4 and R-MEAS-1."""
+"""Impulse wave validator implementing R-IMP-1..4 and R-MEAS-1/2."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from elliottlens.validators.types import Result, StructureKind, Wave
 
 APPLIED_RULES: tuple[RuleId, ...] = (
     RuleId.R_MEAS_1,
+    RuleId.R_MEAS_2,
     RuleId.R_IMP_1,
     RuleId.R_IMP_2,
     RuleId.R_IMP_3,
@@ -40,7 +41,9 @@ def is_impulse(wave: Wave) -> Result:
         - ``R-IMP-2``: Wave 3 cannot be strictly the shortest among Waves 1, 3, and 5.
         - ``R-IMP-3``: Wave 4 cannot enter the price territory of Wave 1 (no overlap).
         - ``R-IMP-4``: Waves 1, 3, 5 must have verified 5-wave motive structures (Waves 1 and 5
-          may be a diagonal, Wave 3 never, per ``R-DIA-5``); Waves 2 and 4 must be corrective.
+          may be a diagonal, Wave 3 never, per ``R-DIA-5``); Waves 2 and 4 must be corrective;
+          Wave 2 is no triangle and no triangle-ended combo.
+        - ``R-MEAS-2``: every price check reads the END pivots of the legs.
 
     Args:
         wave: Candidate ``Wave`` to validate.
@@ -103,6 +106,14 @@ def is_impulse(wave: Wave) -> Result:
             Violation(
                 RuleId.R_IMP_4,
                 f"Wave 2 must be corrective, got {w2.structure.value}",
+            )
+        )
+    elif w2.is_triangle_like:
+        violations.append(
+            Violation(
+                RuleId.R_IMP_4,
+                f"Wave 2 may not be a triangle or a triangle-ended combo, "
+                f"got {w2.structure.value}",
             )
         )
     if w3.structure not in ALLOWED_WAVE3_STRUCTURES:

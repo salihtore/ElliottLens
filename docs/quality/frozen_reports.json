@@ -54,6 +54,11 @@
       "docs/gates/P30.md": "85d24c7f02be51b9094b7365acde3a83bb167174a323ba30dcd8f50178413bcf",
       "docs/quality/P30_coarse_lower.md": "45e9e5a7ee73c09b0b51803e8364f9ffa9e8a6a1db8a27f521f02098b13b3db4",
       "docs/quality/P30_slow_tests.json": "2f66b8dccd1f97275ad59c5a03ef53dcb26416d2e3e89675921f60a9a70ed7bd"
+    },
+    "P31": {
+      "docs/gates/P31.md": "742932af30b7947eef17968b465c49a09badfdb047c17c7dedf021540ccc7df1",
+      "docs/quality/P31_label_migration.md": "faf9c42b74b8184546e61acff7201ae91157100ca80f0d29f8b46f48e133ead1",
+      "docs/quality/P31_rules_impact.md": "067e6851c41b991ec22cb9696f93792e3f6a58906f4b73c237665c60c492f019"
     }
   }
 }

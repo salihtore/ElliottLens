@@ -20,7 +20,7 @@ from itertools import pairwise
 from elliottlens.api.service import analysis_levels
 from elliottlens.data.schema import OHLCVSeries
 from elliottlens.labels.goldset import GoldSet
-from elliottlens.labels.types import LabelCount, LabelPivot
+from elliottlens.labels.types import LabelCount, LabelPivot, label_structures
 from elliottlens.parser.lower_tf import LowerTimeframeInput, LowerTimeframeVerifier
 from elliottlens.parser.near_miss import (
     LegDiagnosis,
@@ -33,7 +33,7 @@ from elliottlens.parser.recursive import WaveNode, same_bar_high_low_bars
 from elliottlens.pivots.scale_selection import select_pivot_scale
 from elliottlens.pivots.types import Pivot
 from elliottlens.rules import RuleId
-from elliottlens.validators.types import StructureKind, WavePosition
+from elliottlens.validators.types import WavePosition
 
 # Parser depth budget of an analysis (``AnalyzeRequest.max_depth`` default).
 DEFAULT_MAX_DEPTH: int = 2
@@ -73,13 +73,13 @@ _OUTSIDE_BAR = "outside_bar"
 
 
 
-# R-WXY-5: XX is the second connecting X wave of a triple three; it holds an X position
-# (as in the parser's W-X-Y-X-Z slot positions), so position rules (R-TRI-2) treat it as X.
+# R-WXY-1: XX is the second connecting X wave of a triple structure; it holds an X position
+# (as in the parser's W-X-Y-XX-Z slot positions), so position rules (R-TRI-2) treat it as X.
 SECOND_X_LABEL: str = "XX"
 
 
 def wave_position_for_label(label: str) -> WavePosition:
-    """Wave position of a hand-made leg label (``XX`` -> ``X``, R-WXY-5)."""
+    """Wave position of a hand-made leg label (``XX`` -> ``X``, R-WXY-1)."""
     return WavePosition.WAVE_X if label == SECOND_X_LABEL else WavePosition(label)
 
 @dataclass(frozen=True, slots=True)
@@ -368,7 +368,8 @@ def audit_count(
     levels = analysis.pivots_by_scale
     lower_verifier = analysis.lower_verifier(max_depth)
     scales = tuple(sorted(levels))
-    structure = StructureKind(count.root_structure)
+    # An untyped ``wxy``/``wxyxz`` label is judged as the type that breaks fewest rules.
+    structures = label_structures(count.root_structure)
 
     presence = tuple(
         PivotPresence(
@@ -492,7 +493,9 @@ def audit_count(
         return result(AuditStatus.INCOMPLETE, None, unverified, ())
 
     human = tuple(Pivot(p.bar, p.time, p.price, p.kind, LABEL_PIVOT_SCALE) for p in count.pivots)
-    price = tuple(_violation(v) for v in evaluate_prices(structure, human))
+    price = min(
+        (tuple(_violation(v) for v in evaluate_prices(s, human)) for s in structures), key=len
+    )
     bars = tuple(p.bar for p in count.pivots)
     eligible = scales if count_scale is None else (count_scale,)
     chosen = next(
@@ -507,13 +510,19 @@ def audit_count(
     )
     if chosen is None:
         return result(AuditStatus.NOT_ON_SCALE, None, (*price, *unverified), price)
-    evaluated = evaluate_pattern(
-        levels,
-        scale=chosen,
-        structure=structure,
-        bars=bars,
-        max_depth=max_depth,
-        lower_verifier=lower_verifier,
+    evaluated = min(
+        (
+            evaluate_pattern(
+                levels,
+                scale=chosen,
+                structure=structure,
+                bars=bars,
+                max_depth=max_depth,
+                lower_verifier=lower_verifier,
+            )
+            for structure in structures
+        ),
+        key=lambda item: item.violation_count,
     )
     violations = tuple(_violation(v) for v in evaluated.violations)
     status = AuditStatus.INVALID if violations else AuditStatus.VALID

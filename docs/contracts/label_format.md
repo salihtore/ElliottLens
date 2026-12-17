@@ -1,4 +1,4 @@
-# Elliott etiket dosya formatı (schema_version 2, v2.1)
+# Elliott etiket dosya formatı (schema_version 2, v2.2)
 
 crypto-chart'ın **Etiketle** modu, grafikte elle işaretlenen Elliott sayımlarını ElliottLens'in
 içe aktaracağı iki dosya olarak kaydeder (v2.1'de isteğe bağlı üçüncü dosya: alt zaman dilimi
@@ -96,7 +96,7 @@ Makine tarafından okunabilir şema: [`label_format.schema.json`](label_format.s
     },
     {
       "id": "c3",
-      "root_structure": "wxyxz",
+      "root_structure": "triple_zigzag",
       "degree": "minute",
       "confidence": "low",
       "is_primary": false,
@@ -135,7 +135,7 @@ Makine tarafından okunabilir şema: [`label_format.schema.json`](label_format.s
 | Alan | Tür | Açıklama |
 | --- | --- | --- |
 | `id` | string | Dosya içinde benzersiz, ör. `c1`. |
-| `root_structure` | enum | `impulse`, `diagonal`, `zigzag`, `flat`, `triangle`, `wxy`, `wxyxz` |
+| `root_structure` | enum | `impulse`, `diagonal`, `zigzag`, `flat`, `triangle`, `double_zigzag`, `double_combo`, `triple_zigzag`, `triple_combo` (v2.2); yalnızca okunur: `wxy`, `wxyxz` ([eski adlar](#kompleks-düzeltme-türleri-v22)) |
 | `degree` | enum \| null | [Derece listesi](#dereceler-ve-gösterim)nden biri; bilinmiyorsa `null` (kayıtta uyarı verilir). |
 | `confidence` | enum | `low` / `mid` / `high` |
 | `is_primary` | bool | `true` birincil, `false` alternatif sayım. |
@@ -151,14 +151,37 @@ Makine tarafından okunabilir şema: [`label_format.schema.json`](label_format.s
 | `impulse`, `diagonal` | `0 1 2 3 4 5` |
 | `zigzag`, `flat` | `0 A B C` |
 | `triangle` | `0 A B C D E` |
-| `wxy` | `0 W X Y` |
-| `wxyxz` | `0 W X Y XX Z` |
+| `double_zigzag` | `0 W X Y` |
+| `double_combo` | `0 W X Y` |
+| `triple_zigzag` | `0 W X Y XX Z` |
+| `triple_combo` | `0 W X Y XX Z` |
+| `wxy` (eski, yalnızca okunur) | `0 W X Y` |
+| `wxyxz` (eski, yalnızca okunur) | `0 W X Y XX Z` |
 
-`wxyxz`'te ikinci X **`XX`** olarak yazılır; böylece bir alt sayımın `parent_label`'ı hangi X
+Üçlü yapılarda ikinci X **`XX`** olarak yazılır; böylece bir alt sayımın `parent_label`'ı hangi X
 bacağını kastettiği konusunda belirsiz kalmaz. Grafikte de `XX` olarak (derecenin parantez ve harf
 kuralıyla) gösterilir.
 
 Bir sayım eksik olabilir (ör. yalnızca `0 1 2 3`); fazla pivot olamaz.
+
+### Kompleks düzeltme türleri (v2.2)
+
+Geriye uyumlu küçük sürüm: `schema_version` **2** kalır. `wxy` ve `wxyxz` yerine dört ad yazılır
+(R-WXY-1, `docs/elliott_rules.md`):
+
+| Ad | W, Y (ve Z) |
+| --- | --- |
+| `double_zigzag` | ikisi de zigzag |
+| `double_combo` | zigzag ya da flat; Y üçgen de olabilir; ikisi birden zigzag değil |
+| `triple_zigzag` | üçü de zigzag |
+| `triple_combo` | zigzag ya da flat; Z üçgen de olabilir; en fazla biri zigzag |
+
+- **Yazan** uygulama yalnızca yeni adları yazar; türü etiketleyen kişi seçer.
+- **Okuyan** taraf eski adları kabul etmeyi sürdürür; `wxy`/`wxyxz` "türü belirtilmemiş" demektir.
+  ElliottLens böyle bir etiketi iki olası türle de sınar ve dosyayı değiştirmez.
+- `scripts/import_labels.py` eski etiketleri dosya ve sayım adıyla listeler. Mumların W, Y ve Z için
+  doğruladığı yapılar tek tür bırakıyorsa o türü yazar; bırakmıyorsa nedenini yazar, tahmin etmez.
+  Mevcut etiketlerin listesi: [`P31_label_migration.md`](../quality/P31_label_migration.md).
 
 ### Pivot (`pivots[]`)
 
@@ -311,7 +334,7 @@ Uymayan durumlar (ve üst sayımda o bacağın pivotları henüz yoksa) uyarı o
   | `I` | impulse (Türkçe klavyede `ı`/`İ` de çalışır) |
   | `D` | diagonal |
   | `Z` / `F` / `T` | zigzag / flat / triangle |
-  | `W` / `Shift+W` | wxy / wxyxz |
+  | `W` / `Shift+W` | ikili / üçlü yapı (v2.2: tür ayrıca seçilir; ElliottLens önerisi, crypto-chart'ın kararı) |
   | `[` / `]` | derece aşağı / yukarı (AltGr ile de) |
   | `Enter` | sayımı bitir (sonraki tık yeni sayım başlatır) |
   | `Esc` | iptal: önce açık menü/seçim; yoksa yarım sayımı siler (Ctrl+Z ile geri gelir) |
@@ -331,9 +354,9 @@ tutulur (eski taslaklar da aynı dönüşümle açılır).
 | Konu | v1 | v2 |
 | --- | --- | --- |
 | `schema_version` | `1` | `2` |
-| `root_structure` | `impulse`, `leading_diagonal`, `ending_diagonal`, `zigzag`, `flat`, `triangle`, `wxy` | `impulse`, **`diagonal`**, `zigzag`, `flat`, `triangle`, `wxy`, **`wxyxz`** |
+| `root_structure` | `impulse`, `leading_diagonal`, `ending_diagonal`, `zigzag`, `flat`, `triangle`, `wxy` | `impulse`, **`diagonal`**, `zigzag`, `flat`, `triangle`, `wxy`, **`wxyxz`**; v2.2'de bu ikisinin yerine **`double_zigzag`**, **`double_combo`**, **`triple_zigzag`**, **`triple_combo`** |
 | Diyagonal | iki ayrı yapı: `leading_diagonal`, `ending_diagonal` | tek yapı **`diagonal`** (etiketler `0 1 2 3 4 5`) |
-| Etiketler | `0`, `1`..`5`, `A`..`E`, `W`, `X`, `Y` | ek olarak **`XX`** ve **`Z`** (yalnızca `wxyxz`'te) |
+| Etiketler | `0`, `1`..`5`, `A`..`E`, `W`, `X`, `Y` | ek olarak **`XX`** ve **`Z`** (yalnızca üçlü yapılarda) |
 | `degree` | serbest metin (string) | **enum** (11 derece) ya da **`null`** |
 | CSV dolgusu | 50 mum önce / 50 mum sonra | **300 önce / 50 sonra**, ayarlanabilir (dosya formatını etkilemez) |
 | Son mumun kapanışı | yalnızca saat: açılış + aralık ≤ şimdi ise yazılır (veri kapanıştan önce alınmışsa yarım mum yazılabiliyordu) | **doğrulanır**: kapanış zamanı geçmiş **ve** mumun verisi kapanıştan sonra alınmış olmalı; emin olunamazsa mum (ve sonrası) yazılmaz ([Mum CSV'si](#mum-csvsi)) |

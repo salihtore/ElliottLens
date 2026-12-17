@@ -27,8 +27,8 @@ class StructureKind(StrEnum):
     """Canonical internal or top-level Elliott Wave structure classifications.
 
     ``DIAGONAL`` is the single diagonal structure (R-DIA-2; 5-3-5-3-5 or 3-3-3-3-3, R-DIA-3).
-    ``WXY`` is the double three W-X-Y, ``WXYXZ`` the triple three W-X-Y-XX-Z (R-WXY-5).
-    Old names in ``STRUCTURE_ALIASES`` resolve to their canonical member.
+    Complex corrections have four types (R-WXY-1): double (W-X-Y) and triple (W-X-Y-XX-Z)
+    zigzags (R-MZZ) and combos (R-CMB). Old names in ``STRUCTURE_ALIASES`` resolve to their canonical member.
     """
 
     IMPULSE = "impulse"
@@ -36,8 +36,10 @@ class StructureKind(StrEnum):
     ZIGZAG = "zigzag"
     FLAT = "flat"
     TRIANGLE = "triangle"
-    WXY = "wxy"
-    WXYXZ = "wxyxz"
+    DOUBLE_ZIGZAG = "double_zigzag"
+    TRIPLE_ZIGZAG = "triple_zigzag"
+    DOUBLE_COMBO = "double_combo"
+    TRIPLE_COMBO = "triple_combo"
     CORRECTIVE = "corrective"
     UNKNOWN = "unknown"
 
@@ -54,18 +56,41 @@ MOTIVE_STRUCTURES: frozenset[StructureKind] = frozenset(
     }
 )
 
-# Double and triple combinations (R-WXY-1, R-WXY-5).
-COMBINATION_STRUCTURES: frozenset[StructureKind] = frozenset(
-    {StructureKind.WXY, StructureKind.WXYXZ}
+# R-WXY-1: the four complex correction types.
+MULTIPLE_ZIGZAG_STRUCTURES: frozenset[StructureKind] = frozenset(
+    {StructureKind.DOUBLE_ZIGZAG, StructureKind.TRIPLE_ZIGZAG}
 )
+COMBO_STRUCTURES: frozenset[StructureKind] = frozenset(
+    {StructureKind.DOUBLE_COMBO, StructureKind.TRIPLE_COMBO}
+)
+DOUBLE_STRUCTURES: frozenset[StructureKind] = frozenset(
+    {StructureKind.DOUBLE_ZIGZAG, StructureKind.DOUBLE_COMBO}
+)
+TRIPLE_STRUCTURES: frozenset[StructureKind] = frozenset(
+    {StructureKind.TRIPLE_ZIGZAG, StructureKind.TRIPLE_COMBO}
+)
+COMPLEX_STRUCTURES: frozenset[StructureKind] = DOUBLE_STRUCTURES | TRIPLE_STRUCTURES
 
-CORRECTIVE_STRUCTURES: frozenset[StructureKind] = frozenset(
+# G-ALT-1 classes: sharp = zigzag types, sideways = flat, triangle and combos.
+SHARP_STRUCTURES: frozenset[StructureKind] = MULTIPLE_ZIGZAG_STRUCTURES | {StructureKind.ZIGZAG}
+SIDEWAYS_STRUCTURES: frozenset[StructureKind] = COMBO_STRUCTURES | {
+    StructureKind.FLAT,
+    StructureKind.TRIANGLE,
+}
+
+
+def structures_alternate(first: StructureKind, second: StructureKind) -> bool:
+    """G-ALT-1: one of the two corrections is sharp and the other is sideways."""
+    return (first in SHARP_STRUCTURES and second in SIDEWAYS_STRUCTURES) or (
+        first in SIDEWAYS_STRUCTURES and second in SHARP_STRUCTURES
+    )
+
+
+CORRECTIVE_STRUCTURES: frozenset[StructureKind] = COMPLEX_STRUCTURES | frozenset(
     {
         StructureKind.ZIGZAG,
         StructureKind.FLAT,
         StructureKind.TRIANGLE,
-        StructureKind.WXY,
-        StructureKind.WXYXZ,
         StructureKind.CORRECTIVE,
     }
 )
@@ -105,6 +130,8 @@ class Leg:
             (5 or 3; ``0`` = not verified there). Those sub-waves live in the lower candles'
             index space, so they are not ``subwaves``; the lower parse already checked them
             (R-FRC-1..4 on the lower candles).
+        triangle_ended: R-CMB-4: the leg is a combo whose last component is a triangle, for a
+            leg without ``subwaves`` (read ``is_triangle_ended_combo``, which checks both).
     """
 
     start: Pivot
@@ -113,6 +140,7 @@ class Leg:
     subwaves: tuple[Leg, ...] = ()
     geometric_three: bool = False
     lower_subwave_count: int = 0
+    triangle_ended: bool = False
 
     def __post_init__(self) -> None:
         if self.end.index <= self.start.index:
@@ -161,6 +189,20 @@ class Leg:
     def is_corrective_structure(self) -> bool:
         """Return True if ``structure`` is a corrective classification."""
         return self.structure in CORRECTIVE_STRUCTURES
+
+    @property
+    def is_triangle_ended_combo(self) -> bool:
+        """R-CMB-4: a combo whose last component (Y or Z) is a triangle."""
+        if self.structure not in COMBO_STRUCTURES:
+            return False
+        if self.subwaves:
+            return self.subwaves[-1].structure is StructureKind.TRIANGLE
+        return self.triangle_ended
+
+    @property
+    def is_triangle_like(self) -> bool:
+        """A triangle or a triangle-ended combo: the same places are closed to both (R-CMB-4)."""
+        return self.structure is StructureKind.TRIANGLE or self.is_triangle_ended_combo
 
 
 @dataclass(frozen=True, slots=True)
@@ -286,14 +328,21 @@ class Result:
 
 
 __all__ = [
-    "COMBINATION_STRUCTURES",
+    "COMBO_STRUCTURES",
+    "COMPLEX_STRUCTURES",
     "CORRECTIVE_STRUCTURES",
+    "DOUBLE_STRUCTURES",
     "MOTIVE_STRUCTURES",
+    "MULTIPLE_ZIGZAG_STRUCTURES",
+    "SHARP_STRUCTURES",
+    "SIDEWAYS_STRUCTURES",
     "STRUCTURE_ALIASES",
+    "TRIPLE_STRUCTURES",
     "Direction",
     "Leg",
     "Result",
     "StructureKind",
     "Wave",
     "WavePosition",
+    "structures_alternate",
 ]

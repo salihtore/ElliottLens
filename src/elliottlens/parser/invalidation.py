@@ -1,17 +1,16 @@
-"""Structural invalidation levels of parsed counts (R-IMP-1, R-DIA-6, R-ZZ-2, R-FLT-3,
-R-TRI-1, R-WXY-4) and the own-leg breach check used by the parser (P11.7)."""
+"""Structural invalidation levels of parsed counts (R-IMP-1, R-DIA-6, R-ZZ-2, R-FLT-4,
+R-TRI-1, R-WXY-4) and the own-leg breach check used by the parser (P11.7, R-MEAS-2)."""
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from elliottlens.data.schema import Candle
 from elliottlens.pivots.types import Pivot
 from elliottlens.rules import RuleId
-from elliottlens.validators.flat import FLAT_MAX_B_RETRACEMENT
-from elliottlens.validators.types import StructureKind
+from elliottlens.validators.types import TRIPLE_STRUCTURES, StructureKind
 
 if TYPE_CHECKING:
     from elliottlens.parser.recursive import WaveNode
@@ -63,14 +62,16 @@ def compute_invalidation_level(
         )
 
     if node.structure is StructureKind.FLAT and node.children:
-        wa_end = pivots_by_bar[node.children[0].end_pivot_index].price
-        limit = origin + (FLAT_MAX_B_RETRACEMENT - 1.0) * (origin - wa_end)
+        wave_a, wave_b = node.children[0], node.children[1]
+        first_up = pivots_by_bar[wave_a.end_pivot_index].price > origin
+        b_end = pivots_by_bar[wave_b.end_pivot_index].price
+        limit = min(origin, b_end) if first_up else max(origin, b_end)
         return InvalidationLevel(
             price=limit,
-            rule_id=RuleId.R_FLT_3,
+            rule_id=RuleId.R_FLT_4,
             reason=(
-                f"Break beyond {FLAT_MAX_B_RETRACEMENT * 100:.0f}% Wave A retracement "
-                f"({limit}) invalidates flat"
+                f"Break beyond the more extreme of Wave A origin ({origin}) and Wave B end "
+                f"({b_end}) invalidates flat"
             ),
         )
 
@@ -81,28 +82,23 @@ def compute_invalidation_level(
             reason=f"Break beyond Wave A origin ({origin}) invalidates contracting triangle",
         )
 
+    # R-WXY-4: W's start for all four complex types.
     return InvalidationLevel(
         price=origin,
         rule_id=RuleId.R_WXY_4,
-        # R-WXY-4 (W-X-Y) and R-WXY-5 (W-X-Y-XX-Z): the start of W.
-        reason=f"Break beyond Wave W start ({origin}) invalidates combination",
+        reason=f"Break beyond Wave W start ({origin}) invalidates {node.structure.value}",
     )
-
-
-def _subtree_bars(node: WaveNode) -> Iterator[int]:
-    yield from node.pivot_indices
-    for child in node.children:
-        yield from _subtree_bars(child)
 
 
 def invalidation_breached_by_own_legs(
     node: WaveNode,
     pivots_by_bar: Mapping[int, Pivot],
 ) -> InvalidationLevel | None:
-    """Return the invalidation level when a pivot of ``node``'s own subtree already broke it.
+    """Return the invalidation level when the END pivot of one of ``node``'s legs broke it.
 
-    A count may not be born invalid: for an up-starting pattern no own pivot may lie below the
-    level, for a down-starting one none above it (wicks; equality is not a breach, R-MEAS-1).
+    A count may not be born invalid: for an up-starting pattern no leg may end below the
+    level, for a down-starting one none above it (equality is not a breach, R-MEAS-1). A more
+    extreme price inside a leg is no violation (R-MEAS-2).
     Returns ``None`` when the level holds or ``node`` has no rule-defined level.
     """
     if not node.children or node.structure in NO_INVALIDATION_STRUCTURES:
@@ -112,8 +108,8 @@ def invalidation_breached_by_own_legs(
         pivots_by_bar[node.children[0].end_pivot_index].price
         > pivots_by_bar[node.start_pivot_index].price
     )
-    for bar in _subtree_bars(node):
-        price = pivots_by_bar[bar].price
+    for child in node.children:
+        price = pivots_by_bar[child.end_pivot_index].price
         if (first_up and price < level.price) or (not first_up and price > level.price):
             return level
     return None
@@ -154,12 +150,53 @@ def end_exceeded_after(
     pivot; up count: a later high above it. Wicks, no tolerance; equality does not exceed
     (R-MEAS-1). The count stays valid: this is not an invalidation (``end_provisional``).
     """
+    return _end_passed_bar(node, pivots_by_bar, candles) is not None
+
+
+def _end_passed_bar(
+    node: WaveNode,
+    pivots_by_bar: Mapping[int, Pivot],
+    candles: Sequence[Candle],
+) -> int | None:
+    """First bar after the count's end whose wick passes the end in the count's direction."""
     end = pivots_by_bar[node.end_pivot_index].price
     up = end > pivots_by_bar[node.start_pivot_index].price
-    for candle in candles[node.end_pivot_index + 1 :]:
+    for bar in range(node.end_pivot_index + 1, len(candles)):
+        candle = candles[bar]
         if (up and candle.high > end) or (not up and candle.low < end):
-            return True
-    return False
+            return bar
+    return None
+
+
+def is_possible_diagonal_wave_1(
+    node: WaveNode,
+    pivots_by_bar: Mapping[int, Pivot],
+    candles: Sequence[Candle],
+    scale_pivots: Sequence[Pivot],
+) -> bool:
+    """R-DIA-8: a finished triple structure whose end price passed later is no correction.
+
+    True when ``node`` is a triple zigzag or triple combo, a later wick passes its end in its
+    own direction and, strictly between the end and that first passing bar, at least one pivot
+    of the opposite kind formed on the count's scale. Without such a pivot wave Z is still
+    extending and R-DEC-5's provisional end applies. The caller applies it only to the root of
+    a recent count.
+
+    Args:
+        node: Root of the count.
+        pivots_by_bar: Prices of the count's own pivots.
+        candles: ``candles[i]`` is bar ``i``.
+        scale_pivots: All pivots of the scale the count was found on.
+    """
+    if node.structure not in TRIPLE_STRUCTURES:
+        return False
+    passed = _end_passed_bar(node, pivots_by_bar, candles)
+    if passed is None:
+        return False
+    end_bar = node.end_pivot_index
+    up = pivots_by_bar[end_bar].price > pivots_by_bar[node.start_pivot_index].price
+    opposite = "L" if up else "H"
+    return any(p.kind == opposite and end_bar < p.index < passed for p in scale_pivots)
 
 
 __all__ = [
@@ -168,4 +205,5 @@ __all__ = [
     "end_exceeded_after",
     "invalidated_by_price",
     "invalidation_breached_by_own_legs",
+    "is_possible_diagonal_wave_1",
 ]

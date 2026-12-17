@@ -13,7 +13,7 @@ from itertools import pairwise
 from elliottlens.pivots import Pivot
 
 # Sub-leg boundaries as fractions of the parent leg (all satisfy R-IMP-1..3 / R-FRC-1).
-# Motive: 1-3 and 2-4 lines are parallel, so a base-degree 5 is an impulse, never a wedge.
+# Motive: wave 4 stays out of wave 1, so a base-degree 5 is an impulse, no diagonal (R-DIA-7).
 MOTIVE_FRACTIONS: tuple[float, ...] = (0.30, 0.15, 0.75, 0.60, 1.0)
 CORRECTIVE_FRACTIONS: tuple[float, ...] = (0.65, 0.35, 1.0)
 PRICE_DECIMALS: int = 4

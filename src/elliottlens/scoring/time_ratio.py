@@ -6,12 +6,16 @@ from elliottlens.parser.recursive import WaveNode
 from elliottlens.rules import GuidelineId
 from elliottlens.scoring.config import FibonacciTargetSpec
 from elliottlens.scoring.fibonacci import ratio_proximity
-from elliottlens.validators.types import MOTIVE_STRUCTURES, StructureKind
+from elliottlens.validators.types import DOUBLE_STRUCTURES, MOTIVE_STRUCTURES, StructureKind
 
 APPLIED_GUIDELINES: tuple[GuidelineId, ...] = (GuidelineId.G_TIME_1,)
 NEUTRAL_TIME_SCORE: float = 0.5
 FIVE_WAVE_COUNT: int = 5
 THREE_WAVE_COUNT: int = 3
+THREE_WAVE_STRUCTURES: frozenset[StructureKind] = DOUBLE_STRUCTURES | {
+    StructureKind.ZIGZAG,
+    StructureKind.FLAT,
+}
 
 MOTIVE_TIME_SPEC: FibonacciTargetSpec = FibonacciTargetSpec(
     targets=(0.618, 1.0, 1.618, 2.618),
@@ -59,7 +63,7 @@ def score_time_ratio(node: WaveNode) -> float:
         return (s_31 + s_51 + s_42) / 3.0
 
     if (
-        node.structure in (StructureKind.ZIGZAG, StructureKind.FLAT, StructureKind.WXY)
+        node.structure in THREE_WAVE_STRUCTURES
         and len(durations) == THREE_WAVE_COUNT
     ):
         da, db, dc = durations

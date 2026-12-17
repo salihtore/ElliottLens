@@ -1,4 +1,4 @@
-"""Fibonacci ratio guideline scoring (G-FIB-1, G-FIB-2; never a violation)."""
+"""Ratio guideline scoring (G-FIB-1, G-FIB-2, G-FLT-1, G-FLT-2; never a violation)."""
 
 from __future__ import annotations
 
@@ -13,9 +13,15 @@ from elliottlens.scoring.config import (
     FibonacciTargetSpec,
     load_fibonacci_config,
 )
-from elliottlens.validators.types import MOTIVE_STRUCTURES, StructureKind
+from elliottlens.validators.flat import FlatKind, flat_kind
+from elliottlens.validators.types import StructureKind
 
-APPLIED_GUIDELINES: tuple[GuidelineId, ...] = (GuidelineId.G_FIB_1, GuidelineId.G_FIB_2)
+APPLIED_GUIDELINES: tuple[GuidelineId, ...] = (
+    GuidelineId.G_FIB_1,
+    GuidelineId.G_FIB_2,
+    GuidelineId.G_FLT_1,
+    GuidelineId.G_FLT_2,
+)
 NEUTRAL_SCORE: float = 0.5
 FIVE_WAVE_COUNT: int = 5
 THREE_WAVE_COUNT: int = 3
@@ -31,6 +37,19 @@ def ratio_proximity(actual: float, spec: FibonacciTargetSpec) -> float:
     return math.exp(-0.5 * (min_dist / spec.sigma) ** 2)
 
 
+def _score_flat(
+    kind: FlatKind | None, b_ratio: float, c_ratio: float, cfg: FibonacciConfig
+) -> float:
+    """G-FLT-1, G-FLT-2: expanded flats score B/A and C/A, the other kinds only a long C."""
+    if kind == "expanded":
+        s_b = ratio_proximity(b_ratio, cfg.flat_expanded_b_vs_a)
+        s_c = ratio_proximity(c_ratio, cfg.flat_expanded_c_vs_a)
+        return (s_b + s_c) / 2.0
+    if c_ratio <= min(cfg.flat_c_vs_a.targets):
+        return 1.0  # G-FLT-1: a shorter C does not lower the score
+    return ratio_proximity(c_ratio, cfg.flat_c_vs_a)
+
+
 def _child_length(child: WaveNode, pivots_by_bar: Mapping[int, Pivot]) -> float:
     start_p = pivots_by_bar[child.start_pivot_index].price
     end_p = pivots_by_bar[child.end_pivot_index].price
@@ -43,8 +62,9 @@ def score_fibonacci(
     *,
     config: FibonacciConfig | None = None,
 ) -> float:
-    """Score a parsed ``WaveNode`` against Fibonacci guidelines (G-FIB-1, G-FIB-2).
+    """Score a parsed ``WaveNode`` against the ratio guidelines of its structure.
 
+    G-FIB-1 and G-FIB-2 belong to the impulse only; a diagonal stays neutral.
     Returns a deterministic score in ``[0.0, 1.0]``. Guidelines never invalidate a count.
 
     Args:
@@ -64,7 +84,7 @@ def score_fibonacci(
     if any(length == 0.0 for length in lengths):
         return NEUTRAL_SCORE
 
-    if node.structure in MOTIVE_STRUCTURES and len(lengths) == FIVE_WAVE_COUNT:
+    if node.structure is StructureKind.IMPULSE and len(lengths) == FIVE_WAVE_COUNT:
         w1, w2, w3, w4, w5 = lengths
         dist_1_to_3 = abs(
             pivots_by_bar[children[2].end_pivot_index].price
@@ -82,9 +102,18 @@ def score_fibonacci(
         s_w5 = max(s_w5_vs_1, s_w5_vs_13)
         return (s_w2 + s_w4 + s_w3 + s_w5) / 4.0
 
-    if node.structure in (StructureKind.ZIGZAG, StructureKind.FLAT) and len(lengths) == THREE_WAVE_COUNT:
+    if node.structure is StructureKind.FLAT and len(lengths) == THREE_WAVE_COUNT:
         wa, wb, wc = lengths
-        s_b = ratio_proximity(wb / wa, cfg.wave_b_vs_a)
+        kind = flat_kind(
+            pivots_by_bar[children[0].start_pivot_index].price,
+            pivots_by_bar[children[0].end_pivot_index].price,
+            pivots_by_bar[children[1].end_pivot_index].price,
+        )
+        return _score_flat(kind, wb / wa, wc / wa, cfg)
+
+    if node.structure is StructureKind.ZIGZAG and len(lengths) == THREE_WAVE_COUNT:
+        wa, wb, wc = lengths
+        s_b = ratio_proximity(wb / wa, cfg.zigzag_b_vs_a)
         s_c = ratio_proximity(wc / wa, cfg.wave_c_vs_a)
         return (s_b + s_c) / 2.0
 

@@ -13,8 +13,10 @@ from elliottlens.validators.diagonal import DIAGONAL_333, DIAGONAL_535
 from elliottlens.validators.types import STRUCTURE_ALIASES, StructureKind
 
 # 1.1: verified + verification_scale (R-FRC-4); 1.2: verified_scale (R-FRC-4 descent, P15.3);
-# 1.3: single ``diagonal`` + ``diagonal_variant`` (R-DIA-2/3), ``wxyxz`` (R-WXY-5), P18.2.
-SCHEMA_VERSION: str = "1.3"
+# 1.3: single ``diagonal`` + ``diagonal_variant`` (R-DIA-2/3), P18.2;
+# 1.4: the four complex types replace ``wxy``/``wxyxz`` (R-WXY-1), optional
+# ``triangle_ended`` (R-CMB-4), P31.1.
+SCHEMA_VERSION: str = "1.4"
 VALID_STATUSES: frozenset[str] = frozenset({"counted", "corrective_or_uncertain"})
 VALID_RULE_IDS: frozenset[str] = frozenset(r.value for r in RuleId)
 # Output is always canonical; old names (R-DIA-2 aliases) are accepted on input.
@@ -94,6 +96,11 @@ COUNT_TREE_JSON_SCHEMA: dict[str, Any] = {
                     "type": ["string", "null"],
                     "enum": [*sorted(VALID_DIAGONAL_VARIANTS), None],
                 },
+                # R-FRC-5 (P25.2), only on a leg verified on the lower timeframe.
+                "verified_timeframe": {"type": "string", "minLength": 1},
+                "lower_subwave_count": {"type": "integer", "enum": [3, 5]},
+                # R-CMB-4 (P31.1), only on such a leg when it is a triangle-ended combo.
+                "triangle_ended": {"type": "boolean", "const": True},
                 "children": {
                     "type": "array",
                     "items": {"$ref": "#/$defs/WaveNode"},
@@ -109,13 +116,15 @@ def wave_node_to_dict(node: WaveNode) -> dict[str, Any]:
 
     R-FRC-5 (P25.2): a leg verified on the lower timeframe also carries
     ``verified_timeframe`` (its ``verified_scale`` is in lower candle units) and
-    ``lower_subwave_count``; both keys are absent otherwise, so trees without lower candles
-    serialize exactly as before (count-tree schema 1.3 unchanged: optional keys).
+    ``lower_subwave_count``, and ``triangle_ended: true`` when it is a triangle-ended combo
+    (R-CMB-4; its components are in the lower candles). The keys are absent otherwise.
     """
     data = _node_dict(node)
     if node.verified_timeframe is not None:
         data["verified_timeframe"] = node.verified_timeframe
         data["lower_subwave_count"] = node.lower_subwave_count
+        if node.triangle_ended:
+            data["triangle_ended"] = True
     return data
 
 
@@ -283,6 +292,7 @@ def wave_node_from_dict(data: Mapping[str, Any]) -> WaveNode:
         diagonal_variant=data.get("diagonal_variant"),
         verified_timeframe=data.get("verified_timeframe"),
         lower_subwave_count=int(data.get("lower_subwave_count", 0)),
+        triangle_ended=bool(data.get("triangle_ended", False)),
     )
 
 

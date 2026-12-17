@@ -7,20 +7,11 @@ from collections.abc import Mapping
 from elliottlens.parser.recursive import WaveNode
 from elliottlens.pivots.types import Pivot
 from elliottlens.rules import GuidelineId
-from elliottlens.validators.types import MOTIVE_STRUCTURES, StructureKind
+from elliottlens.validators.types import StructureKind, structures_alternate
 
 APPLIED_GUIDELINES: tuple[GuidelineId, ...] = (GuidelineId.G_ALT_1,)
 NEUTRAL_ALTERNATION_SCORE: float = 0.5
 FIVE_WAVE_COUNT: int = 5
-SHARP_STRUCTURES: frozenset[StructureKind] = frozenset({StructureKind.ZIGZAG})
-SIDEWAYS_STRUCTURES: frozenset[StructureKind] = frozenset(
-    {
-        StructureKind.FLAT,
-        StructureKind.TRIANGLE,
-        StructureKind.WXY,
-        StructureKind.WXYXZ,
-    }
-)
 
 STRUCTURE_COMPONENT_WEIGHT: float = 0.6
 DEPTH_COMPONENT_WEIGHT: float = 0.4
@@ -42,9 +33,9 @@ def score_alternation(
 ) -> float:
     """Score Wave 2 vs Wave 4 alternation in ``[0.0, 1.0]`` (guideline G-ALT-1).
 
-    Combines structure alternation (sharp zigzag vs sideways flat/triangle/WXY)
-    and retracement-depth alternation (deep vs shallow pullback). Non-motive or
-    non-5-wave nodes receive a neutral ``0.5`` score.
+    Combines structure alternation (sharp zigzag types vs sideways flat/triangle/combo)
+    and retracement-depth alternation (deep vs shallow pullback). Applied to
+    impulses only; every other node (diagonals too) receives a neutral ``0.5`` score.
 
     Args:
         node: Parsed ``WaveNode`` to evaluate.
@@ -53,16 +44,13 @@ def score_alternation(
     Returns:
         Deterministic alternation score in ``[0.0, 1.0]``.
     """
-    if node.structure not in MOTIVE_STRUCTURES or len(node.children) != FIVE_WAVE_COUNT:
+    if node.structure is not StructureKind.IMPULSE or len(node.children) != FIVE_WAVE_COUNT:
         return NEUTRAL_ALTERNATION_SCORE
 
     w1, w2, w3, w4, _w5 = node.children
     s2, s4 = w2.structure, w4.structure
 
-    is_sharp_sideways = (s2 in SHARP_STRUCTURES and s4 in SIDEWAYS_STRUCTURES) or (
-        s4 in SHARP_STRUCTURES and s2 in SIDEWAYS_STRUCTURES
-    )
-    if is_sharp_sideways:
+    if structures_alternate(s2, s4):
         struct_score = SHARP_SIDEWAYS_SCORE
     elif s2 != s4:
         struct_score = DIFFERENT_STRUCTURE_SCORE

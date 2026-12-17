@@ -1,26 +1,32 @@
-"""Flat corrective wave validator implementing R-FLT-1..3 and R-MEAS-1."""
+"""Flat corrective wave validator implementing R-FLT-1..3 and R-MEAS-1/2.
+
+The invalidation level of a flat (R-FLT-4) is computed in ``parser.invalidation``.
+"""
 
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import Literal
 
 from elliottlens.rules import RuleId, Violation
+from elliottlens.validators.measure import exact_length
 from elliottlens.validators.types import Result, StructureKind, Wave
 
 FlatKind = Literal["regular", "expanded", "running"]
 
 APPLIED_RULES: tuple[RuleId, ...] = (
     RuleId.R_MEAS_1,
+    RuleId.R_MEAS_2,
     RuleId.R_FLT_1,
     RuleId.R_FLT_2,
     RuleId.R_FLT_3,
 )
 
 FLAT_LEG_COUNT: int = 3
-# Confirmed by user in PROGRESS.md > Kural soruları:
-REGULAR_FLAT_MIN_B_RETRACEMENT: float = 0.80  # R-FLT-2 (%80)
-REGULAR_FLAT_MAX_B_RETRACEMENT: float = 1.00  # R-FLT-2 (up to Wave A start)
-FLAT_MAX_B_RETRACEMENT: float = 1.38  # R-FLT-3 (%138)
+# Limits are decimals compared with exact lengths, so B/A = limit is never rounded away.
+MIN_B_RETRACEMENT = Decimal("0.786")  # R-FLT-2: B/A below it is no flat
+REGULAR_FLAT_MAX_B_RETRACEMENT = Decimal("1.0")  # R-FLT-2: up to it regular, above it running
+EXPANDED_FLAT_MIN_B_RETRACEMENT = Decimal("1.236")  # R-FLT-3: from it on expanded; no maximum
 
 ALLOWED_C_STRUCTURES: frozenset[StructureKind] = frozenset(
     {
@@ -28,17 +34,38 @@ ALLOWED_C_STRUCTURES: frozenset[StructureKind] = frozenset(
         StructureKind.DIAGONAL,  # R-DIA-5: a diagonal may be wave C
     }
 )
+# Rule that defines each kind's B/A range.
+_KIND_RULES: dict[FlatKind, RuleId] = {
+    "regular": RuleId.R_FLT_2,
+    "running": RuleId.R_FLT_3,
+    "expanded": RuleId.R_FLT_3,
+}
+
+
+def flat_kind(a_start: float, a_end: float, b_end: float) -> FlatKind | None:
+    """R-FLT-2, R-FLT-3: the flat kind named by B/A alone; ``None`` below the minimum.
+
+    B starts at A's end. The comparison is exact on the decimal prices (R-MEAS-1).
+    """
+    a, b = exact_length(a_start, a_end), exact_length(a_end, b_end)
+    if b < MIN_B_RETRACEMENT * a:
+        return None
+    if b <= REGULAR_FLAT_MAX_B_RETRACEMENT * a:
+        return "regular"
+    if b < EXPANDED_FLAT_MIN_B_RETRACEMENT * a:
+        return "running"
+    return "expanded"
 
 
 def is_flat(wave: Wave, *, kind: FlatKind | None = None) -> Result:
     """Validate whether a candidate 3-leg wave satisfies Elliott flat rules.
 
     Implements:
-        - ``R-MEAS-1``: Exact wick comparisons, zero tolerance; exact equality is not a violation.
-        - ``R-FLT-1``: 3-3-5 internal structure (A corrective, B corrective, C 5-wave motive).
-        - ``R-FLT-2``: Regular flat has Wave B retracing at least 80% of Wave A (up to 100%).
-        - ``R-FLT-3``: Expanded flat (B > A start, C > A end) and Running flat
-          (B > A start, C does not reach A end), with Wave B retracement <= 138% of Wave A.
+        - ``R-MEAS-1``/``R-MEAS-2``: END pivot prices, zero tolerance; equality is no violation.
+        - ``R-FLT-1``: 3-3-5 internal structure; A and B corrective but no triangle and no
+          triangle-ended combo, C an impulse or diagonal.
+        - ``R-FLT-2``: B retraces at least 0.786 of A; up to 1.0 the flat is regular.
+        - ``R-FLT-3``: 1.0 < B/A < 1.236 running, B/A >= 1.236 expanded; no upper limit.
 
     Args:
         wave: Candidate ``Wave`` to validate.
@@ -48,35 +75,32 @@ def is_flat(wave: Wave, *, kind: FlatKind | None = None) -> Result:
     Returns:
         ``Result.ok()`` if valid, otherwise ``Result.fail(...)`` with every violation.
     """
-    violations: list[Violation] = []
-
     if len(wave) != FLAT_LEG_COUNT:
-        violations.append(
+        return Result.fail(
             Violation(
                 RuleId.R_FLT_1,
                 f"Flat requires exactly {FLAT_LEG_COUNT} legs (A-B-C), got {len(wave)}",
             )
         )
-        return Result.from_violations(violations)
-
+    violations: list[Violation] = []
     wa, wb, wc = wave.legs
-    is_up = wa.direction == "up"
 
-    # R-FLT-1: 3-3-5 structure.
-    if not wa.is_corrective_structure:
-        violations.append(
-            Violation(
-                RuleId.R_FLT_1,
-                f"Flat Wave A must be corrective (3-wave), got {wa.structure.value}",
+    for label, leg in (("A", wa), ("B", wb)):
+        if not leg.is_corrective_structure:
+            violations.append(
+                Violation(
+                    RuleId.R_FLT_1,
+                    f"Flat Wave {label} must be corrective (3-wave), got {leg.structure.value}",
+                )
             )
-        )
-    if not wb.is_corrective_structure:
-        violations.append(
-            Violation(
-                RuleId.R_FLT_1,
-                f"Flat Wave B must be corrective (3-wave), got {wb.structure.value}",
+        elif leg.is_triangle_like:
+            violations.append(
+                Violation(
+                    RuleId.R_FLT_1,
+                    f"Flat Wave {label} may not be a triangle or a triangle-ended combo, "
+                    f"got {leg.structure.value}",
+                )
             )
-        )
     if wc.structure not in ALLOWED_C_STRUCTURES:
         violations.append(
             Violation(
@@ -87,74 +111,22 @@ def is_flat(wave: Wave, *, kind: FlatKind | None = None) -> Result:
         )
 
     b_ratio = wb.length / wa.length
-    b_exceeds_a_start = (
-        (wb.end.price < wa.start.price) if is_up else (wb.end.price > wa.start.price)
-    )
-    c_exceeds_a_end = (wc.end.price > wa.end.price) if is_up else (wc.end.price < wa.end.price)
-    c_reaches_a_end = (wc.end.price >= wa.end.price) if is_up else (wc.end.price <= wa.end.price)
-
-    if b_ratio < REGULAR_FLAT_MIN_B_RETRACEMENT:
+    found = flat_kind(wa.start.price, wa.end.price, wb.end.price)
+    if found is None:
         violations.append(
             Violation(
                 RuleId.R_FLT_2,
                 f"Flat Wave B retracement ({b_ratio:.4f}) is below minimum "
-                f"{REGULAR_FLAT_MIN_B_RETRACEMENT:.2f}",
+                f"{MIN_B_RETRACEMENT:.3f}",
             )
         )
-
-    if b_ratio > FLAT_MAX_B_RETRACEMENT:
+    elif kind is not None and found != kind:
         violations.append(
             Violation(
-                RuleId.R_FLT_3,
-                f"Flat Wave B retracement ({b_ratio:.4f}) exceeds maximum "
-                f"{FLAT_MAX_B_RETRACEMENT:.2f}",
+                _KIND_RULES[kind],
+                f"Flat Wave B retracement ({b_ratio:.4f}) makes the flat {found}, not {kind}",
             )
         )
-
-    if kind == "regular":
-        if b_exceeds_a_start:
-            violations.append(
-                Violation(
-                    RuleId.R_FLT_2,
-                    f"Regular flat Wave B ({wb.end.price}) cannot exceed Wave A start "
-                    f"({wa.start.price})",
-                )
-            )
-    elif kind == "expanded":
-        if not b_exceeds_a_start:
-            violations.append(
-                Violation(
-                    RuleId.R_FLT_3,
-                    f"Expanded flat Wave B ({wb.end.price}) must exceed Wave A start "
-                    f"({wa.start.price})",
-                )
-            )
-        if not c_exceeds_a_end:
-            violations.append(
-                Violation(
-                    RuleId.R_FLT_3,
-                    f"Expanded flat Wave C ({wc.end.price}) must exceed Wave A end "
-                    f"({wa.end.price})",
-                )
-            )
-    elif kind == "running":
-        if not b_exceeds_a_start:
-            violations.append(
-                Violation(
-                    RuleId.R_FLT_3,
-                    f"Running flat Wave B ({wb.end.price}) must exceed Wave A start "
-                    f"({wa.start.price})",
-                )
-            )
-        if c_reaches_a_end:
-            violations.append(
-                Violation(
-                    RuleId.R_FLT_3,
-                    f"Running flat Wave C ({wc.end.price}) must stop short of Wave A end "
-                    f"({wa.end.price})",
-                )
-            )
-
     return Result.from_violations(violations)
 
 
@@ -165,26 +137,18 @@ def classify_flat(wave: Wave) -> FlatKind | None:
     """
     if not is_flat(wave).valid:
         return None
-
-    wa, wb, wc = wave.legs
-    is_up = wa.direction == "up"
-    b_exceeds_a_start = (
-        (wb.end.price < wa.start.price) if is_up else (wb.end.price > wa.start.price)
-    )
-    if not b_exceeds_a_start:
-        return "regular"
-
-    c_reaches_a_end = (wc.end.price >= wa.end.price) if is_up else (wc.end.price <= wa.end.price)
-    return "expanded" if c_reaches_a_end else "running"
+    wa, wb, _ = wave.legs
+    return flat_kind(wa.start.price, wa.end.price, wb.end.price)
 
 
 __all__ = [
     "APPLIED_RULES",
+    "EXPANDED_FLAT_MIN_B_RETRACEMENT",
     "FLAT_LEG_COUNT",
-    "FLAT_MAX_B_RETRACEMENT",
+    "MIN_B_RETRACEMENT",
     "REGULAR_FLAT_MAX_B_RETRACEMENT",
-    "REGULAR_FLAT_MIN_B_RETRACEMENT",
     "FlatKind",
     "classify_flat",
+    "flat_kind",
     "is_flat",
 ]

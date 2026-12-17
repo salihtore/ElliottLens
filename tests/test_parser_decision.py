@@ -47,8 +47,9 @@ def test_r_dec_2_no_valid_count_returns_corrective_or_uncertain_never_forces_imp
 
 def test_r_dec_1_returns_all_valid_counts_deterministically() -> None:
     """R-DEC-1: Multiple valid counts are all returned in deterministic priority order."""
-    # 5-3-5-3-5 bullish sequence: valid as impulse and as leading diagonal (wedge majors).
-    pivots = _pivots_from_prices(fractal_prices((100.0, 120.0, 110.0, 150.0, 130.0, 165.0), "53535"))
+    # 5-3-5-3-5 bullish sequence whose wave 4 ends exactly at the end of wave 1: valid as an
+    # impulse (equality is no overlap, R-MEAS-1) and as a diagonal (the touch enters, R-DIA-7).
+    pivots = _pivots_from_prices(fractal_prices((100.0, 120.0, 110.0, 150.0, 120.0, 165.0), "53535"))
 
     first = analyze_pivots(pivots, max_depth=1)
     second = analyze_pivots(pivots, max_depth=1)
