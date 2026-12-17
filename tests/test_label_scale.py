@@ -10,6 +10,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from labels_snapshot import label_snapshot
 from script_loader import load_script
 
 from elliottlens.labels.audit import AuditStatus, audit_count
@@ -32,7 +33,6 @@ from elliottlens.pivots.detector import extract_pivots
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "tests" / "fixtures" / "labels"
 STEM = "SYNUSDT_1h_20260101T0000Z_20260102T0700Z"
-GOLD = ROOT / "data" / "labels"
 
 
 @pytest.fixture(scope="module")
@@ -155,12 +155,10 @@ def test_report_label_scale_table(fixture_set) -> None:  # type: ignore[no-untyp
     assert cells[header.split("|")[1:-1].index(" N_label ")] == "4"
 
 
-@pytest.mark.skipif(
-    not GOLD.is_dir() or not any(GOLD.glob("*.json")),
-    reason="data/labels/ not present (data/ is git-ignored).",
-)
 def test_real_gold_set_label_scales() -> None:
-    scales = label_scales(discover_label_set(GOLD))
+    # P31: condition pinning, not loosening: the expected scales are those of the 9 counts of the
+    # P31 snapshot; a label saved to data/labels later does not change them.
+    scales = label_scales(discover_label_set(label_snapshot("P31")))
     by_key = {k: s.n for k, s in scales.items()}
     assert by_key == {
         "AVAXUSDT_1h_20261202T2100Z_20261206T1700Z#c1": None,

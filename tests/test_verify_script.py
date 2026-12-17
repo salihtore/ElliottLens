@@ -60,6 +60,8 @@ def test_only_the_agreed_tests_are_slow() -> None:
     reproduction test, ~30 s).
     P30 (human decision at the P30 gate): in ``test_gold_regression.py`` also the gold rank test
     (~52 s) and the P19 report test (~24 s); ``test_coarse_lower_report.py`` as a whole (~25 s).
+    P31 (human decision at the P31 gate): in ``test_gold_regression.py`` also the P31.6 rules
+    impact report test.
     """
     marker = "pytest.mark." + "slow"  # split so this file does not match itself
     marked = sorted(

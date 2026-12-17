@@ -111,10 +111,9 @@ def test_baseline_is_recorded_in_the_primary_full_mode() -> None:
 
     data = _baseline()
     assert baseline_mode(data) == PRIMARY_MODE == "full"
-    labels = ROOT / "data" / "labels"
-    if not labels.is_dir() or not any(labels.glob("*.json")):
-        pytest.skip("data/labels/ not present (data/ is git-ignored).")
-    keys = {key for key, _, _ in discover_label_set(labels).gold_counts()}
+    # P31: condition pinning. The baseline covers the 9 counts of the P31 snapshot and is not
+    # rewritten (human decision at the P31 gate); labels saved later are not in it.
+    keys = {key for key, _, _ in discover_label_set(label_snapshot("P31")).gold_counts()}
     assert set(data["sets"]["data/labels"]) == keys
 
 
@@ -152,7 +151,7 @@ def test_committed_p28_report_is_reproducible() -> None:
     assert with_rule_changes("P28", committed) == rendered, P28_COMMAND
 
 
-@pytest.mark.slow
+@pytest.mark.slow  # P31 (human decision at the P31 gate)
 def test_committed_p31_rules_impact_is_reproducible() -> None:
     """P31.6: old rules (recorded) against the current ones, on the P31 snapshot. Here so that
     the analyses of the gold set are shared with the tests above."""
