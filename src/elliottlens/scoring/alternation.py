@@ -7,20 +7,24 @@ from collections.abc import Mapping
 from elliottlens.parser.recursive import WaveNode
 from elliottlens.pivots.types import Pivot
 from elliottlens.rules import GuidelineId
-from elliottlens.validators.types import MOTIVE_STRUCTURES, StructureKind
+from elliottlens.validators.types import (
+    COMBO_STRUCTURES,
+    MOTIVE_STRUCTURES,
+    MULTIPLE_ZIGZAG_STRUCTURES,
+    StructureKind,
+)
 
 APPLIED_GUIDELINES: tuple[GuidelineId, ...] = (GuidelineId.G_ALT_1,)
 NEUTRAL_ALTERNATION_SCORE: float = 0.5
 FIVE_WAVE_COUNT: int = 5
-SHARP_STRUCTURES: frozenset[StructureKind] = frozenset({StructureKind.ZIGZAG})
-SIDEWAYS_STRUCTURES: frozenset[StructureKind] = frozenset(
-    {
-        StructureKind.FLAT,
-        StructureKind.TRIANGLE,
-        StructureKind.WXY,
-        StructureKind.WXYXZ,
-    }
-)
+# G-ALT-1 classes: sharp = zigzag types, sideways = flat, triangle and combos.
+SHARP_STRUCTURES: frozenset[StructureKind] = MULTIPLE_ZIGZAG_STRUCTURES | {
+    StructureKind.ZIGZAG
+}
+SIDEWAYS_STRUCTURES: frozenset[StructureKind] = COMBO_STRUCTURES | {
+    StructureKind.FLAT,
+    StructureKind.TRIANGLE,
+}
 
 STRUCTURE_COMPONENT_WEIGHT: float = 0.6
 DEPTH_COMPONENT_WEIGHT: float = 0.4
@@ -42,7 +46,7 @@ def score_alternation(
 ) -> float:
     """Score Wave 2 vs Wave 4 alternation in ``[0.0, 1.0]`` (guideline G-ALT-1).
 
-    Combines structure alternation (sharp zigzag vs sideways flat/triangle/WXY)
+    Combines structure alternation (sharp zigzag types vs sideways flat/triangle/combo)
     and retracement-depth alternation (deep vs shallow pullback). Non-motive or
     non-5-wave nodes receive a neutral ``0.5`` score.
 

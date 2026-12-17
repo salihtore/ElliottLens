@@ -1,7 +1,7 @@
 """P18.3: the importer reads label files of schema_version 1 and 2 (docs/contracts/label_format.md).
 
 v2: ``degree`` is an enum or null, ``diagonal`` replaces the two diagonal names (R-DIA-2),
-``wxyxz`` uses the labels ``0 W X Y XX Z`` (R-WXY-5). v1 files are converted to v2 on import
+``wxyxz`` uses the labels ``0 W X Y XX Z`` (R-WXY-1). v1 files are converted to v2 on import
 exactly as the contract's "v1 → v2 farkları" section says, with a warning for each lossy step.
 """
 
@@ -292,9 +292,20 @@ def test_audit_places_the_xx_leg_in_an_x_position(tmp_path: Path) -> None:
     from elliottlens.labels.audit import audit_count, wave_position_for_label
     from elliottlens.validators import WavePosition
 
-    assert wave_position_for_label("XX") is WavePosition.WAVE_X  # R-WXY-5
+    assert wave_position_for_label("XX") is WavePosition.WAVE_X  # R-WXY-1
     assert wave_position_for_label("X") is WavePosition.WAVE_X
     assert wave_position_for_label("3") is WavePosition.WAVE_3
     label_file = load_label_file(_write(tmp_path, _v2_doc()))
     audit = audit_count(label_file.series, label_file.counts[0], key="c1", base_scale=4)
     assert [leg.label for leg in audit.legs] == ["W", "X", "Y", "XX", "Z"]
+
+
+def test_old_complex_labels_mean_either_of_two_types() -> None:
+    """R-WXY-1 (P31.1): ``wxy``/``wxyxz`` labels do not name the type, so both are judged."""
+    from elliottlens.labels.types import STRUCTURE_LABELS, label_structures
+
+    kinds = {name: [k.value for k in label_structures(name)] for name in STRUCTURE_LABELS}
+    assert kinds["wxy"] == ["double_zigzag", "double_combo"]
+    assert kinds["wxyxz"] == ["triple_zigzag", "triple_combo"]
+    assert kinds["leading_diagonal"] == ["diagonal"]
+    assert all(len(v) == 1 for name, v in kinds.items() if name not in ("wxy", "wxyxz"))

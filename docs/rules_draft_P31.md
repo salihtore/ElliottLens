@@ -2,15 +2,15 @@
 
 Tarih: 2026-12-17, kullanıcı kararlarıyla güncellendi. Kitapla farklar bilinçli. Hedef: `docs/elliott_rules.md`; o dosyayı yalnızca insan düzenler.
 
-Dört bölüm var: A) değişiklik listesi, B) yapıştırılacak metin, C) Kararlar, D) Açık sorular. B bölümü C'deki kararları içerir. D'deki sorular açık kaldıkça ilgili maddeler (R-DIA-8, G-FIB-1) değişebilir.
+Dört bölüm var: A) değişiklik listesi, B) yapıştırılacak metin, C) Kararlar, D) Kapanan sorular. B bölümü C ve D'deki bütün kararları içerir; açık soru yok.
 
 **Yapıştırma zamanı.** `tests/test_rules_contract.py` belge ile koddaki kimliklerin birebir aynı olmasını ister. Yeni kimlikler belgeye girip koda girmezse commit hook'u her commit'i durdurur. Bu yüzden belge düzenlemesi P31.1 ile aynı commit'te olmalı.
 
 ## A. Değişiklik listesi
 
-Özet: **19 değişen, 2 kalkan, 18 yeni** kimlik. Kalkan kimlikler başka anlamla yeniden kullanılmaz. Son sütun C bölümündeki karar numarasıdır.
+Özet: **20 değişen, 2 kalkan, 17 yeni** kimlik. Kalkan kimlikler başka anlamla yeniden kullanılmaz. Son sütun karar numarasıdır (C bölümü; D1, D2 ve D3 için D bölümü).
 
-### Değişen (19)
+### Değişen (20)
 
 | Kimlik | Eski | Yeni | Karar |
 |---|---|---|---|
@@ -27,11 +27,12 @@ Dört bölüm var: A) değişiklik listesi, B) yapıştırılacak metin, C) Kara
 | R-TRI-2 | 4, B, X, son Y/Z | İtkinin 4'ü, zigzagın B'si, ikili yapıda X, üçlü yapıda yalnızca XX; son bileşen yalnızca kombonun kendisi bu yerlerden birindeyse | 2 |
 | R-WXY-1 | Çift/üçlü düzeltme tek aile | Dört tür, yeni yapı adları; X her düzeltme olabilir | 4c |
 | R-WXY-2 | W, Y, Z zigzag/flat, son bileşen üçgen | Aynı ilke; W üçgen olamaz, türü bilinmeyen düzeltici bacak W/Y/Z olamaz; türe göre liste R-MZZ ve R-CMB'de | 3 |
-| R-WXY-3 | X, W'nin başını geçemez + aynı yön | Yalnızca aynı yön; X sınırı R-MZZ-2, R-CMB-3, R-CMB-5 ve R-WXY-6'ya bölündü | 4a |
-| R-WXY-4 | Geçersizleşme W'nin başı | Zigzag türlerinde aynı; komboda W'nin başı ile X'lerin bitişinden en uçta olanı | 8 |
+| R-WXY-3 | X, W'nin başını geçemez + aynı yön | Yalnızca aynı yön; X sınırı R-MZZ-2, R-CMB-3 ve R-WXY-6'ya bölündü | D3 |
+| R-WXY-4 | Geçersizleşme W'nin başı | Seviye aynı; dört tür için de geçerli olduğu yazıldı | D3 |
 | R-DEC-1 | Alternasyona uyan önde | Alternasyon yalnızca itkide | – |
-| R-DEC-5 | Bitişi aşılan sayım geçerli kalır | Üçlü yapı için R-DIA-8 istisnası eklendi; gerisi aynı | 10 |
+| R-DEC-5 | Bitişi aşılan sayım geçerli kalır | Üçlü yapı için R-DIA-8 istisnası eklendi (arada karşı pivot varsa); gerisi aynı | 10, D1 |
 | G-ALT-1 | 2 sert ise 4 yatay | Yalnızca itkide; sert ve yatay türler yazıldı, iki kombo da yatay | 4b |
+| G-FIB-1 | 2 ve 4 geri alım hedefleri | Hedefler aynı; diyagonalde uygulanmaz | D2 |
 | G-FIB-2 | 3 ve 5 hedefleri | Hedefler aynı; diyagonalde uygulanmaz | 7 |
 
 ### Kalkan (2)
@@ -39,26 +40,25 @@ Dört bölüm var: A) değişiklik listesi, B) yapıştırılacak metin, C) Kara
 | Eski kimlik | Yeni kimlik |
 |---|---|
 | G-DIA-1 (örtüşme yönergesi) | R-DIA-7 (kural) |
-| R-WXY-5 (`wxyxz` üçlü üç) | R-WXY-1, R-WXY-6, R-WXY-7, R-MZZ-1, R-MZZ-2, R-CMB-2, R-CMB-5 |
+| R-WXY-5 (`wxyxz` üçlü üç) | R-WXY-1, R-WXY-6, R-WXY-7, R-MZZ-1, R-MZZ-2, R-CMB-2, R-CMB-3 |
 
-### Yeni (18)
+### Yeni (17)
 
 | Kimlik | Tür | Konu | Nereden | Karar |
 |---|---|---|---|---|
 | R-MEAS-2 | KURAL | Her yapıda denetim bacağın bitişiyle; "fiyat bölgesi" tanımı | yeni | 1 |
 | R-DIA-7 | KURAL | 4, 1'in bölgesine girmek zorunda; tam değme yeterli | G-DIA-1 | 5a |
-| R-DIA-8 | KURAL | Bitişi aşılan üçlü yapı olası diyagonal 1. dalgasıdır | yeni | 10 |
+| R-DIA-8 | KURAL | Arada karşı pivotla bitişi aşılan üçlü yapı olası diyagonal 1. dalgasıdır | yeni | 10, D1 |
 | R-DIA-9 | KURAL | 3, 1'in bitişini geçer; 4, 2'nin bitişini geçemez | R-DIA-2 (motorun bugünkü elemesi) | 5b |
 | R-FLT-4 | KURAL | Flatın geçersizleşme seviyesi | R-FLT-3 üst sınırı | 8 |
 | R-WXY-6 | KURAL | XX, X'in bittiği yeri geçemez | yeni | – |
 | R-WXY-7 | KURAL | Kompleks yapının doğrudan bileşenlerinde en fazla 1 üçgen | R-WXY-2 | 4d |
 | R-MZZ-1 | KURAL | İkili/üçlü zigzag bileşenleri | R-WXY-2 | – |
-| R-MZZ-2 | KURAL | Zigzag türlerinde X, W'nin başını geçemez | R-WXY-3 | – |
+| R-MZZ-2 | KURAL | Zigzag türlerinde X ve XX, W'nin başını geçemez | R-WXY-3 | D3 |
 | R-CMB-1 | KURAL | İkili kombo bileşenleri | R-WXY-2 | – |
 | R-CMB-2 | KURAL | Üçlü kombo bileşenleri, en fazla 1 zigzag; yatay | R-WXY-5 | 4b |
-| R-CMB-3 | KURAL | İkili komboda X, W'nin başını geçebilir | R-WXY-3 | 4a |
+| R-CMB-3 | KURAL | İkili ve üçlü komboda X ve XX, W'nin başını geçemez | R-WXY-3 | D3 |
 | R-CMB-4 | KURAL | Kombonun ve üçgenle biten kombonun yerleri | yeni | 2, 4c |
-| R-CMB-5 | KURAL | Üçlü komboda X ve XX, W'nin başını geçemez | R-WXY-3 | 4a |
 | G-DIA-2 | YÖNERGE | Yakın bacak boyları, daralan yapı | R-DIA-2 | 7 |
 | G-FLT-1 | YÖNERGE | Flatta C/A hedefleri | `wave_c_vs_a` ayarı | 7 |
 | G-FLT-2 | YÖNERGE | Flatta B/A hedefi ve 1,382 üstü ceza | `wave_b_vs_a` ayarı, R-FLT-3 üst sınırı | 7 |
@@ -68,7 +68,7 @@ Dört bölüm var: A) değişiklik listesi, B) yapıştırılacak metin, C) Kara
 
 ### Aynen kalan
 
-- R-IMP-1, R-IMP-2, R-DIA-3, R-DIA-6, R-ZZ-1, R-ZZ-2, R-ZZ-3, G-FIB-1 ve G-TIME-1: metin aynı, yalnızca etiket eklendi. R-ZZ-3 (kısalmış c) kararlarda geçmediği için korundu.
+- R-IMP-1, R-IMP-2, R-DIA-3, R-DIA-6, R-ZZ-1, R-ZZ-2, R-ZZ-3 ve G-TIME-1: metin aynı, yalnızca etiket eklendi. R-ZZ-3 (kısalmış c) kararlarda geçmediği için korundu.
 - R-MEAS-1, R-PIV-*, R-FRC-*, R-DEC-2 – R-DEC-4, R-DEC-6 ve R-DEC-7: dokunulmadı. "Geometrik olarak bariz 3'lü bacak düzelticidir" kararı zaten R-FRC-2'dir.
 
 ## B. Yapıştırılacak metin
@@ -109,7 +109,7 @@ Etiketler: **[KURAL]** ihlali sayımı geçersiz kılar; **[YÖNERGE]** yalnızc
 - **R-DIA-5** [KURAL] Konum: diyagonal itkinin 1. ya da 5. dalgası, 5-3-5-3-5 diyagonalin 1. ya da 5. dalgası, zigzagın A'sı, zigzagın ya da flatın C'si olabilir; 3. dalga olamaz. 5-3-5-3-5 diyagonalde 1. ve 5. dalga itki ya da diyagonal, 3. dalga yalnızca itkidir.
 - **R-DIA-6** [KURAL] 2. dalga 1. dalganın başlangıcını geçemez.
 - **R-DIA-7** [KURAL] 4. dalga 1. dalganın fiyat bölgesine girmek zorundadır. Bölge ve ölçüm: R-MEAS-2. R-MEAS-1'deki eşitlik kuralına istisna: 4. dalganın bitişi 1. dalganın bitişine tam değerse bölgeye girmiş sayılır.
-- **R-DIA-8** [KURAL] Üçlü yapı (üçlü zigzag ya da üçlü kombo) bittikten sonra fiyat onun bitiş noktasını aynı yönde geçerse o yapı düzeltme değildir; 3-3-3-3-3 diyagonalin olası 1. dalgasıdır. Yalnızca en güncel sayımın kökünde uygulanır (recent). Diyagonalin 2–5. dalgaları etiketlenmez; sayım düzeltme sayılmaz ve "olası diyagonal 1. dalgası" işaretiyle döndürülür.
+- **R-DIA-8** [KURAL] Üçlü yapı (üçlü zigzag ya da üçlü kombo) bittikten sonra fiyat onun bitiş noktasını aynı yönde geçerse o yapı düzeltme değildir; 3-3-3-3-3 diyagonalin olası 1. dalgasıdır. Koşul: bitiş ile aşma arasında karşı yönde en az bir pivot oluşmuştur. Oluşmamışsa Z dalgası uzuyordur ve geçici bitiş geçerlidir (R-DEC-5). Yalnızca en güncel sayımın kökünde uygulanır (recent). Diyagonalin 2–5. dalgaları etiketlenmez; sayım düzeltme sayılmaz ve "olası diyagonal 1. dalgası" işaretiyle döndürülür.
 - **R-DIA-9** [KURAL] 3. dalga 1. dalganın bitişini geçer; 4. dalga 2. dalganın bitişini geçemez. (Tam eşitlik ihlal sayılmaz, R-MEAS-1.)
 
 ## 4. Düzeltmeler
@@ -133,23 +133,22 @@ Etiketler: **[KURAL]** ihlali sayımı geçersiz kılar; **[YÖNERGE]** yalnızc
 - **R-WXY-1** [KURAL] Kompleks düzeltme dört türdür: ikili zigzag (`double_zigzag`), üçlü zigzag (`triple_zigzag`), ikili kombo (`double_combo`), üçlü kombo (`triple_combo`). İkili yapının etiketleri W-X-Y, üçlü yapınınki W-X-Y-XX-Z'dir; daha uzun yapı yoktur. X ve XX bağlantı dalgalarıdır; kompleks yapılar dahil her düzeltme olabilirler. Tek sınır: üçlü yapıda birinci X üçgen ya da üçgenle biten kombo olamaz (R-TRI-2, R-CMB-4).
 - **R-WXY-2** [KURAL] W, Y ve Z tekil desendir: zigzag, flat ya da üçgen. Kendileri ikili/üçlü zigzag ya da kombo olamaz. W üçgen olamaz. Yalnızca "düzeltici" olduğu bilinen, türü bilinmeyen bacak W, Y ya da Z olamaz. Türe göre izinli desenler: R-MZZ-1, R-CMB-1, R-CMB-2.
 - **R-WXY-3** [KURAL] W, Y ve Z aynı yöndedir.
-- **R-WXY-4** [KURAL] Geçersizleşme seviyesi: ikili ve üçlü zigzagda W'nin başlangıcı; komboda W'nin başlangıcı ile X'in (üçlüde X ve XX'in) bitişinden en uçta olanı.
+- **R-WXY-4** [KURAL] Geçersizleşme seviyesi dört türde de W'nin başlangıcıdır.
 - **R-WXY-6** [KURAL] Üçlü yapılarda ikinci X (XX), birinci X'in bittiği yeri geçemez. (Tam eşitlik ihlal sayılmaz, R-MEAS-1.)
 - **R-WXY-7** [KURAL] Bir kompleks yapının doğrudan bileşenlerinde (W, X, Y, XX, Z) en fazla bir üçgen bulunur; iki X birden üçgen olamaz. Bileşenlerin içindeki üçgenler sayılmaz.
 
 ### 4.5 İkili ve üçlü zigzag
 - **R-MZZ-1** [KURAL] W, Y ve (üçlüde) Z zigzagdır. Keskin düzeltmedir. Üçgen ve diyagonal bacaklarında da görülebilir.
-- **R-MZZ-2** [KURAL] X, W'nin başlangıcını geçemez. (Tam eşitlik ihlal sayılmaz, R-MEAS-1.)
+- **R-MZZ-2** [KURAL] X (üçlüde X ve XX), W'nin başlangıcını geçemez. (Tam eşitlik ihlal sayılmaz, R-MEAS-1.)
 
 ### 4.6 İkili ve üçlü kombo
 - **R-CMB-1** [KURAL] İkili kombo: W zigzag ya da flat; Y zigzag, flat ya da üçgen. Geçerli dizilimler: zigzag-X-flat, zigzag-X-üçgen, flat-X-üçgen, flat-X-zigzag, flat-X-flat. Zigzag-X-zigzag ikili zigzagdır (R-MZZ-1). Yatay düzeltmedir.
 - **R-CMB-2** [KURAL] Üçlü kombo: W zigzag ya da flat; Y zigzag ya da flat; Z zigzag, flat ya da üçgen. W, Y ve Z içinde en fazla bir zigzag bulunur. Yatay düzeltmedir.
-- **R-CMB-3** [KURAL] İkili komboda X, W'nin başlangıcını geçebilir.
+- **R-CMB-3** [KURAL] X (üçlüde X ve XX), W'nin başlangıcını geçemez. (Tam eşitlik ihlal sayılmaz, R-MEAS-1.)
 - **R-CMB-4** [KURAL] Kombonun yerleri:
   - Üçgenle bitmeyen kombo: itkinin 2. ve 4. dalgası, zigzagın B'si, flatın A'sı ve B'si, diyagonal bacakları, kompleks yapının X'leri (R-WXY-1).
   - Üçgenle biten kombo: yalnızca itkinin 4. dalgası, zigzagın B'si, ikili yapıda X, üçlü yapıda XX. Üçgen gibi, konumu bilinmeyen kökte de izin verilmez (R-TRI-2).
   - Hiçbir kombo üçgen bacağı olamaz.
-- **R-CMB-5** [KURAL] Üçlü komboda X ve XX, W'nin başlangıcını geçemez. (Tam eşitlik ihlal sayılmaz, R-MEAS-1.)
 ```
 
 ### B.4 Bölüm 6
@@ -163,7 +162,7 @@ R-DEC-1 satırını değiştir:
 R-DEC-5 satırının **sonuna** ekle (aynı satırda; satırın gerisi değişmez):
 
 ```markdown
- İstisna: en güncel sayımın kökü üçlü zigzag ya da üçlü kombo ise ve fiyat sayım yönünde bitişini aşarsa geçici bitiş uygulanmaz; R-DIA-8 geçerlidir.
+ İstisna: en güncel sayımın kökü üçlü zigzag ya da üçlü kombo ise ve fiyat, arada karşı yönde en az bir pivot oluştuktan sonra sayım yönünde bitişini aşarsa geçici bitiş uygulanmaz; R-DIA-8 geçerlidir.
 ```
 
 ### B.5 Bölüm 7: tamamını değiştir
@@ -173,7 +172,7 @@ R-DEC-5 satırının **sonuna** ekle (aynı satırda; satırın gerisi değişme
 G-DIA-2 ve G-FLT maddelerindeki ağırlık, çarpan ve hedefler başlangıç değeridir, Faz 21'de ayarlanacak. Değerler `config/scoring.yaml` dosyasındadır.
 
 - **G-ALT-1** [YÖNERGE] Alternasyon: itkide 2. dalga sert ise 4. dalga yatay (veya tersi). Sert: zigzag, ikili/üçlü zigzag. Yatay: flat, üçgen, ikili/üçlü kombo. Diyagonale uygulanmaz.
-- **G-FIB-1** [YÖNERGE] 2. dalga genelde 0.5–0.618; 4. dalga genelde 0.236–0.382 geri alım.
+- **G-FIB-1** [YÖNERGE] 2. dalga genelde 0.5–0.618; 4. dalga genelde 0.236–0.382 geri alım. Yalnızca itkide uygulanır; diyagonalde uygulanmaz.
 - **G-FIB-2** [YÖNERGE] 3. dalga genelde 1.618 × 1. dalga; uzamış 3. dalgada 2.618 × 1. dalga da yönergedir. 5. dalga ≈ 1. dalga veya 0.618 × (1–3 mesafesi). Yalnızca itkide uygulanır; diyagonalde uygulanmaz.
 - **G-TIME-1** [YÖNERGE] Süre oranları puanlamaya girer, ihlal sayılmaz.
 - **G-DIA-2** [YÖNERGE] Diyagonalde bacak boyları birbirine yakındır ve yapı daralır. Belirgin genişleyen yapının puanı düşer: 5. dalga 3.'den, 3. dalga 1.'den ve 4. dalga 2.'den uzunsa yapı genişleyendir. Ağırlık 0,20. Ağaçtaki her diyagonal düğüme uygulanır.
@@ -211,7 +210,7 @@ Kullanıcı kararları, 2026-12-17. Numaralar ilk taslaktaki soru numaralarıdı
 2. **Üçgenle biten kombo:** yalnızca üçgenin olabileceği yerlerde: itkinin 4'ü, zigzagın B'si, ikili yapıda X, üçlü yapıda XX. Üçlü yapının birinci X'i üçgen olamaz. Sonuç: kökte üçgenle biten kombo sayımı, bugünkünün aksine, kabul edilmez.
 3. **Türü bilinmeyen düzeltici bacak** W/Y/Z olamaz (bugünkü gibi).
 4. **Kompleks yapılar:**
-   - a) Üçlü komboda X ve XX, W'nin başlangıcını geçemez; ikili komboda geçebilir.
+   - a) Dört türde de X ve XX, W'nin başlangıcını geçemez (D3; önceki "ikili komboda geçebilir" kararının yerine).
    - b) Üçlü kombo da yataydır.
    - c) X kombo olabilir.
    - d) En fazla bir üçgen sınırı yalnızca doğrudan bileşenlerde sayılır.
@@ -220,16 +219,14 @@ Kullanıcı kararları, 2026-12-17. Numaralar ilk taslaktaki soru numaralarıdı
    - b) 3, 1'in bitişini geçer; 4, 2'nin bitişini geçemez. Paralel çizgiler serbest; biçim G-DIA-2.
 6. **5-3-5-3-5 diyagonal:** 1 ve 5 itki ya da diyagonal, 3 yalnızca itki.
 7. **Puanlar:** B.5 ve B.6'daki değerler. Hepsi başlangıç değeri, Faz 21'de ayarlanacak.
-8. **Geçersizleşme seviyesi:** flatta A'nın başı ile B'nin bitişinden daha uçta olanı; komboda W'nin başı ile X'lerin bitişinden en uçta olanı. Üçlü komboda X'ler W'nin başını geçemediği için (4a) seviye her zaman W'nin başıdır.
+8. **Geçersizleşme seviyesi:** flatta A'nın başı ile B'nin bitişinden daha uçta olanı; dört kompleks türde W'nin başı (D3).
 9. **Üçgen** her yerde yalnızca daralan; bir kenarı yatay olan daralan sayılır. R-TRI-3 gereksiz kaldı ve çıkarıldı.
 10. **R-DIA-8** üçlü zigzag ve üçlü kombo için geçerli; R-DEC-5'e istisna. Yalnızca en güncel (kök, recent) sayımda uygulanır. 2–5 etiketlenmez; sayım düzeltme sayılmaz ve işaretle döner.
 
-## D. Açık sorular
+## D. Kapanan sorular
 
-1. **R-DIA-8: arada geri çekilme şart mı?** Fiyat üçlü yapının bitişini iki yoldan geçebilir: önce bir geri çekilme (olası 2. dalga) olur ve sonra geçer, ya da Z dalgası hiç dönmeden uzar. İkincisinde 2. dalga yoktur ve bitiş noktası henüz gerçek bitiş değildir.
-   - Taslak: karardaki gibi ayrım yok; iki durumda da R-DIA-8 işler.
-   - Seçenekler: (a) ayrım yok; (b) bitişten sonra karşı yönde en az bir pivot varsa R-DIA-8, yoksa R-DEC-5'in geçici bitişi.
-   - Öneri: (b).
-2. **G-FIB-1 diyagonalde uygulansın mı?** 4. dalga için 0,236–0,382 hedefi, zorunlu örtüşmeyle (R-DIA-7) çekişiyor. Örnek: 1 = 10, 2 = 5, 3 = 9 birimse 4'ün 1'in bitişine değmesi için en az 4 birim, yani 3'ün 0,44'ü kadar geri alması gerekir. Kural zorunlu kıldığı derinliği puan cezalandırır.
-   - Taslak: bugünkü gibi uygulanıyor.
-   - Öneri: 2. dalga hedefi kalsın, 4. dalga hedefi diyagonalde puanlanmasın.
+Kullanıcı kararları, 2026-12-17.
+
+- **D1. R-DIA-8 için arada geri çekilme şart mı?** Evet. Kural yalnızca bitişten sonra karşı yönde en az bir pivot oluşmuşsa uygulanır. Oluşmamışsa Z uzuyordur ve R-DEC-5'in geçici bitişi geçerlidir.
+- **D2. G-FIB-1 diyagonalde uygulansın mı?** Hayır; 2. ve 4. dalga hedeflerinin ikisi de diyagonalde puanlanmaz. G-FIB-2 zaten uygulanmıyor (karar 7).
+- **D3. Kompleks yapılarda X, W'nin başını geçebilir mi?** Hayır; dört türde de X ve XX geçemez (zigzag türleri R-MZZ-2, kombolar R-CMB-3). Ayrı bir üçlü kombo kuralı gereksiz kaldı; R-CMB-5 çıkarıldı. Geçersizleşme seviyesi dört türde de W'nin başlangıcıdır (R-WXY-4). Flat (R-FLT-4) değişmedi.

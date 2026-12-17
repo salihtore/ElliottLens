@@ -26,7 +26,7 @@ class ScoreBreakdown:
     alternation: float
     time_ratio: float
     truncated_c_count: int = 0
-    # G-DIA-1: share of the tree's diagonals whose wave 4 enters wave 1 (1.0 without diagonal).
+    # R-DIA-7: share of the tree's diagonals whose wave 4 enters wave 1 (1.0 without diagonal).
     diagonal_overlap: float = NO_DIAGONAL_SCORE
 
 
@@ -61,7 +61,8 @@ def score_count(
 ) -> ScoreBreakdown:
     """Compute a deterministic weighted score breakdown for a valid ``WaveNode``.
 
-    Guidelines (G-FIB, G-ALT, G-TIME, G-DIA-1) form a weighted sum; each truncated-c zigzag in the tree
+    Guidelines (G-FIB, G-ALT, G-TIME) and the diagonal component (R-DIA-7 overlap until
+    G-DIA-2 replaces it, P31.3) form a weighted sum; each truncated-c zigzag in the tree
     multiplies it by ``config.truncated_c_factor`` (R-ZZ-3: "puanı düşürülür").
     """
     cfg = config if config is not None else load_scoring_config()

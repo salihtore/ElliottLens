@@ -6,7 +6,13 @@ from itertools import pairwise
 from typing import Literal
 
 from elliottlens.rules import RuleId, Violation
-from elliottlens.validators.types import Leg, Result, StructureKind, Wave
+from elliottlens.validators.types import (
+    TRIPLE_STRUCTURES,
+    Leg,
+    Result,
+    StructureKind,
+    Wave,
+)
 
 FractalClass = Literal["motive", "corrective", "uncertain"]
 
@@ -15,9 +21,8 @@ APPLIED_RULES: tuple[RuleId, ...] = (RuleId.R_FRC_1, RuleId.R_FRC_2, RuleId.R_FR
 MOTIVE_SUBWAVE_COUNT: int = 5
 CORRECTIVE_THREE_COUNT: int = 3
 TRIANGLE_SUBWAVE_COUNT: int = 5
-# R-WXY-1 / R-WXY-5: W-X-Y has 3 components, W-X-Y-XX-Z has 5.
-WXY_SUBWAVE_COUNTS: frozenset[int] = frozenset({3})
-WXYXZ_SUBWAVE_COUNTS: frozenset[int] = frozenset({5})
+# R-WXY-1: a double structure (W-X-Y) has 3 components, a triple one (W-X-Y-XX-Z) 5.
+TRIPLE_STRUCTURE_SUBWAVE_COUNT: int = 5
 
 
 def _subwaves_span_leg(leg: Leg) -> bool:
@@ -34,10 +39,8 @@ def _subwaves_span_leg(leg: Leg) -> bool:
 def _expected_corrective_counts(structure: StructureKind) -> frozenset[int]:
     if structure is StructureKind.TRIANGLE:
         return frozenset({TRIANGLE_SUBWAVE_COUNT})
-    if structure is StructureKind.WXY:
-        return WXY_SUBWAVE_COUNTS
-    if structure is StructureKind.WXYXZ:
-        return WXYXZ_SUBWAVE_COUNTS
+    if structure in TRIPLE_STRUCTURES:
+        return frozenset({TRIPLE_STRUCTURE_SUBWAVE_COUNT})
     return frozenset({CORRECTIVE_THREE_COUNT})
 
 
@@ -45,8 +48,8 @@ def classify_leg_fractal(leg: Leg) -> FractalClass:
     """Classify a leg as ``'motive'``, ``'corrective'``, or ``'uncertain'`` from internal structure.
 
     Implements:
-        - ``R-FRC-1``: 5 verified subwaves -> motive (unless explicitly a 5-leg triangle/WXYXZ
-          corrective pattern); 3 verified subwaves -> corrective.
+        - ``R-FRC-1``: 5 verified subwaves -> motive (unless explicitly a triangle or a
+          triple zigzag/combo); 3 verified subwaves -> corrective.
         - ``R-FRC-2``: When subwaves are unavailable but ``geometric_three`` is True -> corrective.
         - ``R-FRC-3``: When internal structure is unverified and not geometrically 3-wave ->
           ``'uncertain'`` (never promoted to motive).
@@ -66,7 +69,7 @@ def classify_leg_fractal(leg: Leg) -> FractalClass:
         if count == CORRECTIVE_THREE_COUNT:
             return "corrective"
         if count == MOTIVE_SUBWAVE_COUNT:
-            if leg.structure in (StructureKind.TRIANGLE, StructureKind.WXYXZ):
+            if leg.structure is StructureKind.TRIANGLE or leg.structure in TRIPLE_STRUCTURES:
                 return "corrective"
             return "motive"
         return "uncertain"
@@ -81,7 +84,8 @@ def check_leg_fractal(leg: Leg) -> Result:
 
     Implements:
         - ``R-FRC-1``: Motive leg must subdivide into 5 subwaves; simple corrective leg into 3
-          (triangle into 5, WXY into 3, WXYXZ into 5). Catches labeling a 3-wave leg as 5-wave motive.
+          (triangle into 5, double zigzag/combo into 3, triple into 5). Catches labeling a
+          3-wave leg as 5-wave motive.
         - ``R-FRC-2``: Geometrically 3-wave legs with unclear subwaves are corrective and
           cannot be labeled motive.
         - ``R-FRC-3``: Legs without verified internal structure cannot be labeled as 5-wave

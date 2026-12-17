@@ -10,7 +10,14 @@ from __future__ import annotations
 from typing import Literal
 
 from elliottlens.rules import RuleId, Violation
-from elliottlens.validators.types import Leg, Result, StructureKind, Wave, WavePosition
+from elliottlens.validators.types import (
+    COMPLEX_STRUCTURES,
+    Leg,
+    Result,
+    StructureKind,
+    Wave,
+    WavePosition,
+)
 
 DiagonalVariant = Literal["diagonal_535", "diagonal_333"]
 
@@ -28,11 +35,9 @@ DIAGONAL_LEG_COUNT: int = 5
 # R-DIA-3: information kept for the internal structure of a valid diagonal.
 DIAGONAL_535: DiagonalVariant = "diagonal_535"
 DIAGONAL_333: DiagonalVariant = "diagonal_333"
-ALLOWED_ZIGZAG_DERIVATIVES: frozenset[StructureKind] = frozenset(
+ALLOWED_ZIGZAG_DERIVATIVES: frozenset[StructureKind] = COMPLEX_STRUCTURES | frozenset(
     {
         StructureKind.ZIGZAG,
-        StructureKind.WXY,
-        StructureKind.WXYXZ,
         StructureKind.CORRECTIVE,
     }
 )

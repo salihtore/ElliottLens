@@ -11,7 +11,7 @@ from elliottlens.data.schema import Candle
 from elliottlens.pivots.types import Pivot
 from elliottlens.rules import RuleId
 from elliottlens.validators.flat import FLAT_MAX_B_RETRACEMENT
-from elliottlens.validators.types import StructureKind
+from elliottlens.validators.types import TRIPLE_STRUCTURES, StructureKind
 
 if TYPE_CHECKING:
     from elliottlens.parser.recursive import WaveNode
@@ -81,11 +81,11 @@ def compute_invalidation_level(
             reason=f"Break beyond Wave A origin ({origin}) invalidates contracting triangle",
         )
 
+    # R-WXY-4: W's start for all four complex types.
     return InvalidationLevel(
         price=origin,
         rule_id=RuleId.R_WXY_4,
-        # R-WXY-4 (W-X-Y) and R-WXY-5 (W-X-Y-XX-Z): the start of W.
-        reason=f"Break beyond Wave W start ({origin}) invalidates combination",
+        reason=f"Break beyond Wave W start ({origin}) invalidates {node.structure.value}",
     )
 
 
@@ -154,12 +154,53 @@ def end_exceeded_after(
     pivot; up count: a later high above it. Wicks, no tolerance; equality does not exceed
     (R-MEAS-1). The count stays valid: this is not an invalidation (``end_provisional``).
     """
+    return _end_passed_bar(node, pivots_by_bar, candles) is not None
+
+
+def _end_passed_bar(
+    node: WaveNode,
+    pivots_by_bar: Mapping[int, Pivot],
+    candles: Sequence[Candle],
+) -> int | None:
+    """First bar after the count's end whose wick passes the end in the count's direction."""
     end = pivots_by_bar[node.end_pivot_index].price
     up = end > pivots_by_bar[node.start_pivot_index].price
-    for candle in candles[node.end_pivot_index + 1 :]:
+    for bar in range(node.end_pivot_index + 1, len(candles)):
+        candle = candles[bar]
         if (up and candle.high > end) or (not up and candle.low < end):
-            return True
-    return False
+            return bar
+    return None
+
+
+def is_possible_diagonal_wave_1(
+    node: WaveNode,
+    pivots_by_bar: Mapping[int, Pivot],
+    candles: Sequence[Candle],
+    scale_pivots: Sequence[Pivot],
+) -> bool:
+    """R-DIA-8: a finished triple structure whose end price passed later is no correction.
+
+    True when ``node`` is a triple zigzag or triple combo, a later wick passes its end in its
+    own direction and, strictly between the end and that first passing bar, at least one pivot
+    of the opposite kind formed on the count's scale. Without such a pivot wave Z is still
+    extending and R-DEC-5's provisional end applies. The caller applies it only to the root of
+    a recent count.
+
+    Args:
+        node: Root of the count.
+        pivots_by_bar: Prices of the count's own pivots.
+        candles: ``candles[i]`` is bar ``i``.
+        scale_pivots: All pivots of the scale the count was found on.
+    """
+    if node.structure not in TRIPLE_STRUCTURES:
+        return False
+    passed = _end_passed_bar(node, pivots_by_bar, candles)
+    if passed is None:
+        return False
+    end_bar = node.end_pivot_index
+    up = pivots_by_bar[end_bar].price > pivots_by_bar[node.start_pivot_index].price
+    opposite = "L" if up else "H"
+    return any(p.kind == opposite and end_bar < p.index < passed for p in scale_pivots)
 
 
 __all__ = [
@@ -168,4 +209,5 @@ __all__ = [
     "end_exceeded_after",
     "invalidated_by_price",
     "invalidation_breached_by_own_legs",
+    "is_possible_diagonal_wave_1",
 ]

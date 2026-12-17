@@ -1,4 +1,4 @@
-# ElliottLens puanlama parametreleri (yönergeler: G-FIB-1, G-FIB-2, G-ALT-1, G-TIME-1, G-DIA-1).
+# ElliottLens puanlama parametreleri (yönergeler: G-FIB-1, G-FIB-2, G-ALT-1, G-TIME-1, G-DIA-2).
 # Yönergeler yalnızca sıralama puanını etkiler; geçerli bir sayımı geçersiz kılmaz.
 
 # R-ZZ-3: kısalmış c'li her zigzag için toplam puan bu çarpanla çarpılır (geçerliliği etkilemez).
@@ -9,7 +9,8 @@ weights:
   fibonacci: 0.50
   alternation: 0.30
   time_ratio: 0.20
-  # G-DIA-1: diyagonalde 4. dalga 1. dalga alanına girmiyorsa puan düşer (G-TIME-1 ölçeğinde).
+  # Diyagonalde 4. dalga 1. dalga alanına girmiyorsa puan düşer. Örtüşme artık kuraldır (R-DIA-7);
+  # bileşen P31.3'te biçim yönergesine (G-DIA-2) dönüşür.
   diagonal_overlap: 0.20
 
 fibonacci:

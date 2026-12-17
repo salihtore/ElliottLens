@@ -1,0 +1,21 @@
+{
+  "note": "P31: onaylı raporlar (P18, P19, P28) eski kural setiyle üretildi ve dondurulmuştur; dosyaları değişmez. Kural seti v2 ile aynı snapshot'tan üretilen metnin dondurulmuş metinden farkı satır satır burada yazılıdır. Koşul sabitlemedir: listede olmayan her fark testi düşürür. Yeni satır yalnızca bir kural değişikliğinin sonucuysa, kural kimliği ve gerekçesiyle eklenir.",
+  "changes": [
+    {
+      "reports": ["P18", "P19", "P28"],
+      "task": "P31.1",
+      "rules": ["R-WXY-1", "R-CMB-3"],
+      "reason": "wxy yapısı dört türe ayrıldı (flat içeren aday double_combo); X'in W başlangıcını geçme ihlalinin kimliği R-WXY-3 yerine R-CMB-3.",
+      "old": "| SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | 10 | — | 0 | — | — | — | — | 0 | — | — | geçerli sayım yok; en yakın reddedilen aday wxy (ölçek 10, bar 15-32-50-61): 0 -35, W -29, X -27, Y -21; ihlaller R-FRC-3 (W), R-FRC-3 (X), R-WXY-2 (Y), R-WXY-3 (X) |",
+      "new": "| SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | 10 | — | 0 | — | — | — | — | 0 | — | — | geçerli sayım yok; en yakın reddedilen aday double_combo (ölçek 10, bar 15-32-50-61): 0 -35, W -29, X -27, Y -21; ihlaller R-FRC-3 (W), R-FRC-3 (X), R-WXY-2 (Y), R-CMB-3 (X) |"
+    },
+    {
+      "reports": ["P18", "P19", "P28"],
+      "task": "P31.1",
+      "rules": ["R-WXY-1", "R-CMB-3"],
+      "reason": "Yukarıdaki ile aynı aday, ölçek 15.",
+      "old": "| SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | 15 | — | 0 | — | — | — | — | 0 | — | — | geçerli sayım yok; en yakın reddedilen aday wxy (ölçek 15, bar 15-32-50-61): 0 -35, W -29, X -27, Y -21; ihlaller R-FRC-3 (W), R-WXY-2 (Y), R-WXY-3 (X) |",
+      "new": "| SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | 15 | — | 0 | — | — | — | — | 0 | — | — | geçerli sayım yok; en yakın reddedilen aday double_combo (ölçek 15, bar 15-32-50-61): 0 -35, W -29, X -27, Y -21; ihlaller R-FRC-3 (W), R-WXY-2 (Y), R-CMB-3 (X) |"
+    }
+  ]
+}

@@ -37,7 +37,8 @@ def test_geometry_of_a_non_overlapping_expanding_down_count() -> None:
 
 def test_rules_quote_contains_r_dia_and_r_imp_3_lines() -> None:
     quote = "\n".join(dr.rule_quotes(("R-IMP-3", "R-DIA-1", "R-DIA-2", "R-DIA-3")))
-    assert "**R-DIA-1** 4. dalga 1. dalga bölgesine girebilir (örtüşme serbest)" in quote
+    # P31: R-DIA-1 only says which wave may not be the shortest; the overlap is R-DIA-7.
+    assert "**R-DIA-1** [KURAL] 3. dalga 1., 3. ve 5. dalgalar arasında en kısa olamaz." in quote
     assert "**R-IMP-3**" in quote
 
 

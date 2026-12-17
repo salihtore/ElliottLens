@@ -1,4 +1,6 @@
-"""P16.2: G-DIA-1 diagonal 4->1 overlap guideline (scoring only, never a violation).
+"""P16.2: diagonal 4->1 overlap score component (until P31.3, where G-DIA-2 replaces it).
+
+P31.1: the overlap itself is the rule R-DIA-7 now; the old guideline id G-DIA-1 is gone.
 
 A diagonal (R-DIA-2: one structure since P18.2) whose wave 4 does not enter wave 1's price territory lowers
 the count's guideline score. Applied to every diagonal node in the tree; a count without a
@@ -85,7 +87,7 @@ def _map(*groups: tuple[Pivot, ...]) -> dict[int, Pivot]:
 
 
 def test_guideline_id_is_declared() -> None:
-    assert APPLIED_GUIDELINES == (GuidelineId.G_DIA_1,)
+    assert APPLIED_GUIDELINES == (GuidelineId.G_DIA_2,)
 
 
 @pytest.mark.parametrize(

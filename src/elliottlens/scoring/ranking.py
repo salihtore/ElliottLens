@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import Literal
 
 from elliottlens.data.schema import Candle
 from elliottlens.parser.decision import CountStatus, ParseOutcome, coverage
@@ -12,6 +13,7 @@ from elliottlens.parser.invalidation import (
     compute_invalidation_level,
     end_exceeded_after,
     invalidated_by_price,
+    is_possible_diagonal_wave_1,
 )
 from elliottlens.parser.recursive import WaveNode, _node_sort_key
 from elliottlens.pivots.types import Pivot
@@ -19,6 +21,8 @@ from elliottlens.scoring.composite import ScoreBreakdown, score_count
 from elliottlens.scoring.config import ScoringConfig, load_scoring_config
 
 DEFAULT_TOP_K: int = 3
+PossibleRole = Literal["diagonal_wave_1"]
+DIAGONAL_WAVE_1: PossibleRole = "diagonal_wave_1"
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,6 +41,9 @@ class RankedCount:
     # R-DEC-5 geçici bitiş: later price passed the end pivot in the count's direction; the
     # last wave is open. Valid, not an invalidation, not in the ranking (R-DEC-6).
     end_provisional: bool = False
+    # R-DIA-8: a finished triple structure whose end price passed after an opposite pivot is
+    # no correction but possibly wave 1 of a 3-3-3-3-3 diagonal (waves 2-5 are not labeled).
+    possible_role: PossibleRole | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,6 +110,7 @@ def rank_counts(
     candles: Sequence[Candle] | None = None,
     last_pivot_bars: frozenset[int] = frozenset(),
     sub_pivots: Sequence[Pivot] = (),
+    recent_scale_pivots: Mapping[int, Sequence[Pivot]] | None = None,
 ) -> RankingOutcome:
     """Score and deterministically rank valid counts, returning up to ``top_k`` (default 3).
 
@@ -119,7 +127,10 @@ def rank_counts(
             pivot (R-DEC-6). Empty: no such tie-break.
         sub_pivots: Pivots of the other (finer) scales the counts' nested nodes were parsed
             on (R-FRC-4 descent). Only used to look up those nodes' prices for scoring
-            (G-DIA-1, R-ZZ-3); a bar present in ``pivots`` keeps the ``pivots`` entry.
+            (G-DIA-2, R-ZZ-3); a bar present in ``pivots`` keeps the ``pivots`` entry.
+        recent_scale_pivots: Recent mode only: the pivots of every count scale. With
+            ``candles`` they decide R-DIA-8 for each ranked root (``possible_role``), which
+            then is not ``end_provisional`` (R-DEC-5 exception). ``None``: R-DIA-8 is off.
 
     Returns:
         Deterministic ``RankingOutcome`` containing up to ``top_k`` ``RankedCount`` items.
@@ -151,6 +162,16 @@ def rank_counts(
     ordered = sorted(scored, key=lambda item: _ranking_sort_key(item, last_pivot_bars))
     tie_groups = _tie_groups(ordered)
 
+    def _role(node: WaveNode) -> PossibleRole | None:
+        # R-DIA-8: judged on the pivots of the scale the root was found on.
+        if candles is None or recent_scale_pivots is None or node.verification_scale is None:
+            return None
+        scale_pivots = recent_scale_pivots.get(node.verification_scale, ())
+        if is_possible_diagonal_wave_1(node, pivots_by_bar, candles, scale_pivots):
+            return DIAGONAL_WAVE_1
+        return None
+
+    roles = [_role(node) for node, _, _ in ordered[:top_k]]
     top_items = tuple(
         RankedCount(
             rank=idx,
@@ -161,7 +182,9 @@ def rank_counts(
             invalidated_by_price=invalidated,
             tie_group=tie_groups[idx - 1],
             end_provisional=candles is not None
+            and roles[idx - 1] is None
             and end_exceeded_after(node, pivots_by_bar, candles),
+            possible_role=roles[idx - 1],
         )
         for idx, (node, breakdown, invalidated) in enumerate(ordered[:top_k], start=1)
     )
@@ -177,7 +200,9 @@ def rank_counts(
 
 __all__ = [
     "DEFAULT_TOP_K",
+    "DIAGONAL_WAVE_1",
     "InvalidationLevel",
+    "PossibleRole",
     "RankedCount",
     "RankingOutcome",
     "compute_invalidation_level",

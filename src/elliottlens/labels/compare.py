@@ -28,7 +28,12 @@ from elliottlens.data.schema import OHLCVSeries
 from elliottlens.labels.audit import DEFAULT_MAX_DEPTH
 from elliottlens.labels.goldset import GoldSet
 from elliottlens.labels.label_scale import LabelScale
-from elliottlens.labels.types import STRUCTURE_LABELS, LabelCount, LabelFile
+from elliottlens.labels.types import (
+    STRUCTURE_LABELS,
+    LabelCount,
+    LabelFile,
+    label_structures,
+)
 from elliottlens.parser.lower_tf import LowerTimeframeInput
 from elliottlens.parser.near_miss import NearMiss, search_near_misses
 from elliottlens.parser.recursive import WaveNode
@@ -159,9 +164,9 @@ class _Ranked(Protocol):
     def end_provisional(self) -> bool: ...
 
 
-def _gold_structure(count: LabelCount) -> StructureKind:
-    """Canonical structure of a gold count (R-DIA-2: old diagonal names are aliases)."""
-    return StructureKind(count.root_structure)
+def _is_gold_structure(structure: StructureKind, count: LabelCount) -> bool:
+    """Whether ``structure`` is what the gold count says (``label_structures``)."""
+    return structure in label_structures(count.root_structure)
 
 
 def _match(item: _Ranked, count: LabelCount, node: WaveNode | None = None) -> CountMatch:
@@ -176,7 +181,7 @@ def _match(item: _Ranked, count: LabelCount, node: WaveNode | None = None) -> Co
         tie_group=item.tie_group,
         end_provisional=item.end_provisional,
         bar_diffs=diffs,
-        same_structure=node.structure is _gold_structure(count),
+        same_structure=_is_gold_structure(node.structure, count),
     )
 
 
@@ -255,7 +260,7 @@ def _rejected(item: NearMiss, count: LabelCount) -> RejectedMatch:
         scale=item.scale,
         bars=tuple(item.pivot_indices),
         bar_diffs=_bar_diffs(item.pivot_indices, count),
-        same_structure=item.structure is _gold_structure(count),
+        same_structure=_is_gold_structure(item.structure, count),
         violations=tuple(
             v.rule_id.value + (f" ({v.leg})" if v.leg else "") for v in item.violations
         ),

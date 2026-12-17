@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 from labels_snapshot import label_snapshot
+from rule_changes import with_rule_changes
 from script_loader import load_script
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -90,4 +91,5 @@ def test_committed_p18_report_is_reproducible(report) -> None:  # type: ignore[n
     labels = label_snapshot("P19")
     committed = (ROOT / "docs" / "quality" / "P18_gold_report.md").read_text(encoding="utf-8")
     rendered = report.render_report(labels, phase="P18", shown_dir="data/labels")
-    assert committed == rendered, f"regenerate: {COMMAND}"
+    # P31: the frozen text plus the listed line changes of rule set v2 (``rule_changes.py``).
+    assert with_rule_changes("P18", committed) == rendered, COMMAND

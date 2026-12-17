@@ -1,8 +1,8 @@
 export type PivotKind = "H" | "L";
 export type ReviewDecision = "approve" | "reject" | "correct";
 
-/** API schema version these types describe (P23.4, P24.6, P25.3, P27.2; `api_schema_version` in responses). */
-export const API_SCHEMA_VERSION = "1.7";
+/** API schema version these types describe (P23.4, P24.6, P25.3, P27.2, P31.1; `api_schema_version` in responses). */
+export const API_SCHEMA_VERSION = "1.8";
 
 export interface CandleDto {
   timestamp: string;
@@ -41,6 +41,8 @@ export interface WaveNodeDto {
   verified_timeframe?: string;
   /** R-FRC-5 (1.6): sub-wave count found on the lower timeframe (leaf node, no children). */
   lower_subwave_count?: number;
+  /** R-CMB-4 (1.8): such a leaf is a combo that ends with a triangle. */
+  triangle_ended?: boolean;
   children: WaveNodeDto[];
 }
 
@@ -49,7 +51,7 @@ export interface ScoreBreakdownDto {
   fibonacci: number;
   alternation: number;
   time_ratio: number;
-  /** G-DIA-1 (P16.2): share of the tree's diagonals whose wave 4 enters wave 1. */
+  /** R-DIA-7 (P16.2): share of the tree's diagonals whose wave 4 enters wave 1. */
   diagonal_overlap?: number;
 }
 
@@ -76,6 +78,8 @@ export interface RankedCountDto {
   tie_group?: number | null;
   /** R-DEC-5 geçici bitiş (P16.3): end pivot passed later in the count's direction; last wave open. */
   end_provisional?: boolean;
+  /** R-DIA-8 (1.8): not a correction but possibly wave 1 of a 3-3-3-3-3 diagonal. */
+  possible_role?: "diagonal_wave_1" | null;
 }
 
 /** R-DEC-5 in_progress tail after the count end: dashed, unlabeled, never verified. */

@@ -40,7 +40,7 @@ crypto-chart isteği 8. `version` paket sürümüdür (`elliottlens.__version__`
 
 <!-- example: HealthResponse -->
 ```json
-{"status": "ok", "version": "0.0.1", "api_schema_version": "1.7"}
+{"status": "ok", "version": "0.0.1", "api_schema_version": "1.8"}
 ```
 
 ### `POST /labels/check` (1.6)
@@ -73,7 +73,7 @@ Gerçek yanıt (`tests/fixtures/labels/invalid/` dosyası):
 <!-- example: LabelCheckResponse -->
 ```json
 {
-  "api_schema_version": "1.7",
+  "api_schema_version": "1.8",
   "ok": false,
   "short_leg_min_candles": 8,
   "issues": [
@@ -92,7 +92,7 @@ Gerçek yanıt (`tests/fixtures/labels/invalid/` dosyası):
 - Tutarlılık (1.7, P27.2): alt mumu olan her üst mumun `high` değeri alt mumların en yüksek `high`'ına, `low` değeri en düşük `low`'una eşit olmalıdır; **en fazla 1 tick** farka izin verilir. Bu bir veri tutarlılık denetimidir, Elliott kuralı değil (`docs/elliott_rules.md`'de yok; pivot fiyatları yine üst mumların fitilinden, toleranssız ölçülür, R-MEAS-1). Tick, üst ve alt mumların open/high/low/close fiyatlarında sondaki sıfırlar atılarak sayılan en büyük ondalık basamağın bir birimidir (`5.456` → `0.001`; ondalıksız fiyatlarda `1`). Fark 1 tick'ten büyükse `LOWER_CANDLES_INCONSISTENT` (`422`). 0 < fark ≤ 1 tick ise istek kabul edilir, alt mumlar olduğu gibi kullanılır ve yanıtın `lower_warnings` listesine her üst mum kenarı için bir `LOWER_CANDLES_TICK` uyarısı eklenir (aşağıda). `POST /labels/check` aynı durumu `LBL-LOWER-TICK` uyarısı olarak verir. Alt mum üst mumun alt ızgarasında olmalı ve sınırını aşmamalıdır. Analiz edilen aralığın dışındaki alt mumlar (ör. henüz kapanmamış üst mumun alt mumları) yok sayılır.
 - Alt veri kısmi olabilir. Alt mumu olmayan bir üst muma dokunan bacak alt veride doğrulanmaz (R-FRC-3).
 - Oturumda alt mumlar da yalnızca kapanmışsa kabul edilir. Sıra, boşluk ve idempotent yeniden gönderim kuralları üst mumlarla aynıdır. Üst ve alt parti birlikte kabul ya da reddedilir. Oturum analizi, aynı üst ve alt mumlarla `POST /analyze` yanıtıyla birebir aynıdır. Alt mum sınırı `ELLIOTTLENS_SESSION_MAX_CANDLES × (interval / lower_interval)`'dır.
-- Yanıt: alt veride doğrulanan bacağın ağaç düğümü `verified_timeframe` (alt aralık) ve `lower_subwave_count` (5 ya da 3) taşır. `verified_scale` o zaman alt mum birimindedir. Bu düğümün `children` listesi boştur: alt dalgalar alt mumların bar numaralarındadır ve ağaca eklenmez. Diğer düğümlerde iki alan da yoktur; alt veri gönderilmeyen yanıt 1.5 ile aynıdır (yalnızca `api_schema_version` farklıdır).
+- Yanıt: alt veride doğrulanan bacağın ağaç düğümü `verified_timeframe` (alt aralık) ve `lower_subwave_count` (5 ya da 3) taşır. `verified_scale` o zaman alt mum birimindedir. Bu düğümün `children` listesi boştur: alt dalgalar alt mumların bar numaralarındadır ve ağaca eklenmez. Bacak üçgenle biten bir kombo ise (R-CMB-4) düğüm ayrıca `triangle_ended: true` taşır (1.8). Diğer düğümlerde bu alanlar yoktur; alt veri gönderilmeyen yanıt 1.5 ile aynıdır (yalnızca `api_schema_version` farklıdır).
 - `lower_warnings` (1.7): `AnalyzeResponse` alanı, bar sırasında `LowerWarningOut` listesi: `code` (`LOWER_CANDLES_TICK`), `bar`, `timestamp`, `side` (`high`/`low`), `price` (üst mumun değeri), `lower_price` (alt mumların uç değeri), `tick`, `message`. Yalnızca bilgi: alt veri yoksa ya da birebir eşitse `[]`. Oturum analizinde de `POST /analyze` ile aynıdır.
 - `count_id`, alt veri gönderildiyse onu da kapsar.
 - Hatalar `422`, oturum hatalarıyla aynı biçimde (`detail.code`): `LOWER_INTERVAL_INVALID`, `LOWER_INTERVAL_NOT_DIVISOR`, `LOWER_CANDLES_MISALIGNED`, `LOWER_CANDLES_INCONSISTENT` (tablo aşağıda). Mesaj `R-FRC-5:` ile başlar.
@@ -139,7 +139,7 @@ Yanıt (`201 Created`):
 <!-- example: SessionOut -->
 ```json
 {
-  "api_schema_version": "1.7",
+  "api_schema_version": "1.8",
   "session_id": "6f1c2d0a9b8e4f3a8c7d6e5f4a3b2c1d",
   "symbol": "XRPUSDT",
   "interval": "5m",
@@ -193,10 +193,11 @@ Boyut (XRP 5m, 1000 mum, N=10, 3 sayım, sıkıştırmasız JSON, şema 1.5): `t
 Grafik için önemli alanlar:
 
 - `ranked_counts[]`: sıralı sayımlar (`rank` 1 en iyisi). Her birinde:
-  - `tree`: etiketli dalga ağacı. Bar numaraları `candles` dizisindeki sıradır.
+  - `tree`: etiketli dalga ağacı. Bar numaraları `candles` dizisindeki sıradır. Kompleks düzeltmelerin `structure` değeri (1.8, R-WXY-1): `double_zigzag`, `double_combo` (çocuklar W-X-Y), `triple_zigzag`, `triple_combo` (W-X-Y-XX-Z). Eski `wxy` ve `wxyxz` değerleri artık dönmez.
   - `invalidation`: geçersizleşme seviyesi ve kural kimliği.
   - `invalidated_by_price`: R-DEC-5'e göre fiyat bu seviyeyi zaten geçmişse `true`; bu sayım sona sıralanır.
   - `end_provisional`: R-DEC-5 geçici bitiş; son dalga açıktır ("5?", "C?" gibi çizilir).
+  - `possible_role` (1.8, R-DIA-8): `"diagonal_wave_1"` ya da `null`. Dolu ise kök `triple_zigzag` ya da `triple_combo`'dur, fiyat onun bitişini sonradan aynı yönde aşmıştır ve arada karşı yönde en az bir pivot oluşmuştur. Bu sayım düzeltme değildir: 3-3-3-3-3 diyagonalin olası 1. dalgasıdır. İstemci onu düzeltme olarak göstermemeli, "olası diyagonal 1. dalgası" olarak işaretlemelidir; 2–5. dalgalar dönmez. `structure` değişmez, `end_provisional` bu sayımda `false`'tur (`overshoot_extreme` da `null`). Arada pivot yoksa alan `null` kalır ve R-DEC-5 geçici bitişi geçerlidir. Yalnızca `analysis_mode: "recent"` iken dolabilir; sıralamayı etkilemez.
   - `tie_group`: aynı pivotlara ve aynı puanlara sahip sayımların ortak kimliği.
 - `ranked_counts[].in_progress`: sayım sonundan son muma kadar süren kuyruk. Kesikli ve etiketsiz çizilir.
   - `tentative_extreme`: bu kuyruğun henüz onaylanmamış ucu, yani bir sonraki pivotun adayı. Sayımın son pivotunun karşı türündedir: H'den sonra en düşük low, L'den sonra en yüksek high. Eşit fiyatta en erken bar seçilir. Sonraki bar yoksa `null`.
@@ -213,7 +214,7 @@ Kısaltılmış örnek: gerçek bir yanıttan alındı (XRPUSDT 5m, 1000 mum, `p
 <!-- example-partial: AnalyzeResponse -->
 ```json
 {
-  "api_schema_version": "1.7",
+  "api_schema_version": "1.8",
   "count_id": "0f07f8278968fec5",
   "symbol": "XRPUSDT",
   "timeframe": "5m",
@@ -252,7 +253,8 @@ Kısaltılmış örnek: gerçek bir yanıttan alındı (XRPUSDT 5m, 1000 mum, `p
       "verified_ratio": 0.5,
       "out_of_budget": 26,
       "tie_group": null,
-      "end_provisional": true
+      "end_provisional": true,
+      "possible_role": null
     }
   ],
   "near_misses": [],
@@ -304,13 +306,14 @@ Oturum hataları tek biçimdedir. `issues[].index`, gönderilen `candles` (alt m
 
 ## Sürümleme
 
-- Yanıt şeması sürümü: `api_schema_version` = `1.7`. Aynı değer OpenAPI `info.version` alanındadır (`GET /openapi.json`) ve `GET /health` yanıtındadır.
+- Yanıt şeması sürümü: `api_schema_version` = `1.8`. Aynı değer OpenAPI `info.version` alanındadır (`GET /openapi.json`) ve `GET /health` yanıtındadır.
 - Yeni alan eklemek küçük sürüm artışıdır. İstemci bilmediği alanları yok saymalıdır.
   - 1.2 → 1.3: `in_progress.tentative_extreme`.
   - 1.3 → 1.4: `in_progress.overshoot_extreme` ve isteğe bağlı `include_candles` sorgu parametresi (varsayılan `true`; göndermeyen istemci için yanıt değişmez).
   - 1.4 → 1.5: `AnalyzeResponse.candle_count` / `first_timestamp` / `last_timestamp`, `SessionOut.structure_changed`, `POST /sessions/{session_id}/close`; aynı değerli mumun yeniden gönderimi `409` yerine `200` (idempotent; yalnızca daha önce hata olan bir durumu kabul eder); ağaç pivotlarının `pivots` ∪ `verification_pivots` içinde bulunması sözleşmede garanti.
   - 1.5 → 1.6: isteğe bağlı `lower_candles` / `lower_interval` (`POST /analyze`, `POST /sessions`, `POST /sessions/{session_id}/candles`; R-FRC-5), ağaç düğümünde isteğe bağlı `verified_timeframe` / `lower_subwave_count`, `LOWER_*` hata kodları, `HealthResponse.version` / `api_schema_version`, `POST /labels/check` (isteğe bağlı `lower_candles_csv`, yanıtta `short_leg_min_candles`). Alt veri göndermeyen istemci için yanıt değişmez (`api_schema_version` dışında).
   - 1.6 → 1.7: alt mum tutarlılığında 1 tick tolerans (veri tutarlılık denetimi, kural değil); `AnalyzeResponse.lower_warnings` (`LowerWarningOut`, kod `LOWER_CANDLES_TICK`); `POST /labels/check`'te `LBL-LOWER-TICK` uyarısı. Daha önce `422` olan 1 tick'lik farklar artık kabul edilir; alt veri göndermeyen istemci için yanıta yalnızca `"lower_warnings": []` eklenir.
+  - 1.7 → 1.8 (kural seti v2, Faz 31): `ranked_counts[].possible_role` (R-DIA-8); ağaç düğümünde isteğe bağlı `triangle_ended` (R-CMB-4). `structure` değerlerinden `wxy` ve `wxyxz` kalktı; yerlerine `double_zigzag`, `double_combo`, `triple_zigzag`, `triple_combo` geldi (R-WXY-1). Yapı adına göre davranan istemci bu dört adı tanımalıdır. Kurallar değiştiği için aynı mumların sayımları ve sırası da değişebilir.
 - Alan kaldırmak ya da bir alanın anlamını değiştirmek büyük sürüm artışıdır (2.0).
 - Oturum uç noktaları (`/sessions`) 1.3 ile eklendi.
 

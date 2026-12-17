@@ -22,13 +22,14 @@ from elliottlens.validators import (
     StructureKind,
     Wave,
     WavePosition,
+    is_complex,
     is_diagonal,
     is_flat,
     is_impulse,
     is_triangle,
-    is_wxy,
     is_zigzag,
 )
+from elliottlens.validators.types import COMPLEX_STRUCTURES
 
 ROOT = Path(__file__).resolve().parent.parent
 GOLDEN_COUNTS_PATH = ROOT / "tests" / "golden" / "verified_wave_counts.json"
@@ -47,6 +48,11 @@ def _pivots_from_prices(prices: list[float]) -> tuple[Pivot, ...]:
         )
         for i, p in enumerate(prices)
     )
+
+
+def _child_position(label: str) -> WavePosition:
+    """Position named by a child's label; XX is an X wave (R-WXY-1)."""
+    return WavePosition.WAVE_X if label == "XX" else WavePosition(label)
 
 
 def _assert_tree_strictly_valid(
@@ -72,7 +78,8 @@ def _assert_tree_strictly_valid(
 
     legs: list[Leg] = []
     for child in node.children:
-        _assert_tree_strictly_valid(child, pivots_by_bar)
+        # R-CMB-4, R-TRI-2, R-DIA-5 depend on where the child stands in its parent.
+        _assert_tree_strictly_valid(child, pivots_by_bar, position=_child_position(child.label))
         sub_legs = tuple(
             Leg(
                 start=pivots_by_bar[gc.start_pivot_index],
@@ -102,8 +109,8 @@ def _assert_tree_strictly_valid(
         res = is_flat(wave)
     elif node.structure is StructureKind.TRIANGLE:
         res = is_triangle(wave, position=position)
-    elif node.structure in (StructureKind.WXY, StructureKind.WXYXZ):
-        res = is_wxy(wave)
+    elif node.structure in COMPLEX_STRUCTURES:
+        res = is_complex(wave, node.structure)
     else:
         pytest.fail(f"Unexpected non-leaf structure: {node.structure}")
 

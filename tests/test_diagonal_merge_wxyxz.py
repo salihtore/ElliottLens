@@ -1,4 +1,7 @@
-"""P18.2: single ``diagonal`` structure (R-DIA-2/3/5) and the WXYXZ triple three (R-WXY-5)."""
+"""P18.2: single ``diagonal`` structure (R-DIA-2/3/5) and the W-X-Y-XX-Z triple structures.
+
+P31.1: the former ``wxyxz`` kind (R-WXY-5) is ``triple_zigzag`` / ``triple_combo`` (R-WXY-1).
+"""
 
 from __future__ import annotations
 
@@ -19,10 +22,10 @@ from elliottlens.parser.schema import (
 )
 from elliottlens.pivots import Pivot
 from elliottlens.rules import RuleId
-from elliottlens.validators import Leg, StructureKind, Wave, WavePosition, is_diagonal, is_wxy
+from elliottlens.validators import Leg, StructureKind, Wave, WavePosition, is_complex, is_diagonal
 from elliottlens.validators.diagonal import diagonal_variant
 from elliottlens.validators.impulse import is_impulse
-from elliottlens.validators.types import MOTIVE_STRUCTURES
+from elliottlens.validators.types import DOUBLE_STRUCTURES, MOTIVE_STRUCTURES
 from elliottlens.validators.zigzag import is_zigzag
 
 
@@ -85,11 +88,6 @@ def test_single_diagonal_structure_kind() -> None:
 def test_old_diagonal_names_are_aliases(alias: str) -> None:
     """R-DIA-2: the old names are accepted as aliases of ``diagonal``."""
     assert StructureKind(alias) is StructureKind.DIAGONAL
-
-
-def test_wxyxz_structure_kind() -> None:
-    assert StructureKind.WXYXZ.value == "wxyxz"
-    assert StructureKind.WXY.value == "wxy"
 
 
 # --- is_diagonal (R-DIA-2/3/5) --------------------------------------------------------------
@@ -203,70 +201,62 @@ def test_tree_json_accepts_old_diagonal_names() -> None:
 
 def test_schema_versions_are_bumped() -> None:
     """P18.2: count-tree schema (``diagonal_variant``) and API schema version increase."""
-    assert SCHEMA_VERSION == "1.3"
+    # 1.4 (P31.1): four complex structure names and the optional ``triangle_ended`` key.
+    assert SCHEMA_VERSION == "1.4"
     # 1.2 (P18.2); 1.3 (P20.3, in_progress.tentative_extreme) and 1.4 (P22.3,
     # in_progress.overshoot_extreme + include_candles) and 1.5 (P24.6, candle range,
     # structure_changed, close endpoint) and 1.6 (P25.3, lower candles + verified_timeframe,
     # /health version, /labels/check) and 1.7 (P27.2, one-tick lower_warnings) keep the P18.2
     # fields. The count-tree SCHEMA_VERSION above is a separate version and did not change in
     # P20/P22/P24/P25/P27 (P25's verified_timeframe / lower_subwave_count are optional node
-    # keys).
-    assert API_SCHEMA_VERSION == "1.7"
+    # keys). 1.8 (P31.1) adds possible_role and the four complex structure names.
+    assert API_SCHEMA_VERSION == "1.8"
     outcome = analyze_pivots(pivots_from_prices(DIAGONAL_535), max_depth=2)
 
     validate_count_tree_dict(outcome_to_dict(outcome))
 
 
-# --- WXYXZ (R-WXY-5) -------------------------------------------------------------------------
+# --- W-X-Y-XX-Z (R-WXY-1) --------------------------------------------------------------------
 
 TRIPLE = (100.0, 80.0, 92.0, 70.0, 82.0, 60.0)
+# Triple zigzag. The first X is a zigzag: in a triple only XX may be a triangle (R-WXY-1).
+TRIPLE_ZIGZAG = fractal_prices((100.0, 80.0, 88.0, 70.0, 78.0, 60.0), "z3z3z")
 
 
-def test_is_wxy_triple_labels_x_and_xx() -> None:
-    """R-WXY-5: connectors are X and XX; XX may not pass W's start either (R-WXY-3)."""
-    assert is_wxy(_wave(TRIPLE, (Z, Z, Z, Z, Z))).valid
-    beyond = is_wxy(_wave((100.0, 80.0, 92.0, 70.0, 101.0, 60.0), (Z, Z, Z, Z, Z)))
+def test_triple_labels_x_and_xx() -> None:
+    """R-WXY-1 / R-MZZ-2: connectors are X and XX; neither may pass W's start."""
+    assert is_complex(_wave(TRIPLE, (Z, Z, Z, Z, Z))).valid
+    beyond = is_complex(_wave((100.0, 80.0, 92.0, 70.0, 101.0, 60.0), (Z, Z, Z, Z, Z)))
     assert not beyond.valid
     assert any("XX" in v.message for v in beyond.violations)
-    x_beyond = is_wxy(_wave((100.0, 80.0, 101.0, 70.0, 82.0, 60.0), (Z, Z, Z, Z, Z)))
+    x_beyond = is_complex(_wave((100.0, 80.0, 101.0, 70.0, 82.0, 60.0), (Z, Z, Z, Z, Z)))
     assert any("Connector wave X " in v.message for v in x_beyond.violations)
 
 
-def test_is_wxy_triangle_only_as_z() -> None:
-    """R-WXY-5 / R-TRI-2: in W-X-Y-XX-Z only Z may be a triangle (Y may not)."""
-    assert is_wxy(_wave(TRIPLE, (Z, Z, Z, Z, T))).valid
-    result = is_wxy(_wave(TRIPLE, (Z, Z, T, Z, Z)))
-    assert RuleId.R_WXY_2 in result.rule_ids
+def test_triple_triangle_only_as_z() -> None:
+    """R-CMB-2 / R-TRI-2: of W, Y, Z in W-X-Y-XX-Z only Z may be a triangle (Y may not)."""
+    wave_4 = WavePosition.WAVE_4
+    assert is_complex(_wave(TRIPLE, (Z, Z, F, Z, T), position=wave_4)).valid
+    result = is_complex(_wave(TRIPLE, (Z, Z, T, Z, F), position=wave_4))
+    assert result.rule_ids == (RuleId.R_CMB_2,)
 
 
-def test_parser_emits_wxyxz_with_labels_w_x_y_xx_z() -> None:
-    """A five-component combination is ``wxyxz`` with children W, X, Y, XX, Z."""
-    prices = (
-        fractal_prices((100.0, 80.0), "z")
-        + fractal_prices((80.0, 92.0, 84.0, 90.0, 86.0, 88.0), "33333")[1:]
-        + fractal_prices((88.0, 70.0, 78.0, 60.0), "z3z")[1:]
-    )
-    outcome = analyze_pivots(pivots_from_prices(prices), max_depth=2)
-    triples = [c for c in outcome.counts if c.structure is StructureKind.WXYXZ]
+def test_parser_emits_triple_with_labels_w_x_y_xx_z() -> None:
+    """Five zigzag components are a ``triple_zigzag`` with children W, X, Y, XX, Z."""
+    outcome = analyze_pivots(pivots_from_prices(TRIPLE_ZIGZAG), max_depth=2)
+    triples = [c for c in outcome.counts if c.structure is StructureKind.TRIPLE_ZIGZAG]
     assert triples
     for count in triples:
         assert [child.label for child in count.children] == ["W", "X", "Y", "XX", "Z"]
-    assert all(
-        len(c.children) == 3 for c in outcome.counts if c.structure is StructureKind.WXY
-    )
-    assert wave_node_to_dict(triples[0])["structure"] == "wxyxz"
+    assert all(len(c.children) == 3 for c in outcome.counts if c.structure in DOUBLE_STRUCTURES)
+    assert wave_node_to_dict(triples[0])["structure"] == "triple_zigzag"
 
 
-def test_wxyxz_invalidation_is_w_start() -> None:
-    """R-WXY-5 / R-WXY-4: the invalidation level of a WXYXZ is the start of W."""
-    prices = (
-        fractal_prices((100.0, 80.0), "z")
-        + fractal_prices((80.0, 92.0, 84.0, 90.0, 86.0, 88.0), "33333")[1:]
-        + fractal_prices((88.0, 70.0, 78.0, 60.0), "z3z")[1:]
-    )
-    pivots = pivots_from_prices(prices)
+def test_triple_invalidation_is_w_start() -> None:
+    """R-WXY-4: the invalidation level of a triple structure is the start of W."""
+    pivots = pivots_from_prices(TRIPLE_ZIGZAG)
     outcome = analyze_pivots(pivots, max_depth=2)
-    triple = next(c for c in outcome.counts if c.structure is StructureKind.WXYXZ)
+    triple = next(c for c in outcome.counts if c.structure is StructureKind.TRIPLE_ZIGZAG)
     level = compute_invalidation_level(triple, {p.index: p for p in pivots})
     assert level.price == 100.0
     assert level.rule_id is RuleId.R_WXY_4

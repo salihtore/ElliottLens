@@ -11,6 +11,7 @@ class RuleId(StrEnum):
 
     # 1. Measurement and pivots
     R_MEAS_1 = "R-MEAS-1"
+    R_MEAS_2 = "R-MEAS-2"
     R_PIV_1 = "R-PIV-1"
     R_PIV_2 = "R-PIV-2"
     R_PIV_3 = "R-PIV-3"
@@ -31,6 +32,9 @@ class RuleId(StrEnum):
     R_DIA_4 = "R-DIA-4"
     R_DIA_5 = "R-DIA-5"
     R_DIA_6 = "R-DIA-6"
+    R_DIA_7 = "R-DIA-7"
+    R_DIA_8 = "R-DIA-8"
+    R_DIA_9 = "R-DIA-9"
 
     # 4. Corrections
     R_ZZ_1 = "R-ZZ-1"
@@ -39,13 +43,21 @@ class RuleId(StrEnum):
     R_FLT_1 = "R-FLT-1"
     R_FLT_2 = "R-FLT-2"
     R_FLT_3 = "R-FLT-3"
+    R_FLT_4 = "R-FLT-4"
     R_TRI_1 = "R-TRI-1"
     R_TRI_2 = "R-TRI-2"
     R_WXY_1 = "R-WXY-1"
     R_WXY_2 = "R-WXY-2"
     R_WXY_3 = "R-WXY-3"
     R_WXY_4 = "R-WXY-4"
-    R_WXY_5 = "R-WXY-5"
+    R_WXY_6 = "R-WXY-6"
+    R_WXY_7 = "R-WXY-7"
+    R_MZZ_1 = "R-MZZ-1"
+    R_MZZ_2 = "R-MZZ-2"
+    R_CMB_1 = "R-CMB-1"
+    R_CMB_2 = "R-CMB-2"
+    R_CMB_3 = "R-CMB-3"
+    R_CMB_4 = "R-CMB-4"
 
     # 5. Fractal consistency
     R_FRC_1 = "R-FRC-1"
@@ -71,7 +83,10 @@ class GuidelineId(StrEnum):
     G_FIB_1 = "G-FIB-1"
     G_FIB_2 = "G-FIB-2"
     G_TIME_1 = "G-TIME-1"
-    G_DIA_1 = "G-DIA-1"
+    G_DIA_2 = "G-DIA-2"
+    G_FLT_1 = "G-FLT-1"
+    G_FLT_2 = "G-FLT-2"
+    G_FLT_3 = "G-FLT-3"
 
 
 @dataclass(frozen=True, slots=True)

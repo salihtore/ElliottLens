@@ -17,7 +17,7 @@ ALLOWED_TRIANGLE_POSITIONS: frozenset[WavePosition] = frozenset(
         WavePosition.WAVE_4,
         WavePosition.WAVE_B,
         WavePosition.WAVE_X,
-        # Final component of a W-X-Y(-X-Z); a non-final Y is rejected by is_wxy (R-WXY-2).
+        # Last component of a combo; a non-final Y is rejected by is_complex (R-CMB-2).
         WavePosition.WAVE_Y,
         WavePosition.WAVE_Z,
     }
@@ -34,7 +34,7 @@ def is_triangle(wave: Wave, *, position: WavePosition | None = None) -> Result:
         - ``R-TRI-2``: Triangle is only allowed in Wave 4, B, X, or as the final component
           (Y/Z) of a W-X-Y(-X-Z); W may not be a triangle, and a wave whose position is unknown
           (e.g. an unanchored root) may not be a triangle. Whether a Y is the *final* component
-          is checked by ``is_wxy`` (R-WXY-2).
+          is checked by ``is_complex`` (R-CMB-2).
 
     Args:
         wave: Candidate ``Wave`` to validate.

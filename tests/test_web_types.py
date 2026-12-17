@@ -119,11 +119,13 @@ def test_schema_version_constant_matches_the_api() -> None:
     assert m is not None
     # 1.4 (P23.4) -> 1.5 (P24.6: candle range, structure_changed, close endpoint)
     # -> 1.6 (P25.3: lower candles R-FRC-5, /health version, POST /labels/check)
-    # -> 1.7 (P27.2: one-tick lower_warnings).
-    assert m.group(1) == API_SCHEMA_VERSION == "1.7"
+    # -> 1.7 (P27.2: one-tick lower_warnings)
+    # -> 1.8 (P31.1: possible_role R-DIA-8, four complex structure names, triangle_ended).
+    assert m.group(1) == API_SCHEMA_VERSION == "1.8"
 
 
 def test_wave_node_carries_the_optional_lower_timeframe_fields() -> None:
     node = _interfaces()["WaveNodeDto"]
     assert node["verified_timeframe"] == (True, "string")
     assert node["lower_subwave_count"] == (True, "number")
+    assert node["triangle_ended"] == (True, "boolean")  # R-CMB-4 (P31.1)

@@ -10,11 +10,11 @@ from pydantic import BaseModel, Field, model_validator
 from elliottlens.labeling.reasons import REJECTION_REASON_CODES
 from elliottlens.parser.decision import CountStatus
 from elliottlens.pivots.types import PivotKind
-from elliottlens.scoring.ranking import DEFAULT_TOP_K
+from elliottlens.scoring.ranking import DEFAULT_TOP_K, PossibleRole
 
 # /analyze response schema. 1.0: implicit (no field, OpenAPI "0.0.1"); 1.1 (P16.2/P16.3):
-# ``score_breakdown.diagonal_overlap`` (G-DIA-1), ``ranked_counts[].end_provisional`` (R-DEC-5).
-# 1.2 (P18.2): single ``diagonal`` + ``diagonal_variant`` (R-DIA-2/3), ``wxyxz`` (R-WXY-5).
+# ``score_breakdown.diagonal_overlap``, ``ranked_counts[].end_provisional`` (R-DEC-5).
+# 1.2 (P18.2): single ``diagonal`` + ``diagonal_variant`` (R-DIA-2/3), ``wxyxz``.
 # 1.3 (P20.3): ``ranked_counts[].in_progress.tentative_extreme`` (R-DEC-5, information only).
 # 1.4 (P22.3): ``ranked_counts[].in_progress.overshoot_extreme`` (R-DEC-5, information only;
 # P22.1) and the ``include_candles`` query parameter (P22.2; false -> ``candles: []``).
@@ -27,7 +27,10 @@ from elliottlens.scoring.ranking import DEFAULT_TOP_K
 # 1.7 (P27.2): lower candles within one price tick of a bar's high/low are accepted (data
 # consistency, not an Elliott rule) and listed in ``lower_warnings`` (``LOWER_CANDLES_TICK``);
 # ``POST /labels/check`` reports them as ``LBL-LOWER-TICK`` warnings.
-API_SCHEMA_VERSION: str = "1.7"
+# 1.8 (P31): the structures ``double_zigzag``, ``triple_zigzag``, ``double_combo`` and
+# ``triple_combo`` replace ``wxy``/``wxyxz`` (R-WXY-1); ``ranked_counts[].possible_role``
+# (R-DIA-8); optional tree key ``triangle_ended`` (R-CMB-4).
+API_SCHEMA_VERSION: str = "1.8"
 
 
 class CandleIn(BaseModel):
@@ -78,7 +81,7 @@ class ScoreBreakdownOut(BaseModel):
     fibonacci: float
     alternation: float
     time_ratio: float
-    # G-DIA-1: share of the tree's diagonals whose wave 4 enters wave 1 (1.0 without diagonal).
+    # R-DIA-7: share of the tree's diagonals whose wave 4 enters wave 1 (1.0 without diagonal).
     diagonal_overlap: float = 1.0
 
 
@@ -161,6 +164,10 @@ class RankedCountOut(BaseModel):
     # R-DEC-5 geçici bitiş (P16.3): price after the end passed the end pivot in the count's
     # direction; the last wave is open ("5?", "C?"). Valid, not an invalidation, no rank effect.
     end_provisional: bool = False
+    # R-DIA-8 (P31.1): a finished triple zigzag/combo whose end price later passed, with an
+    # opposite pivot in between, is no correction: possibly wave 1 of a 3-3-3-3-3 diagonal.
+    # Recent mode only; ``end_provisional`` is then false and waves 2-5 are not labeled.
+    possible_role: PossibleRole | None = None
 
 
 class RuleRejectionDiagnostic(BaseModel):

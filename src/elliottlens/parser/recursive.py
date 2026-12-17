@@ -21,6 +21,13 @@ from typing import Protocol
 from elliottlens.parser.invalidation import invalidation_breached_by_own_legs
 from elliottlens.pivots.types import Pivot
 from elliottlens.rules import RuleId, Violation
+from elliottlens.validators.complex import APPLIED_RULES as COMPLEX_RULES
+from elliottlens.validators.complex import (
+    DOUBLE_LABELS,
+    TRIPLE_LABELS,
+    complex_structure,
+    is_complex,
+)
 from elliottlens.validators.diagonal import (
     APPLIED_RULES as DIAGONAL_RULES,
 )
@@ -35,9 +42,14 @@ from elliottlens.validators.impulse import APPLIED_RULES as IMPULSE_RULES
 from elliottlens.validators.impulse import is_impulse
 from elliottlens.validators.triangle import APPLIED_RULES as TRIANGLE_RULES
 from elliottlens.validators.triangle import is_triangle
-from elliottlens.validators.types import Leg, Result, StructureKind, Wave, WavePosition
-from elliottlens.validators.wxy import APPLIED_RULES as WXY_RULES
-from elliottlens.validators.wxy import WXYXZ_LABELS, is_wxy
+from elliottlens.validators.types import (
+    COMBO_STRUCTURES,
+    Leg,
+    Result,
+    StructureKind,
+    Wave,
+    WavePosition,
+)
 from elliottlens.validators.zigzag import APPLIED_RULES as ZIGZAG_RULES
 from elliottlens.validators.zigzag import is_zigzag
 
@@ -76,12 +88,12 @@ _PRICE_ONLY_IMPULSE_LEGS: tuple[StructureKind, ...] = (
 _PRICE_ONLY_DIAGONAL_LEGS: tuple[StructureKind, ...] = (StructureKind.CORRECTIVE,) * 5
 
 # Pattern families evaluated per child-position set: children receive the positions of
-# their parent type (R-TRI-2: e.g. X or the final Y/Z of a W-X-Y(-X-Z) may be a triangle,
-# W and wave 2 may not; a non-final Y triangle is rejected by is_wxy, R-WXY-2).
+# their parent type (R-TRI-2: e.g. X or the last Y/Z of a combo may be a triangle, W and
+# wave 2 may not; a non-final Y triangle is rejected by is_complex, R-CMB-2).
 MOTIVE_FAMILY: str = "motive"
 TRIANGLE_FAMILY: str = "triangle"
 ABC_FAMILY: str = "abc"
-WXY_FAMILY: str = "wxy"
+COMPLEX_FAMILY: str = "complex"
 
 IMPULSE_LABELS: tuple[str, ...] = ("1", "2", "3", "4", "5")
 IMPULSE_POSITIONS: tuple[WavePosition, ...] = (
@@ -105,15 +117,13 @@ TRIANGLE_POSITIONS: tuple[WavePosition, ...] = (
     WavePosition.WAVE_D,
     WavePosition.WAVE_E,
 )
-WXY_3_LABELS: tuple[str, ...] = ("W", "X", "Y")
-WXY_3_POSITIONS: tuple[WavePosition, ...] = (
+# R-WXY-1: a double structure is labeled W-X-Y, a triple one W-X-Y-XX-Z.
+DOUBLE_POSITIONS: tuple[WavePosition, ...] = (
     WavePosition.WAVE_W,
     WavePosition.WAVE_X,
     WavePosition.WAVE_Y,
 )
-# R-WXY-5: the triple three ``wxyxz`` is labeled W-X-Y-XX-Z.
-WXY_5_LABELS: tuple[str, ...] = WXYXZ_LABELS
-WXY_5_POSITIONS: tuple[WavePosition, ...] = (
+TRIPLE_POSITIONS: tuple[WavePosition, ...] = (
     WavePosition.WAVE_W,
     WavePosition.WAVE_X,
     WavePosition.WAVE_Y,
@@ -149,6 +159,8 @@ class WaveNode:
         lower_subwave_count: R-FRC-5: number of sub-waves verified on the lower timeframe.
             Such a leg has no ``children`` (its sub-waves are in the lower candles' index
             space); degree and labels are unchanged.
+        triangle_ended: R-CMB-4: such a childless leg is a combo whose last component is a
+            triangle (``is_triangle_ended`` reads both this flag and the children).
     """
 
     structure: StructureKind
@@ -165,6 +177,16 @@ class WaveNode:
     diagonal_variant: str | None = None
     verified_timeframe: str | None = None
     lower_subwave_count: int = 0
+    triangle_ended: bool = False
+
+    @property
+    def is_triangle_ended(self) -> bool:
+        """R-CMB-4: a combo whose last component (Y or Z) is a triangle."""
+        if self.structure not in COMBO_STRUCTURES:
+            return False
+        if self.children:
+            return self.children[-1].structure is StructureKind.TRIANGLE
+        return self.triangle_ended
 
     @property
     def verified_scale(self) -> int | None:
@@ -206,10 +228,12 @@ _STRUCTURE_PRIORITY: dict[StructureKind, int] = {
     StructureKind.FLAT: 2,
     StructureKind.DIAGONAL: 3,
     StructureKind.TRIANGLE: 5,
-    StructureKind.WXY: 6,
-    StructureKind.WXYXZ: 7,
-    StructureKind.CORRECTIVE: 8,
-    StructureKind.UNKNOWN: 9,
+    StructureKind.DOUBLE_ZIGZAG: 6,
+    StructureKind.DOUBLE_COMBO: 7,
+    StructureKind.TRIPLE_ZIGZAG: 8,
+    StructureKind.TRIPLE_COMBO: 9,
+    StructureKind.CORRECTIVE: 10,
+    StructureKind.UNKNOWN: 11,
 }
 
 
@@ -238,7 +262,13 @@ def _node_to_full_leg(node: WaveNode, pivots_by_bar: dict[int, Pivot]) -> Leg:
             and not node.lower_subwave_count
         ),
         lower_subwave_count=node.lower_subwave_count,
+        triangle_ended=node.is_triangle_ended,
     )
+
+
+def _option_key(node: WaveNode) -> tuple[StructureKind, bool]:
+    """What a parent's rules distinguish in a leg: its structure and R-CMB-4's triangle end."""
+    return node.structure, node.is_triangle_ended
 
 
 def wave_node_to_wave(
@@ -744,13 +774,13 @@ class RecursiveParser:
             )
 
         if remaining_depth > 0:
-            # 5-leg patterns: IMPULSE, DIAGONAL, TRIANGLE, triple three WXYXZ.
+            # 5-leg patterns: IMPULSE, DIAGONAL, TRIANGLE, triple zigzag and triple combo.
             # Children get the positions of the parent type (R-TRI-2, R-DIA-5).
             if span_len >= FIVE_LEG_COUNT:
                 for family, child_positions in (
                     (MOTIVE_FAMILY, IMPULSE_POSITIONS),
                     (TRIANGLE_FAMILY, TRIANGLE_POSITIONS),
-                    (WXY_FAMILY, WXY_5_POSITIONS),
+                    (COMPLEX_FAMILY, TRIPLE_POSITIONS),
                 ):
                     for boundaries, child_opts in self._viable_groupings(
                         pivots,
@@ -770,11 +800,11 @@ class RecursiveParser:
                             )
                         )
 
-            # 3-leg patterns: ZIGZAG, FLAT (children A-B-C), double WXY (children W-X-Y)
+            # 3-leg patterns: ZIGZAG, FLAT (children A-B-C), double zigzag/combo (W-X-Y)
             if span_len >= THREE_LEG_COUNT:
                 for family, child_positions in (
                     (ABC_FAMILY, ABC_POSITIONS),
-                    (WXY_FAMILY, WXY_3_POSITIONS),
+                    (COMPLEX_FAMILY, DOUBLE_POSITIONS),
                 ):
                     for boundaries, child_opts in self._viable_groupings(
                         pivots,
@@ -789,6 +819,7 @@ class RecursiveParser:
                                 pivots_by_bar,
                                 child_opts,
                                 tuple(pivots[i] for i in boundaries),
+                                position=position,
                                 family=family,
                             )
                         )
@@ -809,14 +840,14 @@ class RecursiveParser:
             if sort_key not in unique_by_key:
                 unique_by_key[sort_key] = node
 
-        per_kind_count: dict[StructureKind, int] = {}
+        per_kind_count: dict[tuple[StructureKind, bool], int] = {}
         bounded: list[WaveNode] = []
         for sort_key in sorted(unique_by_key.keys()):
             node = unique_by_key[sort_key]
-            seen = per_kind_count.get(node.structure, 0)
+            seen = per_kind_count.get(_option_key(node), 0)
             if seen < self.max_counts_per_span:
                 bounded.append(node)
-                per_kind_count[node.structure] = seen + 1
+                per_kind_count[_option_key(node)] = seen + 1
 
         ordered = tuple(bounded)
         self._memo[key] = ordered
@@ -837,7 +868,8 @@ class RecursiveParser:
         Same boundaries and order as ``generate_leg_groupings`` (alternating, non-zero legs,
         lexicographic), but a boundary is only extended when the leg it closes parses
         (memoized), so dead groupings are never enumerated. Child options keep one
-        representative per structure to avoid combinatorial blow-up.
+        representative per structure (a triangle-ended combo counts as its own, R-CMB-4) to
+        avoid combinatorial blow-up.
         """
         leg_count = len(positions)
         prices = [p.price for p in pivots]
@@ -864,9 +896,9 @@ class RecursiveParser:
                 remaining_depth=remaining_depth - 1,
                 position=positions[slot],
             )
-            by_struct: dict[StructureKind, WaveNode] = {}
+            by_struct: dict[tuple[StructureKind, bool], WaveNode] = {}
             for opt in opts:
-                by_struct.setdefault(opt.structure, opt)
+                by_struct.setdefault(_option_key(opt), opt)
             reduced = tuple(by_struct.values())
             self._child_memo[key] = reduced
             return reduced
@@ -1050,8 +1082,8 @@ class RecursiveParser:
     def _holds_own_invalidation(self, node: WaveNode, pivots_by_bar: dict[int, Pivot]) -> bool:
         """Reject a node whose own legs already broke its invalidation level (P11.7).
 
-        E.g. an interior pivot of wave 2 below wave 1's start (R-IMP-1) or of X beyond W's
-        start (R-WXY-3/4); wick prices, equality allowed (R-MEAS-1).
+        E.g. an interior pivot of wave 2 below wave 1's start (R-IMP-1); wick prices,
+        equality allowed (R-MEAS-1).
         """
         level = invalidation_breached_by_own_legs(node, pivots_by_bar)
         if level is None:
@@ -1150,25 +1182,8 @@ class RecursiveParser:
                     )
                 )
 
-            if family == WXY_FAMILY and self._is_valid(is_wxy(wave)):
-                children = tuple(
-                    _redegree(combo[i], degree=1, label=WXY_5_LABELS[i])
-                    for i in range(FIVE_LEG_COUNT)
-                )
-                # R-WXY-5: the five-component combination is the triple three ``wxyxz``.
-                found.append(
-                    WaveNode(
-                        structure=StructureKind.WXYXZ,
-                        degree=0,
-                        label="wxyxz",
-                        start_pivot_index=boundary_bars[0],
-                        end_pivot_index=boundary_bars[-1],
-                        pivot_indices=boundary_bars,
-                        rules_used=WXY_RULES,
-                        children=children,
-                        verification_scale=boundary_pivots[0].scale,
-                    )
-                )
+            if family == COMPLEX_FAMILY and self._is_valid(is_complex(wave)):
+                found.append(_complex_node(wave, combo, boundary_pivots, TRIPLE_LABELS))
 
         return found
 
@@ -1178,6 +1193,7 @@ class RecursiveParser:
         child_options: list[tuple[WaveNode, ...]],
         boundary_pivots: tuple[Pivot, ...],
         *,
+        position: WavePosition | None,
         family: str,
     ) -> list[WaveNode]:
         boundary_bars = tuple(p.index for p in boundary_pivots)
@@ -1187,7 +1203,7 @@ class RecursiveParser:
             legs = tuple(
                 _node_to_full_leg(combo[i], pivots_by_bar) for i in range(THREE_LEG_COUNT)
             )
-            wave = Wave(legs=legs)
+            wave = Wave(legs=legs, position=position)
 
             if family == ABC_FAMILY and self._is_valid(is_zigzag(wave)):
                 children = tuple(
@@ -1227,26 +1243,36 @@ class RecursiveParser:
                     )
                 )
 
-            if family == WXY_FAMILY and self._is_valid(is_wxy(wave)):
-                children = tuple(
-                    _redegree(combo[i], degree=1, label=WXY_3_LABELS[i])
-                    for i in range(THREE_LEG_COUNT)
-                )
-                found.append(
-                    WaveNode(
-                        structure=StructureKind.WXY,
-                        degree=0,
-                        label="wxy",
-                        start_pivot_index=boundary_bars[0],
-                        end_pivot_index=boundary_bars[-1],
-                        pivot_indices=boundary_bars,
-                        rules_used=WXY_RULES,
-                        children=children,
-                        verification_scale=boundary_pivots[0].scale,
-                    )
-                )
+            if family == COMPLEX_FAMILY and self._is_valid(is_complex(wave)):
+                found.append(_complex_node(wave, combo, boundary_pivots, DOUBLE_LABELS))
 
         return found
+
+
+def _complex_node(
+    wave: Wave,
+    children: tuple[WaveNode, ...],
+    boundary_pivots: tuple[Pivot, ...],
+    labels: tuple[str, ...],
+) -> WaveNode:
+    """Node of a validated complex correction, typed by its components (R-WXY-1)."""
+    structure = complex_structure(wave)
+    assert structure is not None  # validated: 3 or 5 legs
+    bars = tuple(p.index for p in boundary_pivots)
+    return WaveNode(
+        structure=structure,
+        degree=0,
+        label=structure.value,
+        start_pivot_index=bars[0],
+        end_pivot_index=bars[-1],
+        pivot_indices=bars,
+        rules_used=COMPLEX_RULES[structure],
+        children=tuple(
+            _redegree(child, degree=1, label=label)
+            for child, label in zip(children, labels, strict=True)
+        ),
+        verification_scale=boundary_pivots[0].scale,
+    )
 
 
 def parse_pivots(

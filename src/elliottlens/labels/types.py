@@ -9,6 +9,7 @@ from typing import Literal
 
 from elliottlens.data.schema import OHLCVSeries
 from elliottlens.parser.lower_tf import LowerTimeframeInput
+from elliottlens.validators.types import StructureKind
 
 PivotKind = Literal["H", "L"]
 
@@ -22,8 +23,21 @@ STRUCTURE_LABELS: dict[str, tuple[str, ...]] = {
     "flat": ("0", "A", "B", "C"),
     "triangle": ("0", "A", "B", "C", "D", "E"),
     "wxy": ("0", "W", "X", "Y"),
-    "wxyxz": ("0", "W", "X", "Y", "XX", "Z"),  # R-WXY-5
+    "wxyxz": ("0", "W", "X", "Y", "XX", "Z"),
 }
+
+# R-WXY-1 (P31): labels written before the four complex types do not say which type they are.
+# They stay as written; a rule check or a comparison accepts either possible type.
+UNTYPED_COMPLEX_LABELS: dict[str, tuple[StructureKind, ...]] = {
+    "wxy": (StructureKind.DOUBLE_ZIGZAG, StructureKind.DOUBLE_COMBO),
+    "wxyxz": (StructureKind.TRIPLE_ZIGZAG, StructureKind.TRIPLE_COMBO),
+}
+
+
+def label_structures(root_structure: str) -> tuple[StructureKind, ...]:
+    """The structure kinds a label's ``root_structure`` may mean (R-DIA-2 aliases resolved)."""
+    untyped = UNTYPED_COMPLEX_LABELS.get(root_structure)
+    return (StructureKind(root_structure),) if untyped is None else untyped
 
 
 @dataclass(frozen=True, slots=True)
