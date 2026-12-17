@@ -136,6 +136,7 @@ P30 onaylandı ve raporları donduruldu. Açık soru (1m alt aralığı) Faz 21'
   - Seçenekler: (a) 1s kalır (1m bacakları alt veride doğrulanmaz); (b) 1m için 15s (API eşlemesi ve backfill değişir, kural değişmez; R-FRC-5'in "tek alt zaman dilimi" şartı korunur); (c) 5s; (d) 15s, ama önce daha çok 1m etiketle yeniden ölçülür.
   - Öneri: (d). İki etiket ve 18 bacak, eşlemeyi değiştirmek için az; 15s yönü açık.
   - 2026-12-12 Karar (insan): 1s kalır. Faz 21'e ertelendi: Faz 21'de daha çok 1m etiketle yeniden ölçülecek; soru o zamana kadar açık kalır.
+- [ ] İç yapı doğrulaması: alt dalga arama ölçeği bacak uzunluğuna bağlansın mı; alt veride R-PIV-6 dış mumunda iki sıralama denensin mi. Kaynak: `docs/quality/diag_gold_engine.md`. Önce gevşeme deneyi.
 
 ## Günlük
 (2026-12-06 | P10.6 | Kullanıcı kararıyla güvenilir insan onaylı XRP (C) altın etiket bulunmadığından altın regresyon ertelendi; Faz 10 kapısı bekleniyor | docs)
