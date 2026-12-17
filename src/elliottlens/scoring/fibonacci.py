@@ -13,7 +13,7 @@ from elliottlens.scoring.config import (
     FibonacciTargetSpec,
     load_fibonacci_config,
 )
-from elliottlens.validators.flat import flat_kind_of_ratio
+from elliottlens.validators.flat import FlatKind, flat_kind
 from elliottlens.validators.types import StructureKind
 
 APPLIED_GUIDELINES: tuple[GuidelineId, ...] = (
@@ -37,9 +37,11 @@ def ratio_proximity(actual: float, spec: FibonacciTargetSpec) -> float:
     return math.exp(-0.5 * (min_dist / spec.sigma) ** 2)
 
 
-def _score_flat(b_ratio: float, c_ratio: float, cfg: FibonacciConfig) -> float:
+def _score_flat(
+    kind: FlatKind | None, b_ratio: float, c_ratio: float, cfg: FibonacciConfig
+) -> float:
     """G-FLT-1, G-FLT-2: expanded flats score B/A and C/A, the other kinds only a long C."""
-    if flat_kind_of_ratio(b_ratio) == "expanded":
+    if kind == "expanded":
         s_b = ratio_proximity(b_ratio, cfg.flat_expanded_b_vs_a)
         s_c = ratio_proximity(c_ratio, cfg.flat_expanded_c_vs_a)
         return (s_b + s_c) / 2.0
@@ -102,7 +104,12 @@ def score_fibonacci(
 
     if node.structure is StructureKind.FLAT and len(lengths) == THREE_WAVE_COUNT:
         wa, wb, wc = lengths
-        return _score_flat(wb / wa, wc / wa, cfg)
+        kind = flat_kind(
+            pivots_by_bar[children[0].start_pivot_index].price,
+            pivots_by_bar[children[0].end_pivot_index].price,
+            pivots_by_bar[children[1].end_pivot_index].price,
+        )
+        return _score_flat(kind, wb / wa, wc / wa, cfg)
 
     if node.structure is StructureKind.ZIGZAG and len(lengths) == THREE_WAVE_COUNT:
         wa, wb, wc = lengths

@@ -5,9 +5,11 @@ The invalidation level of a flat (R-FLT-4) is computed in ``parser.invalidation`
 
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import Literal
 
 from elliottlens.rules import RuleId, Violation
+from elliottlens.validators.measure import exact_length
 from elliottlens.validators.types import Result, StructureKind, Wave
 
 FlatKind = Literal["regular", "expanded", "running"]
@@ -21,9 +23,10 @@ APPLIED_RULES: tuple[RuleId, ...] = (
 )
 
 FLAT_LEG_COUNT: int = 3
-MIN_B_RETRACEMENT: float = 0.786  # R-FLT-2: B/A below it is no flat
-REGULAR_FLAT_MAX_B_RETRACEMENT: float = 1.0  # R-FLT-2: up to it regular, above it running
-EXPANDED_FLAT_MIN_B_RETRACEMENT: float = 1.236  # R-FLT-3: from it on expanded; no upper limit
+# Limits are decimals compared with exact lengths, so B/A = limit is never rounded away.
+MIN_B_RETRACEMENT = Decimal("0.786")  # R-FLT-2: B/A below it is no flat
+REGULAR_FLAT_MAX_B_RETRACEMENT = Decimal("1.0")  # R-FLT-2: up to it regular, above it running
+EXPANDED_FLAT_MIN_B_RETRACEMENT = Decimal("1.236")  # R-FLT-3: from it on expanded; no maximum
 
 ALLOWED_C_STRUCTURES: frozenset[StructureKind] = frozenset(
     {
@@ -39,13 +42,17 @@ _KIND_RULES: dict[FlatKind, RuleId] = {
 }
 
 
-def flat_kind_of_ratio(b_ratio: float) -> FlatKind | None:
-    """R-FLT-2, R-FLT-3: the flat kind named by B/A alone; ``None`` below the minimum."""
-    if b_ratio < MIN_B_RETRACEMENT:
+def flat_kind(a_start: float, a_end: float, b_end: float) -> FlatKind | None:
+    """R-FLT-2, R-FLT-3: the flat kind named by B/A alone; ``None`` below the minimum.
+
+    B starts at A's end. The comparison is exact on the decimal prices (R-MEAS-1).
+    """
+    a, b = exact_length(a_start, a_end), exact_length(a_end, b_end)
+    if b < MIN_B_RETRACEMENT * a:
         return None
-    if b_ratio <= REGULAR_FLAT_MAX_B_RETRACEMENT:
+    if b <= REGULAR_FLAT_MAX_B_RETRACEMENT * a:
         return "regular"
-    if b_ratio < EXPANDED_FLAT_MIN_B_RETRACEMENT:
+    if b < EXPANDED_FLAT_MIN_B_RETRACEMENT * a:
         return "running"
     return "expanded"
 
@@ -104,7 +111,7 @@ def is_flat(wave: Wave, *, kind: FlatKind | None = None) -> Result:
         )
 
     b_ratio = wb.length / wa.length
-    found = flat_kind_of_ratio(b_ratio)
+    found = flat_kind(wa.start.price, wa.end.price, wb.end.price)
     if found is None:
         violations.append(
             Violation(
@@ -131,7 +138,7 @@ def classify_flat(wave: Wave) -> FlatKind | None:
     if not is_flat(wave).valid:
         return None
     wa, wb, _ = wave.legs
-    return flat_kind_of_ratio(wb.length / wa.length)
+    return flat_kind(wa.start.price, wa.end.price, wb.end.price)
 
 
 __all__ = [
@@ -142,6 +149,6 @@ __all__ = [
     "REGULAR_FLAT_MAX_B_RETRACEMENT",
     "FlatKind",
     "classify_flat",
-    "flat_kind_of_ratio",
+    "flat_kind",
     "is_flat",
 ]

@@ -184,6 +184,16 @@ def test_r_cmb_2_middle_y_is_no_triangle() -> None:
     assert RuleId.R_CMB_2 in result.rule_ids
 
 
+def test_r_wxy_3_w_y_and_z_share_one_direction() -> None:
+    assert is_complex(_wave(DOUBLE, (Z, Z, Z))).valid
+    assert is_complex(_wave(TRIPLE, (Z, Z, Z, Z, Z))).valid
+    # Y (then Z) rising although W falls cannot even be built: legs alternate direction.
+    with pytest.raises(ValueError, match="alternate direction"):
+        _wave((100.0, 80.0, 92.0, 95.0), (Z, Z, Z))
+    with pytest.raises(ValueError, match="alternate direction"):
+        _wave((100.0, 80.0, 92.0, 72.0, 84.0, 88.0), (Z, Z, Z, Z, Z))
+
+
 def test_r_wxy_6_xx_may_not_pass_the_end_of_x() -> None:
     """R-WXY-6: equality is not a violation (R-MEAS-1)."""
     equal = (100.0, 80.0, 92.0, 72.0, 92.0, 66.0)
