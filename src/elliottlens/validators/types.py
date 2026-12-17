@@ -184,6 +184,11 @@ class Leg:
             return self.subwaves[-1].structure is StructureKind.TRIANGLE
         return self.triangle_ended
 
+    @property
+    def is_triangle_like(self) -> bool:
+        """A triangle or a triangle-ended combo: the same places are closed to both (R-CMB-4)."""
+        return self.structure is StructureKind.TRIANGLE or self.is_triangle_ended_combo
+
 
 @dataclass(frozen=True, slots=True)
 class Wave:

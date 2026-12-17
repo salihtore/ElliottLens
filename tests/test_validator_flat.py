@@ -64,25 +64,24 @@ def test_r_flt_1_requires_3_3_5_structure() -> None:
     assert RuleId.R_FLT_1 in res_c.rule_ids
 
 
-def test_r_flt_2_regular_flat_80_percent_retracement_threshold() -> None:
-    """R-FLT-2: Regular flat B must retrace at least 80% of A (user-confirmed threshold)."""
-    # A = 100 -> 80 (len 20); B = 80 -> 96 (len 16 = exactly 80%) -> valid regular flat
-    exact_80 = _make_flat((100.0, 80.0, 96.0, 80.0))
-    assert is_flat(exact_80, kind="regular").valid is True
-    assert classify_flat(exact_80) == "regular"
+def test_r_flt_2_regular_flat_0786_retracement_threshold() -> None:
+    """R-FLT-2: B must retrace at least 0.786 of A (P31: 0.80 before)."""
+    # A = 100 -> 80 (len 20); B = 80 -> 95.8 (79%) -> valid regular flat
+    regular = _make_flat((100.0, 80.0, 95.8, 80.0))
+    assert is_flat(regular, kind="regular").valid is True
+    assert classify_flat(regular) == "regular"
 
-    # B retraces only 79% (15.8 / 20) -> fails R-FLT-2
-    below_80 = _make_flat((100.0, 80.0, 95.8, 79.0))
-    res = is_flat(below_80)
+    # B retraces only 78% (15.6 / 20) -> fails R-FLT-2
+    below = _make_flat((100.0, 80.0, 95.6, 79.0))
+    res = is_flat(below)
     assert res.valid is False
     assert RuleId.R_FLT_2 in res.rule_ids
-    assert classify_flat(below_80) is None
+    assert classify_flat(below) is None
 
 
-def test_r_flt_3_expanded_and_running_flat_and_138_upper_bound() -> None:
-    """R-FLT-3: Expanded (B>A start, C>A end) and Running (B>A start, C<A end) with B<=138%."""
-    # Downward A = 100 -> 80 (len 20); B = 80 -> 107.6 (len 27.6 = exactly 138% of A)
-    # Expanded: C = 107.6 -> 75.0 (below A end 80.0)
+def test_r_flt_3_expanded_and_running_flat_without_upper_bound() -> None:
+    """R-FLT-3: running below B/A = 1.236, expanded from it on; no upper limit (P31)."""
+    # Downward A = 100 -> 80 (len 20); B = 80 -> 107.6 (138% of A): expanded
     expanded = _make_flat((100.0, 80.0, 107.6, 75.0))
     assert is_flat(expanded, kind="expanded").valid is True
     assert classify_flat(expanded) == "expanded"
@@ -97,22 +96,20 @@ def test_r_flt_3_expanded_and_running_flat_and_138_upper_bound() -> None:
     assert res_mismatch.valid is False
     assert RuleId.R_FLT_3 in res_mismatch.rule_ids
 
-    # B exceeds 138% upper bound (len 28.0 / 20.0 = 140%) -> fails R-FLT-3
-    too_deep_b = _make_flat((100.0, 80.0, 108.0, 75.0))
-    res_over = is_flat(too_deep_b)
-    assert res_over.valid is False
-    assert RuleId.R_FLT_3 in res_over.rule_ids
-    assert classify_flat(too_deep_b) is None
+    # B = 140% of A: still an expanded flat (only its score drops, G-FLT-2)
+    deep_b = _make_flat((100.0, 80.0, 108.0, 75.0))
+    assert is_flat(deep_b).valid is True
+    assert classify_flat(deep_b) == "expanded"
 
 
 def test_bullish_flat_variants() -> None:
     """Upward A-B-C expanded and running flats validate symmetrically."""
-    # Upward A = 100 -> 120 (len 20); B = 120 -> 96 (120%); C = 96 -> 125 (exceeds 120)
-    up_expanded = _make_flat((100.0, 120.0, 96.0, 125.0))
+    # Upward A = 100 -> 120 (len 20); B = 120 -> 95 (125%, R-FLT-3: expanded from 1.236 on)
+    up_expanded = _make_flat((100.0, 120.0, 95.0, 125.0))
     assert is_flat(up_expanded, kind="expanded").valid is True
     assert classify_flat(up_expanded) == "expanded"
 
-    # Upward running: C = 96 -> 115 (below 120)
+    # Upward running: B = 120 -> 96 (120%)
     up_running = _make_flat((100.0, 120.0, 96.0, 115.0))
     assert is_flat(up_running, kind="running").valid is True
     assert classify_flat(up_running) == "running"

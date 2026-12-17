@@ -1,4 +1,4 @@
-"""Zigzag corrective wave validator implementing R-ZZ-1..3 and R-MEAS-1."""
+"""Zigzag corrective wave validator implementing R-ZZ-1..3 and R-MEAS-1/2 (end pivots)."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from elliottlens.validators.types import Result, StructureKind, Wave
 
 APPLIED_RULES: tuple[RuleId, ...] = (
     RuleId.R_MEAS_1,
+    RuleId.R_MEAS_2,
     RuleId.R_ZZ_1,
     RuleId.R_ZZ_2,
     RuleId.R_ZZ_3,

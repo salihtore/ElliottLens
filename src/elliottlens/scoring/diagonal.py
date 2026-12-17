@@ -43,8 +43,8 @@ def _measurable_diagonals(node: WaveNode) -> list[WaveNode]:
 def diagonal_wave4_overlaps(node: WaveNode, pivots_by_bar: Mapping[int, Pivot]) -> bool:
     """True when wave 4 of five-wave ``node`` enters wave 1's price territory (R-DIA-7).
 
-    Measured with wick pivots and no tolerance (R-MEAS-1); an exact touch of wave 1's end
-    is not entering, the same comparison R-IMP-3 uses.
+    Measured with end pivots and no tolerance (R-MEAS-2); an exact touch of wave 1's end
+    counts as entered (R-DIA-7).
     """
     if len(node.children) != FIVE_WAVE_COUNT:
         raise ValueError(f"R-DIA-7: five-wave node required, got {len(node.children)} children")
@@ -52,7 +52,7 @@ def diagonal_wave4_overlaps(node: WaveNode, pivots_by_bar: Mapping[int, Pivot]) 
     w1_start = pivots_by_bar[w1.start_pivot_index].price
     w1_end = pivots_by_bar[w1.end_pivot_index].price
     w4_end = pivots_by_bar[w4.end_pivot_index].price
-    return w4_end < w1_end if w1_end > w1_start else w4_end > w1_end
+    return w4_end <= w1_end if w1_end > w1_start else w4_end >= w1_end
 
 
 def score_diagonal_overlap(node: WaveNode, pivots_by_bar: Mapping[int, Pivot]) -> float:

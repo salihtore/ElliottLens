@@ -1,21 +1,144 @@
 {
-  "note": "P31: onaylı raporlar (P18, P19, P28) eski kural setiyle üretildi ve dondurulmuştur; dosyaları değişmez. Kural seti v2 ile aynı snapshot'tan üretilen metnin dondurulmuş metinden farkı satır satır burada yazılıdır. Koşul sabitlemedir: listede olmayan her fark testi düşürür. Yeni satır yalnızca bir kural değişikliğinin sonucuysa, kural kimliği ve gerekçesiyle eklenir.",
+  "note": "P31: onaylı raporlar (P18, P19, P28, P30) eski kural setiyle üretildi ve dondurulmuştur; dosyaları değişmez. Kural seti v2 ile aynı snapshot'tan üretilen metnin dondurulmuş metinden farkı satır satır burada yazılıdır. Koşul sabitlemedir: listede olmayan her fark testi düşürür. Yeni satır yalnızca bir kural değişikliğinin sonucuysa, kural kimliği ve gerekçesiyle eklenir. edits: [satır başı, eski metin, yeni metin].",
   "changes": [
     {
       "reports": ["P18", "P19", "P28"],
       "task": "P31.1",
       "rules": ["R-WXY-1", "R-CMB-3"],
       "reason": "wxy yapısı dört türe ayrıldı (flat içeren aday double_combo); X'in W başlangıcını geçme ihlalinin kimliği R-WXY-3 yerine R-CMB-3.",
-      "old": "| SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | 10 | — | 0 | — | — | — | — | 0 | — | — | geçerli sayım yok; en yakın reddedilen aday wxy (ölçek 10, bar 15-32-50-61): 0 -35, W -29, X -27, Y -21; ihlaller R-FRC-3 (W), R-FRC-3 (X), R-WXY-2 (Y), R-WXY-3 (X) |",
-      "new": "| SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | 10 | — | 0 | — | — | — | — | 0 | — | — | geçerli sayım yok; en yakın reddedilen aday double_combo (ölçek 10, bar 15-32-50-61): 0 -35, W -29, X -27, Y -21; ihlaller R-FRC-3 (W), R-FRC-3 (X), R-WXY-2 (Y), R-CMB-3 (X) |"
+      "edits": [
+        ["| SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | 10 |", "aday wxy (", "aday double_combo ("],
+        ["| SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | 10 |", "R-WXY-3 (X)", "R-CMB-3 (X)"],
+        ["| SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | 15 |", "aday wxy (", "aday double_combo ("],
+        ["| SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | 15 |", "R-WXY-3 (X)", "R-CMB-3 (X)"]
+      ]
     },
     {
       "reports": ["P18", "P19", "P28"],
-      "task": "P31.1",
-      "rules": ["R-WXY-1", "R-CMB-3"],
-      "reason": "Yukarıdaki ile aynı aday, ölçek 15.",
-      "old": "| SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | 15 | — | 0 | — | — | — | — | 0 | — | — | geçerli sayım yok; en yakın reddedilen aday wxy (ölçek 15, bar 15-32-50-61): 0 -35, W -29, X -27, Y -21; ihlaller R-FRC-3 (W), R-WXY-2 (Y), R-WXY-3 (X) |",
-      "new": "| SOLUSDT_1m_20261206T1830Z_20261206T1952Z#c1 | 15 | — | 0 | — | — | — | — | 0 | — | — | geçerli sayım yok; en yakın reddedilen aday double_combo (ölçek 15, bar 15-32-50-61): 0 -35, W -29, X -27, Y -21; ihlaller R-FRC-3 (W), R-WXY-2 (Y), R-CMB-3 (X) |"
+      "task": "P31.2",
+      "rules": ["R-DIA-7"],
+      "reason": "Diyagonalde 4. dalga 1. dalganın bölgesine girmek zorunda; motorun en yakın diyagonal adaylarında girmiyor.",
+      "edits": [
+        ["| SOLUSDT_15m_20261203T1330Z_20261207T0115Z#c1 | 10 |", "R-FRC-3 (2) |", "R-FRC-3 (2), R-DIA-7 (4) |"],
+        ["| SOLUSDT_15m_20261203T1330Z_20261207T0115Z#c1 | 15 |", "R-FRC-3 (4) |", "R-FRC-3 (4), R-DIA-7 (4) |"],
+        ["| SOLUSDT_15m_20261203T1330Z_20261207T0115Z#c1 | 20 |", "R-FRC-3 (4), R-DIA-3 |", "R-FRC-3 (4), R-DIA-7 (4), R-DIA-3 |"]
+      ]
+    },
+    {
+      "reports": ["P18", "P19"],
+      "task": "P31.2",
+      "rules": ["R-DIA-7", "R-DIA-2", "R-FLT-2", "R-FLT-3", "R-FLT-4", "R-MEAS-2"],
+      "reason": "Recent modundaki geçerli sayımların sayısı ve ilki değişti: örtüşmesiz diyagonaller düştü (R-DIA-7); kama şartı kalktı (R-DIA-2); flatın alt sınırı 0,786 ve üst sınırı yok (R-FLT-2, R-FLT-3), seviyesi R-FLT-4; bacak içindeki uç artık ihlal değil (R-MEAS-2).",
+      "edits": [
+        ["- recent (ikincil)", "bulunan 13;", "bulunan 16;"],
+        ["| SOLUSDT_15m_20261203T1330Z_20261207T0115Z#c1 | oto → 9 |", "| 2 |", "| 1 |"],
+        ["| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1 | oto → 7 |", "| 6 |", "| 2 |"],
+        ["| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1 | oto → 7 |", "| 39 |", "| 13 |"],
+        ["| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2 | oto → 7 |", "| 6 |", "| 2 |"],
+        ["| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2 | oto → 7 |", "| 39 |", "| 13 |"],
+        ["| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c3 | oto → 7 |", "| 6 |", "| 2 |"],
+        ["| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c3 | oto → 7 |", "| 39 |", "| 13 |"],
+        ["| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1 | 10 |", "| 20 |", "| 11 |"],
+        ["| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2 | 10 |", "| 20 |", "| 11 |"],
+        ["| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c3 | 10 |", "| 20 |", "| 11 |"]
+      ]
+    },
+    {
+      "reports": ["P28"],
+      "task": "P31.2",
+      "rules": ["R-DIA-7", "R-DIA-2", "R-FLT-2", "R-FLT-3", "R-FLT-4", "R-MEAS-2"],
+      "reason": "Yukarıdaki ile aynı nedenler; P28 raporu alt zaman dilimiyle (R-FRC-5) çalıştığı için sayılar farklı.",
+      "edits": [
+        ["- recent (ikincil)", "bulunan 13;", "bulunan 17;"],
+        ["| SOLUSDT_15m_20261203T1330Z_20261207T0115Z#c1 | 10 |", "— | 0 |", "— | 1 |"],
+        ["| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1 | oto → 7 |", "| 14 |", "| 4 |"],
+        ["| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1 | oto → 7 |", "| 97 |", "| 25 |"],
+        ["| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2 | oto → 7 |", "| 14 |", "| 4 |"],
+        ["| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2 | oto → 7 |", "| 97 |", "| 25 |"],
+        ["| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c3 | oto → 7 |", "| 14 |", "| 4 |"],
+        ["| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c3 | oto → 7 |", "| 97 |", "| 25 |"],
+        ["| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1 | 10 |", "| 28 |", "| 11 |"],
+        ["| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2 | 10 |", "| 28 |", "| 11 |"],
+        ["| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c3 | 10 |", "| 28 |", "| 11 |"]
+      ]
+    },
+    {
+      "reports": ["P18", "P19", "P28"],
+      "task": "P31.2",
+      "rules": ["R-DIA-7", "R-DIA-2", "R-FLT-2", "R-FLT-3", "R-MEAS-2"],
+      "reason": "Üç raporda da aynı olan satırlar, aynı nedenler. SOL 5m oto satırında en yakın sayım artık #1 flat; eski #4 diyagonal geçerli sayımlar arasında değil.",
+      "edits": [
+        ["| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c1 | 10 |", "| 16 |", "| 8 |"],
+        ["| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c2 | 10 |", "| 16 |", "| 8 |"],
+        ["| SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1)#c3 | 10 |", "| 16 |", "| 8 |"],
+        ["| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1 | oto → 7 |", "#4 diagonal: 0 -251, 1 -236, 2 -229, 3 -182, 4 -142, 5 +15", "#1 flat (yapı flat): 0 -251, 5 +15"],
+        ["| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2 | oto → 7 |", "#4 diagonal: 0 -251, 1 -226, 2 -217, 3 -165, 4 -123, 5 +34", "#1 flat (yapı flat): 0 -251, 5 +34"],
+        ["| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c3 | oto → 7 |", "#4 diagonal (yapı diagonal): 0 -284, W -257, X -249, Y -197, XX -159, Z +0", "#1 flat (yapı flat): 0 -284, Z +0"],
+        ["| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1 | 15 |", "| 4 |", "| 5 |"],
+        ["| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2 | 15 |", "| 4 |", "| 5 |"],
+        ["| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c3 | 15 |", "| 4 |", "| 5 |"],
+        ["| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1 | 20 |", "— | 0 |", "— | 2 |"],
+        ["| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2 | 20 |", "— | 0 |", "— | 2 |"],
+        ["| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c3 | 20 |", "— | 0 |", "— | 2 |"]
+      ]
+    },
+    {
+      "reports": ["P19"],
+      "task": "P31.2",
+      "rules": ["R-DIA-7", "R-FLT-2", "R-FLT-3"],
+      "reason": "Altın sayım satırındaki geçerli motor sayımı sayısı; sayımın kendi geçerliliği ve ihlalleri aynı.",
+      "edits": [
+        ["| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1 | diagonal | 7 | geçersiz | 5 |", "| 22 |", "| 15 |"]
+      ]
+    },
+    {
+      "reports": ["P28"],
+      "task": "P31.2",
+      "rules": ["R-DIA-7", "R-FLT-2", "R-FLT-3"],
+      "reason": "Altın sayım satırındaki geçerli motor sayımı sayısı; sayımların kendi geçerliliği ve ihlalleri aynı.",
+      "edits": [
+        ["| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1 | diagonal | 7 | geçersiz | 5 |", "| 33 |", "| 16 |"],
+        ["| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c3 | wxyxz | 7 | geçersiz | 3 |", "| 35 |", "| 17 |"]
+      ]
+    },
+    {
+      "reports": ["P28"],
+      "task": "P31.2",
+      "rules": ["R-DIA-2", "R-DIA-7"],
+      "reason": "Bacak tanısı: en yakın aday kama şartı kalkınca değişti (AVAX A, R-DIA-2); SOL 5m 300→304 bacağı örtüşmesiz olduğu için yalnızca itki olarak doğrulanıyor (R-DIA-7).",
+      "edits": [
+        ["| AVAXUSDT_1h_20261202T2100Z_20261206T1700Z#c1 | A | 50→59 | 5m |", "diagonal: R-DIA-3;", "diagonal: R-FRC-3(1);"],
+        ["| AVAXUSDT_1h_20261202T2100Z_20261206T1700Z#c1 | A | 50→59 | 7 |", "diagonal: R-DIA-3;", "diagonal: R-FRC-3(1);"],
+        ["| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2 | 1 | 300→304 |", "impulse, diagonal", "impulse"]
+      ]
+    },
+    {
+      "reports": ["P30"],
+      "task": "P31.2",
+      "rules": ["R-DIA-7"],
+      "reason": "4. dalgası 1. dalgaya girmeyen bacak artık diyagonal olarak doğrulanmıyor; V2 (eşit fitil grubu) 5s satırında bu yüzden iki bacak daha az doğrulanıyor.",
+      "edits": [
+        ["| 1m 20261206T1545Z (1)#c1 | 1 | 50→70 |", "(impulse/diagonal, ölçek 8)", "(impulse, ölçek 8)"],
+        ["| V2 eşit fitil grubu | 5s |", " 4 | 3 | 0 | 4 |", " 2 | 1 | 0 | 2 |"],
+        ["| 1m 20261206T1545Z (1)#c2 | 5 | 5s |", "doğrulandı (diagonal, ölçek 8)", "(d) diagonal: R-DIA-7(4)"],
+        ["| 1m 20261206T1545Z (1)#c3 | 5 | 5s |", "doğrulandı (diagonal, ölçek 8)", "(d) diagonal: R-DIA-7(4)"],
+        ["| 1m 20261206T1830Z#c1 | Y | 1s |", "diagonal: R-DIA-5", "diagonal: R-DIA-7(4), R-DIA-5"]
+      ]
+    },
+    {
+      "reports": ["P30"],
+      "task": "P31.2",
+      "rules": ["R-DIA-7", "R-DIA-2"],
+      "reason": "Bacak yine doğrulanmıyor; gösterilen en yakın aday değişti, çünkü diyagonal adayların ihlal sayısı değişti (örtüşme zorunlu, kama şartı yok).",
+      "edits": [
+        ["| 1m 20261206T1545Z (1)#c2 | 2 | 121→142 |", "diagonal: R-FRC-3(3), R-DIA-5", "zigzag: R-FRC-3(C), R-ZZ-1(A)"],
+        ["| 1m 20261206T1545Z (1)#c3 | 2 | 121→142 |", "diagonal: R-FRC-3(3), R-DIA-5", "zigzag: R-FRC-3(C), R-ZZ-1(A)"],
+        ["| 1m 20261206T1545Z (1)#c2 | 2 | 8: R-PIV-6;", "diagonal: R-FRC-3(3), R-DIA-5", "zigzag: R-FRC-3(C), R-ZZ-1(A)"],
+        ["| 1m 20261206T1545Z (1)#c3 | 2 | 8: R-PIV-6;", "diagonal: R-FRC-3(3), R-DIA-5", "zigzag: R-FRC-3(C), R-ZZ-1(A)"],
+        ["| 1m 20261206T1545Z (1)#c1 | 1 | 5s |", "diagonal: R-FRC-3(1)", "zigzag: R-FRC-3(A)"],
+        ["| 1m 20261206T1545Z (1)#c2 | 5 | 5s |", "diagonal: R-FRC-3(4)", "impulse: R-FRC-3(5), R-IMP-4(1)"],
+        ["| 1m 20261206T1545Z (1)#c3 | 5 | 5s |", "diagonal: R-FRC-3(4)", "impulse: R-FRC-3(5), R-IMP-4(1)"]
+      ]
     }
   ]
 }

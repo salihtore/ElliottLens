@@ -15,11 +15,11 @@ from elliottlens.parser import analyze_pivots
 from elliottlens.scoring.ranking import rank_counts
 
 # P18.2: leading/ending diagonal twins no longer exist (R-DIA-2), so the P16.2 fixture has no
-# tie. Here the root is an impulse or a diagonal on the same pivots, both with a diagonal
-# wave 1 and no 4 -> 1 overlap: every score component (G-DIA-1 included) is equal, a
-# genuine tie between two different structures.
-MAJORS = (100.0, 120.0, 110.0, 150.0, 130.0, 165.0)
-INNER = "13z1z"
+# tie. P31.2: an impulse and a diagonal share pivots only when wave 4 touches wave 1's end
+# (R-DIA-7), so the fixture is now two zigzags on the same pivots whose A is an impulse or a
+# diagonal: every score component is equal.
+MAJORS = (100.0, 120.0, 110.0, 150.0, 120.0, 165.0)
+INNER = "5155z"
 
 
 def _key(rc) -> tuple[object, ...]:  # type: ignore[no-untyped-def]

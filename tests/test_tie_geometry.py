@@ -43,12 +43,22 @@ def test_rules_quote_contains_r_dia_and_r_imp_3_lines() -> None:
 
 
 def test_real_xrp_n10_top_four_tie_geometry(real_xrp_series: OHLCVSeries) -> None:
-    section = "\n".join(dr.tie_geometry_section(real_xrp_series))
-    assert "99-360-386-572-619-960" in section
-    # P18.2 (R-DIA-2): one diagonal structure, so the impulse whose wave 1 was a leading or an
-    # ending diagonal is a single count; #1 has no tie partner any more (P16.2: tie group 1).
-    assert "| 1 | — | impulse | 99-360-386-572-619-960 | diagonal |" in section
-    assert "| 3 | — | diagonal | 99-360-386-572-619-960 |" in section
-    assert "leading_diagonal |" not in section and "ending_diagonal |" not in section
-    assert "hayır" in section  # wave 4 does not enter wave 1
-    assert "genişliyor" in section
+    section = dr.tie_geometry_section(real_xrp_series)
+    rows = [line for line in section if line.startswith("| ") and "sıra" not in line]
+    # P31.2: until P30 the first counts were the impulse and the diagonal on
+    # 99-360-386-572-619-960, whose wave 4 does not enter wave 1. Such a diagonal is no
+    # diagonal any more (R-DIA-7), neither as the root nor as the impulse's wave 1.
+    counts = dr.rank_all_counts(real_xrp_series, 10).ranked_counts
+    assert (99, 360, 386, 572, 619, 960) not in {rc.count.pivot_indices for rc in counts}
+    top = [rc for rc in counts[:4] if len(rc.count.pivot_indices) == 6]
+    assert len(rows) == len(top)
+    for row, rc in zip(rows, top, strict=True):
+        assert "-".join(str(b) for b in rc.count.pivot_indices) in row
+        assert rc.count.structure.value in row
+    # Every five-wave diagonal among the counts overlaps.
+    by_bar = {p.index: p for scale in dr.levels_for(real_xrp_series, 10)[1].values() for p in scale}
+    diagonals = [rc.count for rc in counts if rc.count.structure.value == "diagonal"]
+    assert diagonals
+    for node in diagonals:
+        prices = [by_bar[bar].price for bar in node.pivot_indices]
+        assert dr.five_wave_geometry(node.pivot_indices, prices).overlap >= 0.0

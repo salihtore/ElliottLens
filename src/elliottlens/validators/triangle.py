@@ -1,17 +1,30 @@
-"""Triangle corrective wave validator implementing R-TRI-1..2 and R-MEAS-1."""
+"""Triangle corrective wave validator implementing R-TRI-1..2 and R-MEAS-1/2."""
 
 from __future__ import annotations
 
 from elliottlens.rules import RuleId, Violation
-from elliottlens.validators.types import Result, Wave, WavePosition
+from elliottlens.validators.types import (
+    MULTIPLE_ZIGZAG_STRUCTURES,
+    Result,
+    StructureKind,
+    Wave,
+    WavePosition,
+)
 
 APPLIED_RULES: tuple[RuleId, ...] = (
     RuleId.R_MEAS_1,
+    RuleId.R_MEAS_2,
     RuleId.R_TRI_1,
     RuleId.R_TRI_2,
 )
 
 TRIANGLE_LEG_COUNT: int = 5
+# R-TRI-1: no combo and no triangle (a leg only known to be corrective is not excluded, R-FRC-2).
+ALLOWED_LEG_STRUCTURES: frozenset[StructureKind] = MULTIPLE_ZIGZAG_STRUCTURES | {
+    StructureKind.ZIGZAG,
+    StructureKind.FLAT,
+    StructureKind.CORRECTIVE,
+}
 ALLOWED_TRIANGLE_POSITIONS: frozenset[WavePosition] = frozenset(
     {
         WavePosition.WAVE_4,
@@ -29,12 +42,15 @@ def is_triangle(wave: Wave, *, position: WavePosition | None = None) -> Result:
 
     Implements:
         - ``R-MEAS-1``: Exact wick comparisons, zero tolerance; exact equality is not a violation.
-        - ``R-TRI-1``: 3-3-3-3-3 (a-b-c-d-e) corrective legs with strictly converging
-          A-C and B-D trendlines and Wave E contained within Wave C's boundary.
+        - ``R-MEAS-2``: leg END pivots only.
+        - ``R-TRI-1``: 3-3-3-3-3 (a-b-c-d-e), every leg a zigzag, multiple zigzag or flat, with
+          strictly converging A-C and B-D trendlines (one of them may be horizontal) and Wave E
+          contained within Wave C's boundary.
         - ``R-TRI-2``: Triangle is only allowed in Wave 4, B, X, or as the final component
-          (Y/Z) of a W-X-Y(-X-Z); W may not be a triangle, and a wave whose position is unknown
-          (e.g. an unanchored root) may not be a triangle. Whether a Y is the *final* component
-          is checked by ``is_complex`` (R-CMB-2).
+          (Y/Z) of a combo; W may not be a triangle, and a wave whose position is unknown
+          (e.g. an unanchored root) may not be a triangle. The parent's validator decides the
+          rest: no flat B (``is_flat``), no first X of a triple and no non-final Y
+          (``is_complex``), and where a triangle-ended combo may stand (R-CMB-4).
 
     Args:
         wave: Candidate ``Wave`` to validate.
@@ -75,11 +91,12 @@ def is_triangle(wave: Wave, *, position: WavePosition | None = None) -> Result:
     wa, wb, wc, wd, we = wave.legs
     labels = ("A", "B", "C", "D", "E")
     for label, leg in zip(labels, wave.legs, strict=True):
-        if not leg.is_corrective_structure:
+        if leg.structure not in ALLOWED_LEG_STRUCTURES:
             violations.append(
                 Violation(
                     RuleId.R_TRI_1,
-                    f"Triangle Wave {label} must be corrective (3-wave), got {leg.structure.value}",
+                    f"Triangle Wave {label} must be a zigzag, multiple zigzag or flat, "
+                    f"got {leg.structure.value}",
                 )
             )
 

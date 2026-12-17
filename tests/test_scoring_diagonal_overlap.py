@@ -4,7 +4,7 @@ P31.1: the overlap itself is the rule R-DIA-7 now; the old guideline id G-DIA-1 
 
 A diagonal (R-DIA-2: one structure since P18.2) whose wave 4 does not enter wave 1's price territory lowers
 the count's guideline score. Applied to every diagonal node in the tree; a count without a
-measurable diagonal is not reduced. Exact touch is not entering (R-MEAS-1, as in R-IMP-3).
+measurable diagonal is not reduced. An exact touch counts as entered (R-DIA-7).
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ from elliottlens.validators import StructureKind
 NO_OVERLAP = ((0, 100.0), (10, 120.0), (16, 110.0), (30, 150.0), (38, 130.0), (50, 165.0))
 # Wave 4 end 115 enters wave 1 territory (below 120).
 OVERLAP = ((0, 100.0), (10, 120.0), (16, 110.0), (30, 150.0), (38, 115.0), (50, 165.0))
-# Wave 4 end exactly at wave 1 end: touch, not entering (R-MEAS-1).
+# Wave 4 end exactly at wave 1 end: the touch counts as entered (R-DIA-7).
 TOUCH = ((0, 100.0), (10, 120.0), (16, 110.0), (30, 150.0), (38, 120.0), (50, 165.0))
 
 
@@ -92,7 +92,8 @@ def test_guideline_id_is_declared() -> None:
 
 @pytest.mark.parametrize(
     ("spec", "expected"),
-    [(NO_OVERLAP, False), (OVERLAP, True), (TOUCH, False)],
+    # P31.2: the exact touch counts as entered (R-DIA-7, exception to R-MEAS-1).
+    [(NO_OVERLAP, False), (OVERLAP, True), (TOUCH, True)],
 )
 def test_overlap_measurement_up(spec: tuple[tuple[int, float], ...], expected: bool) -> None:
     pivots = _pivots(spec)
@@ -193,16 +194,14 @@ def test_overlapping_diagonal_is_not_reduced() -> None:
     assert dia.diagonal_overlap == 1.0
 
 
-def test_ranking_puts_impulse_before_non_overlapping_diagonal_and_splits_the_tie() -> None:
+def test_a_non_overlapping_diagonal_is_no_count_any_more() -> None:
+    """P31.2: until P30 the guideline only ranked it behind the impulse; R-DIA-7 removes it."""
     majors = (100.0, 120.0, 110.0, 150.0, 130.0, 165.0)  # wave 4 above wave 1 end
     pivots = pivots_from_prices(fractal_prices(majors, "53535"))
     outcome = analyze_pivots(pivots, max_depth=2)
     ranked = rank_counts(outcome, pivots, top_k=len(outcome.counts)).ranked_counts
     full = [rc for rc in ranked if rc.count.pivot_indices == ranked[0].count.pivot_indices]
-    kinds = [rc.count.structure for rc in full]
-    assert StructureKind.IMPULSE in kinds and StructureKind.DIAGONAL in kinds
-    first_dia = kinds.index(StructureKind.DIAGONAL)
-    assert all(k is StructureKind.IMPULSE for k in kinds[:first_dia])
-    imp_groups = {rc.tie_group for rc in full if rc.count.structure is StructureKind.IMPULSE}
-    dia_groups = {rc.tie_group for rc in full if rc.count.structure is StructureKind.DIAGONAL}
-    assert not (imp_groups & dia_groups - {None})
+    assert {rc.count.structure for rc in full} == {StructureKind.IMPULSE}
+    assert all(
+        rc.score_breakdown.diagonal_overlap == 1.0 for rc in ranked
+    )  # every returned diagonal overlaps

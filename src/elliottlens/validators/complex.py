@@ -12,7 +12,6 @@ from elliottlens.rules import RuleId, Violation
 from elliottlens.validators.types import (
     COMBO_STRUCTURES,
     TRIPLE_STRUCTURES,
-    Leg,
     Result,
     StructureKind,
     Wave,
@@ -103,7 +102,7 @@ def _component_violations(labels: tuple[str, ...], wave: Wave) -> list[Violation
                         f"got {leg.structure.value}",
                     )
                 )
-            elif triple and idx == 1 and _is_triangle_like(leg):
+            elif triple and idx == 1 and leg.is_triangle_like:
                 found.append(
                     Violation(
                         RuleId.R_WXY_1,
@@ -135,10 +134,6 @@ def _component_violations(labels: tuple[str, ...], wave: Wave) -> list[Violation
             )
         )
     return found
-
-
-def _is_triangle_like(leg: Leg) -> bool:
-    return leg.structure is StructureKind.TRIANGLE or leg.is_triangle_ended_combo
 
 
 def _type_violations(structure: StructureKind, wave: Wave) -> list[Violation]:

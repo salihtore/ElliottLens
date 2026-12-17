@@ -71,6 +71,7 @@ GEOMETRIC_THREE_RULES: tuple[RuleId, ...] = (RuleId.R_FRC_2, RuleId.R_FRC_4)
 # R-FRC-4: 5 sub-legs verified as a 5-wave; only price rules apply at base degree.
 GEOMETRIC_IMPULSE_RULES: tuple[RuleId, ...] = (
     RuleId.R_MEAS_1,
+    RuleId.R_MEAS_2,
     RuleId.R_IMP_1,
     RuleId.R_IMP_2,
     RuleId.R_IMP_3,
@@ -601,9 +602,12 @@ class RecursiveParser:
         for offset in RECENT_END_OFFSETS:
             end_pos = last_pos - offset
             for start_pos in range(end_pos - THREE_LEG_COUNT + 1):
-                # P15.4: a root range whose endpoint kinds oppose its move is never a count.
-                if KIND_MISMATCH_PRUNING and not leg_kinds_match(
-                    pivot_tuple[start_pos], pivot_tuple[end_pos]
+                # P15.4: 3 or 5 kind-matched legs always run between pivots of opposite kinds.
+                # Their prices may still oppose the first leg: B/A has no upper limit in a
+                # flat (R-FLT-3), so its C may end before A's start.
+                if (
+                    KIND_MISMATCH_PRUNING
+                    and pivot_tuple[start_pos].kind == pivot_tuple[end_pos].kind
                 ):
                     continue
                 raw = self._parse_span(
@@ -1082,8 +1086,8 @@ class RecursiveParser:
     def _holds_own_invalidation(self, node: WaveNode, pivots_by_bar: dict[int, Pivot]) -> bool:
         """Reject a node whose own legs already broke its invalidation level (P11.7).
 
-        E.g. an interior pivot of wave 2 below wave 1's start (R-IMP-1); wick prices,
-        equality allowed (R-MEAS-1).
+        Leg END pivots only: an extreme inside a leg is no violation (R-MEAS-2); equality is
+        allowed (R-MEAS-1).
         """
         level = invalidation_breached_by_own_legs(node, pivots_by_bar)
         if level is None:

@@ -1,16 +1,15 @@
-"""Structural invalidation levels of parsed counts (R-IMP-1, R-DIA-6, R-ZZ-2, R-FLT-3,
-R-TRI-1, R-WXY-4) and the own-leg breach check used by the parser (P11.7)."""
+"""Structural invalidation levels of parsed counts (R-IMP-1, R-DIA-6, R-ZZ-2, R-FLT-4,
+R-TRI-1, R-WXY-4) and the own-leg breach check used by the parser (P11.7, R-MEAS-2)."""
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from elliottlens.data.schema import Candle
 from elliottlens.pivots.types import Pivot
 from elliottlens.rules import RuleId
-from elliottlens.validators.flat import FLAT_MAX_B_RETRACEMENT
 from elliottlens.validators.types import TRIPLE_STRUCTURES, StructureKind
 
 if TYPE_CHECKING:
@@ -63,14 +62,16 @@ def compute_invalidation_level(
         )
 
     if node.structure is StructureKind.FLAT and node.children:
-        wa_end = pivots_by_bar[node.children[0].end_pivot_index].price
-        limit = origin + (FLAT_MAX_B_RETRACEMENT - 1.0) * (origin - wa_end)
+        wave_a, wave_b = node.children[0], node.children[1]
+        first_up = pivots_by_bar[wave_a.end_pivot_index].price > origin
+        b_end = pivots_by_bar[wave_b.end_pivot_index].price
+        limit = min(origin, b_end) if first_up else max(origin, b_end)
         return InvalidationLevel(
             price=limit,
-            rule_id=RuleId.R_FLT_3,
+            rule_id=RuleId.R_FLT_4,
             reason=(
-                f"Break beyond {FLAT_MAX_B_RETRACEMENT * 100:.0f}% Wave A retracement "
-                f"({limit}) invalidates flat"
+                f"Break beyond the more extreme of Wave A origin ({origin}) and Wave B end "
+                f"({b_end}) invalidates flat"
             ),
         )
 
@@ -89,20 +90,15 @@ def compute_invalidation_level(
     )
 
 
-def _subtree_bars(node: WaveNode) -> Iterator[int]:
-    yield from node.pivot_indices
-    for child in node.children:
-        yield from _subtree_bars(child)
-
-
 def invalidation_breached_by_own_legs(
     node: WaveNode,
     pivots_by_bar: Mapping[int, Pivot],
 ) -> InvalidationLevel | None:
-    """Return the invalidation level when a pivot of ``node``'s own subtree already broke it.
+    """Return the invalidation level when the END pivot of one of ``node``'s legs broke it.
 
-    A count may not be born invalid: for an up-starting pattern no own pivot may lie below the
-    level, for a down-starting one none above it (wicks; equality is not a breach, R-MEAS-1).
+    A count may not be born invalid: for an up-starting pattern no leg may end below the
+    level, for a down-starting one none above it (equality is not a breach, R-MEAS-1). A more
+    extreme price inside a leg is no violation (R-MEAS-2).
     Returns ``None`` when the level holds or ``node`` has no rule-defined level.
     """
     if not node.children or node.structure in NO_INVALIDATION_STRUCTURES:
@@ -112,8 +108,8 @@ def invalidation_breached_by_own_legs(
         pivots_by_bar[node.children[0].end_pivot_index].price
         > pivots_by_bar[node.start_pivot_index].price
     )
-    for bar in _subtree_bars(node):
-        price = pivots_by_bar[bar].price
+    for child in node.children:
+        price = pivots_by_bar[child.end_pivot_index].price
         if (first_up and price < level.price) or (not first_up and price > level.price):
             return level
     return None

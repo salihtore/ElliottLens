@@ -28,8 +28,8 @@ def _walk(node: WaveNode) -> Iterator[WaveNode]:
 
 
 def _span_prices(node: WaveNode, by_bar: dict[int, Pivot]) -> list[float]:
-    bars = {i for sub in _walk(node) for i in sub.pivot_indices}
-    return [by_bar[i].price for i in bars]
+    """End prices of the node's own legs (R-MEAS-2: an extreme inside a leg is no violation)."""
+    return [by_bar[child.end_pivot_index].price for child in node.children]
 
 
 def _assert_invalidation_not_breached(node: WaveNode, by_bar: dict[int, Pivot]) -> None:
@@ -126,13 +126,16 @@ def test_invariant_4_invalidation_never_breached_by_own_legs() -> None:
     assert checked > 0
 
 
-def test_invariant_4_interior_breach_of_wave_one_start_rejects_impulse() -> None:
-    """R-IMP-1: wave 2's interior may not break wave 1's start either (wick, R-MEAS-1)."""
-    # Wave 2 (120 -> 105) first drops to 98, below wave 1's start (100).
+def test_invariant_4_wave_two_ending_below_wave_one_start_rejects_impulse() -> None:
+    """R-IMP-1, R-MEAS-2: wave 2's END may not lie beyond wave 1's start.
+
+    P31.2: an extreme inside wave 2 is no violation any more (R-MEAS-2); that positive case is
+    ``test_rules_p31_validators.test_r_meas_2_an_interior_extreme_is_no_violation``.
+    """
     prices = (
         fractal_prices((100.0, 120.0), "5")
-        + (98.0, 110.0, 105.0)
-        + fractal_prices((105.0, 150.0, 130.0, 165.0), "535")[1:]
+        + (105.0, 110.0, 98.0)
+        + fractal_prices((98.0, 150.0, 130.0, 165.0), "535")[1:]
     )
     pivots = pivots_from_prices(prices)
     outcome = analyze_pivots(pivots, max_depth=1)

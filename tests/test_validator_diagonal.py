@@ -1,5 +1,7 @@
 """Tests for diagonal wave validator is_diagonal (P3.3, R-DIA-1..6, R-MEAS-1).
 
+P31.2: R-DIA-4/5/7/9 of rule set v2 are in ``test_rules_p31_validators.py``.
+
 P18.2 (R-DIA-2/3/5, human decision): leading and ending diagonals are one ``diagonal``;
 5-3-5-3-5 or 3-3-3-3-3 in every allowed position (1, 5, A, C; never 3).
 """
@@ -69,8 +71,8 @@ def test_r_dia_1_overlap_allowed_and_wave3_not_shortest() -> None:
     assert RuleId.R_DIA_1 in res.rule_ids
 
 
-def test_r_dia_2_diagonal_wedge_contracting_and_expanding() -> None:
-    """R-DIA-2: one diagonal structure; contracting or expanding wedge, never parallel."""
+def test_r_dia_2_diagonal_contracting_expanding_or_parallel() -> None:
+    """R-DIA-2: one diagonal structure; P31: no wedge condition, parallel lines are valid."""
     # Contracting bearish ending diagonal:
     # W1=20 (200->180), W2=12 (180->192), W3=18 (192->174), W4=10 (174->184), W5=14 (184->170)
     bear_contracting = _make_wave((200.0, 180.0, 192.0, 174.0, 184.0, 170.0), ALL_ZIGZAG)
@@ -85,12 +87,12 @@ def test_r_dia_2_diagonal_wedge_contracting_and_expanding() -> None:
     five_three_five = _make_wave((100.0, 120.0, 108.0, 126.0, 115.0, 130.0), FIVE_THREE_FIVE)
     assert is_diagonal(five_three_five).valid is True
 
-    # Invalid: parallel channel (s_13 == s_24) is neither contracting nor expanding wedge
-    # p1=120 @5, p3=130 @15 (slope +1.0); p2=105 @10, p4=115 @20 (slope +1.0)
+    # Parallel channel: p1=120 @5, p3=130 @15 (slope +1.0); p2=105 @10, p4=115 @20 (slope +1.0)
     parallel = _make_wave((100.0, 120.0, 105.0, 130.0, 115.0, 140.0), ALL_ZIGZAG)
-    res_parallel = is_diagonal(parallel)
-    assert res_parallel.valid is False
-    assert RuleId.R_DIA_2 in res_parallel.rule_ids
+    assert is_diagonal(parallel).valid is True
+
+    three_legs = _make_wave((100.0, 120.0, 105.0, 130.0), ALL_ZIGZAG[:3])
+    assert is_diagonal(three_legs).rule_ids == (RuleId.R_DIA_2,)
 
 
 def test_r_dia_3_diagonal_allows_53535_or_33333() -> None:

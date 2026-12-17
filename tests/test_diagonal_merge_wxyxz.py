@@ -138,7 +138,10 @@ def test_diagonal_never_wave_3(structures: tuple[StructureKind, ...]) -> None:
 
 
 def test_other_diagonal_rules_still_hold() -> None:
-    """R-DIA-1, R-DIA-4, R-DIA-6 and the wedge (R-DIA-2) apply to every diagonal."""
+    """R-DIA-1, R-DIA-4, R-DIA-6 and the 4 -> 1 overlap (R-DIA-7) apply to every diagonal.
+
+    P31.2: the wedge condition is gone from R-DIA-2; parallel lines are valid.
+    """
     short_w3 = is_diagonal(_wave((100.0, 120.0, 112.0, 122.0, 116.0, 131.0), (Z,) * 5))
     assert RuleId.R_DIA_1 in short_w3.rule_ids
     flat_w2 = is_diagonal(_wave(WEDGE, (I, F, I, Z, I)))
@@ -146,7 +149,9 @@ def test_other_diagonal_rules_still_hold() -> None:
     broken_w2 = is_diagonal(_wave((100.0, 120.0, 99.5, 126.0, 115.0, 130.0), (Z,) * 5))
     assert RuleId.R_DIA_6 in broken_w2.rule_ids
     parallel = is_diagonal(_wave((100.0, 120.0, 105.0, 130.0, 115.0, 140.0), (I, Z, I, Z, I)))
-    assert RuleId.R_DIA_2 in parallel.rule_ids
+    assert parallel.valid
+    no_overlap = is_diagonal(_wave((100.0, 120.0, 105.0, 130.0, 121.0, 140.0), (I, Z, I, Z, I)))
+    assert RuleId.R_DIA_7 in no_overlap.rule_ids
 
 
 def test_diagonal_slots_of_impulse_and_zigzag() -> None:
