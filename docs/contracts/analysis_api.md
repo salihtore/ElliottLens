@@ -232,7 +232,7 @@ Kısaltılmış örnek: gerçek bir yanıttan alındı (XRPUSDT 5m, 1000 mum, `p
     {
       "rank": 1,
       "confidence": 0.5741951792506296,
-      "score_breakdown": {"total": 0.5741951792506296, "fibonacci": 0.6526464985613877, "alternation": 0.2618825269488634, "time_ratio": 0.9207310386770127, "diagonal_overlap": 0.5},
+      "score_breakdown": {"total": 0.5741951792506296, "fibonacci": 0.6526464985613877, "alternation": 0.2618825269488634, "time_ratio": 0.9207310386770127, "diagonal_overlap": 1.0, "diagonal_shape": 0.5},
       "invalidation": {"price": 0.9621, "rule_id": "R-IMP-1", "reason": "Break beyond Wave 1 origin (0.9621) invalidates impulse count"},
       "tree": {
         "degree": 0, "label": "root", "structure": "impulse",
@@ -313,7 +313,7 @@ Oturum hataları tek biçimdedir. `issues[].index`, gönderilen `candles` (alt m
   - 1.4 → 1.5: `AnalyzeResponse.candle_count` / `first_timestamp` / `last_timestamp`, `SessionOut.structure_changed`, `POST /sessions/{session_id}/close`; aynı değerli mumun yeniden gönderimi `409` yerine `200` (idempotent; yalnızca daha önce hata olan bir durumu kabul eder); ağaç pivotlarının `pivots` ∪ `verification_pivots` içinde bulunması sözleşmede garanti.
   - 1.5 → 1.6: isteğe bağlı `lower_candles` / `lower_interval` (`POST /analyze`, `POST /sessions`, `POST /sessions/{session_id}/candles`; R-FRC-5), ağaç düğümünde isteğe bağlı `verified_timeframe` / `lower_subwave_count`, `LOWER_*` hata kodları, `HealthResponse.version` / `api_schema_version`, `POST /labels/check` (isteğe bağlı `lower_candles_csv`, yanıtta `short_leg_min_candles`). Alt veri göndermeyen istemci için yanıt değişmez (`api_schema_version` dışında).
   - 1.6 → 1.7: alt mum tutarlılığında 1 tick tolerans (veri tutarlılık denetimi, kural değil); `AnalyzeResponse.lower_warnings` (`LowerWarningOut`, kod `LOWER_CANDLES_TICK`); `POST /labels/check`'te `LBL-LOWER-TICK` uyarısı. Daha önce `422` olan 1 tick'lik farklar artık kabul edilir; alt veri göndermeyen istemci için yanıta yalnızca `"lower_warnings": []` eklenir.
-  - 1.7 → 1.8 (kural seti v2, Faz 31): `ranked_counts[].possible_role` (R-DIA-8); ağaç düğümünde isteğe bağlı `triangle_ended` (R-CMB-4). `structure` değerlerinden `wxy` ve `wxyxz` kalktı; yerlerine `double_zigzag`, `double_combo`, `triple_zigzag`, `triple_combo` geldi (R-WXY-1). Yapı adına göre davranan istemci bu dört adı tanımalıdır. Kurallar değiştiği için aynı mumların sayımları ve sırası da değişebilir.
+  - 1.7 → 1.8 (kural seti v2, Faz 31): `ranked_counts[].possible_role` (R-DIA-8); ağaç düğümünde isteğe bağlı `triangle_ended` (R-CMB-4); `score_breakdown.diagonal_shape` (G-DIA-2: ağaçtaki diyagonallerin genişlemeyen payı, diyagonal yoksa 1). `score_breakdown.diagonal_overlap` kullanımdan kalktı: örtüşme artık kuraldır (R-DIA-7), alan 2.0'a kadar hep `1.0` döner. `structure` değerlerinden `wxy` ve `wxyxz` kalktı; yerlerine `double_zigzag`, `double_combo`, `triple_zigzag`, `triple_combo` geldi (R-WXY-1). Yapı adına göre davranan istemci bu dört adı tanımalıdır. Kurallar değiştiği için aynı mumların sayımları ve sırası da değişebilir.
 - Alan kaldırmak ya da bir alanın anlamını değiştirmek büyük sürüm artışıdır (2.0).
 - Oturum uç noktaları (`/sessions`) 1.3 ile eklendi.
 

@@ -139,6 +139,17 @@
         ["| 1m 20261206T1545Z (1)#c2 | 5 | 5s |", "diagonal: R-FRC-3(4)", "impulse: R-FRC-3(5), R-IMP-4(1)"],
         ["| 1m 20261206T1545Z (1)#c3 | 5 | 5s |", "diagonal: R-FRC-3(4)", "impulse: R-FRC-3(5), R-IMP-4(1)"]
       ]
+    },
+    {
+      "reports": ["P28"],
+      "task": "P31.3",
+      "rules": ["G-FLT-1", "G-FLT-2", "G-FLT-3"],
+      "reason": "Yalnızca sıra: flatın oran hedefleri zigzagdan ayrıldı ve flat çarpanları eklendi; aynı pivotlardaki en yakın sayımlardan #1 artık zigzag. Geçerli sayım kümesi aynı.",
+      "edits": [
+        ["| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c1 | oto → 7 |", "#1 flat (yapı flat)", "#1 zigzag (yapı zigzag)"],
+        ["| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c2 | oto → 7 |", "#1 flat (yapı flat)", "#1 zigzag (yapı zigzag)"],
+        ["| SOLUSDT_5m_20261205T1535Z_20261206T2320Z#c3 | oto → 7 |", "#1 flat (yapı flat)", "#1 zigzag (yapı zigzag)"]
+      ]
     }
   ]
 }

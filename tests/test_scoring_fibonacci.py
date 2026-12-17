@@ -97,8 +97,17 @@ def test_custom_yaml_parameters_change_fibonacci_score(tmp_path: Path) -> None:
   wave_c_vs_a:
     targets: [1.0]
     sigma: 0.3
-  wave_b_vs_a:
+  zigzag_b_vs_a:
     targets: [0.5]
+    sigma: 0.3
+  flat_expanded_b_vs_a:
+    targets: [1.3]
+    sigma: 0.3
+  flat_c_vs_a:
+    targets: [1.3]
+    sigma: 0.3
+  flat_expanded_c_vs_a:
+    targets: [1.3]
     sigma: 0.3
 """,
         encoding="utf-8",

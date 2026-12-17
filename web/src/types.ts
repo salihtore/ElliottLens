@@ -51,8 +51,10 @@ export interface ScoreBreakdownDto {
   fibonacci: number;
   alternation: number;
   time_ratio: number;
-  /** R-DIA-7 (P16.2): share of the tree's diagonals whose wave 4 enters wave 1. */
+  /** Deprecated (schema 1.8): the overlap is a rule now (R-DIA-7); always 1. */
   diagonal_overlap?: number;
+  /** G-DIA-2 (schema 1.8): share of the tree's diagonals that do not expand. */
+  diagonal_shape?: number;
 }
 
 export interface InvalidationDto {

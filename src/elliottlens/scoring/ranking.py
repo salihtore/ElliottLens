@@ -71,7 +71,7 @@ def _ranking_sort_key(
         -round(breakdown.fibonacci, 12),
         -round(breakdown.alternation, 12),
         -round(breakdown.time_ratio, 12),
-        -round(breakdown.diagonal_overlap, 12),
+        -round(breakdown.diagonal_shape, 12),
         _node_sort_key(node),
     )
 
@@ -85,7 +85,9 @@ def _tie_key(item: tuple[WaveNode, ScoreBreakdown, bool]) -> tuple[object, ...]:
         round(breakdown.alternation, 12),
         round(breakdown.time_ratio, 12),
         breakdown.truncated_c_count,
-        round(breakdown.diagonal_overlap, 12),
+        round(breakdown.diagonal_shape, 12),
+        breakdown.flat_b_over_max_count,
+        breakdown.flat_triple_leg_count,
         invalidated,
     )
 

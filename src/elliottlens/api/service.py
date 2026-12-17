@@ -606,7 +606,7 @@ def assemble_analysis(
                     fibonacci=rc.score_breakdown.fibonacci,
                     alternation=rc.score_breakdown.alternation,
                     time_ratio=rc.score_breakdown.time_ratio,
-                    diagonal_overlap=rc.score_breakdown.diagonal_overlap,
+                    diagonal_shape=rc.score_breakdown.diagonal_shape,
                 ),
                 invalidation=InvalidationOut(
                     price=rc.invalidation.price,

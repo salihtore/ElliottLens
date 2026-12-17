@@ -9,8 +9,9 @@ from elliottlens.parser.recursive import WaveNode
 from elliottlens.pivots.types import Pivot
 from elliottlens.scoring.alternation import score_alternation
 from elliottlens.scoring.config import ScoringConfig, load_scoring_config
-from elliottlens.scoring.diagonal import NO_DIAGONAL_SCORE, score_diagonal_overlap
+from elliottlens.scoring.diagonal import NO_DIAGONAL_SCORE, score_diagonal_shape
 from elliottlens.scoring.fibonacci import score_fibonacci
+from elliottlens.scoring.flat import count_flat_b_over_max, count_flat_triple_legs
 from elliottlens.scoring.time_ratio import score_time_ratio
 from elliottlens.validators.types import StructureKind
 
@@ -26,8 +27,10 @@ class ScoreBreakdown:
     alternation: float
     time_ratio: float
     truncated_c_count: int = 0
-    # R-DIA-7: share of the tree's diagonals whose wave 4 enters wave 1 (1.0 without diagonal).
-    diagonal_overlap: float = NO_DIAGONAL_SCORE
+    # G-DIA-2: share of the tree's diagonals that do not expand (1.0 without diagonal).
+    diagonal_shape: float = NO_DIAGONAL_SCORE
+    flat_b_over_max_count: int = 0  # G-FLT-2: flats with B/A > 1.382
+    flat_triple_leg_count: int = 0  # G-FLT-3: flats with a triple structure as A or B
 
 
 def _walk(node: WaveNode) -> list[WaveNode]:
@@ -61,29 +64,36 @@ def score_count(
 ) -> ScoreBreakdown:
     """Compute a deterministic weighted score breakdown for a valid ``WaveNode``.
 
-    Guidelines (G-FIB, G-ALT, G-TIME) and the diagonal component (R-DIA-7 overlap until
-    G-DIA-2 replaces it, P31.3) form a weighted sum; each truncated-c zigzag in the tree
-    multiplies it by ``config.truncated_c_factor`` (R-ZZ-3: "puanı düşürülür").
+    Guidelines (G-FIB, G-ALT, G-TIME, G-DIA-2) form a weighted sum. It is multiplied, per
+    node in the tree, by ``truncated_c_factor`` for a truncated-c zigzag (R-ZZ-3: "puanı
+    düşürülür"), ``flat_b_over_max_factor`` for a flat with B/A > 1.382 (G-FLT-2) and
+    ``flat_triple_leg_factor`` for a flat with a triple structure as A or B (G-FLT-3).
     """
     cfg = config if config is not None else load_scoring_config()
     fib = score_fibonacci(node, pivots_by_bar, config=cfg.fibonacci)
     alt = score_alternation(node, pivots_by_bar)
     tim = score_time_ratio(node)
-    dia = score_diagonal_overlap(node, pivots_by_bar)
+    dia = score_diagonal_shape(node, pivots_by_bar)
 
     w = cfg.weights
     truncated = count_truncated_c(node, pivots_by_bar)
+    b_over_max = count_flat_b_over_max(node, pivots_by_bar)
+    triple_legs = count_flat_triple_legs(node)
     total = (
-        w.fibonacci * fib + w.alternation * alt + w.time_ratio * tim + w.diagonal_overlap * dia
+        w.fibonacci * fib + w.alternation * alt + w.time_ratio * tim + w.diagonal_shape * dia
     )
     total *= cfg.truncated_c_factor**truncated
+    total *= cfg.flat_b_over_max_factor**b_over_max
+    total *= cfg.flat_triple_leg_factor**triple_legs
     return ScoreBreakdown(
         total=total,
         fibonacci=fib,
         alternation=alt,
         time_ratio=tim,
         truncated_c_count=truncated,
-        diagonal_overlap=dia,
+        diagonal_shape=dia,
+        flat_b_over_max_count=b_over_max,
+        flat_triple_leg_count=triple_legs,
     )
 
 

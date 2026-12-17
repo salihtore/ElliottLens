@@ -20,7 +20,7 @@ from elliottlens.parser.recursive import (
 )
 from elliottlens.pivots.types import Pivot
 from elliottlens.rules import RuleId
-from elliottlens.validators.types import StructureKind, WavePosition
+from elliottlens.validators.types import StructureKind, WavePosition, structures_alternate
 
 CountStatus = Literal["counted", "corrective_or_uncertain"]
 
@@ -61,12 +61,13 @@ class ParseOutcome:
 
 
 def _has_alternation(node: WaveNode) -> bool:
-    """Return True if a 5-wave count has distinct Wave 2 and Wave 4 structures (G-ALT-1/R-DEC-1)."""
-    if len(node.children) < MIN_CHILDREN_FOR_ALTERNATION:
+    """True if an impulse's waves 2 and 4 are one sharp, one sideways (G-ALT-1, R-DEC-1)."""
+    if (
+        node.structure is not StructureKind.IMPULSE
+        or len(node.children) < MIN_CHILDREN_FOR_ALTERNATION
+    ):
         return False
-    w2_struct = node.children[1].structure
-    w4_struct = node.children[3].structure
-    return w2_struct != w4_struct
+    return structures_alternate(node.children[1].structure, node.children[3].structure)
 
 
 def coverage(node: WaveNode) -> int:

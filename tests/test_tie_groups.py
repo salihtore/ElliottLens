@@ -17,8 +17,9 @@ from elliottlens.scoring.ranking import rank_counts
 # P18.2: leading/ending diagonal twins no longer exist (R-DIA-2), so the P16.2 fixture has no
 # tie. P31.2: an impulse and a diagonal share pivots only when wave 4 touches wave 1's end
 # (R-DIA-7), so the fixture is now two zigzags on the same pivots whose A is an impulse or a
-# diagonal: every score component is equal.
-MAJORS = (100.0, 120.0, 110.0, 150.0, 120.0, 165.0)
+# diagonal: every score component is equal. P31.3: the diagonal must not expand, G-DIA-2 would
+# break the tie.
+MAJORS = (100.0, 130.0, 115.0, 150.0, 130.0, 160.0)
 INNER = "5155z"
 
 
@@ -31,7 +32,9 @@ def _key(rc) -> tuple[object, ...]:  # type: ignore[no-untyped-def]
         round(b.alternation, 12),
         round(b.time_ratio, 12),
         b.truncated_c_count,
-        round(b.diagonal_overlap, 12),
+        round(b.diagonal_shape, 12),
+        b.flat_b_over_max_count,
+        b.flat_triple_leg_count,
         rc.invalidated_by_price,
     )
 

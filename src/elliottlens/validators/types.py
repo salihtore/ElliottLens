@@ -71,6 +71,21 @@ TRIPLE_STRUCTURES: frozenset[StructureKind] = frozenset(
 )
 COMPLEX_STRUCTURES: frozenset[StructureKind] = DOUBLE_STRUCTURES | TRIPLE_STRUCTURES
 
+# G-ALT-1 classes: sharp = zigzag types, sideways = flat, triangle and combos.
+SHARP_STRUCTURES: frozenset[StructureKind] = MULTIPLE_ZIGZAG_STRUCTURES | {StructureKind.ZIGZAG}
+SIDEWAYS_STRUCTURES: frozenset[StructureKind] = COMBO_STRUCTURES | {
+    StructureKind.FLAT,
+    StructureKind.TRIANGLE,
+}
+
+
+def structures_alternate(first: StructureKind, second: StructureKind) -> bool:
+    """G-ALT-1: one of the two corrections is sharp and the other is sideways."""
+    return (first in SHARP_STRUCTURES and second in SIDEWAYS_STRUCTURES) or (
+        first in SIDEWAYS_STRUCTURES and second in SHARP_STRUCTURES
+    )
+
+
 CORRECTIVE_STRUCTURES: frozenset[StructureKind] = COMPLEX_STRUCTURES | frozenset(
     {
         StructureKind.ZIGZAG,
@@ -319,6 +334,8 @@ __all__ = [
     "DOUBLE_STRUCTURES",
     "MOTIVE_STRUCTURES",
     "MULTIPLE_ZIGZAG_STRUCTURES",
+    "SHARP_STRUCTURES",
+    "SIDEWAYS_STRUCTURES",
     "STRUCTURE_ALIASES",
     "TRIPLE_STRUCTURES",
     "Direction",
@@ -327,4 +344,5 @@ __all__ = [
     "StructureKind",
     "Wave",
     "WavePosition",
+    "structures_alternate",
 ]

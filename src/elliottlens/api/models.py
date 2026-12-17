@@ -29,7 +29,8 @@ from elliottlens.scoring.ranking import DEFAULT_TOP_K, PossibleRole
 # ``POST /labels/check`` reports them as ``LBL-LOWER-TICK`` warnings.
 # 1.8 (P31): the structures ``double_zigzag``, ``triple_zigzag``, ``double_combo`` and
 # ``triple_combo`` replace ``wxy``/``wxyxz`` (R-WXY-1); ``ranked_counts[].possible_role``
-# (R-DIA-8); optional tree key ``triangle_ended`` (R-CMB-4).
+# (R-DIA-8); optional tree key ``triangle_ended`` (R-CMB-4); ``score_breakdown.diagonal_shape``
+# (G-DIA-2), ``score_breakdown.diagonal_overlap`` is deprecated and always 1.0 (R-DIA-7).
 API_SCHEMA_VERSION: str = "1.8"
 
 
@@ -81,8 +82,10 @@ class ScoreBreakdownOut(BaseModel):
     fibonacci: float
     alternation: float
     time_ratio: float
-    # R-DIA-7: share of the tree's diagonals whose wave 4 enters wave 1 (1.0 without diagonal).
+    # Deprecated since 1.8: the overlap is a rule (R-DIA-7), every returned diagonal has it.
     diagonal_overlap: float = 1.0
+    # G-DIA-2: share of the tree's diagonals that do not expand (1.0 without diagonal).
+    diagonal_shape: float = 1.0
 
 
 class InvalidationOut(BaseModel):
