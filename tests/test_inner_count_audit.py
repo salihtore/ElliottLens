@@ -7,9 +7,10 @@ valid inner count verifies the leg with its structure, an invalid one leaves it 
 source ``engine``). The analysis (``/analyze``) is unchanged; reports made before P32 keep the
 engine-only audit (P32 human decision 4).
 
-Synthetic series: a zigzag 0-A-B-C whose wave A is an impulse two levels deep (each of its five
-waves subdivides again), B and C one level deep. With the parser's depth budget the engine does
-not verify leg A; the hand-made inner count of A (and of A's wave 3) does.
+Synthetic series (``tests/nested_fixtures.py``, P32.4): a zigzag 0-A-B-C whose wave A is an
+impulse two levels deep (each of its five waves subdivides again), B and C one level deep. With
+the parser's depth budget the engine does not verify leg A; the hand-made inner count of A (and
+of A's wave 3) does.
 """
 
 from __future__ import annotations
@@ -22,8 +23,16 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from fractal_fixtures import subdivide
-from label_helpers import make_count, series_from_vertices
+from nested_fixtures import (
+    A_WAVES,
+    BASE_SCALE,
+    MAJORS,
+    SERIES,
+    W3_WAVES,
+    inner_a,
+    inner_w3,
+    zigzag,
+)
 from script_loader import load_script
 
 from elliottlens.api.app import create_app
@@ -53,65 +62,9 @@ ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "tests" / "fixtures" / "labels"
 STEM = "SYNUSDT_1h_20260101T0000Z_20260102T0700Z"
 
-STEP = 2  # bars between two finest pivots
-BASE_SCALE = 4
-SUB_KINDS = {"5": "53535", "3": "535"}
-
-
-def _expand(start: float, end: float, kind: str, depth: int) -> list[float]:
-    """Interior + end prices of a ``kind`` (``"5"`` motive, ``"3"`` corrective) leg."""
-    points = subdivide(start, end, kind)
-    if depth <= 1:
-        return points
-    out: list[float] = []
-    for (a, b), sub in zip(
-        zip([start, *points[:-1]], points, strict=True), SUB_KINDS[kind], strict=True
-    ):
-        out.extend(_expand(a, b, sub, depth - 1))
-    return out
-
-
-def _leaves(kind: str, depth: int) -> int:
-    """Finest legs of a ``kind`` leg subdivided ``depth`` levels."""
-    if depth == 0:
-        return 1
-    return sum(_leaves(sub, depth - 1) for sub in SUB_KINDS[kind])
-
-
-# Zigzag 0=100 -> A=130 -> B=118 -> C=145; A two levels below its five waves.
-LEGS = ((100.0, 130.0, "5", 3), (130.0, 118.0, "3", 2), (118.0, 145.0, "5", 2))
-PRICES = [112.0, 100.0]
-MAJORS = [1]
-for _a, _b, _kind, _depth in LEGS:
-    PRICES.extend(_expand(_a, _b, _kind, _depth))
-    MAJORS.append(len(PRICES) - 1)
-PRICES.append(125.0)
-SERIES = series_from_vertices([(i * STEP, p) for i, p in enumerate(PRICES)])
-
-A_WAVES = [MAJORS[0]]
-for _kind in SUB_KINDS["5"]:
-    A_WAVES.append(A_WAVES[-1] + _leaves(_kind, 2))
-W3_WAVES = [A_WAVES[2]]
-for _kind in SUB_KINDS["5"]:
-    W3_WAVES.append(W3_WAVES[-1] + _leaves(_kind, 1))
-
-
-def _count(structure: str, labels: str, positions: list[int], count_id: str) -> LabelCount:
-    """Every count here starts on a low (the series rises)."""
-    kinds = "LH" * 3
-    return make_count(
-        SERIES,
-        structure,
-        [(lab, i * STEP, kinds[n]) for n, (lab, i) in enumerate(zip(labels, positions, strict=True))],
-        count_id,
-    )
-
-
-ZIGZAG = _count("zigzag", "0ABC", MAJORS, "c1")
-INNER_A = replace(_count("impulse", "012345", A_WAVES, "c2"), parent_id="c1", parent_label="A")
-INNER_W3 = replace(
-    _count("impulse", "012345", W3_WAVES, "c3"), parent_id="c2", parent_label="3"
-)
+ZIGZAG = zigzag("c1")
+INNER_A = inner_a("c2", "c1")
+INNER_W3 = inner_w3("c3", "c2")
 # The same pivots as a diagonal: wave 4 does not enter wave 1 (R-DIA-7), so it is invalid.
 DIAGONAL_A = replace(INNER_A, root_structure="diagonal")
 DIAGONAL_W3 = replace(INNER_W3, root_structure="diagonal")

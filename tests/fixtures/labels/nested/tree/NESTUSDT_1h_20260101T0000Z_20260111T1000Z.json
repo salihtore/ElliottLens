@@ -1,0 +1,130 @@
+{
+  "schema_version": 2,
+  "symbol": "NESTUSDT",
+  "interval": "1h",
+  "candles_file": "NESTUSDT_1h_20260101T0000Z_20260111T1000Z.csv",
+  "labeler": "synthetic",
+  "created_at": "2026-12-18T00:00:00Z",
+  "counts": [
+    {
+      "id": "r1",
+      "root_structure": "zigzag",
+      "degree": "minor",
+      "confidence": "mid",
+      "is_primary": true,
+      "parent_id": null,
+      "parent_label": null,
+      "pivots": [
+        {"time": "2026-01-01T02:00:00Z", "price": 99.5, "kind": "L", "label": "0"},
+        {"time": "2026-01-08T12:00:00Z", "price": 130.5, "kind": "H", "label": "A"},
+        {"time": "2026-01-09T14:00:00Z", "price": 117.5, "kind": "L", "label": "B"},
+        {"time": "2026-01-11T08:00:00Z", "price": 145.5, "kind": "H", "label": "C"}
+      ],
+      "note": ""
+    },
+    {
+      "id": "a1",
+      "root_structure": "impulse",
+      "degree": "minute",
+      "confidence": "mid",
+      "is_primary": true,
+      "parent_id": "r1",
+      "parent_label": "A",
+      "pivots": [
+        {"time": "2026-01-01T02:00:00Z", "price": 99.5, "kind": "L", "label": "0"},
+        {"time": "2026-01-02T20:00:00Z", "price": 109.5, "kind": "H", "label": "1"},
+        {"time": "2026-01-03T22:00:00Z", "price": 104.0, "kind": "L", "label": "2"},
+        {"time": "2026-01-05T16:00:00Z", "price": 123.0, "kind": "H", "label": "3"},
+        {"time": "2026-01-06T18:00:00Z", "price": 117.5, "kind": "L", "label": "4"},
+        {"time": "2026-01-08T12:00:00Z", "price": 130.5, "kind": "H", "label": "5"}
+      ],
+      "note": ""
+    },
+    {
+      "id": "w1",
+      "root_structure": "impulse",
+      "degree": "minuette",
+      "confidence": "mid",
+      "is_primary": true,
+      "parent_id": "a1",
+      "parent_label": "3",
+      "pivots": [
+        {"time": "2026-01-03T22:00:00Z", "price": 104.0, "kind": "L", "label": "0"},
+        {"time": "2026-01-04T08:00:00Z", "price": 110.4, "kind": "H", "label": "1"},
+        {"time": "2026-01-04T14:00:00Z", "price": 106.7, "kind": "L", "label": "2"},
+        {"time": "2026-01-05T00:00:00Z", "price": 118.5, "kind": "H", "label": "3"},
+        {"time": "2026-01-05T06:00:00Z", "price": 114.8, "kind": "L", "label": "4"},
+        {"time": "2026-01-05T16:00:00Z", "price": 123.0, "kind": "H", "label": "5"}
+      ],
+      "note": ""
+    },
+    {
+      "id": "r2",
+      "root_structure": "zigzag",
+      "degree": "minor",
+      "confidence": "mid",
+      "is_primary": false,
+      "parent_id": null,
+      "parent_label": null,
+      "pivots": [
+        {"time": "2026-01-01T02:00:00Z", "price": 99.5, "kind": "L", "label": "0"},
+        {"time": "2026-01-08T12:00:00Z", "price": 130.5, "kind": "H", "label": "A"},
+        {"time": "2026-01-09T14:00:00Z", "price": 117.5, "kind": "L", "label": "B"},
+        {"time": "2026-01-11T08:00:00Z", "price": 145.5, "kind": "H", "label": "C"}
+      ],
+      "note": ""
+    },
+    {
+      "id": "a2",
+      "root_structure": "impulse",
+      "degree": "minute",
+      "confidence": "mid",
+      "is_primary": true,
+      "parent_id": "r2",
+      "parent_label": "A",
+      "pivots": [
+        {"time": "2026-01-01T02:00:00Z", "price": 99.5, "kind": "L", "label": "0"},
+        {"time": "2026-01-02T20:00:00Z", "price": 109.5, "kind": "H", "label": "1"},
+        {"time": "2026-01-03T22:00:00Z", "price": 104.0, "kind": "L", "label": "2"},
+        {"time": "2026-01-05T16:00:00Z", "price": 123.0, "kind": "H", "label": "3"},
+        {"time": "2026-01-06T18:00:00Z", "price": 117.5, "kind": "L", "label": "4"},
+        {"time": "2026-01-08T12:00:00Z", "price": 130.5, "kind": "H", "label": "5"}
+      ],
+      "note": ""
+    },
+    {
+      "id": "r3",
+      "root_structure": "zigzag",
+      "degree": "minor",
+      "confidence": "mid",
+      "is_primary": false,
+      "parent_id": null,
+      "parent_label": null,
+      "pivots": [
+        {"time": "2026-01-01T02:00:00Z", "price": 99.5, "kind": "L", "label": "0"},
+        {"time": "2026-01-08T12:00:00Z", "price": 130.5, "kind": "H", "label": "A"},
+        {"time": "2026-01-09T14:00:00Z", "price": 117.5, "kind": "L", "label": "B"},
+        {"time": "2026-01-11T08:00:00Z", "price": 145.5, "kind": "H", "label": "C"}
+      ],
+      "note": ""
+    },
+    {
+      "id": "d3",
+      "root_structure": "diagonal",
+      "degree": "minute",
+      "confidence": "mid",
+      "is_primary": true,
+      "parent_id": "r3",
+      "parent_label": "A",
+      "pivots": [
+        {"time": "2026-01-01T02:00:00Z", "price": 99.5, "kind": "L", "label": "0"},
+        {"time": "2026-01-02T20:00:00Z", "price": 109.5, "kind": "H", "label": "1"},
+        {"time": "2026-01-03T22:00:00Z", "price": 104.0, "kind": "L", "label": "2"},
+        {"time": "2026-01-05T16:00:00Z", "price": 123.0, "kind": "H", "label": "3"},
+        {"time": "2026-01-06T18:00:00Z", "price": 117.5, "kind": "L", "label": "4"},
+        {"time": "2026-01-08T12:00:00Z", "price": 130.5, "kind": "H", "label": "5"}
+      ],
+      "note": ""
+    }
+  ]
+}
