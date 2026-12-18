@@ -379,6 +379,19 @@ içe aktarırken (P32.2, v2.3) aşağıdakileri denetler; hata kodları dosyayı
   altın rapor) sınanır.
 - İç içelik derinliği sınırsızdır.
 
+**Etiket denetiminde iç sayım (P32.3).** `check_label` ve `POST /labels/check` bir bacağı şöyle
+değerlendirir (analiz, `/analyze`, değişmez):
+
+- Bacağın birincil iç sayımı varsa (kaynak `label`) bacak motorun aramasıyla değil, o iç sayımın
+  denetimiyle değerlendirilir. İç sayım üst bacaktaki konumunda (`parent_label`) aynı kurallarla,
+  özyinelemeli denetlenir. Geçerliyse bacak onun yapısıyla doğrulanır; geçersizse bacak doğrulanmaz
+  ve üst sayımda o bacak için tek bir R-FRC-3 bulgusu çıkar (mesajda iç sayımın kimliği ve
+  kuralları). İç sayımın kendi ihlalleri iç sayımın `count_id`'siyle raporlanır.
+- İç sayımı olmayan bacak motorla değerlendirilir (kaynak `engine`; R-FRC-3/4/5).
+- Alternatif iç sayımlar bacağı belirlemez; kendi başlarına denetlenir.
+- `/labels/check` yanıtındaki `legs[]` her bacağın kaynağını, doğrulanıp doğrulanmadığını ve iç
+  sayımın kimliğini verir (`docs/contracts/analysis_api.md`, şema 1.9).
+
 ## Uygulamada etiketleme
 
 - **Pivot yerleştirme:** tıklanan fiyat mumun high'ına daha yakınsa `H`, low'una daha yakınsa `L`
