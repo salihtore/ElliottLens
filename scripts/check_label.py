@@ -35,7 +35,7 @@ from gold_report import (
     group_violations,
 )
 
-from elliottlens.labels.audit import CountAudit, audit_count
+from elliottlens.labels.audit import LABEL_SOURCE, CountAudit, audit_label_counts
 from elliottlens.labels.compare import (
     BAR_TOLERANCE,
     Comparison,
@@ -61,6 +61,18 @@ def _audit_line(audit: CountAudit) -> str:
         f"{', '.join(map(str, audit.scales))}); ihlaller: {group_violations(audit.violations)}; "
         f"R-FRC-3 nedenleri: {cause_text}"
     )
+
+
+def _legs_line(audit: CountAudit) -> str:
+    """P32.3: who judged each leg: the engine or the leg's primary inner count."""
+    parts = []
+    for leg in audit.legs:
+        if leg.source == LABEL_SOURCE:
+            state = "geçerli" if leg.verified else "geçersiz"
+            parts.append(f"{leg.label}: iç sayım {leg.inner_count_id} ({state})")
+        else:
+            parts.append(f"{leg.label}: motor")
+    return "Bacak kaynağı: " + ", ".join(parts)
 
 
 def _resolution_line(res: CountResolution) -> str:
@@ -129,6 +141,16 @@ def check_label(json_path: Path) -> tuple[str, bool]:
     fit_rows = {
         row.key: row for row in compare_gold_set_at_label_scale(gold, scales, cache=cache)
     }
+    # P32.3: a leg with a primary inner count is judged by it, in both audits.
+    stem = json_path.stem
+    auto_audits = audit_label_counts(series, label_file.counts, key_prefix=stem, lower=lower)
+    fit_audits = audit_label_counts(
+        series,
+        label_file.counts,
+        key_prefix=stem,
+        count_scales={c.id: scales[f"{stem}#{c.id}"].n for c in label_file.counts},
+        lower=lower,
+    )
     for key, _, count in gold.gold_counts():
         pivots = " ".join(f"{p.label}@{p.bar}{p.kind}" for p in count.pivots)
         parent = (
@@ -145,9 +167,10 @@ def check_label(json_path: Path) -> tuple[str, bool]:
             f"  {LBL_SHORT_LEG} (en az {SHORT_LEG_MIN_CANDLES} mum): "
             + ("; ".join(f"HATA {leg.message}" for leg in short) or "yok")
         )
-        auto_audit = audit_count(series, count, key=key, lower=lower)
+        auto_audit = auto_audits[count.id]
         lines.append(f"  Oto N: {auto_audit.base_scale}")
         lines.append(f"    {_audit_line(auto_audit)}")
+        lines.append(f"    {_legs_line(auto_audit)}")
         lines.append(f"    {_resolution_line(count_resolution(series, count, key=key))}")
         lines.append(f"    {_compare_line(auto_rows.get(key))}")
         scale = scales[key]
@@ -156,10 +179,9 @@ def check_label(json_path: Path) -> tuple[str, bool]:
             continue
         n = scale.n
         lines.append(f"  N_label: {n} (adaylar: {', '.join(map(str, scale.candidates))})")
-        fit_audit = audit_count(
-            series, count, key=key, base_scale=n, count_scale=n, lower=lower
-        )
+        fit_audit = fit_audits[count.id]
         lines.append(f"    {_audit_line(fit_audit)}")
+        lines.append(f"    {_legs_line(fit_audit)}")
         lines.append(
             f"    {_resolution_line(count_resolution(series, count, key=key, base_scale=n))}"
         )

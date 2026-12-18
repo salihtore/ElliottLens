@@ -372,22 +372,30 @@ class _ScaleSearch:
         family: _Family,
         bounds: tuple[int, ...],
         wave_position: WavePosition | None = None,
+        fixed_legs: Mapping[int, WaveNode | None] | None = None,
     ) -> NearMiss:
         violations: list[NearMissViolation] = []
         children: list[WaveNode] = []
         out_legs: list[NearMissLeg] = []
-        choices = [
-            _choices(
-                self.parser.leg_options(
-                    self.pivots,
-                    start_pos=a,
-                    end_pos=b,
-                    remaining_depth=self.max_depth - 1,
-                    position=position,
-                ),
-                family,
-                index,
+        fixed = {} if fixed_legs is None else fixed_legs
+
+        def leg_choices(index: int, a: int, b: int, position: WavePosition) -> tuple[_LegChoice, ...]:
+            # P32.3: a leg labelled by an inner count is read from it, never searched: its node
+            # (verified by the inner count) or, for an invalid inner count, no verified option.
+            if index in fixed:
+                node = fixed[index]
+                return _choices(() if node is None else (node,), family, index)
+            options = self.parser.leg_options(
+                self.pivots,
+                start_pos=a,
+                end_pos=b,
+                remaining_depth=self.max_depth - 1,
+                position=position,
             )
+            return _choices(options, family, index)
+
+        choices = [
+            leg_choices(index, a, b, position)
             for index, ((a, b), position) in enumerate(
                 zip(pairwise(bounds), family.positions, strict=True)
             )
@@ -624,6 +632,7 @@ def evaluate_pattern(
     max_depth: int,
     wave_position: WavePosition | None = None,
     lower_verifier: LegVerifier | None = None,
+    fixed_legs: Mapping[int, WaveNode | None] | None = None,
 ) -> NearMiss:
     """Evaluate one given pattern (e.g. a hand-made count, P17.3) with ALL its violations.
 
@@ -641,6 +650,10 @@ def evaluate_pattern(
         max_depth: Parser depth budget.
         wave_position: Position of the pattern in a parent, for position rules.
         lower_verifier: R-FRC-5 lower timeframe verifier (P25.4 label audit); ``None`` = none.
+        fixed_legs: P32.3 (label audit only): leg index -> the node of a leg labelled by a
+            valid inner count (taken as its only reading), or ``None`` for an invalid inner
+            count (the leg is unverified, R-FRC-3). These legs are not searched. ``None`` (the
+            default, every analysis) searches every leg.
 
     Returns:
         The evaluated pattern; ``violations`` is empty when every rule holds.
@@ -668,7 +681,9 @@ def evaluate_pattern(
     finer = tuple(tuple(pivots_by_scale[s]) for s in reversed(scales) if s < scale)
     search = _ScaleSearch(scale, pivots, finer, max_depth, lower_verifier)
     bounds = tuple(positions[bar] for bar in bars)
-    evaluated = [search._evaluate(family, bounds, wave_position) for family in families]
+    evaluated = [
+        search._evaluate(family, bounds, wave_position, fixed_legs) for family in families
+    ]
     return min(evaluated, key=_sort_key)
 
 

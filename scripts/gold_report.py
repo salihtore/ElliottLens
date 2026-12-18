@@ -37,6 +37,7 @@ from frozen_guard import refuse_if_frozen
 from elliottlens.data.loader import load_csv
 from elliottlens.data.schema import OHLCVSeries
 from elliottlens.labels.audit import (
+    LABEL_SOURCE,
     AuditStatus,
     AuditViolation,
     CountAudit,
@@ -129,13 +130,25 @@ def leg_reason(leg: LegAudit) -> str:
     """Why a leg is (not) verified on the scales of the set (R-FRC-3, R-FRC-4, R-PIV-6).
 
     P28.2: for cause (d) the lower data's reason comes first, then the R-FRC-4 one.
+    P32.3: a leg judged by its inner count names it (and its violations when invalid).
     """
+    if leg.source == LABEL_SOURCE:
+        return _inner_reason(leg)
     if leg.verified_scale is not None:
         return ""
     if leg.lower is not None:
         upper = _upper_reason(leg)
         return lower_reason(leg.lower) + (f" | üst: {upper}" if upper else "")
     return _upper_reason(leg)
+
+
+def _inner_reason(leg: LegAudit) -> str:
+    inner = leg.inner
+    assert inner is not None
+    text = f"iç sayım {leg.inner_count_id}: {STATUS_TEXT[inner.status]}"
+    if inner.violations:
+        text += f" ({group_violations(inner.violations)})"
+    return text
 
 
 def _upper_reason(leg: LegAudit) -> str:
@@ -190,6 +203,47 @@ def render_frc3_cause_table(audits: Sequence[CountAudit]) -> str:
     return "\n".join(lines)
 
 
+def _leg_scale_cell(leg: LegAudit) -> str:
+    """Verification scale of an engine leg; ``iç cN`` (``✗`` if invalid) for an inner count."""
+    if leg.source == LABEL_SOURCE:
+        return f"iç {leg.inner_count_id}" + ("" if leg.verified else " ✗")
+    return NONE if leg.verified_scale is None else str(leg.verified_scale)
+
+
+INNER_LEG_TEXT = (
+    "Etiket formatı v2.3 (Faz 32): birincil iç sayımı olan bacak motorun aramasıyla değil, o iç "
+    "sayımın özyinelemeli denetimiyle değerlendirilir (kaynak `label`). İç sayım geçerliyse "
+    "bacak onun yapısıyla doğrulanır; geçersizse bacak doğrulanamaz (R-FRC-3) ve ihlaller iç "
+    "sayımın satırındadır. İç sayımı olmayan bacak motorla denetlenir (kaynak `engine`, "
+    "R-FRC-3/4/5). Tabloda yalnızca iç sayımla değerlendirilen bacaklar var."
+)
+
+
+def render_inner_leg_table(audits: Sequence[CountAudit]) -> str:
+    """P32.3: every leg judged by its primary inner count, with that count's result."""
+    lines = [
+        "| Altın sayım | Bacak | Barlar | İç sayım | Konum | Sonuç | İç sayımın ihlalleri |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for audit in audits:
+        for leg in audit.legs:
+            if leg.source != LABEL_SOURCE or leg.inner is None:
+                continue
+            cells = [
+                audit.key,
+                leg.label,
+                f"{leg.start_bar}→{leg.end_bar}",
+                str(leg.inner_count_id),
+                str(leg.inner.wave_position or NONE),
+                STATUS_TEXT[leg.inner.status],
+                group_violations(leg.inner.violations),
+            ]
+            lines.append("| " + " | ".join(_cell(c) for c in cells) + " |")
+    if len(lines) == 2:
+        lines.append("| " + " | ".join([NONE] * 7) + " |")
+    return "\n".join(lines)
+
+
 def render_audit_table(audits: Sequence[CountAudit]) -> str:
     """P17.3 summary: one row per gold count."""
     lines = [
@@ -201,10 +255,7 @@ def render_audit_table(audits: Sequence[CountAudit]) -> str:
     ]
     for audit in audits:
         n = f"{audit.base_scale}{' (oto)' if audit.base_scale_auto else ''}"
-        legs = ", ".join(
-            f"{leg.label}: {NONE if leg.verified_scale is None else leg.verified_scale}"
-            for leg in audit.legs
-        )
+        legs = ", ".join(f"{leg.label}: {_leg_scale_cell(leg)}" for leg in audit.legs)
         cells = [
             audit.key,
             audit.root_structure,
@@ -235,7 +286,7 @@ def render_leg_table(audits: Sequence[CountAudit]) -> str:
                 leg.label,
                 f"{leg.start_bar}→{leg.end_bar}",
                 NONE if leg.endpoint_scale is None else str(leg.endpoint_scale),
-                NONE if leg.verified_scale is None else str(leg.verified_scale),
+                _leg_scale_cell(leg),
                 ", ".join(leg.verified_structures) or NONE,
                 NONE if leg.frc3_cause is None else FRC3_CAUSE_TEXT[leg.frc3_cause],
                 leg_reason(leg) or NONE,
@@ -833,10 +884,17 @@ P28_LOWER_TEXT = (
     "fazla pivot. Ölçekler alt mum birimindedir."
 )
 LEG_OUTCOMES: tuple[str, ...] = ("R-FRC-4", "R-FRC-5")
+# P32.3: legs judged by their inner count (only in the inner count audit, ``--inner``).
+INNER_OUTCOMES: tuple[str, ...] = ("iç sayım", "iç sayım geçersiz")
 
 
 def leg_outcome(leg: LegAudit) -> str:
-    """P28.2: how a leg ends: verified by R-FRC-4 or R-FRC-5, or its R-FRC-3 cause text."""
+    """P28.2: how a leg ends: verified by R-FRC-4 or R-FRC-5, or its R-FRC-3 cause text.
+
+    P32.3: a leg judged by its inner count: ``iç sayım`` (valid) or ``iç sayım geçersiz``.
+    """
+    if leg.source == LABEL_SOURCE:
+        return INNER_OUTCOMES[0] if leg.verified else INNER_OUTCOMES[1]
     if leg.verified_scale is not None:
         return "R-FRC-5" if leg.verified_timeframe is not None else "R-FRC-4"
     assert leg.frc3_cause is not None
@@ -845,7 +903,7 @@ def leg_outcome(leg: LegAudit) -> str:
 
 def render_leg_outcome_table(gold: GoldSet, audits: Sequence[CountAudit]) -> str:
     """P28.2: every leg of every label file per outcome (verified or R-FRC-3 cause)."""
-    columns = [*LEG_OUTCOMES, *(FRC3_CAUSE_TEXT[c] for c in Frc3Cause)]
+    columns = [*LEG_OUTCOMES, *INNER_OUTCOMES, *(FRC3_CAUSE_TEXT[c] for c in Frc3Cause)]
     by_file: dict[str, Counter[str]] = {}
     for audit in audits:
         name = audit.key.split("#", 1)[0]
@@ -929,6 +987,7 @@ def render_report(
     phase: str = "P17",
     ignore_lower: bool = False,
     shown_dir: str | None = None,
+    inner: bool = False,
 ) -> str:
     """The whole ``docs/quality/<phase>_gold_report.md`` for the gold set in ``directory``.
 
@@ -936,11 +995,14 @@ def render_report(
     before the backfill added lower data to ``data/labels``). New reports use the lower data.
     ``shown_dir`` (P27): the set's name in the text instead of ``directory``, so a pinned label
     snapshot (``data/labels_snapshots/<phase>``) reproduces a report made from ``data/labels``.
+    ``inner`` (P32.3, ``--inner``): legs with a primary inner count are judged by it (label
+    format v2.3) and a table lists them. Off by default: the phase reports were made with the
+    engine-only audit and reproduce unchanged (P32 human decision 4).
     """
     if phase not in REPORT_PHASES:
         raise ValueError(f"phase must be one of {REPORT_PHASES}, got {phase!r}")
     gold = discover_without_lower(directory) if ignore_lower else discover_label_set(directory)
-    audits = audit_gold_set(gold)
+    audits = audit_gold_set(gold, inner=inner)
     cache = shared_comparison_cache()  # P19.6: analyses shared within the process
     rows = compare_gold_set(gold, cache=cache)
     p28 = phase == "P28"
@@ -950,7 +1012,8 @@ def render_report(
     intro = (
         "Üretim (yeniden üretilebilir, elle düzenlenmez):\n\n"
         "```\n.venv312/Scripts/python.exe scripts/gold_report.py "
-        f"--phase {phase} --out docs/quality/{phase}_gold_report.md\n```\n\n"
+        f"--phase {phase}{' --inner' if inner else ''} "
+        f"--out docs/quality/{phase}_gold_report.md\n```\n\n"
         f"Altın küme: `{shown}` (biçim: `docs/contracts/label_format.md`, "
         "schema_version 1 ve 2; v1 içe aktarımda v2'ye dönüştürülür). Kural belgesi "
         "değiştirilmedi; tablolar yalnızca raporlar."
@@ -971,7 +1034,9 @@ def render_report(
     if p19:
         intro += "\n\n" + P19_ADDITIONS
         scales = label_scales(gold)
-        label_audits = audit_gold_set_at_scales(gold, {k: s.n for k, s in scales.items()})
+        label_audits = audit_gold_set_at_scales(
+            gold, {k: s.n for k, s in scales.items()}, inner=inner
+        )
         label_rows = compare_gold_set_at_label_scale(gold, scales, cache=cache)
         resolved = count_resolutions(gold, scales)
         summary += "\n" + render_p19_summary(scales, label_audits, label_rows, resolved)
@@ -1044,6 +1109,11 @@ def render_report(
         render_audit_table(audits),
         "### Bacaklar (R-FRC-3/4)",
         render_leg_table(audits),
+        *(
+            ["### Bacak kaynağı: iç sayımlar (P32.3)", INNER_LEG_TEXT, render_inner_leg_table(audits)]
+            if inner
+            else []
+        ),
         *cause_section,
         "### El pivotlarının ölçeklerdeki karşılığı",
         render_pivot_table(audits),
@@ -1116,6 +1186,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         action="store_true",
         help="read the labels without their lower timeframe CSVs (reproduce older reports)",
     )
+    parser.add_argument(
+        "--inner",
+        action="store_true",
+        help="judge legs with a primary inner count by it (label format v2.3, P32.3)",
+    )
     args = parser.parse_args(argv)
     if args.out is not None:
         refusal = output_refusal(args.out, args.phase, approved_phases(args.progress))
@@ -1124,7 +1199,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 1
         if refuse_if_frozen(args.out, "gold_report"):
             return 1
-    text = render_report(args.dir, phase=args.phase, ignore_lower=args.ignore_lower)
+    text = render_report(
+        args.dir, phase=args.phase, ignore_lower=args.ignore_lower, inner=args.inner
+    )
     if args.out is None:
         if hasattr(sys.stdout, "reconfigure"):
             sys.stdout.reconfigure(encoding="utf-8")  # Windows consoles default to cp125x
