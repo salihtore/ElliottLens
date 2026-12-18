@@ -297,6 +297,19 @@ Kısıtlar (insan): ajan kural belgesine dokunmaz; kural belirsizliğinde "Kural
 - [x] P31.6 Altın küme ve snapshot etkisi raporu `docs/quality/P31_rules_impact.md`: sayım başına eski ve yeni kural setiyle geçerlilik, düşen kural ve sıra. Koşul sabitleme: eski raporlar ve `tests/gold/baseline.json` sessizce yeniden yazılmaz; yeni koşul `data/labels_snapshots/P31` ve sha256 manifestiyle sabitlenir, eski kural setine bağlı yeniden üretim testleri için öneri rapora yazılır — kabul: rapor + test; baseline değişikliği insan kararı.
 Kabul testi (insan): `docs/gates/P31.md` ve `docs/quality/P31_rules_impact.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.
 
+## Faz 32 — İç içe etiket (P21'den önce)
+Amaç: kullanıcı bir sayımın bir bacağının içini ayrı bir sayımla etiketleyebilsin; etiket denetimi o bacağı motorun kendi aramasıyla değil, kullanıcının iç sayımıyla doğrulasın.
+Sıra (insan): Faz 31'in ardından, P21'den önce yürütülür; dosya sırası iş sırasıdır.
+Kararlar (insan, 2026-12-18): 1) İç sayım bağı mevcut `parent_id` + `parent_label` alanlarıdır (bacak, bittiği pivotun etiketiyle); yeni alan eklenmez. 2) Bir bacağın en fazla bir **birincil** (`is_primary: true`) iç sayımı olur ve bacağı o doğrular; alternatif iç sayımlar kendi başına denetlenir, bacağı doğrulamaz. 3) Üst ya da iç sayımın derecesi `null` ise derece denetimi atlanır, uyarı verilir. 4) Koşul sabitleme: mevcut yeniden üretim testleri ve dondurulmuş raporlar "iç sayım kapalı" (yalnızca motor) koşulunda koşar; yeni davranış ayrı testlerle sınanır, gerçek veriye etkisi kapı raporunda.
+Kısıtlar (insan): dal `feat/p32-nested-labels`, push/PR yok. `data/labels`, `data/labels_pending`, `data/labels_snapshots`'a dokunulmaz. Kural belgesine dokunulmaz. Görev commit'lerinden önce `scripts/verify.py --full`. Analiz motoru (`/analyze`, canlı) değişmez.
+
+- [ ] P32.1 Etiket biçimi v2.3 (`schema_version` 2 kalır, geriye uyumlu): `parent_id`/`parent_label` iç sayım bağı olarak tanımlanır; derece listesi TradingView'ın Elliott derece listesinin tamamına genişletilir (eksikler geriye uyumlu eklenir); `label_format.md` ve JSON şeması güncellenir; eski dosyalar aynen geçerli — kabul: test; eski biçim fikstürü aynen içe aktarılır.
+- [ ] P32.2 İçe aktarma denetimi, yeni `LBL-` kodları (`label_format.md`'de): üst sayım ve bacak var; iç sayımın ilk ve son pivotu üst bacağın iki ucuyla aynı mum ve fiyat; derece üst derecenin bir altı (null → uyarı); bir bacakta en fazla bir birincil iç sayım; döngü yok, derinlik sınırsız; iç sayımın yapısı o konumda izinli (R-IMP-4, R-DIA-4/5, R-FLT-1, R-ZZ-1, R-TRI-1/2, R-WXY-2, R-MZZ-1, R-CMB-1/2/4) — kabul: her yeni kod için olumlu ve olumsuz test.
+- [ ] P32.3 Denetim (audit, gold_report, `/labels/check`): iç sayımı olan bacak iç sayımla özyinelemeli denetlenir (kaynak `label`; iç sayım geçersizse bacak geçersiz, ihlaller raporlanır); olmayan bacak motorla (R-FRC-3/4/5, kaynak `engine`); raporlarda bacak kaynağı; `/labels/check` yanıtı bacak kaynağını ve iç sayım ihlallerini döndürür, `analysis_api.md` ve şema sürümü 1.8 → 1.9 — kabul: test; mevcut yeniden üretim testleri "iç sayım kapalı" koşulunda aynı.
+- [ ] P32.4 Sentetik iç içe etiket fikstür seti: iç sayımla doğrulanan bacak, iç sayımı geçersiz olan bacak, iki seviyeli iç içelik, eski biçim dosyası; LBL kodu → test eşlemesi eksiksiz (eksik kodda test kırılır) — kabul: test.
+- [ ] P32.5 Kapı taslağı `docs/gates/P32.md`: gerçek veriye etki (iç sayım açık/kapalı), crypto-chart'ın bilmesi gerekenler (biçim alanları, derece listesi, `/labels/check` yanıtı) ayrı başlıkta — kabul: taslak + `--full` yeşil.
+Kabul testi (insan): `docs/gates/P32.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.
+
 ## Faz 12 — Profesyonel arayüz
 
 Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başlamadan önce dosyayı tamamen oku.
@@ -309,7 +322,7 @@ Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başla
 - [x] P12.6 Responsive, erişilebilirlik ve görsel regresyon (Playwright ekran görüntüleri) — kabul: CI'da ekran görüntüsü testi geçer. (P16.5: CI `e2e` işi Playwright imajında; push yapılmadığı için GitHub'da çalıştırılmadı, aynı imajla yerelde geçti) Kabul testi (insan): uygulamayı aç ve şartnamedeki "kabul kontrol listesi"ni tek tek işaretle.
 - [x] P12.7 Arayüze 'Oto N' seçeneği (R-PIV-5) (P16.5)
 
-Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 12, 9, 8.
+Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 12, 9, 8.
 ## Faz 9 — Yayın
 - [ ] P9.1 Tüm altın testler CI'da regresyon olarak çalışır — kabul: CI yeşil.
 - [ ] P9.2 Dockerfile — kabul: container ayağa kalkar.
