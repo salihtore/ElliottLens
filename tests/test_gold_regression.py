@@ -97,6 +97,13 @@ def test_gold_ranks_do_not_get_worse(set_name: str) -> None:
     directory = ROOT / set_name
     if not directory.is_dir() or not any(directory.glob("*.json")):
         pytest.skip(f"{set_name} not present (data/ is git-ignored).")
+    if set_name == "data/labels":
+        # P32 (human decision, 2026-12-18): condition pinning, not loosening. On 2026-12-18
+        # crypto-chart's labels:extend lengthened three main CSVs in data/labels (PR #48), which
+        # moved N_label of AVAX 1h c1 and SOL 15m c1 from None to 6. The baseline covers the 9
+        # counts of the P31 snapshot, so it is checked against that snapshot; the expected
+        # values are unchanged.
+        directory = label_snapshot("P31")
     # P19.4: per-N rows and the N_label rows (and N_label itself) are checked.
     comparisons = baseline_comparisons(discover_label_set(directory))
     # P18.4: checked in the mode the baseline was recorded in (P17.5: recent).

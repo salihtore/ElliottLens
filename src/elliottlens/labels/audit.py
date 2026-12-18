@@ -16,6 +16,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from itertools import pairwise
+from typing import Literal
 
 from elliottlens.api.service import analysis_levels
 from elliottlens.data.schema import OHLCVSeries
@@ -33,7 +34,13 @@ from elliottlens.parser.recursive import WaveNode, same_bar_high_low_bars
 from elliottlens.pivots.scale_selection import select_pivot_scale
 from elliottlens.pivots.types import Pivot
 from elliottlens.rules import RuleId
-from elliottlens.validators.types import WavePosition
+from elliottlens.validators.types import COMBO_STRUCTURES, StructureKind, WavePosition
+
+LegSource = Literal["engine", "label"]
+#: P32.3: a leg whose inner structure comes from the engine (R-FRC-3/4/5).
+ENGINE_SOURCE: LegSource = "engine"
+#: P32.3: a leg whose inner structure comes from its primary inner count (label format v2.3).
+LABEL_SOURCE: LegSource = "label"
 
 # Parser depth budget of an analysis (``AnalyzeRequest.max_depth`` default).
 DEFAULT_MAX_DEPTH: int = 2
@@ -153,6 +160,10 @@ class LegAudit:
         verified_timeframe: R-FRC-5 (P25.4): the lower interval that verified the leg when no
             R-FRC-4 scale did (``verified_scale`` is then in lower candle units); else ``None``.
         lower: P28.2: for cause (d), why the lower candles did not verify the leg either.
+        source: P32.3: who decides the leg's inner structure: ``"engine"`` (R-FRC-3/4/5, the
+            fields above) or ``"label"`` (the leg's primary inner count; the engine fields
+            are then empty).
+        inner: P32.3: the audit of that inner count when ``source`` is ``"label"``.
     """
 
     label: str
@@ -165,6 +176,20 @@ class LegAudit:
     frc3_cause: Frc3Cause | None = None
     verified_timeframe: str | None = None
     lower: LowerLegAudit | None = None
+    source: LegSource = "engine"
+    inner: CountAudit | None = None
+
+    @property
+    def verified(self) -> bool:
+        """Engine: verified on some scale; label: the inner count is valid (P32.3)."""
+        if self.source == LABEL_SOURCE:
+            return self.inner is not None and self.inner.status is AuditStatus.VALID
+        return self.verified_scale is not None
+
+    @property
+    def inner_count_id(self) -> str | None:
+        """Id of the inner count that labels this leg (``None`` for an engine leg)."""
+        return None if self.inner is None else self.inner.key.rpartition("#")[2]
 
 
 @dataclass(frozen=True, slots=True)
@@ -187,6 +212,10 @@ class CountAudit:
         pivots: Per-pivot scale presence.
         candle_count: Number of candles (a pivot closer than N bars to the end cannot be
             a confirmed pivot of scale N, R-PIV-1).
+        structure: P32.3: the structure the count was judged as (an untyped ``wxy``/``wxyxz``
+            label: the type breaking fewest rules); what a parent leg reads from it.
+        wave_position: P32.3: position the count was judged in (an inner count's leg in its
+            parent); ``None`` for a root.
     """
 
     key: str
@@ -202,6 +231,16 @@ class CountAudit:
     legs: tuple[LegAudit, ...]
     pivots: tuple[PivotPresence, ...]
     candle_count: int
+    structure: str | None = None
+    wave_position: WavePosition | None = None
+
+    @property
+    def triangle_ended(self) -> bool:
+        """R-CMB-4: a combo whose last leg is labelled a triangle by its inner count (P32.3)."""
+        if self.structure not in {s.value for s in COMBO_STRUCTURES} or not self.legs:
+            return False
+        last = self.legs[-1]
+        return last.inner is not None and last.inner.structure == StructureKind.TRIANGLE.value
 
     @property
     def valid(self) -> bool | None:
@@ -344,6 +383,8 @@ def audit_count(
     max_depth: int = DEFAULT_MAX_DEPTH,
     count_scale: int | None = None,
     lower: LowerTimeframeInput | None = None,
+    wave_position: WavePosition | None = None,
+    inner: Mapping[str, CountAudit] | None = None,
 ) -> CountAudit:
     """Audit one gold count; pure and deterministic.
 
@@ -358,6 +399,12 @@ def audit_count(
             count (missing pivot, R-PIV-6 outside bar) gives ``NOT_ON_SCALE``.
         lower: R-FRC-5 lower timeframe candles of the label file (v2.1); a leg no R-FRC-4
             scale verifies is then verified on them, as in ``run_analysis``.
+        wave_position: P32.3: the count's position in its parent (an inner count), for the
+            position rules; ``None`` for a root.
+        inner: P32.3: leg label -> audit of that leg's primary inner count (label format
+            v2.3). Such a leg is not searched by the engine: a valid inner count verifies it
+            with its structure (source ``label``), an invalid one leaves it unverified
+            (R-FRC-3). ``None``: every leg is the engine's (as before P32).
 
     Returns:
         The audit (status, violations with rule id and leg, per-leg verification scale).
@@ -378,8 +425,17 @@ def audit_count(
         for p in count.pivots
     )
 
+    labelled = {} if inner is None else inner
     legs: list[LegAudit] = []
     for a, b in pairwise(count.pivots):
+        if b.label in labelled:
+            legs.append(
+                LegAudit(
+                    b.label, a.bar, b.bar, None, None, (), (), source=LABEL_SOURCE,
+                    inner=labelled[b.label],
+                )
+            )
+            continue
         endpoint_scale = next(
             (
                 s
@@ -455,23 +511,14 @@ def audit_count(
             )
         )
 
-    unverified = tuple(
-        AuditViolation(
-            RuleId.R_FRC_3,
-            leg.label,
-            f"Bacak {leg.label} ({leg.start_bar}->{leg.end_bar}): iç yapısı hiçbir alt ölçekte "
-            "doğrulanamadı (R-FRC-3, R-FRC-4)"
-            + ("" if leg.endpoint_scale is not None else "; uç pivotları hiçbir ölçekte yok"),
-        )
-        for leg in legs
-        if leg.verified_scale is None
-    )
+    unverified = tuple(_unverified(leg) for leg in legs if not leg.verified)
 
     def result(
         status: AuditStatus,
         count_scale: int | None,
         violations: tuple[AuditViolation, ...],
         price: tuple[AuditViolation, ...],
+        structure: StructureKind = structures[0],
     ) -> CountAudit:
         return CountAudit(
             key=key,
@@ -487,6 +534,8 @@ def audit_count(
             legs=tuple(legs),
             pivots=presence,
             candle_count=len(series),
+            structure=structure.value,
+            wave_position=wave_position,
         )
 
     if not count.is_complete:
@@ -494,7 +543,11 @@ def audit_count(
 
     human = tuple(Pivot(p.bar, p.time, p.price, p.kind, LABEL_PIVOT_SCALE) for p in count.pivots)
     price = min(
-        (tuple(_violation(v) for v in evaluate_prices(s, human)) for s in structures), key=len
+        (
+            tuple(_violation(v) for v in evaluate_prices(s, human, wave_position))
+            for s in structures
+        ),
+        key=len,
     )
     bars = tuple(p.bar for p in count.pivots)
     eligible = scales if count_scale is None else (count_scale,)
@@ -510,6 +563,11 @@ def audit_count(
     )
     if chosen is None:
         return result(AuditStatus.NOT_ON_SCALE, None, (*price, *unverified), price)
+    fixed = {
+        index: _label_node(leg) if leg.verified else None
+        for index, leg in enumerate(legs)
+        if leg.source == LABEL_SOURCE
+    }
     evaluated = min(
         (
             evaluate_pattern(
@@ -518,15 +576,142 @@ def audit_count(
                 structure=structure,
                 bars=bars,
                 max_depth=max_depth,
+                wave_position=wave_position,
                 lower_verifier=lower_verifier,
+                fixed_legs=fixed or None,
             )
             for structure in structures
         ),
         key=lambda item: item.violation_count,
     )
-    violations = tuple(_violation(v) for v in evaluated.violations)
+    by_label = {leg.label: leg for leg in legs}
+    violations = tuple(
+        _unverified(by_label[v.leg])
+        if v.rule_id is RuleId.R_FRC_3 and v.leg in by_label and by_label[v.leg].inner
+        else _violation(v)
+        for v in evaluated.violations
+    )
     status = AuditStatus.INVALID if violations else AuditStatus.VALID
-    return result(status, chosen, violations, price)
+    return result(status, chosen, violations, price, evaluated.structure)
+
+
+def _unverified(leg: LegAudit) -> AuditViolation:
+    """R-FRC-3 for a leg without a verified inner structure (engine) or a valid inner count."""
+    span = f"Bacak {leg.label} ({leg.start_bar}->{leg.end_bar})"
+    if leg.inner is not None:
+        inner_id = leg.inner_count_id
+        rules = ", ".join(dict.fromkeys(v.rule_id.value for v in leg.inner.violations))
+        return AuditViolation(
+            RuleId.R_FRC_3,
+            leg.label,
+            f"{span}: iç sayımı {inner_id} geçersiz ({leg.inner.status.value}"
+            + (f"; {rules}" if rules else "")
+            + "); bacak doğrulanamadı (R-FRC-3), ihlaller iç sayımda",
+        )
+    return AuditViolation(
+        RuleId.R_FRC_3,
+        leg.label,
+        f"{span}: iç yapısı hiçbir alt ölçekte doğrulanamadı (R-FRC-3, R-FRC-4)"
+        + ("" if leg.endpoint_scale is not None else "; uç pivotları hiçbir ölçekte yok"),
+    )
+
+
+def _label_node(leg: LegAudit) -> WaveNode:
+    """P32.3: a leg verified by its valid inner count, as the parser's node of that leg.
+
+    Like a leg verified on the lower timeframe (R-FRC-5), it carries no children, only the
+    number of its sub-waves (R-FRC-1 still compares it with the structure) and whether it is a
+    triangle-ended combo (R-CMB-4).
+    """
+    assert leg.inner is not None and leg.inner.structure is not None
+    return WaveNode(
+        structure=StructureKind(leg.inner.structure),
+        degree=1,
+        label=leg.label,
+        start_pivot_index=leg.start_bar,
+        end_pivot_index=leg.end_bar,
+        pivot_indices=(leg.start_bar, leg.end_bar),
+        rules_used=(),
+        verification_scale=LABEL_PIVOT_SCALE,
+        lower_subwave_count=len(leg.inner.legs),
+        triangle_ended=leg.inner.triangle_ended,
+    )
+
+
+def primary_inner_counts(counts: Sequence[LabelCount]) -> dict[tuple[str, str], LabelCount]:
+    """``(parent id, leg label) -> the leg's primary inner count`` (P32 decision 2).
+
+    The importer allows one primary inner count per leg (``LBL-INNER-DUPLICATE``); the first
+    one in file order is taken. Alternative inner counts (``is_primary: false``) verify nothing.
+    """
+    out: dict[tuple[str, str], LabelCount] = {}
+    for count in counts:
+        if count.parent_id is not None and count.parent_label is not None and count.is_primary:
+            out.setdefault((count.parent_id, count.parent_label), count)
+    return out
+
+
+def audit_label_counts(
+    series: OHLCVSeries,
+    counts: Sequence[LabelCount],
+    *,
+    key_prefix: str,
+    base_scale: int | None = None,
+    count_scales: Mapping[str, int | None] | None = None,
+    max_depth: int = DEFAULT_MAX_DEPTH,
+    lower: LowerTimeframeInput | None = None,
+) -> dict[str, CountAudit]:
+    """P32.3: audit every count of one label file, inner counts first (recursive).
+
+    A leg with a primary inner count is judged by that count's audit (``audit_count`` with
+    ``inner``); every other leg by the engine. An inner count is judged in its position in the
+    parent (``parent_label``), with the same rules. Nesting depth is unlimited (the importer
+    rejects cycles).
+
+    Args:
+        series: The file's candles (``LabelFile.analysis_series()``).
+        counts: Every count of the file (imported, so the links are sound).
+        key_prefix: ``{json stem}``; keys are ``{key_prefix}#{count id}``.
+        base_scale: Base scale N of every count; ``None`` = R-PIV-5 automatic N.
+        count_scales: N_label mode (P19.2): count id -> its scale, used as base and count scale
+            (``audit_gold_set_at_scales``). A count missing here or ``None`` uses ``base_scale``
+            and the coarsest scale holding it.
+        max_depth: Parser depth budget.
+        lower: R-FRC-5 lower timeframe candles of the file.
+
+    Returns:
+        count id -> audit, for every count.
+    """
+    inner_of = primary_inner_counts(counts)
+    children: dict[str, dict[str, LabelCount]] = {}
+    for (parent_id, label), child in inner_of.items():
+        children.setdefault(parent_id, {})[label] = child
+    audits: dict[str, CountAudit] = {}
+
+    def run(count: LabelCount) -> CountAudit:
+        if count.id in audits:
+            return audits[count.id]
+        inner = {label: run(child) for label, child in children.get(count.id, {}).items()}
+        position = (
+            None if count.parent_label is None else wave_position_for_label(count.parent_label)
+        )
+        n = None if count_scales is None else count_scales.get(count.id)
+        audits[count.id] = audit_count(
+            series,
+            count,
+            key=f"{key_prefix}#{count.id}",
+            base_scale=base_scale if n is None else n,
+            max_depth=max_depth,
+            count_scale=n,
+            lower=lower,
+            wave_position=position,
+            inner=inner,
+        )
+        return audits[count.id]
+
+    for count in counts:
+        run(count)
+    return audits
 
 
 def audit_gold_set(
@@ -534,8 +719,16 @@ def audit_gold_set(
     *,
     base_scale: int | None = None,
     max_depth: int = DEFAULT_MAX_DEPTH,
+    inner: bool = False,
 ) -> tuple[CountAudit, ...]:
-    """Audit every gold count of a gold set, in gold-set order."""
+    """Audit every gold count of a gold set, in gold-set order.
+
+    ``inner`` (P32.3): legs with an inner count are judged by it (``audit_label_counts``).
+    ``False`` keeps the engine-only audit every report before P32 was made with (P32
+    decision 4: condition pinning).
+    """
+    if inner:
+        return tuple(_tree_audits(gold, base_scale=base_scale, max_depth=max_depth).values())
     return tuple(
         audit_count(
             label_file.analysis_series(),
@@ -549,16 +742,54 @@ def audit_gold_set(
     )
 
 
+def _tree_audits(
+    gold: GoldSet,
+    *,
+    base_scale: int | None = None,
+    count_scales: Mapping[str, int | None] | None = None,
+    max_depth: int = DEFAULT_MAX_DEPTH,
+) -> dict[str, CountAudit]:
+    """``audit_label_counts`` of every file of ``gold``: gold key -> audit, gold-set order."""
+    out: dict[str, CountAudit] = {}
+    for entry in gold.entries:
+        label_file = entry.label_file
+        if label_file is None:  # same files as ``GoldSet.gold_counts``
+            continue
+        stem = entry.json_path.stem
+        scales = (
+            None
+            if count_scales is None
+            else {c.id: count_scales.get(f"{stem}#{c.id}") for c in label_file.counts}
+        )
+        audits = audit_label_counts(
+            label_file.analysis_series(),
+            label_file.counts,
+            key_prefix=stem,
+            base_scale=base_scale,
+            count_scales=scales,
+            max_depth=max_depth,
+            lower=label_file.lower,
+        )
+        out.update({f"{stem}#{c.id}": audits[c.id] for c in label_file.counts})
+    return out
+
+
 def audit_gold_set_at_scales(
     gold: GoldSet,
     scales: Mapping[str, int | None],
     *,
     max_depth: int = DEFAULT_MAX_DEPTH,
+    inner: bool = False,
 ) -> dict[str, CountAudit]:
     """P19.2: audit each gold count with base scale and count scale ``scales[key]`` (N_label).
 
-    Counts whose scale is ``None`` (no N_label) are left out; gold-set order.
+    Counts whose scale is ``None`` (no N_label) are left out; gold-set order. ``inner``
+    (P32.3): legs with an inner count are judged by it; the inner count at its own N_label, or
+    without one at the automatic N on the coarsest scale holding it.
     """
+    if inner:
+        tree = _tree_audits(gold, count_scales=scales, max_depth=max_depth)
+        return {key: audit for key, audit in tree.items() if scales.get(key) is not None}
     out: dict[str, CountAudit] = {}
     for key, label_file, count in gold.gold_counts():
         n = scales.get(key)
@@ -578,6 +809,8 @@ def audit_gold_set_at_scales(
 
 __all__ = [
     "DEFAULT_MAX_DEPTH",
+    "ENGINE_SOURCE",
+    "LABEL_SOURCE",
     "SECOND_X_LABEL",
     "AuditStatus",
     "AuditViolation",
@@ -585,12 +818,15 @@ __all__ = [
     "Frc3Cause",
     "LegAudit",
     "LegLevel",
+    "LegSource",
     "LowerLegAudit",
     "PivotPresence",
     "audit_count",
     "audit_gold_set",
     "audit_gold_set_at_scales",
+    "audit_label_counts",
     "classify_frc3_cause",
     "frc3_cause_counts",
+    "primary_inner_counts",
     "wave_position_for_label",
 ]

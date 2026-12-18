@@ -1,4 +1,4 @@
-# Elliott etiket dosya formatı (schema_version 2, v2.2)
+# Elliott etiket dosya formatı (schema_version 2, v2.3)
 
 crypto-chart'ın **Etiketle** modu, grafikte elle işaretlenen Elliott sayımlarını ElliottLens'in
 içe aktaracağı iki dosya olarak kaydeder (v2.1'de isteğe bağlı üçüncü dosya: alt zaman dilimi
@@ -139,7 +139,7 @@ Makine tarafından okunabilir şema: [`label_format.schema.json`](label_format.s
 | `degree` | enum \| null | [Derece listesi](#dereceler-ve-gösterim)nden biri; bilinmiyorsa `null` (kayıtta uyarı verilir). |
 | `confidence` | enum | `low` / `mid` / `high` |
 | `is_primary` | bool | `true` birincil, `false` alternatif sayım. |
-| `parent_id` | string \| null | Bu sayımın alt dalga olarak bölüştürdüğü üst sayımın `id`'si. |
+| `parent_id` | string \| null | v2.3: bu sayım bir **iç sayım** ise, içini etiketlediği bacağın üst sayımının `id`'si ([İç sayım](#iç-sayım-v23)). |
 | `parent_label` | string \| null | Üst sayımın hangi bacağı: o bacağın **bittiği** pivotun etiketi (ör. `"2"` → 1→2 bacağı, `"C"` → B→C bacağı, `"XX"` → Y→XX bacağı). `parent_id` null ise null. |
 | `pivots` | array | Zamana göre sıralı pivotlar. |
 | `note` | string | Serbest not. |
@@ -183,6 +183,22 @@ Geriye uyumlu küçük sürüm: `schema_version` **2** kalır. `wxy` ve `wxyxz` 
   doğruladığı yapılar tek tür bırakıyorsa o türü yazar; bırakmıyorsa nedenini yazar, tahmin etmez.
   Mevcut etiketlerin listesi: [`P31_label_migration.md`](../quality/P31_label_migration.md).
 
+## İç sayım (v2.3)
+
+Geriye uyumlu küçük sürüm: `schema_version` **2** kalır; yeni alan yoktur. v2.3 iki şey getirir:
+[derece listesi](#dereceler-ve-gösterim) TradingView'ın Elliott derece listesinin tamamına
+genişler, ve `parent_id` + `parent_label` **iç sayım** bağı olarak tanımlanır.
+
+- **İç sayım:** `parent_id` dolu bir sayım, `parent_id` sayımının `parent_label` bacağının içini
+  etiketler. Bacak, üst sayımda sıradaki bir önceki etiketten `parent_label`'a uzanır (ör. `"3"` →
+  `2→3`, `"C"` → `B→C`, `"XX"` → `Y→XX`).
+- `parent_label` değerleri üst sayımın yapısına göre: itki/diyagonal `1`..`5`, zigzag/flat
+  `A`..`C`, üçgen `A`..`E`, ikili `W X Y`, üçlü `W X Y XX Z`. Etiketler JSON'da hep sadedir (büyük
+  harf); grafikteki küçük harf/parantez gösterimi dereceden gelir.
+- İç sayımın da iç sayımı olabilir; derinlik sınırsızdır.
+- `parent_id`'si olmayan dosyalar (v2.3 öncesi) aynen geçerlidir.
+- İçe aktarma denetimleri ve etiket denetimine etkisi: [Alt sayım hizası](#alt-sayım-hizası).
+
 ### Pivot (`pivots[]`)
 
 | Alan | Tür | Açıklama |
@@ -204,6 +220,9 @@ Prechter / EWI'yi izler:
 
 | `degree` (büyükten küçüğe) | İtki | Düzeltme | Renk |
 | --- | --- | --- | --- |
+| `supermillennium` | v2.3: crypto-chart belirler | v2.3: crypto-chart belirler | crypto-chart belirler |
+| `millennium` | v2.3: crypto-chart belirler | v2.3: crypto-chart belirler | crypto-chart belirler |
+| `submillennium` | v2.3: crypto-chart belirler | v2.3: crypto-chart belirler | crypto-chart belirler |
 | `grand_supercycle` | [I] [II] [III] [IV] [V] | [a] [b] [c] | `#ff5c8a` |
 | `supercycle` | (I) (II) (III) (IV) (V) | (a) (b) (c) | `#ff8a3d` |
 | `cycle` | I II III IV V | a b c | `#f5c542` |
@@ -215,8 +234,14 @@ Prechter / EWI'yi izler:
 | `subminuette` | i ii iii iv v | a b c | `#e879f9` |
 | `micro` | &lt;1&gt; &lt;2&gt; &lt;3&gt; &lt;4&gt; &lt;5&gt; | &lt;A&gt; &lt;B&gt; &lt;C&gt; | `#d4b483` |
 | `submicro` | &lt;i&gt; &lt;ii&gt; &lt;iii&gt; &lt;iv&gt; &lt;v&gt; | &lt;a&gt; &lt;b&gt; &lt;c&gt; | `#94a3b8` |
+| `miniscule` | v2.3: crypto-chart belirler | v2.3: crypto-chart belirler | crypto-chart belirler |
 | `null` (bilinmiyor) | 1 2 3 4 5 | A B C | `#e5e7eb` |
 
+- **v2.3 derece listesi:** TradingView'ın Elliott çizim araçlarındaki derece listesinin tamamı
+  (Supermillennium, Millennium, Submillennium, Grand Supercycle, Supercycle, Cycle, Primary,
+  Intermediate, Minor, Minute, Minuette, Subminuette, Micro, Submicro, Miniscule; yazım
+  TradingView'ınki). Eklenen dört derecenin gösterimi ve rengi crypto-chart'ındır; ElliottLens
+  yalnızca adı okur.
 - **micro / submicro:** yaygın kabul görmüş bir gösterimleri yok. Başka hiçbir derecenin
   kullanmadığı **açılı parantez** (`<…>`, ASCII) seçildi: micro rakam + büyük harf (`<3>`, `<C>`),
   submicro küçük Roma + küçük harf (`<iii>`, `<c>`). Böylece ikisi birbirinden ve diğer tüm
@@ -303,13 +328,69 @@ dosyayı geçersiz kılar. İçe aktarılan dosyada ayrıca şu **etiketleme yö
 
 ## Alt sayım hizası
 
-`parent_id` dolu bir sayım, üst sayımın `parent_label` bacağını bölüştürür. Bacak, üst sayımda
-sıradaki bir önceki etiketten `parent_label`'a uzanır (ör. `"3"` → `2→3`, `"C"` → `B→C`). Beklenen:
+`parent_id` dolu bir sayım, üst sayımın `parent_label` bacağının **iç sayımıdır**
+([İç sayım](#iç-sayım-v23)). Bacak, üst sayımda sıradaki bir önceki etiketten `parent_label`'a
+uzanır (ör. `"3"` → `2→3`, `"C"` → `B→C`).
 
-- Alt sayımın **ilk** pivotu, bacağın başlangıç pivotuyla aynı `time` değerine sahip olmalı.
-- Alt sayım **tamamsa**, **son** pivotu bacağın bitiş pivotuyla aynı `time` değerine sahip olmalı.
+crypto-chart uymayan durumları kayıtta uyarı olarak gösterir (kaydı engellemez). ElliottLens
+içe aktarırken (P32.2, v2.3) aşağıdakileri denetler; hata kodları dosyayı geçersiz kılar:
 
-Uymayan durumlar (ve üst sayımda o bacağın pivotları henüz yoksa) uyarı olarak gösterilir.
+| Kod | Önem | Ne zaman |
+| --- | --- | --- |
+| `LBL-PARENT` | hata | `parent_id`'nin gösterdiği sayım dosyada yok; sayım kendisini gösteriyor; `parent_id` zinciri döngüsel; `parent_label` üst yapının bir bacak bitişi değil; üst sayımda o bacağın pivotları yok. |
+| `LBL-INNER-ENDS` | hata | İç sayımın **ilk** pivotu bacağın başlangıç pivotu, **son** pivotu bacağın bitiş pivotu değil: aynı mum (`time`), aynı `kind` ve aynı fiyat (içe aktarmanın fiyat eşitliği) olmalı. Eksik iç sayım da bacağın sonuna kadar uzanmalı. (v2.3 öncesi `LBL-ALIGN`'ın yerine; o yalnızca zamana ve tam sayımın sonuna bakıyordu.) |
+| `LBL-INNER-DEGREE` | hata | İki derece de dolu ve iç sayımın derecesi üst sayımın derecesinin **bir altı** değil (`miniscule`'ün altı yoktur). |
+| `LBL-INNER-DEGREE-UNKNOWN` | uyarı | Üst ya da iç sayımın derecesi `null`: derece denetimi atlanır, dosya içe aktarılır. |
+| `LBL-INNER-DUPLICATE` | hata | Aynı bacağın ikinci **birincil** (`is_primary: true`) iç sayımı. Bir bacağın en fazla bir birincil iç sayımı olur ve bacağı o doğrular; alternatif (`is_primary: false`) iç sayımlar sınırsızdır, kendi başlarına denetlenir. |
+| `LBL-INNER-STRUCTURE` | hata | İç sayımın yapısı o konumda izinli değil. Mesaj kural kimliğini taşır (aşağıdaki tablo). |
+
+İzinli iç yapılar (`docs/elliott_rules.md`; mesajdaki kimlikler):
+
+| Üst yapı | Bacak | İzinli iç sayım | Kural |
+| --- | --- | --- | --- |
+| `impulse` | 1, 5 | `impulse`, `diagonal` | R-IMP-4, R-DIA-5 |
+| `impulse` | 3 | `impulse` | R-IMP-4, R-DIA-5 |
+| `impulse` | 2 | zigzag, flat, ikili/üçlü zigzag, kombo (üçgenle biten kombo değil) | R-IMP-4, R-CMB-4 |
+| `impulse` | 4 | her düzeltme (üçgen ve üçgenle biten kombo dahil) | R-IMP-4, R-TRI-2, R-CMB-4 |
+| `diagonal` | 1, 5 | `impulse`, `diagonal` (5-3-5-3-5) ya da zigzag, flat, ikili/üçlü zigzag, kombo (3-3-3-3-3) | R-DIA-4, R-DIA-5 |
+| `diagonal` | 3 | `impulse` (5-3-5-3-5) ya da zigzag, flat, ikili/üçlü zigzag, kombo (3-3-3-3-3) | R-DIA-4, R-DIA-5 |
+| `diagonal` | 2, 4 | zigzag, ikili/üçlü zigzag, kombo (üçgenle biten değil) | R-DIA-4, R-CMB-4 |
+| `zigzag` | A, C | `impulse`, `diagonal` | R-ZZ-1, R-DIA-5 |
+| `zigzag` | B | her düzeltme (üçgen ve üçgenle biten kombo dahil) | R-ZZ-1, R-TRI-2, R-CMB-4 |
+| `flat` | A, B | zigzag, flat, ikili/üçlü zigzag, kombo (üçgenle biten değil) | R-FLT-1, R-CMB-4 |
+| `flat` | C | `impulse`, `diagonal` | R-FLT-1 |
+| `triangle` | A–E | zigzag, ikili/üçlü zigzag, flat | R-TRI-1 |
+| `double_zigzag`, `triple_zigzag` | W, Y, Z | zigzag | R-MZZ-1, R-WXY-2 |
+| `double_combo` | W | zigzag, flat | R-CMB-1, R-WXY-2 |
+| `double_combo` | Y | zigzag, flat, üçgen | R-CMB-1, R-WXY-2, R-TRI-2 |
+| `triple_combo` | W, Y | zigzag, flat | R-CMB-2, R-WXY-2 |
+| `triple_combo` | Z | zigzag, flat, üçgen | R-CMB-2, R-WXY-2, R-TRI-2 |
+| ikili yapı | X | her düzeltme (üçgen ve üçgenle biten kombo dahil) | R-WXY-1, R-TRI-2, R-CMB-4 |
+| üçlü yapı | X | her düzeltme; üçgen ve üçgenle biten kombo değil | R-WXY-1, R-TRI-2, R-CMB-4 |
+| üçlü yapı | XX | her düzeltme (üçgen ve üçgenle biten kombo dahil) | R-WXY-1, R-TRI-2, R-CMB-4 |
+
+- **Üçgenle biten kombo:** son bileşeninin (Y ya da Z) birincil iç sayımı `triangle` olan
+  `double_combo`/`triple_combo` (R-CMB-4).
+- **Kardeş denetimi** (aynı kodla): `double_combo`'da W ve Y'nin birincil iç sayımları ikisi de
+  zigzag olamaz (R-CMB-1); `triple_combo`'da W, Y, Z içinde en fazla bir zigzag (R-CMB-2).
+- Eski `wxy`/`wxyxz` üst sayımlar iki olası türünden birinin izin verdiğini kabul eder.
+- Diyagonalin 1., 3. ve 5. iç sayımlarının hepsinin 5'li ya da hepsinin 3'lü olması (R-DIA-3)
+  ve fiyat kuralları içe aktarmada değil, etiket denetiminde (`check_label`, `/labels/check`,
+  altın rapor) sınanır.
+- İç içelik derinliği sınırsızdır.
+
+**Etiket denetiminde iç sayım (P32.3).** `check_label` ve `POST /labels/check` bir bacağı şöyle
+değerlendirir (analiz, `/analyze`, değişmez):
+
+- Bacağın birincil iç sayımı varsa (kaynak `label`) bacak motorun aramasıyla değil, o iç sayımın
+  denetimiyle değerlendirilir. İç sayım üst bacaktaki konumunda (`parent_label`) aynı kurallarla,
+  özyinelemeli denetlenir. Geçerliyse bacak onun yapısıyla doğrulanır; geçersizse bacak doğrulanmaz
+  ve üst sayımda o bacak için tek bir R-FRC-3 bulgusu çıkar (mesajda iç sayımın kimliği ve
+  kuralları). İç sayımın kendi ihlalleri iç sayımın `count_id`'siyle raporlanır.
+- İç sayımı olmayan bacak motorla değerlendirilir (kaynak `engine`; R-FRC-3/4/5).
+- Alternatif iç sayımlar bacağı belirlemez; kendi başlarına denetlenir.
+- `/labels/check` yanıtındaki `legs[]` her bacağın kaynağını, doğrulanıp doğrulanmadığını ve iç
+  sayımın kimliğini verir (`docs/contracts/analysis_api.md`, şema 1.9).
 
 ## Uygulamada etiketleme
 
@@ -357,7 +438,7 @@ tutulur (eski taslaklar da aynı dönüşümle açılır).
 | `root_structure` | `impulse`, `leading_diagonal`, `ending_diagonal`, `zigzag`, `flat`, `triangle`, `wxy` | `impulse`, **`diagonal`**, `zigzag`, `flat`, `triangle`, `wxy`, **`wxyxz`**; v2.2'de bu ikisinin yerine **`double_zigzag`**, **`double_combo`**, **`triple_zigzag`**, **`triple_combo`** |
 | Diyagonal | iki ayrı yapı: `leading_diagonal`, `ending_diagonal` | tek yapı **`diagonal`** (etiketler `0 1 2 3 4 5`) |
 | Etiketler | `0`, `1`..`5`, `A`..`E`, `W`, `X`, `Y` | ek olarak **`XX`** ve **`Z`** (yalnızca üçlü yapılarda) |
-| `degree` | serbest metin (string) | **enum** (11 derece) ya da **`null`** |
+| `degree` | serbest metin (string) | **enum** (11 derece; v2.3'te 15) ya da **`null`** |
 | CSV dolgusu | 50 mum önce / 50 mum sonra | **300 önce / 50 sonra**, ayarlanabilir (dosya formatını etkilemez) |
 | Son mumun kapanışı | yalnızca saat: açılış + aralık ≤ şimdi ise yazılır (veri kapanıştan önce alınmışsa yarım mum yazılabiliyordu) | **doğrulanır**: kapanış zamanı geçmiş **ve** mumun verisi kapanıştan sonra alınmış olmalı; emin olunamazsa mum (ve sonrası) yazılmaz ([Mum CSV'si](#mum-csvsi)) |
 | Şema dosyası | [`label_format.v1.schema.json`](label_format.v1.schema.json) | [`label_format.schema.json`](label_format.schema.json) |

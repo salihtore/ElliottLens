@@ -19,7 +19,9 @@ from jsonschema import Draft202012Validator
 from elliottlens.data.loader import load_csv
 from elliottlens.data.schema import OHLCV_COLUMNS, OHLCVSeries
 from elliottlens.labels.checks import check_counts, parse_utc
+from elliottlens.labels.nesting import check_inner_counts
 from elliottlens.labels.types import (
+    WAVE_DEGREES,
     LabelCount,
     LabelFile,
     LabelImportError,
@@ -41,20 +43,6 @@ SCHEMA_PATHS: dict[int, Path] = {
 }
 SUPPORTED_SCHEMA_VERSIONS: tuple[int, ...] = tuple(sorted(SCHEMA_PATHS))
 SCHEMA_PATH = SCHEMA_PATHS[2]
-# Contract "Dereceler ve gösterim": the v2 degree enum, largest to smallest.
-WAVE_DEGREES: tuple[str, ...] = (
-    "grand_supercycle",
-    "supercycle",
-    "cycle",
-    "primary",
-    "intermediate",
-    "minor",
-    "minute",
-    "minuette",
-    "subminuette",
-    "micro",
-    "submicro",
-)
 # Contract "v1 → v2 farkları": the two v1 diagonal names become ``diagonal``.
 V1_DIAGONAL_NAMES = frozenset({"leading_diagonal", "ending_diagonal"})
 # Contract "Mum CSV'si": the header line is exactly this.
@@ -285,6 +273,8 @@ def inspect_label_file(
     issues = check_counts(doc, series, file_name)
     if issues:
         return issues, None
+    # P32.2: a null degree on an inner count link is a warning, not an error (P32 decision 3).
+    warnings.extend(check_inner_counts(doc["counts"], WAVE_DEGREES, file_name)[1])
 
     bar_by_time = {candle.timestamp: index for index, candle in enumerate(series.candles)}
     counts = tuple(

@@ -1,8 +1,8 @@
 export type PivotKind = "H" | "L";
 export type ReviewDecision = "approve" | "reject" | "correct";
 
-/** API schema version these types describe (P23.4, P24.6, P25.3, P27.2, P31.1; `api_schema_version` in responses). */
-export const API_SCHEMA_VERSION = "1.8";
+/** API schema version these types describe (P23.4, P24.6, P25.3, P27.2, P31.1, P32.3; `api_schema_version` in responses). */
+export const API_SCHEMA_VERSION = "1.9";
 
 export interface CandleDto {
   timestamp: string;
@@ -373,4 +373,18 @@ export interface LabelCheckResponseDto {
   /** LBL-SHORT-LEG threshold in candles (8); read it from here, do not hard-code it. */
   short_leg_min_candles: number;
   issues: LabelCheckIssueDto[];
+  /** 1.9: how each leg was judged, per audit (empty when the file does not import). */
+  legs: LabelCheckLegDto[];
+}
+
+/** 1.9: one leg of a count in one audit; "label" = judged by its primary inner count. */
+export interface LabelCheckLegDto {
+  count_id: string;
+  label: string;
+  leg_index: number;
+  source: "engine" | "label";
+  verified: boolean;
+  audit: "auto" | "n_label";
+  base_scale: number;
+  inner_count_id: string | null;
 }

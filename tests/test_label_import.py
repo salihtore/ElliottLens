@@ -200,10 +200,13 @@ def test_parent_link_errors(tmp_path: Path, parent_id: str, parent_label: str | 
     assert issue.count_id == "c2"
 
 
+# P32.2: LBL-ALIGN became LBL-INNER-ENDS (same candle, kind and price at both ends of the leg).
+
+
 def test_child_start_must_match_parent_leg_start(tmp_path: Path) -> None:
     doc = _base_doc()
     doc["counts"][1]["parent_label"] = "4"  # leg 3→4 starts at bar 18, child starts at bar 8
-    issue = _only(validate_label_file(_write(tmp_path, doc)), "LBL-ALIGN")
+    issue = _only(validate_label_file(_write(tmp_path, doc)), "LBL-INNER-ENDS")
     assert issue.count_id == "c2"
     assert issue.pivot_index == 0
 
@@ -219,15 +222,18 @@ def test_complete_child_end_must_match_parent_leg_end(tmp_path: Path) -> None:
         "label": "2",
     }
     doc["counts"][1] = child
-    issue = _only(validate_label_file(_write(tmp_path, doc)), "LBL-ALIGN")
+    issue = _only(validate_label_file(_write(tmp_path, doc)), "LBL-INNER-ENDS")
     assert issue.count_id == "c2"
     assert issue.pivot_index == 3
 
 
-def test_incomplete_child_only_checks_start(tmp_path: Path) -> None:
+def test_incomplete_child_must_still_end_at_the_leg_end(tmp_path: Path) -> None:
+    # P32.2 (v2.3): the inner count's last pivot is the leg's end, complete or not (was: an
+    # incomplete child only had to match the leg start).
     doc = _base_doc()
     doc["counts"][1]["pivots"] = doc["counts"][1]["pivots"][:3]
-    assert validate_label_file(_write(tmp_path, doc)) == ()
+    issue = _only(validate_label_file(_write(tmp_path, doc)), "LBL-INNER-ENDS")
+    assert (issue.count_id, issue.pivot_index) == ("c2", 2)
 
 
 def test_parent_leg_missing_is_error(tmp_path: Path) -> None:

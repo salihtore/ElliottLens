@@ -31,7 +31,10 @@ from elliottlens.scoring.ranking import DEFAULT_TOP_K, PossibleRole
 # ``triple_combo`` replace ``wxy``/``wxyxz`` (R-WXY-1); ``ranked_counts[].possible_role``
 # (R-DIA-8); optional tree key ``triangle_ended`` (R-CMB-4); ``score_breakdown.diagonal_shape``
 # (G-DIA-2), ``score_breakdown.diagonal_overlap`` is deprecated and always 1.0 (R-DIA-7).
-API_SCHEMA_VERSION: str = "1.8"
+# 1.9 (P32.3): ``POST /labels/check`` reports every leg's source (``legs[]``: ``engine`` or
+# ``label`` with ``inner_count_id``); inner counts of label format v2.3 are audited in their
+# position and decide their parent leg; import errors ``LBL-INNER-*`` (``LBL-ALIGN`` is gone).
+API_SCHEMA_VERSION: str = "1.9"
 
 
 class CandleIn(BaseModel):
@@ -396,15 +399,37 @@ class LabelCheckIssueOut(BaseModel):
     base_scale: int | None = None
 
 
+class LabelCheckLegOut(BaseModel):
+    """One leg of a count in one audit of ``POST /labels/check`` (1.9, P32.3).
+
+    ``source``: ``"label"`` when the leg's primary inner count (label format v2.3,
+    ``inner_count_id``) decides it, ``"engine"`` when ElliottLens verifies it (R-FRC-3/4/5).
+    ``verified``: the inner count is valid (label) or the engine verified the leg. ``audit``:
+    ``"auto"`` (automatic N, R-PIV-5) or ``"n_label"`` (N_label, P19.2); ``base_scale`` is
+    that N. ``leg_index`` is 0-based, ``label`` the label of the leg's end pivot.
+    """
+
+    count_id: str
+    label: str
+    leg_index: int
+    source: Literal["engine", "label"]
+    verified: bool
+    audit: Literal["auto", "n_label"]
+    base_scale: int
+    inner_count_id: str | None = None
+
+
 class LabelCheckResponse(BaseModel):
     """Output payload for ``POST /labels/check``: ``ok`` = no error (import succeeds and no
     ``LBL-SHORT-LEG``). ``short_leg_min_candles`` is the ``LBL-SHORT-LEG`` threshold used
-    (P25.4; clients read it from here)."""
+    (P25.4; clients read it from here). ``legs`` (1.9): every leg's source per audit; empty
+    when the file is not imported."""
 
     api_schema_version: str = API_SCHEMA_VERSION
     ok: bool
     short_leg_min_candles: int
     issues: list[LabelCheckIssueOut]
+    legs: list[LabelCheckLegOut] = Field(default_factory=list)
 
 
 class ReviewDecisionRequest(BaseModel):

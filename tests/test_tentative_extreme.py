@@ -104,9 +104,10 @@ def test_api_schema_version_and_openapi_list_the_field() -> None:
     # The field came with 1.3 (P20.3); 1.4 (P22.3, overshoot_extreme + include_candles) and
     # 1.5 (P24.6, candle range, structure_changed, close endpoint) and 1.6 (P25.3, lower
     # candles, /health version, /labels/check) and 1.7 (P27.2, one-tick lower_warnings) and
-    # 1.8 (P31.1, possible_role) keep it unchanged (P20 gate decision).
-    assert API_SCHEMA_VERSION == "1.8"
+    # 1.8 (P31.1, possible_role) and 1.9 (P32.3, leg sources of /labels/check) keep it
+    # unchanged (P20 gate decision).
+    assert API_SCHEMA_VERSION == "1.9"
     spec = TestClient(create_app()).get("/openapi.json").json()
-    assert spec["info"]["version"] == "1.8"
+    assert spec["info"]["version"] == "1.9"
     props = spec["components"]["schemas"]["InProgressWaveOut"]["properties"]
     assert "tentative_extreme" in props

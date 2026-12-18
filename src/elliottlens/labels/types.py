@@ -13,6 +13,29 @@ from elliottlens.validators.types import StructureKind
 
 PivotKind = Literal["H", "L"]
 
+# P17.1 (human spec): label price must equal the candle's high/low within this tolerance.
+LABEL_PRICE_TOLERANCE: float = 1e-9
+
+# Contract "Dereceler ve gösterim": the v2 degree enum, largest to smallest. v2.3 (P32.1):
+# TradingView's full Elliott degree list (three degrees above grand_supercycle, one below submicro).
+WAVE_DEGREES: tuple[str, ...] = (
+    "supermillennium",
+    "millennium",
+    "submillennium",
+    "grand_supercycle",
+    "supercycle",
+    "cycle",
+    "primary",
+    "intermediate",
+    "minor",
+    "minute",
+    "minuette",
+    "subminuette",
+    "micro",
+    "submicro",
+    "miniscule",
+)
+
 # Contract "Etiket sırası": labels per root_structure, always starting at "0".
 STRUCTURE_LABELS: dict[str, tuple[str, ...]] = {
     "impulse": ("0", "1", "2", "3", "4", "5"),
@@ -88,7 +111,9 @@ class LabelPivot:
 class LabelCount:
     """One hand-made count (``counts[]`` entry), always in v2 form.
 
-    ``degree`` is a v2 degree name (``grand_supercycle`` … ``submicro``) or ``None`` when unknown.
+    ``degree`` is a v2 degree name (``supermillennium`` … ``miniscule``, v2.3) or ``None`` when
+    unknown. ``parent_id`` / ``parent_label`` (v2.3): this count is the inner count of the leg of
+    count ``parent_id`` that ends at the pivot labelled ``parent_label``.
     """
 
     id: str
@@ -163,6 +188,7 @@ class LabelImportError(ValueError):
 
 __all__ = [
     "STRUCTURE_LABELS",
+    "WAVE_DEGREES",
     "LabelCount",
     "LabelFile",
     "LabelImportError",

@@ -23,6 +23,7 @@ from elliottlens.api.models import (
     CandlesAppendRequest,
     HealthResponse,
     LabelCheckIssueOut,
+    LabelCheckLegOut,
     LabelCheckRequest,
     LabelCheckResponse,
     ReviewDecisionRequest,
@@ -112,6 +113,19 @@ def check_label_request(request: LabelCheckRequest) -> LabelCheckResponse:
                 base_scale=item.base_scale,
             )
             for item in result.items
+        ],
+        legs=[
+            LabelCheckLegOut(
+                count_id=leg.count_id,
+                label=leg.label,
+                leg_index=leg.leg_index,
+                source=leg.source,
+                verified=leg.verified,
+                audit=leg.audit,
+                base_scale=leg.base_scale,
+                inner_count_id=leg.inner_count_id,
+            )
+            for leg in result.legs
         ],
     )
 
