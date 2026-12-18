@@ -41,7 +41,13 @@ def _v1_doc() -> dict[str, Any]:
 
 
 def _v2_doc() -> dict[str, Any]:
-    """The fixture as a v2 file: c1 relabelled as a triple three, c2 under X, c3 under XX."""
+    """The fixture as a v2 file: c1 relabelled as a triple three, c2 under X, c3 a root count.
+
+    P32.2: c3 was an incomplete child of XX; an inner count now has to span its whole leg
+    (``LBL-INNER-ENDS``) and no zigzag fits the Y→XX leg of these candles, so c3 is an
+    incomplete root alternative. XX as a parent leg: ``test_xx_is_not_a_leg_of_wxy`` and
+    ``tests/test_inner_count_import.py``.
+    """
     doc = _v1_doc()
     doc["schema_version"] = 2
     c1, c2 = doc["counts"]
@@ -57,13 +63,13 @@ def _v2_doc() -> dict[str, Any]:
         "degree": "minute",
         "confidence": "low",
         "is_primary": False,
-        "parent_id": "c1",
-        "parent_label": "XX",
+        "parent_id": None,
+        "parent_label": None,
         "pivots": [
             {"time": "2026-01-01T18:00:00Z", "price": 125.5, "kind": "H", "label": "0"},
             {"time": "2026-01-01T21:00:00Z", "price": 117.5, "kind": "L", "label": "A"},
         ],
-        "note": "Y→XX leg, incomplete",
+        "note": "from Y, incomplete",
     }
     doc["counts"].append(c3)
     return doc
@@ -101,21 +107,26 @@ def test_degree_enum_matches_the_v2_schema() -> None:
 def test_v2_file_loads_with_xx_wxyxz_and_null_degree(tmp_path: Path) -> None:
     label_file = load_label_file(_write(tmp_path, _v2_doc()))
     assert label_file.schema_version == 2
-    assert label_file.warnings == ()
+    # P32.2 (decision 3): the inner count c2 has a null degree, so its degree check is skipped.
+    assert [(w.code, w.count_id) for w in label_file.warnings] == [
+        ("LBL-INNER-DEGREE-UNKNOWN", "c2")
+    ]
     c1, c2, c3 = label_file.counts
     assert c1.root_structure == "wxyxz"
     assert [p.label for p in c1.pivots] == ["0", "W", "X", "Y", "XX", "Z"]
     assert c1.is_complete
     assert c1.degree == "minor"
-    assert c2.degree is None
-    assert (c3.parent_label, c3.degree) == ("XX", "minute")
+    assert (c2.parent_label, c2.degree) == ("X", None)
+    assert (c3.parent_id, c3.degree) == (None, "minute")
 
 
-def test_v2_child_must_align_with_the_xx_leg(tmp_path: Path) -> None:
+def test_v2_child_must_align_with_the_x_leg(tmp_path: Path) -> None:
+    # P32.2: LBL-ALIGN became LBL-INNER-ENDS (same candle, kind and price at both ends). The
+    # child stays a well-formed count (a broken count's own errors come first) on the wrong leg.
     doc = _v2_doc()
-    doc["counts"][2]["pivots"] = doc["counts"][2]["pivots"][1:]
-    doc["counts"][2]["pivots"][0]["label"] = "0"
-    assert "LBL-ALIGN" in _codes(validate_label_file(_write(tmp_path, doc)))
+    assert validate_label_file(_write(tmp_path, doc)) == ()
+    doc["counts"][1]["parent_label"] = "Y"  # X→Y runs 13:00→18:00; c2 runs 08:00→13:00
+    assert set(_codes(validate_label_file(_write(tmp_path, doc)))) == {"LBL-INNER-ENDS"}
 
 
 def test_xx_is_not_a_leg_of_wxy(tmp_path: Path) -> None:
@@ -203,7 +214,12 @@ def test_v1_file_is_converted_to_v2(tmp_path: Path) -> None:
     assert c1.degree == "grand_supercycle"
     assert c2.degree is None
     warnings = {(w.code, w.count_id) for w in label_file.warnings}
-    assert warnings == {("LBL-V1-DIAGONAL", "c1"), ("LBL-V1-DEGREE", "c2")}
+    # P32.2 (decision 3): c2 is c1's inner count; its null degree skips the degree check.
+    assert warnings == {
+        ("LBL-V1-DIAGONAL", "c1"),
+        ("LBL-V1-DEGREE", "c2"),
+        ("LBL-INNER-DEGREE-UNKNOWN", "c2"),
+    }
     assert all(w.file == JSON_NAME for w in label_file.warnings)
     diagonal = next(w for w in label_file.warnings if w.code == "LBL-V1-DIAGONAL")
     assert "leading_diagonal" in diagonal.message
@@ -278,7 +294,12 @@ def test_import_script_shows_version_degree_and_v1_warnings(
     data = json.loads(capsys.readouterr().out)
     (item,) = data["files"]
     assert item["schema_version"] == 1
-    assert [w.split(": ")[1] for w in item["warnings"]] == ["LBL-V1-DIAGONAL", "LBL-V1-DEGREE"]
+    # P32.2 (decision 3): the null-degree inner count c2 adds LBL-INNER-DEGREE-UNKNOWN.
+    assert [w.split(": ")[1] for w in item["warnings"]] == [
+        "LBL-V1-DIAGONAL",
+        "LBL-V1-DEGREE",
+        "LBL-INNER-DEGREE-UNKNOWN",
+    ]
     assert [c["degree"] for c in data["gold_counts"]] == ["minor", None]
     assert data["gold_counts"][0]["root_structure"] == "diagonal"
 

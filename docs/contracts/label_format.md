@@ -328,13 +328,56 @@ dosyayı geçersiz kılar. İçe aktarılan dosyada ayrıca şu **etiketleme yö
 
 ## Alt sayım hizası
 
-`parent_id` dolu bir sayım, üst sayımın `parent_label` bacağını bölüştürür. Bacak, üst sayımda
-sıradaki bir önceki etiketten `parent_label`'a uzanır (ör. `"3"` → `2→3`, `"C"` → `B→C`). Beklenen:
+`parent_id` dolu bir sayım, üst sayımın `parent_label` bacağının **iç sayımıdır**
+([İç sayım](#iç-sayım-v23)). Bacak, üst sayımda sıradaki bir önceki etiketten `parent_label`'a
+uzanır (ör. `"3"` → `2→3`, `"C"` → `B→C`).
 
-- Alt sayımın **ilk** pivotu, bacağın başlangıç pivotuyla aynı `time` değerine sahip olmalı.
-- Alt sayım **tamamsa**, **son** pivotu bacağın bitiş pivotuyla aynı `time` değerine sahip olmalı.
+crypto-chart uymayan durumları kayıtta uyarı olarak gösterir (kaydı engellemez). ElliottLens
+içe aktarırken (P32.2, v2.3) aşağıdakileri denetler; hata kodları dosyayı geçersiz kılar:
 
-Uymayan durumlar (ve üst sayımda o bacağın pivotları henüz yoksa) uyarı olarak gösterilir.
+| Kod | Önem | Ne zaman |
+| --- | --- | --- |
+| `LBL-PARENT` | hata | `parent_id`'nin gösterdiği sayım dosyada yok; sayım kendisini gösteriyor; `parent_id` zinciri döngüsel; `parent_label` üst yapının bir bacak bitişi değil; üst sayımda o bacağın pivotları yok. |
+| `LBL-INNER-ENDS` | hata | İç sayımın **ilk** pivotu bacağın başlangıç pivotu, **son** pivotu bacağın bitiş pivotu değil: aynı mum (`time`), aynı `kind` ve aynı fiyat (içe aktarmanın fiyat eşitliği) olmalı. Eksik iç sayım da bacağın sonuna kadar uzanmalı. (v2.3 öncesi `LBL-ALIGN`'ın yerine; o yalnızca zamana ve tam sayımın sonuna bakıyordu.) |
+| `LBL-INNER-DEGREE` | hata | İki derece de dolu ve iç sayımın derecesi üst sayımın derecesinin **bir altı** değil (`miniscule`'ün altı yoktur). |
+| `LBL-INNER-DEGREE-UNKNOWN` | uyarı | Üst ya da iç sayımın derecesi `null`: derece denetimi atlanır, dosya içe aktarılır. |
+| `LBL-INNER-DUPLICATE` | hata | Aynı bacağın ikinci **birincil** (`is_primary: true`) iç sayımı. Bir bacağın en fazla bir birincil iç sayımı olur ve bacağı o doğrular; alternatif (`is_primary: false`) iç sayımlar sınırsızdır, kendi başlarına denetlenir. |
+| `LBL-INNER-STRUCTURE` | hata | İç sayımın yapısı o konumda izinli değil. Mesaj kural kimliğini taşır (aşağıdaki tablo). |
+
+İzinli iç yapılar (`docs/elliott_rules.md`; mesajdaki kimlikler):
+
+| Üst yapı | Bacak | İzinli iç sayım | Kural |
+| --- | --- | --- | --- |
+| `impulse` | 1, 5 | `impulse`, `diagonal` | R-IMP-4, R-DIA-5 |
+| `impulse` | 3 | `impulse` | R-IMP-4, R-DIA-5 |
+| `impulse` | 2 | zigzag, flat, ikili/üçlü zigzag, kombo (üçgenle biten kombo değil) | R-IMP-4, R-CMB-4 |
+| `impulse` | 4 | her düzeltme (üçgen ve üçgenle biten kombo dahil) | R-IMP-4, R-TRI-2, R-CMB-4 |
+| `diagonal` | 1, 5 | `impulse`, `diagonal` (5-3-5-3-5) ya da zigzag, flat, ikili/üçlü zigzag, kombo (3-3-3-3-3) | R-DIA-4, R-DIA-5 |
+| `diagonal` | 3 | `impulse` (5-3-5-3-5) ya da zigzag, flat, ikili/üçlü zigzag, kombo (3-3-3-3-3) | R-DIA-4, R-DIA-5 |
+| `diagonal` | 2, 4 | zigzag, ikili/üçlü zigzag, kombo (üçgenle biten değil) | R-DIA-4, R-CMB-4 |
+| `zigzag` | A, C | `impulse`, `diagonal` | R-ZZ-1, R-DIA-5 |
+| `zigzag` | B | her düzeltme (üçgen ve üçgenle biten kombo dahil) | R-ZZ-1, R-TRI-2, R-CMB-4 |
+| `flat` | A, B | zigzag, flat, ikili/üçlü zigzag, kombo (üçgenle biten değil) | R-FLT-1, R-CMB-4 |
+| `flat` | C | `impulse`, `diagonal` | R-FLT-1 |
+| `triangle` | A–E | zigzag, ikili/üçlü zigzag, flat | R-TRI-1 |
+| `double_zigzag`, `triple_zigzag` | W, Y, Z | zigzag | R-MZZ-1, R-WXY-2 |
+| `double_combo` | W | zigzag, flat | R-CMB-1, R-WXY-2 |
+| `double_combo` | Y | zigzag, flat, üçgen | R-CMB-1, R-WXY-2, R-TRI-2 |
+| `triple_combo` | W, Y | zigzag, flat | R-CMB-2, R-WXY-2 |
+| `triple_combo` | Z | zigzag, flat, üçgen | R-CMB-2, R-WXY-2, R-TRI-2 |
+| ikili yapı | X | her düzeltme (üçgen ve üçgenle biten kombo dahil) | R-WXY-1, R-TRI-2, R-CMB-4 |
+| üçlü yapı | X | her düzeltme; üçgen ve üçgenle biten kombo değil | R-WXY-1, R-TRI-2, R-CMB-4 |
+| üçlü yapı | XX | her düzeltme (üçgen ve üçgenle biten kombo dahil) | R-WXY-1, R-TRI-2, R-CMB-4 |
+
+- **Üçgenle biten kombo:** son bileşeninin (Y ya da Z) birincil iç sayımı `triangle` olan
+  `double_combo`/`triple_combo` (R-CMB-4).
+- **Kardeş denetimi** (aynı kodla): `double_combo`'da W ve Y'nin birincil iç sayımları ikisi de
+  zigzag olamaz (R-CMB-1); `triple_combo`'da W, Y, Z içinde en fazla bir zigzag (R-CMB-2).
+- Eski `wxy`/`wxyxz` üst sayımlar iki olası türünden birinin izin verdiğini kabul eder.
+- Diyagonalin 1., 3. ve 5. iç sayımlarının hepsinin 5'li ya da hepsinin 3'lü olması (R-DIA-3)
+  ve fiyat kuralları içe aktarmada değil, etiket denetiminde (`check_label`, `/labels/check`,
+  altın rapor) sınanır.
+- İç içelik derinliği sınırsızdır.
 
 ## Uygulamada etiketleme
 

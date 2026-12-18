@@ -10,10 +10,13 @@ from datetime import datetime
 from typing import Any
 
 from elliottlens.data.schema import OHLCVSeries
-from elliottlens.labels.types import STRUCTURE_LABELS, LabelIssue
-
-# P17.1 (human spec): label price must equal the candle's high/low within this tolerance.
-LABEL_PRICE_TOLERANCE: float = 1e-9
+from elliottlens.labels.nesting import check_inner_counts
+from elliottlens.labels.types import (
+    LABEL_PRICE_TOLERANCE,
+    STRUCTURE_LABELS,
+    WAVE_DEGREES,
+    LabelIssue,
+)
 
 
 def parse_utc(text: str) -> datetime:
@@ -45,7 +48,9 @@ def check_counts(
             )
         seen.add(count_id)
         issues.extend(_check_count_pivots(count, series, bar_by_time, file_name))
+    broken = {issue.count_id for issue in issues if issue.count_id is not None}
     issues.extend(_check_parents(doc["counts"], file_name))
+    issues.extend(_check_inner(doc["counts"], file_name, broken))
     return tuple(issues)
 
 
@@ -171,46 +176,29 @@ def _check_parents(counts: list[dict[str, Any]], file_name: str) -> list[LabelIs
             )
             continue
         leg_end = sequence.index(parent_label)
-        parent_pivots = parent["pivots"]
-        if leg_end >= len(parent_pivots):
+        if leg_end >= len(parent["pivots"]):
             parent_issue(
                 f"üst sayım '{parent_id}' içinde {sequence[leg_end - 1]}→{parent_label} "
                 "bacağının pivotları yok"
             )
-            continue
-        pivots = count["pivots"]
-        if not pivots:
-            continue
-        start, end = parent_pivots[leg_end - 1], parent_pivots[leg_end]
-        if pivots[0]["time"] != start["time"]:
-            issues.append(
-                LabelIssue(
-                    file_name,
-                    "LBL-ALIGN",
-                    f"alt sayımın ilk pivotu {pivots[0]['time']}, üst bacağın "
-                    f"({parent_id} {sequence[leg_end - 1]}→{parent_label}) başlangıcı "
-                    f"{start['time']} ile eşleşmiyor",
-                    count_id,
-                    0,
-                    pivots[0]["label"],
-                )
-            )
-        complete = len(pivots) == len(STRUCTURE_LABELS[count["root_structure"]])
-        if complete and pivots[-1]["time"] != end["time"]:
-            last = len(pivots) - 1
-            issues.append(
-                LabelIssue(
-                    file_name,
-                    "LBL-ALIGN",
-                    f"tam alt sayımın son pivotu {pivots[-1]['time']}, üst bacağın "
-                    f"({parent_id} {sequence[leg_end - 1]}→{parent_label}) bitişi "
-                    f"{end['time']} ile eşleşmiyor",
-                    count_id,
-                    last,
-                    pivots[-1]["label"],
-                )
-            )
     return issues
+
+
+def _check_inner(
+    counts: list[dict[str, Any]], file_name: str, broken: set[str]
+) -> list[LabelIssue]:
+    """P32.2 (v2.3): ``LBL-INNER-*`` errors (ends, degree, one primary per leg, placement).
+
+    Replaces the old LBL-ALIGN start/end time check. An inner count whose own pivots or whose
+    parent's pivots already failed a pivot check (``broken``) is not reported again: its ends
+    would only repeat that error.
+    """
+    parent_of = {count["id"]: count["parent_id"] for count in counts}
+    return [
+        issue
+        for issue in check_inner_counts(counts, WAVE_DEGREES, file_name)[0]
+        if issue.count_id not in broken and parent_of.get(issue.count_id or "") not in broken
+    ]
 
 
 def _has_cycle(count_id: str, by_id: dict[str, dict[str, Any]]) -> bool:

@@ -72,8 +72,8 @@ def test_old_degrees_keep_their_order() -> None:
 @pytest.mark.parametrize("degree", ["supermillennium", "millennium", "submillennium", "miniscule"])
 def test_new_degrees_import(degree: str, tmp_path: Path) -> None:
     doc = _doc()
+    doc["counts"] = doc["counts"][:1]  # no inner count: its degree would be checked (P32.2)
     doc["counts"][0]["degree"] = degree
-    doc["counts"][1]["degree"] = None
     label_file = load_label_file(_write(tmp_path, doc))
     assert label_file.counts[0].degree == degree
     assert label_file.warnings == ()
