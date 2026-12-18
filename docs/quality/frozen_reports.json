@@ -59,6 +59,9 @@
       "docs/gates/P31.md": "742932af30b7947eef17968b465c49a09badfdb047c17c7dedf021540ccc7df1",
       "docs/quality/P31_label_migration.md": "faf9c42b74b8184546e61acff7201ae91157100ca80f0d29f8b46f48e133ead1",
       "docs/quality/P31_rules_impact.md": "067e6851c41b991ec22cb9696f93792e3f6a58906f4b73c237665c60c492f019"
+    },
+    "P32": {
+      "docs/gates/P32.md": "75d32ab545629b2fad5cb50275595c1d1700bc8eb1bde74d56c4d9363537d8bc"
     }
   }
 }
