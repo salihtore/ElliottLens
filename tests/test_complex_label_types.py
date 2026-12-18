@@ -87,7 +87,8 @@ def test_schema_and_contract_name_the_types_and_the_version() -> None:
     assert set(enum) == set(STRUCTURE_LABELS) - {"leading_diagonal", "ending_diagonal"}
     assert "v2.2" in schema["description"]
     text = CONTRACT.read_text(encoding="utf-8")
-    assert "v2.2" in text.splitlines()[0]
+    # P32.1: the title carries the current minor version (v2.3); the v2.2 section stays.
+    assert "### Kompleks düzeltme türleri (v2.2)" in text
     for name in NEW_TYPES:
         assert f"| `{name}` |" in text
 

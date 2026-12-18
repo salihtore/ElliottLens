@@ -94,7 +94,8 @@ def test_degree_enum_matches_the_v2_schema() -> None:
     schema = json.loads(SCHEMA_PATHS[2].read_text(encoding="utf-8"))
     enum = schema["$defs"]["count"]["properties"]["degree"]["enum"]
     assert list(WAVE_DEGREES) == [d for d in enum if d is not None]
-    assert len(WAVE_DEGREES) == 11
+    # P32.1 (v2.3): TradingView's full list, 15 degrees (was 11); tests/test_label_format_v2_3.py.
+    assert len(WAVE_DEGREES) == 15
 
 
 def test_v2_file_loads_with_xx_wxyxz_and_null_degree(tmp_path: Path) -> None:

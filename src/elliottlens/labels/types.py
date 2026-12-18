@@ -88,7 +88,9 @@ class LabelPivot:
 class LabelCount:
     """One hand-made count (``counts[]`` entry), always in v2 form.
 
-    ``degree`` is a v2 degree name (``grand_supercycle`` … ``submicro``) or ``None`` when unknown.
+    ``degree`` is a v2 degree name (``supermillennium`` … ``miniscule``, v2.3) or ``None`` when
+    unknown. ``parent_id`` / ``parent_label`` (v2.3): this count is the inner count of the leg of
+    count ``parent_id`` that ends at the pivot labelled ``parent_label``.
     """
 
     id: str

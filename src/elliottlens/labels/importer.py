@@ -41,8 +41,12 @@ SCHEMA_PATHS: dict[int, Path] = {
 }
 SUPPORTED_SCHEMA_VERSIONS: tuple[int, ...] = tuple(sorted(SCHEMA_PATHS))
 SCHEMA_PATH = SCHEMA_PATHS[2]
-# Contract "Dereceler ve gösterim": the v2 degree enum, largest to smallest.
+# Contract "Dereceler ve gösterim": the v2 degree enum, largest to smallest. v2.3 (P32.1):
+# TradingView's full Elliott degree list (three degrees above grand_supercycle, one below submicro).
 WAVE_DEGREES: tuple[str, ...] = (
+    "supermillennium",
+    "millennium",
+    "submillennium",
     "grand_supercycle",
     "supercycle",
     "cycle",
@@ -54,6 +58,7 @@ WAVE_DEGREES: tuple[str, ...] = (
     "subminuette",
     "micro",
     "submicro",
+    "miniscule",
 )
 # Contract "v1 → v2 farkları": the two v1 diagonal names become ``diagonal``.
 V1_DIAGONAL_NAMES = frozenset({"leading_diagonal", "ending_diagonal"})
