@@ -436,9 +436,11 @@ def render_label_scale_section(
     cache: ComparisonCache | None = None,
 ) -> str:
     """P19.2 section: N_label per gold count, its audit and comparison next to Oto N."""
-    audits = audit_gold_set(gold) if audits is None else audits
+    audits = audit_gold_set(gold, strict=True) if audits is None else audits
     scales = label_scales(gold)
-    label_audits = audit_gold_set_at_scales(gold, {k: s.n for k, s in scales.items()})
+    label_audits = audit_gold_set_at_scales(
+        gold, {k: s.n for k, s in scales.items()}, strict=True
+    )
     label_rows = compare_gold_set_at_label_scale(gold, scales, cache=cache)
     return render_label_scale_table(audits, scales, label_audits, label_rows)
 
@@ -1002,7 +1004,7 @@ def render_report(
     if phase not in REPORT_PHASES:
         raise ValueError(f"phase must be one of {REPORT_PHASES}, got {phase!r}")
     gold = discover_without_lower(directory) if ignore_lower else discover_label_set(directory)
-    audits = audit_gold_set(gold, inner=inner)
+    audits = audit_gold_set(gold, inner=inner, strict=True)
     cache = shared_comparison_cache()  # P19.6: analyses shared within the process
     rows = compare_gold_set(gold, cache=cache)
     p28 = phase == "P28"
@@ -1035,7 +1037,7 @@ def render_report(
         intro += "\n\n" + P19_ADDITIONS
         scales = label_scales(gold)
         label_audits = audit_gold_set_at_scales(
-            gold, {k: s.n for k, s in scales.items()}, inner=inner
+            gold, {k: s.n for k, s in scales.items()}, inner=inner, strict=True
         )
         label_rows = compare_gold_set_at_label_scale(gold, scales, cache=cache)
         resolved = count_resolutions(gold, scales)

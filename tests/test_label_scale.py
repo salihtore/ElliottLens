@@ -12,8 +12,9 @@ from pathlib import Path
 import pytest
 from labels_snapshot import label_snapshot
 from script_loader import load_script
+from strict_audit import audit_count
 
-from elliottlens.labels.audit import AuditStatus, audit_count
+from elliottlens.labels.audit import AuditStatus
 from elliottlens.labels.compare import (
     PRIMARY_MODE,
     SECONDARY_MODE,

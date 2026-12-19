@@ -182,7 +182,7 @@ def measure(gold: GoldSet) -> tuple[list[MeasuredLeg], int]:
         verifier = analysis.lower_verifier(DEFAULT_MAX_DEPTH)
         lower = analysis.lower
         assert verifier is not None and lower is not None
-        audit = audit_count(series, count, key=key, lower=label_file.lower)
+        audit = audit_count(series, count, key=key, lower=label_file.lower, strict=True)
         for leg, (a, b) in zip(audit.legs, pairwise(count.pivots), strict=True):
             if leg.lower is None:
                 continue

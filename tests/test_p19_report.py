@@ -9,13 +9,9 @@ from pathlib import Path
 
 import pytest
 from script_loader import load_script
+from strict_audit import audit_gold_set, audit_gold_set_at_scales
 
-from elliottlens.labels.audit import (
-    Frc3Cause,
-    audit_gold_set,
-    audit_gold_set_at_scales,
-    frc3_cause_counts,
-)
+from elliottlens.labels.audit import Frc3Cause, frc3_cause_counts
 from elliottlens.labels.goldset import discover_label_set
 from elliottlens.labels.label_scale import label_scales
 

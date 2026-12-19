@@ -451,7 +451,7 @@ def measured_legs(directory: Path) -> tuple[MeasuredLeg, ...]:
         if mine is None:
             continue
         variants = reduced[label_file.path.name]
-        upper = audit_count(label_file.analysis_series(), count, key=key)
+        upper = audit_count(label_file.analysis_series(), count, key=key, strict=True)
         for audited, ends in zip(upper.legs, label_legs(count), strict=True):
             legs.append(
                 MeasuredLeg(

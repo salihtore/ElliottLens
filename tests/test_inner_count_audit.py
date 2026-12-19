@@ -34,6 +34,12 @@ from nested_fixtures import (
     zigzag,
 )
 from script_loader import load_script
+from strict_audit import (
+    audit_count,
+    audit_gold_set,
+    audit_gold_set_at_scales,
+    audit_label_counts,
+)
 
 from elliottlens.api.app import create_app
 from elliottlens.api.models import LabelCheckLegOut
@@ -45,10 +51,6 @@ from elliottlens.labels.audit import (
     LABEL_SOURCE,
     AuditStatus,
     CountAudit,
-    audit_count,
-    audit_gold_set,
-    audit_gold_set_at_scales,
-    audit_label_counts,
     primary_inner_counts,
     wave_position_for_label,
 )

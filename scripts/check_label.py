@@ -157,7 +157,7 @@ def check_label(json_path: Path) -> tuple[str, bool]:
     stem = json_path.stem
     main_series = label_file.analysis_series()
     auto_audits = audit_label_counts(
-        main_series, label_file.counts, key_prefix=stem, candles=candles
+        main_series, label_file.counts, key_prefix=stem, candles=candles, strict=True
     )
     fit_audits = audit_label_counts(
         main_series,
@@ -165,6 +165,7 @@ def check_label(json_path: Path) -> tuple[str, bool]:
         key_prefix=stem,
         count_scales={c.id: scales[f"{stem}#{c.id}"].n for c in label_file.counts},
         candles=candles,
+        strict=True,
     )
     for key, _, count in gold.gold_counts():
         series = label_file.candles_of(count)

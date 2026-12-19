@@ -15,11 +15,11 @@ import multi_tf_fixtures as multi
 import pytest
 from fastapi.testclient import TestClient
 from script_loader import load_script
+from strict_audit import audit_count
 
 from elliottlens.api.app import create_app
 from elliottlens.api.store import InMemoryCountStore
 from elliottlens.labels import load_label_file, validate_label_file
-from elliottlens.labels.audit import audit_count
 from elliottlens.labels.check import check_label_file
 from elliottlens.labels.checks import LBL_PRICE
 

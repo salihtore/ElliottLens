@@ -160,10 +160,17 @@ def check_label_file(json_path: str | Path) -> LabelCheck:
     # P32.3: a leg with a primary inner count is judged by it, in both audits. P33.4: every
     # count on the candles of its own timeframe.
     series, candles = label_file.analysis_series(), label_file.count_candles()
-    auto = audit_label_counts(series, label_file.counts, key_prefix=stem, candles=candles)
+    auto = audit_label_counts(
+        series, label_file.counts, key_prefix=stem, candles=candles, strict=True
+    )
     n_label = {count.id: scales[f"{stem}#{count.id}"].n for count in label_file.counts}
     fitted = audit_label_counts(
-        series, label_file.counts, key_prefix=stem, count_scales=n_label, candles=candles
+        series,
+        label_file.counts,
+        key_prefix=stem,
+        count_scales=n_label,
+        candles=candles,
+        strict=True,
     )
     legs: list[CheckLeg] = []
     for _, _, count in gold.gold_counts():

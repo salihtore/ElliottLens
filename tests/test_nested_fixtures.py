@@ -27,15 +27,10 @@ from nested_fixtures import (
     document,
     json_path,
 )
+from strict_audit import audit_gold_set, audit_label_counts
 
 from elliottlens.labels import load_label_file, validate_label_file
-from elliottlens.labels.audit import (
-    ENGINE_SOURCE,
-    LABEL_SOURCE,
-    AuditStatus,
-    audit_gold_set,
-    audit_label_counts,
-)
+from elliottlens.labels.audit import ENGINE_SOURCE, LABEL_SOURCE, AuditStatus
 from elliottlens.labels.check import check_label_file
 from elliottlens.labels.goldset import label_set_of_file
 from elliottlens.rules import RuleId

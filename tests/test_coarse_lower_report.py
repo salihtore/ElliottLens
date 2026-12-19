@@ -14,10 +14,10 @@ import pytest
 from labels_snapshot import label_snapshot
 from rule_changes import with_rule_changes
 from script_loader import load_script
+from strict_audit import audit_count
 
 from elliottlens.data.loader import load_csv
 from elliottlens.data.schema import Candle, OHLCVSeries
-from elliottlens.labels.audit import audit_count
 from elliottlens.labels.goldset import discover_label_set
 from elliottlens.parser.near_miss import (
     LegScaleDiagnosis,

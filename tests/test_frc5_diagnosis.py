@@ -13,6 +13,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from script_loader import load_script
+from strict_audit import audit_count, audit_gold_set
 from test_label_lower_tf import LOWER_NAME, PER_BAR, write_label
 
 from elliottlens.labels import LabelIssue, load_label_file
@@ -20,7 +21,6 @@ from elliottlens.labels.audit import (
     Frc3Cause,
     LegAudit,
     LowerLegAudit,
-    audit_count,
     frc3_cause_counts,
 )
 from elliottlens.labels.goldset import discover_label_set
@@ -148,7 +148,7 @@ def test_p28_report_uses_the_new_import_header(tmp_path: Path) -> None:
 def test_leg_outcomes_cover_every_leg(tmp_path: Path) -> None:
     write_label(tmp_path)
     gold = discover_label_set(tmp_path)
-    audits = gold_report.audit_gold_set(gold)
+    audits = audit_gold_set(gold)
     table = gold_report.render_leg_outcome_table(gold, audits)
     total = table.splitlines()[-1].split("|")
     legs = sum(len(a.legs) for a in audits)
