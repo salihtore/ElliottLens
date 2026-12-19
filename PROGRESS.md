@@ -34,6 +34,7 @@ APPROVED: P29
 APPROVED: P30
 APPROVED: P31
 APPROVED: P32
+APPROVED: P33
 ## Güncel görev
 ## Engeller
 - [x] P32.1 (2026-12-18): `scripts/verify.py --full` kırmızı, P32 değişikliğinden bağımsız. Kırık test: `tests/test_gold_regression.py::test_gold_ranks_do_not_get_worse[data/labels]` → `AVAXUSDT_1h…#c1` ve `SOLUSDT_15m…#c1` için `N_label değişti None → 6`. Neden: `data/labels`'taki CSV'ler bugün 20:15'te başka bir ajan tarafından yeniden yazıldı (ör. AVAX 1h 93 → 142 mum; JSON'lar P31 snapshot'ıyla aynı). Kanıt: P32.1 değişiklikleri `git stash` ile çıkarılıp temiz `HEAD` (5aeed27) üzerinde aynı test koşuldu, aynı iki satırla kırıldı. P32.1 uygulandı, varsayılan `verify` yeşil (1507 geçti), `--full` yalnızca bu testte kırık (1539 geçti, 1 kaldı); `--full` kuralı gereği commit atılmadı, değişiklikler çalışma ağacında. Öneri (koşul sabitleme, gevşetme değil): bu test de P31'de sabitlenen dört test gibi `data/labels_snapshots/P31`'den koşsun; baseline zaten tam o 9 sayımı kapsıyor (`test_baseline_is_recorded_in_the_primary_full_mode`), beklenen değerler değişmez. Onay?
@@ -360,3 +361,4 @@ GATE: P32 insan onayı bekliyor
 - 2026-12-19 | P33.7 | İnsan isteği: isteğe bağlı `counts[].style` nesnesi (`line_color`, `line_width`, `line_style`, `label_color`, `font_size`, `locked`). Yalnızca görünüm: şema nesne olmasını ister, içeriğini denetlemez ve başka alanları reddetmez; içe aktarma ve denetim okumaz (stilli ve stilsiz dosya aynı sonucu verir). `--full` 1785 geçti. | feat(P33.7)
 - 2026-12-19 | P33.8 | Kapı taslağı `docs/gates/P33.md`: biçim ve kod kararları, insan kararları, gerçek veriye etki (17 dosyanın 15'i aynı; `labels_pending`'de 2 dosya artık içe aktarılıyor), "crypto-chart'ın bilmesi gerekenler". `--full` 1785 geçti. | docs(P33.8)
 GATE: P33 insan onayı bekliyor
+- 2026-12-19 | P33 onay | `APPROVED: P33` (insan). Kararlar kapı raporunda: (1) `LBL-KIND` hata olarak kalır, (2) alt veri olarak en yakın küçük zaman dilimi kullanılır. `scripts/freeze_reports.py --phase P33`. Dondurma sonrası `--full` 1785 geçti (223,3 sn); varsayılan `verify` commit hook'unda koşar (kırmızıysa commit engellenir). Dal `feat/p33-free-labels`, main'e PR (merge edilmedi). | chore(P33)
