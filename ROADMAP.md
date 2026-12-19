@@ -310,6 +310,19 @@ Kısıtlar (insan): dal `feat/p32-nested-labels`, push/PR yok. `data/labels`, `d
 - [x] P32.5 Kapı taslağı `docs/gates/P32.md`: gerçek veriye etki (iç sayım açık/kapalı), crypto-chart'ın bilmesi gerekenler (biçim alanları, derece listesi, `/labels/check` yanıtı) ayrı başlıkta — kabul: taslak + `--full` yeşil.
 Kabul testi (insan): `docs/gates/P32.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.
 
+## Faz 33 — Serbest etiket ve çoklu zaman dilimi (P21'den önce)
+Amaç: kullanıcı bir dosyada farklı zaman dilimlerinde sayım çizebilsin ve pivot fiyatını serbest yerleştirebilsin; denetim her sayımı kendi zaman diliminin mumlarıyla ve mumların fitil fiyatıyla yapsın.
+Sıra (insan): Faz 32'nin ardından, P21'den önce yürütülür; dosya sırası iş sırasıdır.
+Kısıtlar (insan): dal `feat/p33-free-labels`, push/PR yok; GATE P33'te dur. `data/labels*` klasörlerine ve kural belgesine dokunulmaz. Görev commit'lerinden önce `scripts/verify.py --full`. Test gevşetme yok; etkilenen eski testler koşul sabitlemeyle. Aynı test 3 kez kalırsa dur. Analiz motoru (`/analyze`, canlı) değişmez.
+
+- [ ] P33.1 Etiket biçimi v2.4 (`schema_version` 2 kalır, geriye uyumlu): `counts[].interval` (yoksa dosyanın `interval`'ı), dosya düzeyinde `candles_files` (`{"<interval>": "<csv>"}`; yoksa mevcut ana/alt CSV alanları); kullanılan her zaman diliminin CSV'si yüklenir; `label_format.md` ve JSON şeması — kabul: test; eski biçim dosyaları aynen içe aktarılır.
+- [ ] P33.2 Serbest fiyat: çizilen fiyat korunur, pivot kendi sayımının zaman dilimindeki muma zamanla eşlenir ve denetim o mumun `kind`'a göre high/low değerini (normalize fiyat) kullanır; fark hata değil bilgidir — kabul: test.
+- [ ] P33.3 `LBL-INNER-ENDS` yeni tanım: iç sayımın ilk/son pivotu, üst bacağın ilgili uç mumunun `[t, t + üst interval)` aralığında ve aynı `kind` ise aynı noktadır, denetimde üst pivotun normalize fiyatı kullanılır; aralık dışı hata; iç sayım üst sayımla aynı ya da daha küçük zaman diliminde — kabul: aralık içi/dışı testleri.
+- [ ] P33.4 Denetim: her sayım kendi zaman diliminin mumlarıyla (R-FRC-5 alt verisi dahil); `/labels/check` yanıtında sayım başına `interval`, pivot başına normalize fiyat; API şema sürümü artar; `analysis_api.md`, `web/src/types.ts`, betikler güncel — kabul: test.
+- [ ] P33.5 Çok zaman dilimli iç içe fikstür (5m üst, 1m iç), serbest fiyat ve eski biçim fikstürleri; LBL kodu → test eşlemesi eksiksiz — kabul: test.
+- [ ] P33.6 Kapı taslağı `docs/gates/P33.md`: biçim değişiklikleri, kod kararları (gerekçeyle), gerçek veriye etki, "crypto-chart'ın bilmesi gerekenler" — kabul: taslak + `--full` yeşil.
+Kabul testi (insan): `docs/gates/P33.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.
+
 ## Faz 12 — Profesyonel arayüz
 
 Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başlamadan önce dosyayı tamamen oku.
@@ -322,7 +335,7 @@ Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başla
 - [x] P12.6 Responsive, erişilebilirlik ve görsel regresyon (Playwright ekran görüntüleri) — kabul: CI'da ekran görüntüsü testi geçer. (P16.5: CI `e2e` işi Playwright imajında; push yapılmadığı için GitHub'da çalıştırılmadı, aynı imajla yerelde geçti) Kabul testi (insan): uygulamayı aç ve şartnamedeki "kabul kontrol listesi"ni tek tek işaretle.
 - [x] P12.7 Arayüze 'Oto N' seçeneği (R-PIV-5) (P16.5)
 
-Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 12, 9, 8.
+Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 12, 9, 8.
 ## Faz 9 — Yayın
 - [ ] P9.1 Tüm altın testler CI'da regresyon olarak çalışır — kabul: CI yeşil.
 - [ ] P9.2 Dockerfile — kabul: container ayağa kalkar.
