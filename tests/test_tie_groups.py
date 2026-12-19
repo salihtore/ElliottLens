@@ -35,6 +35,7 @@ def _key(rc) -> tuple[object, ...]:  # type: ignore[no-untyped-def]
         round(b.diagonal_shape, 12),
         b.flat_b_over_max_count,
         b.flat_triple_leg_count,
+        b.flat_shallow_b_count,
         rc.invalidated_by_price,
     )
 

@@ -48,7 +48,7 @@ Fiyat yönü: "yukarı" = fiyat artışı. Tüm karşılaştırmalar fiyat üzer
 
 ### 4.2 Flat
 - **R-FLT-1** [KURAL] Flat 3-3-5. A ve B: zigzag, flat, ikili/üçlü zigzag ya da ikili/üçlü kombo. Üçgen ya da üçgenle biten kombo olamaz (R-CMB-4). C 5'lidir (itki ya da diyagonal).
-- **R-FLT-2** [KURAL] B, A'nın en az 0,786'sı kadar geri alır; B/A < 0,786 ise yapı flat değildir. 0,786 ≤ B/A ≤ 1,0 ise flat düzenlidir (regular).
+- **R-FLT-2** [KURAL] B, A'nın en az 0,786'sı kadar geri alır; B/A < 0,786 ise yapı flat değildir. 0,786 ≤ B/A ≤ 1,0 ise flat düzenlidir (regular); B/A < 0,80 ise geçerli kalır ama puanı düşer (G-FLT-4).
 - **R-FLT-3** [KURAL] 1,0 < B/A < 1,236 ise flat koşandır (running); B/A ≥ 1,236 ise genişleyendir (expanded). Tür yalnızca B/A ile belirlenir. B/A için üst sınır yoktur; 1,382'nin üstü puanı düşürür (G-FLT-2).
 - **R-FLT-4** [KURAL] Flat sayımının geçersizleşme seviyesi, A'nın başlangıcı ile B'nin bitişinden daha uçta olanıdır.
 
@@ -108,8 +108,9 @@ G-DIA-2 ve G-FLT maddelerindeki ağırlık, çarpan ve hedefler başlangıç de�
 - **G-TIME-1** [YÖNERGE] Süre oranları puanlamaya girer, ihlal sayılmaz.
 - **G-DIA-2** [YÖNERGE] Diyagonalde bacak boyları birbirine yakındır ve yapı daralır. Belirgin genişleyen yapının puanı düşer: 5. dalga 3.'den, 3. dalga 1.'den ve 4. dalga 2.'den uzunsa yapı genişleyendir. Ağırlık 0,20. Ağaçtaki her diyagonal düğüme uygulanır.
 - **G-FLT-1** [YÖNERGE] Flatta C/A: düzenli ve koşanda genelde 1,236–1,382; daha kısa C puanı düşürmez. Genişleyende 1,236–1,382 ya da 1,618.
-- **G-FLT-2** [YÖNERGE] Genişleyen flatta B/A genelde 1,236–1,382'dir. B/A > 1,382 ise puan 0,8 ile çarpılır; yapı geçersiz olmaz. Düzenli ve koşan flatta B/A puanlanmaz.
+- **G-FLT-2** [YÖNERGE] Genişleyen flatta B/A genelde 1,236–1,382'dir. B/A > 1,382 ise puan 0,8 ile çarpılır; yapı geçersiz olmaz. Düzenli ve koşan flatta B/A puanlanmaz (istisna: G-FLT-4).
 - **G-FLT-3** [YÖNERGE] (zayıf) Flatın A'sında ve B'sinde üçlü yapı (üçlü zigzag, üçlü kombo) beklenmez; varsa puan 0,95 ile çarpılır.
+- **G-FLT-4** [YÖNERGE] Düzenli flatta B/A genelde en az 0,80'dir. 0,786 ≤ B/A < 0,80 ise puan 0,9 ile çarpılır; yapı geçersiz olmaz. 0,80 ≤ B/A ≤ 1,0 ise çarpan uygulanmaz. G-FLT-2'deki "düzenli flatta B/A puanlanmaz" hükmünün tek istisnasıdır.
 
 ## 8. Kullanıcı eklemeleri
 (Buraya yaz; kimlik ver: R-USR-1, R-USR-2 ...)

@@ -88,6 +88,7 @@ def _tie_key(item: tuple[WaveNode, ScoreBreakdown, bool]) -> tuple[object, ...]:
         round(breakdown.diagonal_shape, 12),
         breakdown.flat_b_over_max_count,
         breakdown.flat_triple_leg_count,
+        breakdown.flat_shallow_b_count,
         invalidated,
     )
 

@@ -325,6 +325,16 @@ Kısıtlar (insan): dal `feat/p33-free-labels`, push/PR yok; GATE P33'te dur. `d
 - [x] P33.8 Kapı taslağı `docs/gates/P33.md`: biçim değişiklikleri, kod kararları (gerekçeyle), gerçek veriye etki, "crypto-chart'ın bilmesi gerekenler" — kabul: taslak + `--full` yeşil.
 Kabul testi (insan): `docs/gates/P33.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.
 
+## Faz 34 — Flat B sınırı (P21'den önce)
+Amaç: B/A'sı 0,786 ile 0,80 arasında olan flat geçerli kalsın ama puanı düşsün. İnsan kararı: B/A < 0,786 flat değildir (değişmedi); 0,786 ≤ B/A < 0,80 düzenli flattır ve puan 0,9 ile çarpılır (yeni yönerge G-FLT-4, başlangıç değeri, Faz 21'de ayarlanacak); 0,80 ≤ B/A ≤ 1,0 cezasız düzenli flattır; koşan ve genişleyen sınırları aynıdır.
+Sıra (insan): Faz 33'ün ardından, P21'den önce yürütülür; dosya sırası iş sırasıdır.
+Kısıtlar (insan): dal `feat/p34-flat-b`, push/PR yok; GATE P34'te dur. Kural belgesinde yalnızca R-FLT-2 ve G-FLT-4 düzenlenir (geçici izin; koruma kaldır → düzenle → geri koy → sha256 → Edit denemesi engelli). Dosya düzenlemesi yalnızca Edit/Write ile. Görev commit'lerinden önce `scripts/verify.py --full`. Test gevşetme yok; etkilenen eski testler koşul sabitlemeyle. Dondurulmuş raporlar ve `tests/gold/baseline.json` değişmez.
+
+- [x] P34.1 Kural metni: R-FLT-2 düzenlemesi ve yeni G-FLT-4 (koruma prosedürüyle), `GuidelineId.G_FLT_4`, sınırı ondalık tam karşılaştırmayla bulan sayaç, metin ve sınır testleri (0,7859 / 0,786 / 0,7999 / 0,80) — kabul: test; iki koruma dosyasının sha256'sı önce ve sonra aynı.
+- [x] P34.2 Puan: `config/scoring.yaml` çarpanı (0,9), yükleyici, puan dökümü ve eşit puan anahtarı; geçerlilik değişmez — kabul: test; çarpan 1,0 iken puan eskisiyle aynı.
+- [x] P34.3 Altın küme ve gerçek veri etkisi (iç sayım kapalı/açık), kapı taslağı `docs/gates/P34.md` — kabul: taslak + `--full` yeşil.
+Kabul testi (insan): `docs/gates/P34.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.
+
 ## Faz 12 — Profesyonel arayüz
 
 Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başlamadan önce dosyayı tamamen oku.
