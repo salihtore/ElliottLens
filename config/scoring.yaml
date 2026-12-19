@@ -1,5 +1,5 @@
 # ElliottLens puanlama parametreleri (yönergeler: G-FIB-1, G-FIB-2, G-ALT-1, G-TIME-1, G-DIA-2,
-# G-FLT-1, G-FLT-2, G-FLT-3).
+# G-FLT-1, G-FLT-2, G-FLT-3, G-FLT-4).
 # Yönergeler yalnızca sıralama puanını etkiler; geçerli bir sayımı geçersiz kılmaz.
 # G-DIA-2 ve G-FLT değerleri başlangıç değeridir, Faz 21'de ayarlanacak.
 
@@ -11,6 +11,8 @@ penalties:
   flat_b_over_max_factor: 0.8
   # G-FLT-3 (zayıf): A'sı ya da B'si üçlü zigzag / üçlü kombo olan her flat
   flat_triple_leg_factor: 0.95
+  # G-FLT-4: 0,786 ≤ B/A < 0,80 olan her flat (R-FLT-2'ye göre geçerli, düzenli)
+  flat_shallow_b_factor: 0.9
 
 weights:
   fibonacci: 0.50
@@ -44,7 +46,7 @@ fibonacci:
   zigzag_b_vs_a:
     targets: [0.5, 0.618, 0.8]
     sigma: 0.35
-  # G-FLT-2: yalnızca genişleyen flatta B/A (düzenli ve koşanda B/A puanlanmaz)
+  # G-FLT-2: yalnızca genişleyen flatta B/A (düzenli ve koşanda B/A hedefi yok; 0,80 altı için G-FLT-4 çarpanı)
   flat_expanded_b_vs_a:
     targets: [1.236, 1.382]
     sigma: 0.35

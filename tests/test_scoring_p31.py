@@ -328,7 +328,9 @@ def test_penalties_count_nested_flats() -> None:
     assert count_flat_triple_legs(holder) == 1
 
 
-@pytest.mark.parametrize("key", ["flat_b_over_max_factor", "flat_triple_leg_factor"])
+@pytest.mark.parametrize(
+    "key", ["flat_b_over_max_factor", "flat_triple_leg_factor", "flat_shallow_b_factor"]
+)
 def test_penalty_factors_are_read_and_checked(key: str, tmp_path: Path) -> None:
     text = DEFAULT_SCORING_CONFIG_PATH.read_text(encoding="utf-8")
     fib = text[text.index("\nfibonacci:") + 1 :]

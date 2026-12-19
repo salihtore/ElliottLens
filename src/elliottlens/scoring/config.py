@@ -19,6 +19,8 @@ DEFAULT_TRUNCATED_C_FACTOR: float = 0.8
 DEFAULT_FLAT_B_OVER_MAX_FACTOR: float = 0.8
 # G-FLT-3: score multiplier per flat with a triple structure as A or B when the YAML omits it.
 DEFAULT_FLAT_TRIPLE_LEG_FACTOR: float = 0.95
+# G-FLT-4: score multiplier per flat with 0.786 <= B/A < 0.80 when the YAML omits it.
+DEFAULT_FLAT_SHALLOW_B_FACTOR: float = 0.9
 # G-DIA-2: raw weight of the diagonal shape component.
 DEFAULT_DIAGONAL_SHAPE_WEIGHT: float = 0.20
 # P31.3: weight names of earlier configs; refused so that a guideline is not silently off.
@@ -94,12 +96,14 @@ class ScoringConfig:
     truncated_c_factor: float = DEFAULT_TRUNCATED_C_FACTOR
     flat_b_over_max_factor: float = DEFAULT_FLAT_B_OVER_MAX_FACTOR
     flat_triple_leg_factor: float = DEFAULT_FLAT_TRIPLE_LEG_FACTOR
+    flat_shallow_b_factor: float = DEFAULT_FLAT_SHALLOW_B_FACTOR
 
     def __post_init__(self) -> None:
         for rule, name, factor in (
             ("R-ZZ-3", "truncated_c_factor", self.truncated_c_factor),
             ("G-FLT-2", "flat_b_over_max_factor", self.flat_b_over_max_factor),
             ("G-FLT-3", "flat_triple_leg_factor", self.flat_triple_leg_factor),
+            ("G-FLT-4", "flat_shallow_b_factor", self.flat_shallow_b_factor),
         ):
             if not math.isfinite(factor) or not 0.0 < factor <= 1.0:
                 raise ValueError(f"{rule}: {name} must be in (0, 1], got {factor!r}")
@@ -184,6 +188,7 @@ def _parse_penalties_section(data: Mapping[str, Any]) -> dict[str, float]:
         "truncated_c_factor": DEFAULT_TRUNCATED_C_FACTOR,
         "flat_b_over_max_factor": DEFAULT_FLAT_B_OVER_MAX_FACTOR,
         "flat_triple_leg_factor": DEFAULT_FLAT_TRIPLE_LEG_FACTOR,
+        "flat_shallow_b_factor": DEFAULT_FLAT_SHALLOW_B_FACTOR,
     }
     return {name: float(raw.get(name, default)) for name, default in defaults.items()}
 
@@ -206,6 +211,7 @@ def load_scoring_config(path: str | Path | None = None) -> ScoringConfig:
 __all__ = [
     "DEFAULT_DIAGONAL_SHAPE_WEIGHT",
     "DEFAULT_FLAT_B_OVER_MAX_FACTOR",
+    "DEFAULT_FLAT_SHALLOW_B_FACTOR",
     "DEFAULT_FLAT_TRIPLE_LEG_FACTOR",
     "DEFAULT_SCORING_CONFIG_PATH",
     "DEFAULT_TRUNCATED_C_FACTOR",

@@ -11,7 +11,11 @@ from elliottlens.scoring.alternation import score_alternation
 from elliottlens.scoring.config import ScoringConfig, load_scoring_config
 from elliottlens.scoring.diagonal import NO_DIAGONAL_SCORE, score_diagonal_shape
 from elliottlens.scoring.fibonacci import score_fibonacci
-from elliottlens.scoring.flat import count_flat_b_over_max, count_flat_triple_legs
+from elliottlens.scoring.flat import (
+    count_flat_b_over_max,
+    count_flat_shallow_b,
+    count_flat_triple_legs,
+)
 from elliottlens.scoring.time_ratio import score_time_ratio
 from elliottlens.validators.types import StructureKind
 
@@ -31,6 +35,7 @@ class ScoreBreakdown:
     diagonal_shape: float = NO_DIAGONAL_SCORE
     flat_b_over_max_count: int = 0  # G-FLT-2: flats with B/A > 1.382
     flat_triple_leg_count: int = 0  # G-FLT-3: flats with a triple structure as A or B
+    flat_shallow_b_count: int = 0  # G-FLT-4: flats with 0.786 <= B/A < 0.80
 
 
 def _walk(node: WaveNode) -> list[WaveNode]:
@@ -66,8 +71,9 @@ def score_count(
 
     Guidelines (G-FIB, G-ALT, G-TIME, G-DIA-2) form a weighted sum. It is multiplied, per
     node in the tree, by ``truncated_c_factor`` for a truncated-c zigzag (R-ZZ-3: "puanı
-    düşürülür"), ``flat_b_over_max_factor`` for a flat with B/A > 1.382 (G-FLT-2) and
-    ``flat_triple_leg_factor`` for a flat with a triple structure as A or B (G-FLT-3).
+    düşürülür"), ``flat_b_over_max_factor`` for a flat with B/A > 1.382 (G-FLT-2),
+    ``flat_triple_leg_factor`` for a flat with a triple structure as A or B (G-FLT-3) and
+    ``flat_shallow_b_factor`` for a flat with 0.786 <= B/A < 0.80 (G-FLT-4).
     """
     cfg = config if config is not None else load_scoring_config()
     fib = score_fibonacci(node, pivots_by_bar, config=cfg.fibonacci)
@@ -79,12 +85,14 @@ def score_count(
     truncated = count_truncated_c(node, pivots_by_bar)
     b_over_max = count_flat_b_over_max(node, pivots_by_bar)
     triple_legs = count_flat_triple_legs(node)
+    shallow_b = count_flat_shallow_b(node, pivots_by_bar)
     total = (
         w.fibonacci * fib + w.alternation * alt + w.time_ratio * tim + w.diagonal_shape * dia
     )
     total *= cfg.truncated_c_factor**truncated
     total *= cfg.flat_b_over_max_factor**b_over_max
     total *= cfg.flat_triple_leg_factor**triple_legs
+    total *= cfg.flat_shallow_b_factor**shallow_b
     return ScoreBreakdown(
         total=total,
         fibonacci=fib,
@@ -94,6 +102,7 @@ def score_count(
         diagonal_shape=dia,
         flat_b_over_max_count=b_over_max,
         flat_triple_leg_count=triple_legs,
+        flat_shallow_b_count=shallow_b,
     )
 
 
