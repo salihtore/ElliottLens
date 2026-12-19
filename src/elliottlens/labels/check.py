@@ -3,7 +3,8 @@
 Errors are label contract findings (``LBL-*``, ``docs/contracts/label_format.md``): import
 errors (the file is not imported) and, for an imported file, ``LBL-SHORT-LEG`` (P25.4, a
 labeling guideline, not an Elliott rule: a leg below ``SHORT_LEG_MIN_CANDLES`` candles without
-enough lower timeframe candles). Warnings never block: v1 conversion notes (``LBL-V1-*``) and
+enough lower timeframe candles). Warnings never block: v1 conversion notes (``LBL-V1-*``), the
+counts left out because they reach past the last candle (``LBL-BEYOND-LAST``, P33.6) and
 Elliott rule findings of the audit (``R-*`` ids of ``docs/elliott_rules.md``) at the automatic
 N (R-PIV-5) and at N_label (P19.2), with the file's lower timeframe candles (R-FRC-5) when it
 has them. P32.3 (label format v2.3): a leg with a primary inner count is judged by that inner

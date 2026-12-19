@@ -93,7 +93,8 @@ def test_after_p31_approval_next_step_is_in_p32() -> None:
 
 
 def test_roadmap_phase_33_tasks_are_parseable() -> None:
-    assert [tid for _, tid, _ in _phases()["P33"]] == [f"P33.{i}" for i in range(1, 7)]
+    # P33.6 and P33.7 were added by the human decisions of 2026-12-19; the gate draft is P33.8.
+    assert [tid for _, tid, _ in _phases()["P33"]] == [f"P33.{i}" for i in range(1, 9)]
 
 
 def test_after_p32_approval_next_step_is_in_p33() -> None:

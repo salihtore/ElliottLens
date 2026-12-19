@@ -377,7 +377,8 @@ class LabelCheckRequest(BaseModel):
     2); ``candles_csv`` is the text of the CSV its ``candles_file`` names. P25.4 (v2.1):
     ``lower_candles_csv`` is the text of the CSV its ``lower_candles_file`` names (R-FRC-5).
     1.10 (v2.4): ``candles_csvs`` maps a timeframe to the text of the CSV ``candles_files`` names
-    for it; the file's own ``interval`` is always ``candles_csv``.
+    for it. The file's own ``interval`` is always read from ``candles_csv``: an entry for it, or
+    for a timeframe ``candles_files`` does not name, is ignored.
     """
 
     label_file: dict[str, Any]
@@ -454,8 +455,9 @@ class LabelCheckResponse(BaseModel):
     """Output payload for ``POST /labels/check``: ``ok`` = no error (import succeeds and no
     ``LBL-SHORT-LEG``). ``short_leg_min_candles`` is the ``LBL-SHORT-LEG`` threshold used
     (P25.4; clients read it from here). ``legs`` (1.9): every leg's source per audit; ``counts``
-    (1.10): every count's timeframe and normalized pivots, in file order. Both are empty when the
-    file is not imported."""
+    (1.10): every checked count's timeframe and normalized pivots, in file order. A count left out
+    because it reaches past the last candle (``LBL-BEYOND-LAST`` warning) is in neither. Both are
+    empty when the file is not imported."""
 
     api_schema_version: str = API_SCHEMA_VERSION
     ok: bool

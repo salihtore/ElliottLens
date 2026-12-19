@@ -25,6 +25,9 @@ from elliottlens.parser.lower_tf import interval_duration
 LBL_INTERVAL = "LBL-INTERVAL"
 #: Note (v2.4): a pivot is drawn off its candle's wick. An error before the free price (P33.2).
 LBL_PRICE = "LBL-PRICE"
+#: Warning (P33.6, human decision): a count with a pivot after the last candle of its timeframe,
+#: or an inner count of one, is left out of the audit; the file is not rejected for it.
+LBL_BEYOND_LAST = "LBL-BEYOND-LAST"
 
 
 def parse_utc(text: str) -> datetime:
@@ -41,6 +44,63 @@ def count_interval(count: Mapping[str, Any], file_interval: str) -> str:
 def bars_by_time(series: OHLCVSeries) -> dict[datetime, int]:
     """Candle open time -> bar index of ``series``."""
     return {candle.timestamp: index for index, candle in enumerate(series.candles)}
+
+
+def skip_beyond_last(
+    doc: dict[str, Any],
+    series_by_interval: Mapping[str, OHLCVSeries],
+    file_name: str,
+) -> tuple[dict[str, Any], tuple[LabelIssue, ...]]:
+    """``doc`` without the counts that reach past the candles, and one warning for each.
+
+    Left out: a count with a pivot at or after the end of the last candle of its own timeframe
+    (there is no candle to read it on yet), and every inner count below it. Any other time
+    without a candle (inside the last candle, in a gap, before the first one) stays an error
+    (``LBL-TIME``). With a repeated id nothing is left out: the file is rejected (``LBL-ID``).
+    Pure: ``doc`` is not changed.
+    """
+    counts: list[dict[str, Any]] = doc["counts"]
+    ids = {count["id"] for count in counts}
+    if len(ids) != len(counts):
+        return doc, ()
+    skipped: dict[str, LabelIssue] = {}
+    for count in counts:
+        interval = count_interval(count, doc["interval"])
+        series = series_by_interval.get(interval)
+        step = interval_duration(interval)
+        if series is None or step is None or not series.candles:
+            continue
+        last = series.candles[-1].timestamp
+        for index, pivot in enumerate(count["pivots"]):
+            if parse_utc(pivot["time"]) >= last + step:
+                skipped[count["id"]] = LabelIssue(
+                    file_name,
+                    LBL_BEYOND_LAST,
+                    f"pivot zamanı {pivot['time']} son {interval} mumunun "
+                    f"({last:%Y-%m-%dT%H:%M:%SZ}) ötesinde; sayım denetlenmedi",
+                    count["id"],
+                    index,
+                    pivot["label"],
+                )
+                break
+    grown = bool(skipped)
+    while grown:
+        grown = False
+        for count in counts:
+            if count["id"] not in skipped and count["parent_id"] in skipped:
+                skipped[count["id"]] = LabelIssue(
+                    file_name,
+                    LBL_BEYOND_LAST,
+                    f"üst sayım '{count['parent_id']}' denetlenmediği için iç sayım da "
+                    "denetlenmedi",
+                    count["id"],
+                )
+                grown = True
+    if not skipped:
+        return doc, ()
+    kept = [count for count in counts if count["id"] not in skipped]
+    warnings = tuple(skipped[count["id"]] for count in counts if count["id"] in skipped)
+    return {**doc, "counts": kept}, warnings
 
 
 def check_counts(
@@ -319,6 +379,7 @@ def _has_cycle(count_id: str, by_id: dict[str, dict[str, Any]]) -> bool:
 
 __all__ = [
     "LABEL_PRICE_TOLERANCE",
+    "LBL_BEYOND_LAST",
     "LBL_INTERVAL",
     "LBL_PRICE",
     "bars_by_time",
@@ -326,5 +387,6 @@ __all__ = [
     "count_interval",
     "free_price_notes",
     "parse_utc",
+    "skip_beyond_last",
     "wick_price",
 ]

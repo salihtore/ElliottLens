@@ -249,10 +249,19 @@ bağlanır. İçe aktarımda bulunan `index`/`bar_index` alanları yok sayılır
   `H` ise high, `L` ise low değerini kullanır: **normalize fiyat** (R-MEAS-1, toleranssız).
 - Yalnızca fiyat serbesttir: `time` o zaman diliminde bir mumun açılış zamanı olmalıdır
   (`LBL-TIME`).
+- **Son mumun ötesindeki pivot:** `time` sayımın zaman dilimindeki son mumun bitişinde
+  (açılış + zaman dilimi) ya da sonrasındaysa pivotun mumu henüz yoktur. Dosya reddedilmez; o
+  sayım ve bütün iç sayımları (her derinlikte) denetlenmez, her biri için bir `LBL-BEYOND-LAST`
+  uyarısı verilir. Diğer sayımlar, atlananlar dosyada yokmuş gibi denetlenir: atlanan iç sayımın
+  üst bacağını motor değerlendirir. Atlanan sayımın öteki sorunları (etiket sırası, uçlar, …)
+  mumları gelip sayım yeniden denetlenince raporlanır; yinelenen `id` (`LBL-ID`) her durumda
+  hatadır.
 
 | Kod | Önem | Ne zaman |
 | --- | --- | --- |
 | `LBL-PRICE` | bilgi | Çizilen fiyat normalize fiyattan farklı (v2.4 öncesi hataydı). Düzeltme gerekmez, içe aktarmayı engellemez. |
+| `LBL-TIME` | hata | Zaman, sayımın zaman diliminde bir mumun açılışı değil: bir mumun ortasında, veri boşluğunda ya da ilk mumdan önce. (Son mumun ötesi: `LBL-BEYOND-LAST`.) |
+| `LBL-BEYOND-LAST` | uyarı | Sayımın bir pivotu son mumun ötesinde ya da üst sayımı bu yüzden atlandı. Sayım denetlenmez, dosya içe aktarılır. |
 | `LBL-KIND` | hata | Çizilen fiyat mumun **karşı** fitiline eşit (`H` ama fiyat low, `L` ama fiyat high): fiyat ile `kind` çelişiyor. |
 | `LBL-ALT` | hata | Ardışık iki pivot aynı türde ya da tepenin normalize fiyatı bitişik dibinkinden yüksek değil. |
 

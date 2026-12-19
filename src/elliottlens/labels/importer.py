@@ -19,7 +19,12 @@ from jsonschema import Draft202012Validator
 from elliottlens.data.loader import load_csv
 from elliottlens.data.schema import OHLCV_COLUMNS, OHLCVSeries
 from elliottlens.labels.binding import bind_counts
-from elliottlens.labels.checks import check_counts, free_price_notes, parse_utc
+from elliottlens.labels.checks import (
+    check_counts,
+    free_price_notes,
+    parse_utc,
+    skip_beyond_last,
+)
 from elliottlens.labels.intervals import (
     divides,
     interval_files,
@@ -372,6 +377,9 @@ def inspect_label_file(
     warnings.extend(intervals.warnings)
     other_series = {item.interval: item.series for item in intervals.others}
 
+    # P33.6 (human decision): counts reaching past the last candle are left out with a warning.
+    doc, skipped = skip_beyond_last(doc, {**other_series, doc["interval"]: series}, file_name)
+    warnings.extend(skipped)
     issues = check_counts(doc, series, file_name, other_series)
     if issues:
         return issues, None
@@ -408,7 +416,8 @@ def validate_label_file(path: str | Path) -> tuple[LabelIssue, ...]:
     Checks, in order: JSON schema (stops on failure), ``candles_file`` next to the JSON
     (header and OHLC validity), then per-count label order, chronology, time → bar
     mapping, H/L kind and alternation, and parent/child alignment. A price off the candle's
-    wick is no issue (v2.4, ``LabelFile.infos``).
+    wick is no issue (v2.4, ``LabelFile.infos``), nor is a count reaching past the last candle
+    (left out, ``LBL-BEYOND-LAST`` in ``LabelFile.warnings``).
     """
     issues, _ = inspect_label_file(Path(path))
     return issues

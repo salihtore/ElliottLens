@@ -3,8 +3,9 @@
 ``tests/fixtures/labels/multi_tf/`` is ``tests/multi_tf_fixtures.py`` written out: a 5m zigzag
 whose wave A has a 1m impulse as inner count, drawn exactly (``exact``) and by hand (``free``).
 Every code the contract lists with a severity for the count and pivot checks (``LBL-INTERVAL``,
-``LBL-CANDLES``, ``LBL-PRICE``, ``LBL-KIND``, ``LBL-ALT``) has a positive and a negative case here;
-``LBL-PARENT`` and ``LBL-INNER-*`` have theirs in ``tests/test_nested_fixtures.py``.
+``LBL-CANDLES``, ``LBL-TIME``, ``LBL-BEYOND-LAST``, ``LBL-PRICE``, ``LBL-KIND``, ``LBL-ALT``)
+has a positive and a negative case here; ``LBL-PARENT`` and ``LBL-INNER-*`` have theirs in
+``tests/test_nested_fixtures.py``.
 """
 
 from __future__ import annotations
@@ -118,10 +119,20 @@ def _high_below_the_low(doc: dict[str, Any]) -> None:
     _pivot(doc, 2).update(time=multi.iso(candle.timestamp), price=candle.low)
 
 
+def _before_the_first_candle(doc: dict[str, Any]) -> None:
+    _pivot(doc, 0)["time"] = "2025-12-31T23:59:00Z"
+
+
+def _after_the_last_candle(doc: dict[str, Any]) -> None:
+    _pivot(doc, 5)["time"] = "2026-01-01T05:50:00Z"
+
+
 #: code -> (change of the ``exact`` file, severity of the finding).
 CODE_CASES: dict[str, tuple[Callable[[dict[str, Any]], None], str]] = {
     "LBL-INTERVAL": (_no_csv_for_the_interval, "hata"),
     "LBL-CANDLES": (_csv_of_another_interval, "hata"),
+    "LBL-TIME": (_before_the_first_candle, "hata"),
+    "LBL-BEYOND-LAST": (_after_the_last_candle, "uyarı"),
     "LBL-PRICE": (_drawn_off_the_wick, "bilgi"),
     "LBL-KIND": (_drawn_at_the_other_wick, "hata"),
     "LBL-ALT": (_high_below_the_low, "hata"),
@@ -145,6 +156,8 @@ def test_every_contract_code_has_a_case() -> None:
 def _codes(path: Path, severity: str) -> list[str]:
     if severity == "bilgi":
         return [issue.code for issue in load_label_file(path).infos]
+    if severity == "uyarı":
+        return [issue.code for issue in load_label_file(path).warnings]
     return [issue.code for issue in validate_label_file(path)]
 
 

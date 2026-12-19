@@ -168,8 +168,9 @@ class LabelFile:
     """A validated label file together with its candle series.
 
     ``schema_version`` is the version read from disk; the counts are always v2. ``warnings``
-    lists non-blocking v1 → v2 conversion notes (``LBL-V1-*``); ``infos`` (v2.4) the pivots drawn
-    off their wick (``LBL-PRICE``), which is allowed. P25.4 (v2.1): the optional
+    lists non-blocking findings: v1 → v2 conversion notes (``LBL-V1-*``) and the counts left out of
+    ``counts`` because they reach past the last candle (``LBL-BEYOND-LAST``, P33.6); ``infos``
+    (v2.4) the pivots drawn off their wick (``LBL-PRICE``), which is allowed. P25.4 (v2.1): the optional
     lower timeframe CSV (``lower_candles_file``, ``lower_interval``) is ``lower_series``; it is
     checked against ``series`` on import (R-FRC-5 alignment and consistency). ``other_intervals``
     (v2.4): the candles of every timeframe but ``interval``. A count is read on the candles of its

@@ -353,7 +353,10 @@ export interface LabelCheckRequestDto {
   candles_csv: string;
   /** Label format v2.1: text of the CSV named by label_file.lower_candles_file (R-FRC-5). */
   lower_candles_csv?: string | null;
-  /** 1.10, label format v2.4: timeframe -> text of the CSV label_file.candles_files names. */
+  /**
+   * 1.10, label format v2.4: timeframe -> text of the CSV label_file.candles_files names, for
+   * every timeframe but label_file.interval (that one is always read from candles_csv).
+   */
   candles_csvs?: Record<string, string> | null;
 }
 
@@ -378,7 +381,10 @@ export interface LabelCheckResponseDto {
   issues: LabelCheckIssueDto[];
   /** 1.9: how each leg was judged, per audit (empty when the file does not import). */
   legs: LabelCheckLegDto[];
-  /** 1.10: each count's timeframe and normalized pivots (empty when the file does not import). */
+  /**
+   * 1.10: each checked count's timeframe and normalized pivots (empty when the file does not
+   * import). A count past the last candle is left out (LBL-BEYOND-LAST warning in issues).
+   */
   counts: LabelCheckCountDto[];
 }
 
