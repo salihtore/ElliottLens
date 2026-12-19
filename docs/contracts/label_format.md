@@ -146,6 +146,23 @@ Makine tarafından okunabilir şema: [`label_format.schema.json`](label_format.s
 | `interval` | string, isteğe bağlı (v2.4) | Sayımın çizildiği zaman dilimi, ör. `1m`. Yoksa dosyanın `interval`'ı ([Zaman dilimleri](#zaman-dilimleri-v24)). |
 | `pivots` | array | Zamana göre sıralı pivotlar. |
 | `note` | string | Serbest not. |
+| `style` | object, isteğe bağlı (v2.4) | Sayımın grafikteki görünümü ([Görünüm](#görünüm-countsstyle-v24)). |
+
+### Görünüm (`counts[].style`, v2.4)
+
+Yalnızca görünümdür ve crypto-chart'ındır. ElliottLens içe aktarma ve denetimde yok sayar: alanın
+olması, olmaması ya da içeriği hiçbir bulguyu değiştirmez. Alanların hepsi isteğe bağlıdır; şema
+yalnızca `style`'ın bir nesne olmasını ister, değerleri denetlemez ve başka alanları reddetmez.
+v1 dosyalarında yoktur.
+
+| Alan | Açıklama |
+| --- | --- |
+| `line_color` | Çizgi rengi. |
+| `line_width` | Çizgi kalınlığı. |
+| `line_style` | Çizgi biçimi (ör. düz, kesikli). |
+| `label_color` | Dalga etiketlerinin rengi. |
+| `font_size` | Dalga etiketlerinin yazı boyutu. |
+| `locked` | Sayımın grafikte düzenlemeye kilitli olup olmadığı. |
 
 ### Etiket sırası
 
@@ -512,6 +529,7 @@ tutulur (eski taslaklar da aynı dönüşümle açılır).
 | Şema dosyası | [`label_format.v1.schema.json`](label_format.v1.schema.json) | [`label_format.schema.json`](label_format.schema.json) |
 | Alt zaman dilimi CSV'si | yok | v2.1: isteğe bağlı `lower_interval` + `lower_candles_file` |
 | Çoklu zaman dilimi | yok | v2.4: isteğe bağlı `counts[].interval` + `candles_files` |
+| Görünüm | yok | v2.4: isteğe bağlı `counts[].style` (denetimde yok sayılır) |
 
 v1 dosyası yüklenirken:
 

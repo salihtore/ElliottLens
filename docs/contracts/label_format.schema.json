@@ -179,6 +179,30 @@
         },
         "note": {
           "type": "string"
+        },
+        "style": {
+          "type": "object",
+          "description": "v2.4 (optional): how crypto-chart draws this count. Appearance only: the import and the audit ignore it, its values are not checked and other fields are allowed.",
+          "properties": {
+            "line_color": {
+              "description": "Colour of the count's lines."
+            },
+            "line_width": {
+              "description": "Width of the count's lines."
+            },
+            "line_style": {
+              "description": "Style of the count's lines, e.g. solid or dashed."
+            },
+            "label_color": {
+              "description": "Colour of the wave labels."
+            },
+            "font_size": {
+              "description": "Font size of the wave labels."
+            },
+            "locked": {
+              "description": "Whether the count is locked against editing in the chart."
+            }
+          }
         }
       },
       "allOf": [
