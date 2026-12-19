@@ -17,6 +17,12 @@ R_FLT_2 = (
     "değildir. 0,786 ≤ B/A ≤ 1,0 ise flat düzenlidir (regular); B/A < 0,80 ise geçerli kalır ama "
     "puanı düşer (G-FLT-4)."
 )
+# Human permission at the P34 gate (2026-12-20): only the closing note was added.
+G_FLT_2 = (
+    "- **G-FLT-2** [YÖNERGE] Genişleyen flatta B/A genelde 1,236–1,382'dir. B/A > 1,382 ise puan "
+    "0,8 ile çarpılır; yapı geçersiz olmaz. Düzenli ve koşan flatta B/A puanlanmaz "
+    "(istisna: G-FLT-4)."
+)
 G_FLT_4 = (
     "- **G-FLT-4** [YÖNERGE] Düzenli flatta B/A genelde en az 0,80'dir. 0,786 ≤ B/A < 0,80 ise "
     "puan 0,9 ile çarpılır; yapı geçersiz olmaz. 0,80 ≤ B/A ≤ 1,0 ise çarpan uygulanmaz. "
@@ -36,6 +42,10 @@ def test_the_two_bullets_read_as_decided() -> None:
     lines = _lines()
     assert lines.count(R_FLT_2) == 1
     assert lines.count(G_FLT_4) == 1
+
+
+def test_g_flt_2_names_its_exception() -> None:
+    assert _lines().count(G_FLT_2) == 1
 
 
 def test_g_flt_4_follows_g_flt_3_among_the_guidelines() -> None:
