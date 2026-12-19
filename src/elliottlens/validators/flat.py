@@ -64,7 +64,8 @@ def is_flat(wave: Wave, *, kind: FlatKind | None = None) -> Result:
         - ``R-MEAS-1``/``R-MEAS-2``: END pivot prices, zero tolerance; equality is no violation.
         - ``R-FLT-1``: 3-3-5 internal structure; A and B corrective but no triangle and no
           triangle-ended combo, C an impulse or diagonal.
-        - ``R-FLT-2``: B retraces at least 0.786 of A; up to 1.0 the flat is regular.
+        - ``R-FLT-2``: B retraces at least 0.786 of A; up to 1.0 the flat is regular. Below 0.80
+          only its score drops (G-FLT-4, ``scoring.flat``).
         - ``R-FLT-3``: 1.0 < B/A < 1.236 running, B/A >= 1.236 expanded; no upper limit.
 
     Args:

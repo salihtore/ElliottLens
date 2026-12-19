@@ -271,7 +271,8 @@ def test_zigzag_targets_do_not_contain_flat_ratios() -> None:
 
 
 def test_flat_guidelines_are_declared() -> None:
-    assert FLAT_GUIDELINES == (GuidelineId.G_FLT_2, GuidelineId.G_FLT_3)
+    # P34 added G-FLT-4.
+    assert FLAT_GUIDELINES == (GuidelineId.G_FLT_2, GuidelineId.G_FLT_3, GuidelineId.G_FLT_4)
     assert str(FLAT_B_USUAL_MAX) == "1.382"
 
 

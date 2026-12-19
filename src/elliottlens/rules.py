@@ -87,6 +87,7 @@ class GuidelineId(StrEnum):
     G_FLT_1 = "G-FLT-1"
     G_FLT_2 = "G-FLT-2"
     G_FLT_3 = "G-FLT-3"
+    G_FLT_4 = "G-FLT-4"
 
 
 @dataclass(frozen=True, slots=True)

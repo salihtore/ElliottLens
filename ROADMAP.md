@@ -330,7 +330,7 @@ Amaç: B/A'sı 0,786 ile 0,80 arasında olan flat geçerli kalsın ama puanı d�
 Sıra (insan): Faz 33'ün ardından, P21'den önce yürütülür; dosya sırası iş sırasıdır.
 Kısıtlar (insan): dal `feat/p34-flat-b`, push/PR yok; GATE P34'te dur. Kural belgesinde yalnızca R-FLT-2 ve G-FLT-4 düzenlenir (geçici izin; koruma kaldır → düzenle → geri koy → sha256 → Edit denemesi engelli). Dosya düzenlemesi yalnızca Edit/Write ile. Görev commit'lerinden önce `scripts/verify.py --full`. Test gevşetme yok; etkilenen eski testler koşul sabitlemeyle. Dondurulmuş raporlar ve `tests/gold/baseline.json` değişmez.
 
-- [ ] P34.1 Kural metni: R-FLT-2 düzenlemesi ve yeni G-FLT-4 (koruma prosedürüyle), `GuidelineId.G_FLT_4`, sınırı ondalık tam karşılaştırmayla bulan sayaç, metin ve sınır testleri (0,7859 / 0,786 / 0,7999 / 0,80) — kabul: test; iki koruma dosyasının sha256'sı önce ve sonra aynı.
+- [x] P34.1 Kural metni: R-FLT-2 düzenlemesi ve yeni G-FLT-4 (koruma prosedürüyle), `GuidelineId.G_FLT_4`, sınırı ondalık tam karşılaştırmayla bulan sayaç, metin ve sınır testleri (0,7859 / 0,786 / 0,7999 / 0,80) — kabul: test; iki koruma dosyasının sha256'sı önce ve sonra aynı.
 - [ ] P34.2 Puan: `config/scoring.yaml` çarpanı (0,9), yükleyici, puan dökümü ve eşit puan anahtarı; geçerlilik değişmez — kabul: test; çarpan 1,0 iken puan eskisiyle aynı.
 - [ ] P34.3 Altın küme ve gerçek veri etkisi (iç sayım kapalı/açık), kapı taslağı `docs/gates/P34.md` — kabul: taslak + `--full` yeşil.
 Kabul testi (insan): `docs/gates/P34.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.

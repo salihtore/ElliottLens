@@ -230,6 +230,11 @@ RULE_TESTS: dict[str, dict[str, str]] = {
         "positive": f"{S}::test_triple_structure_outside_a_flat_is_not_penalized",
         "negative": f"{S}::test_triple_structure_in_a_flats_a_or_b",
     },
+    "G-FLT-4": {  # P34
+        "positive": f"{B}::test_shallow_b_limits_are_exact_for_every_price_step",
+        "negative": f"{B}::test_shallow_b_limits_are_exact_for_every_price_step",
+        "boundary": f"{B}::test_shallow_b_limits_are_exact_for_every_price_step",
+    },
 }
 
 # sha256 prefix of each bullet line whose text is the same as before Faz 31.
@@ -255,7 +260,10 @@ UNCHANGED: dict[str, str] = {
 
 # Rules whose text names an equality or an exact limit.
 NEEDS_BOUNDARY = frozenset(
-    {"R-DIA-7", "R-DIA-9", "R-FLT-2", "R-FLT-3", "R-WXY-6", "R-MZZ-2", "R-CMB-3", "G-FLT-2"}
+    {
+        "R-DIA-7", "R-DIA-9", "R-FLT-2", "R-FLT-3", "R-WXY-6", "R-MZZ-2", "R-CMB-3",
+        "G-FLT-2", "G-FLT-4",
+    }
 )
 
 

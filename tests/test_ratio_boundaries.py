@@ -14,7 +14,7 @@ from fractal_fixtures import fractal_prices, pivots_from_prices
 from elliottlens.parser import WaveNode, analyze_pivots
 from elliottlens.pivots import Pivot
 from elliottlens.rules import RuleId
-from elliottlens.scoring.flat import count_flat_b_over_max
+from elliottlens.scoring.flat import count_flat_b_over_max, count_flat_shallow_b
 from elliottlens.validators import Leg, StructureKind, Wave, classify_flat, is_diagonal
 from elliottlens.validators.measure import exact_length
 
@@ -61,6 +61,16 @@ def test_flat_limits_are_exact_for_every_price_step(
                 assert classify_flat(wave) == expected, (a_end, a, b_length)
 
 
+def _flat_node(pivots: tuple[Pivot, ...]) -> tuple[WaveNode, dict[int, Pivot]]:
+    children = tuple(
+        WaveNode(s, 1, "ABC"[i], p.index, q.index, (p.index, q.index), ())
+        for i, (s, p, q) in enumerate(zip((Z, Z, I), pivots, pivots[1:], strict=False))
+    )
+    bars = tuple(p.index for p in pivots)
+    node = WaveNode(F, 0, "root", bars[0], bars[-1], bars, (), children)
+    return node, {p.index: p for p in pivots}
+
+
 def test_1382_penalty_limit_is_exact_for_every_price_step() -> None:
     """G-FLT-2: B/A = 1.382 is not above the limit."""
     for a_end in A_ENDS:
@@ -68,16 +78,40 @@ def test_1382_penalty_limit_is_exact_for_every_price_step() -> None:
             b = a * Decimal("1.382")
             for b_length, expected in ((b, 0), (b + TICK / 10, 1)):
                 _, pivots = _flat(a_end, a, b_length)
-                children = tuple(
-                    WaveNode(s, 1, "ABC"[i], p.index, q.index, (p.index, q.index), ())
-                    for i, (s, p, q) in enumerate(
-                        zip((Z, Z, I), pivots, pivots[1:], strict=False)
-                    )
-                )
-                bars = tuple(p.index for p in pivots)
-                node = WaveNode(F, 0, "root", bars[0], bars[-1], bars, (), children)
-                found = count_flat_b_over_max(node, {p.index: p for p in pivots})
+                found = count_flat_b_over_max(*_flat_node(pivots))
                 assert found == expected, (a_end, a, b_length)
+
+
+@pytest.mark.parametrize(
+    ("ratio", "kind", "penalized"),
+    [
+        ("0.7859", None, 0),  # R-FLT-2: no flat at all
+        ("0.786", "regular", 1),
+        ("0.7999", "regular", 1),
+        ("0.80", "regular", 0),
+        ("1.0", "regular", 0),
+        ("1.1", "running", 0),
+    ],
+)
+def test_shallow_b_limits_are_exact_for_every_price_step(
+    ratio: str, kind: str | None, penalized: int
+) -> None:
+    """R-FLT-2 and G-FLT-4: 0.786 <= B/A < 0.80 is a flat with a lower score."""
+    for a_end in A_ENDS:
+        for a in A_LENGTHS:
+            wave, pivots = _flat(a_end, a, a * Decimal(ratio))
+            assert classify_flat(wave) == kind, (a_end, a)
+            assert count_flat_shallow_b(*_flat_node(pivots)) == penalized, (a_end, a)
+
+
+def test_shallow_b_limit_would_be_rounded_by_floats() -> None:
+    """The sweep holds lengths whose float ratio falls on the wrong side of 0.80."""
+    wrong = 0
+    for a_end in A_ENDS:
+        for a in A_LENGTHS:
+            start, end, b_end = (float(x) for x in (a_end + a, a_end, a_end + a * Decimal("0.80")))
+            wrong += (b_end - end) / (start - end) < 0.80
+    assert wrong > 0
 
 
 def test_exact_length_removes_the_float_rounding() -> None:
