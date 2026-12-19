@@ -1,4 +1,4 @@
-# Elliott etiket dosya formatı (schema_version 2, v2.3)
+# Elliott etiket dosya formatı (schema_version 2, v2.4)
 
 crypto-chart'ın **Etiketle** modu, grafikte elle işaretlenen Elliott sayımlarını ElliottLens'in
 içe aktaracağı iki dosya olarak kaydeder (v2.1'de isteğe bağlı üçüncü dosya: alt zaman dilimi
@@ -9,6 +9,7 @@ CSV'si, bkz. [Alt zaman dilimi CSV'si](#alt-zaman-dilimi-csvsi-v21)):
 | `{SYMBOL}_{interval}_{başlangıç}_{bitiş}.csv` | Mum verisi |
 | `{SYMBOL}_{interval}_{başlangıç}_{bitiş}.json` | Etiketler (bu belge) |
 | `{SYMBOL}_{lower_interval}_{başlangıç}_{bitiş}.csv` | İsteğe bağlı (v2.1): alt zaman dilimi mumları |
+| `{SYMBOL}_{counts[].interval}_{başlangıç}_{bitiş}.csv` | İsteğe bağlı (v2.4): sayımların çizildiği her başka zaman diliminin mumları ([Zaman dilimleri](#zaman-dilimleri-v24)) |
 
 - `başlangıç` / `bitiş`: CSV'deki ilk ve son mumun açılış zamanı, UTC, dosya adına uygun
   kompakt biçimde `YYYYMMDDTHHMMZ` (ör. `20261201T1230Z`).
@@ -126,6 +127,7 @@ Makine tarafından okunabilir şema: [`label_format.schema.json`](label_format.s
 | `candles_file` | string | Eşlik eden CSV'nin dosya adı. |
 | `lower_interval` | string, isteğe bağlı (v2.1) | Alt zaman dilimi CSV'sinin aralığı; `interval`'ın tam böleni ve ondan küçük (ör. `1h` altında `15m`, `1m` altında `1s`). `lower_candles_file` ile birlikte yazılır. |
 | `lower_candles_file` | string, isteğe bağlı (v2.1) | Alt zaman dilimi CSV'sinin dosya adı (`candles_file` ile aynı adlandırma ve biçim). `lower_interval` ile birlikte yazılır. |
+| `candles_files` | object, isteğe bağlı (v2.4) | Zaman dilimi → CSV dosya adı, kullanılan her zaman dilimi için bir tane, ör. `{"5m": "…", "1m": "…"}` ([Zaman dilimleri](#zaman-dilimleri-v24)). Yoksa `candles_file` ve `lower_candles_file` geçerlidir. |
 | `labeler` | string | Etiketleyen kişinin adı (serbest metin). |
 | `created_at` | string | Kaydın oluşturulma zamanı, ISO-8601 UTC saniyeli `Z`. |
 | `counts` | array | Sayımlar (aynı grafikte birden çok olabilir). Pivotu olmayan sayımlar yazılmaz. |
@@ -141,6 +143,7 @@ Makine tarafından okunabilir şema: [`label_format.schema.json`](label_format.s
 | `is_primary` | bool | `true` birincil, `false` alternatif sayım. |
 | `parent_id` | string \| null | v2.3: bu sayım bir **iç sayım** ise, içini etiketlediği bacağın üst sayımının `id`'si ([İç sayım](#iç-sayım-v23)). |
 | `parent_label` | string \| null | Üst sayımın hangi bacağı: o bacağın **bittiği** pivotun etiketi (ör. `"2"` → 1→2 bacağı, `"C"` → B→C bacağı, `"XX"` → Y→XX bacağı). `parent_id` null ise null. |
+| `interval` | string, isteğe bağlı (v2.4) | Sayımın çizildiği zaman dilimi, ör. `1m`. Yoksa dosyanın `interval`'ı ([Zaman dilimleri](#zaman-dilimleri-v24)). |
 | `pivots` | array | Zamana göre sıralı pivotlar. |
 | `note` | string | Serbest not. |
 
@@ -198,6 +201,34 @@ genişler, ve `parent_id` + `parent_label` **iç sayım** bağı olarak tanımla
 - İç sayımın da iç sayımı olabilir; derinlik sınırsızdır.
 - `parent_id`'si olmayan dosyalar (v2.3 öncesi) aynen geçerlidir.
 - İçe aktarma denetimleri ve etiket denetimine etkisi: [Alt sayım hizası](#alt-sayım-hizası).
+
+## Zaman dilimleri (v2.4)
+
+Geriye uyumlu küçük sürüm: `schema_version` **2** kalır; `candles_files` ve `counts[].interval`
+taşımayan dosyalar aynen geçerlidir. v1 dosyalarında bu alanlar yoktur.
+
+- Bir dosyada farklı zaman dilimlerinde çizilmiş sayımlar olabilir. Sayımın zaman dilimi
+  `counts[].interval`'dır; yoksa dosyanın `interval`'ı. Pivotların `time` değeri **o zaman
+  diliminin** bir mumunun açılış zamanıdır.
+- Kullanılan her zaman dilimi için bir CSV olmalıdır. `candles_files` varsa CSV'ler oradan okunur;
+  yoksa `interval` için `candles_file`, `lower_interval` için `lower_candles_file` geçerlidir.
+  İkisi birlikte de yazılabilir. `interval` ve `candles_file` her zaman zorunludur;
+  `candles_files` bu zaman dilimini yinelerse dosya adı aynı olmalıdır (`lower_*` için de öyle).
+- Her CSV [Mum CSV'si](#mum-csvsi) biçimindedir. Adındaki zaman dilimi, `candles_files`
+  anahtarıyla aynı olmalıdır.
+- Her sayım kendi zaman diliminin mumlarıyla denetlenir. Alt veri (R-FRC-5): sayımın zaman
+  diliminin tam böleni olan, dosyadaki **en yakın** (en büyük) küçük zaman dilimi; dosyanın
+  `interval`'ı için `lower_interval` verilmişse o.
+- Biri ötekinin tam böleni olan zaman dilimleri
+  [Alt zaman dilimi CSV'si](#alt-zaman-dilimi-csvsi-v21) bölümündeki tutarlılık denetiminden geçer
+  (`LBL-LOWER`, `LBL-LOWER-TICK`; mesaj `5m/1m:` ile başlar). Küçük zaman diliminin CSV'si bir
+  büyük mumun ortasında başlayabilir ya da bitebilir: yarım kapsanan o mum için alt veri yok
+  sayılır, dosya reddedilmez. (`lower_candles_file` için yarım mum hâlâ hatadır.)
+
+| Kod | Önem | Ne zaman |
+| --- | --- | --- |
+| `LBL-INTERVAL` | hata | Sayımın zaman dilimi için mum CSV'si yok. |
+| `LBL-CANDLES` | hata | `candles_files`'taki bir CSV bulunamıyor ya da okunamıyor; adındaki zaman dilimi anahtarıyla aynı değil; `candles_file` / `lower_candles_file` ile çelişiyor. |
 
 ### Pivot (`pivots[]`)
 
@@ -443,6 +474,7 @@ tutulur (eski taslaklar da aynı dönüşümle açılır).
 | Son mumun kapanışı | yalnızca saat: açılış + aralık ≤ şimdi ise yazılır (veri kapanıştan önce alınmışsa yarım mum yazılabiliyordu) | **doğrulanır**: kapanış zamanı geçmiş **ve** mumun verisi kapanıştan sonra alınmış olmalı; emin olunamazsa mum (ve sonrası) yazılmaz ([Mum CSV'si](#mum-csvsi)) |
 | Şema dosyası | [`label_format.v1.schema.json`](label_format.v1.schema.json) | [`label_format.schema.json`](label_format.schema.json) |
 | Alt zaman dilimi CSV'si | yok | v2.1: isteğe bağlı `lower_interval` + `lower_candles_file` |
+| Çoklu zaman dilimi | yok | v2.4: isteğe bağlı `counts[].interval` + `candles_files` |
 
 v1 dosyası yüklenirken:
 

@@ -6,6 +6,7 @@ Elliott rules (that is P17.3, via the existing validators).
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
 
@@ -18,26 +19,47 @@ from elliottlens.labels.types import (
     LabelIssue,
 )
 
+#: Contract "Zaman dilimleri" (v2.4): no candle CSV for a count's timeframe.
+LBL_INTERVAL = "LBL-INTERVAL"
+
 
 def parse_utc(text: str) -> datetime:
     """Parse a contract ``isoUtc`` timestamp (``YYYY-MM-DDTHH:MM:SSZ``)."""
     return datetime.fromisoformat(text)
 
 
+def count_interval(count: Mapping[str, Any], file_interval: str) -> str:
+    """The timeframe of a ``counts[]`` entry: its ``interval`` (v2.4) or the file's."""
+    interval: str = count.get("interval") or file_interval
+    return interval
+
+
+def bars_by_time(series: OHLCVSeries) -> dict[datetime, int]:
+    """Candle open time -> bar index of ``series``."""
+    return {candle.timestamp: index for index, candle in enumerate(series.candles)}
+
+
 def check_counts(
-    doc: dict[str, Any], series: OHLCVSeries, file_name: str
+    doc: dict[str, Any],
+    series: OHLCVSeries,
+    file_name: str,
+    other_series: Mapping[str, OHLCVSeries] | None = None,
 ) -> tuple[LabelIssue, ...]:
     """Check every count of a schema-valid document against its candles and each other.
 
     Args:
         doc: Parsed JSON document that already passed the JSON schema.
-        series: Candles from ``candles_file``.
+        series: Candles from ``candles_file`` (the file's ``interval``).
         file_name: Label file name used in issue locations.
+        other_series: v2.4: interval -> candles of the file's other timeframes. A count is
+            checked on the candles of its own ``interval``; one without candles is
+            ``LBL-INTERVAL``.
 
     Returns:
         All issues found, in document order (empty when the file is valid).
     """
-    bar_by_time = {candle.timestamp: index for index, candle in enumerate(series.candles)}
+    by_interval = {**(other_series or {}), doc["interval"]: series}
+    bars = {interval: bars_by_time(candles) for interval, candles in by_interval.items()}
     issues: list[LabelIssue] = []
     seen: set[str] = set()
     for count in doc["counts"]:
@@ -47,7 +69,21 @@ def check_counts(
                 LabelIssue(file_name, "LBL-ID", f"sayım kimliği '{count_id}' yineleniyor", count_id)
             )
         seen.add(count_id)
-        issues.extend(_check_count_pivots(count, series, bar_by_time, file_name))
+        interval = count_interval(count, doc["interval"])
+        if interval not in by_interval:
+            issues.append(
+                LabelIssue(
+                    file_name,
+                    LBL_INTERVAL,
+                    f"sayımın zaman dilimi {interval} için mum CSV'si yok "
+                    f"(candles_files; bulunanlar: {', '.join(by_interval)})",
+                    count_id,
+                )
+            )
+            continue
+        issues.extend(
+            _check_count_pivots(count, by_interval[interval], bars[interval], file_name)
+        )
     broken = {issue.count_id for issue in issues if issue.count_id is not None}
     issues.extend(_check_parents(doc["counts"], file_name))
     issues.extend(_check_inner(doc["counts"], file_name, broken))
@@ -213,4 +249,11 @@ def _has_cycle(count_id: str, by_id: dict[str, dict[str, Any]]) -> bool:
     return False
 
 
-__all__ = ["LABEL_PRICE_TOLERANCE", "check_counts", "parse_utc"]
+__all__ = [
+    "LABEL_PRICE_TOLERANCE",
+    "LBL_INTERVAL",
+    "bars_by_time",
+    "check_counts",
+    "count_interval",
+    "parse_utc",
+]
