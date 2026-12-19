@@ -64,9 +64,12 @@ def label_needs(
     """The lower timeframe need of one label file (see the module docstring).
 
     ``margin=False``: the pivot range only (the frozen P26 condition, ``--ignore-lower``).
-    ``whole_bars=False``: the margin without rounding (the frozen P28 condition).
+    ``whole_bars=False``: the margin without rounding (the frozen P28 condition). The range is
+    that of the counts drawn on the file's ``interval``; a count on another timeframe (v2.4) has
+    its own candles and lower data in ``candles_files``.
     """
-    pivots = [p for count in label_file.counts for p in count.pivots]
+    own = [c for c in label_file.counts if label_file.interval_of(c) == label_file.interval]
+    pivots = [p for count in own for p in count.pivots]
     first = min(p.time for p in pivots) if pivots else None
     last = max(p.time for p in pivots) if pivots else None
     step = interval_duration(label_file.interval)
@@ -78,7 +81,7 @@ def label_needs(
             "end_pivot": _iso(max(p.time for p in count.pivots)),
             "short_legs": [leg.label for leg in short_legs(label_file, count)],
         }
-        for count in label_file.counts
+        for count in own
         if count.pivots
     ]
     entry: dict[str, Any] = {

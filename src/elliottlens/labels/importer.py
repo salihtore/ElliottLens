@@ -273,7 +273,8 @@ def _load_intervals(
     errors: list[LabelIssue] = []
     warnings: list[LabelIssue] = []
     loaded: dict[str, OHLCVSeries] = {}
-    for interval, name in interval_files(doc, ignore_lower=ignore_lower).items():
+    files = interval_files(doc, ignore_lower=ignore_lower)
+    for interval, name in files.items():
         if lower is not None and interval == given:
             loaded[interval] = lower
             continue
@@ -285,7 +286,7 @@ def _load_intervals(
         if other is not None:
             loaded[interval] = replace(other, timeframe=interval)
     if errors or ignore_lower:
-        others = tuple(IntervalCandles(i, s) for i, s in loaded.items())
+        others = tuple(IntervalCandles(i, s, None, files[i]) for i, s in loaded.items())
         return _Intervals(others, None, errors, warnings)
 
     by_interval = {**loaded, main: replace(series, timeframe=main)}
@@ -316,7 +317,7 @@ def _load_intervals(
     if lower is not None and given is not None:
         lowers[main] = LowerTimeframeInput(lower, given)
     return _Intervals(
-        tuple(IntervalCandles(i, s, lowers.get(i)) for i, s in loaded.items()),
+        tuple(IntervalCandles(i, s, lowers.get(i), files[i]) for i, s in loaded.items()),
         lowers.get(main),
         errors,
         warnings,

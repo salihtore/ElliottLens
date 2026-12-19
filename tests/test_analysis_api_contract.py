@@ -221,6 +221,22 @@ def test_version_history_and_contract_describe_1_6() -> None:
     assert {"HealthResponse", "LabelCheckRequest", "LabelCheckResponse"} <= examples
 
 
+def test_contract_and_openapi_list_the_1_10_additions() -> None:
+    """P33.4: count timeframes, normalized pivots, one CSV per timeframe, severity ``info``."""
+    schemas = create_app(store=InMemoryCountStore()).openapi()["components"]["schemas"]
+    assert "counts" in schemas["LabelCheckResponse"]["properties"]
+    assert "candles_csvs" in schemas["LabelCheckRequest"]["properties"]
+    assert schemas["LabelCheckIssueOut"]["properties"]["severity"]["enum"] == [
+        "error",
+        "warning",
+        "info",
+    ]
+    assert "1.9 → 1.10" in TEXT
+    for term in ("candles_csvs", "normalized_price", "normalized_time", "`info`"):
+        assert term in TEXT, term
+    assert "LabelCheckCountOut" in {name for _, name, _ in _examples()}
+
+
 def test_openapi_lists_the_1_7_additions() -> None:
     """P27.2: one-tick lower candle differences in ``lower_warnings``."""
     spec = create_app(store=InMemoryCountStore()).openapi()

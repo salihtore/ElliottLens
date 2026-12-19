@@ -816,10 +816,10 @@ def count_resolutions(gold: GoldSet, scales: Mapping[str, LabelScale]) -> Resolv
     for key, label_file, count in gold.gold_counts():
         n = scales[key].n
         out[key] = (
-            count_resolution(label_file.series, count, key=key),
+            count_resolution(label_file.candles_of(count), count, key=key),
             None
             if n is None
-            else count_resolution(label_file.series, count, key=key, base_scale=n),
+            else count_resolution(label_file.candles_of(count), count, key=key, base_scale=n),
         )
     return out
 

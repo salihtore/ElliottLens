@@ -154,11 +154,13 @@ class IntervalCandles:
         series: Its candles, with ``timeframe`` set.
         lower: R-FRC-5 lower timeframe candles of the counts drawn on it: the file's nearest
             smaller timeframe that properly divides it, or ``None``.
+        candles_file: Its CSV name.
     """
 
     interval: str
     series: OHLCVSeries
     lower: LowerTimeframeInput | None = None
+    candles_file: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -206,6 +208,10 @@ class LabelFile:
         """The R-FRC-5 lower timeframe candles of ``count``'s timeframe, ``None`` without them."""
         interval = self.interval_of(count)
         return self.lower if interval == self.interval else self._other(interval).lower
+
+    def count_candles(self) -> dict[str, tuple[OHLCVSeries, LowerTimeframeInput | None]]:
+        """Count id -> ``(candles_of, lower_of)``, what ``audit_label_counts`` reads."""
+        return {count.id: (self.candles_of(count), self.lower_of(count)) for count in self.counts}
 
     @property
     def upper_series(self) -> OHLCVSeries:

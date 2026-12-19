@@ -34,7 +34,10 @@ from elliottlens.scoring.ranking import DEFAULT_TOP_K, PossibleRole
 # 1.9 (P32.3): ``POST /labels/check`` reports every leg's source (``legs[]``: ``engine`` or
 # ``label`` with ``inner_count_id``); inner counts of label format v2.3 are audited in their
 # position and decide their parent leg; import errors ``LBL-INNER-*`` (``LBL-ALIGN`` is gone).
-API_SCHEMA_VERSION: str = "1.9"
+# 1.10 (P33.4, label format v2.4): ``POST /labels/check`` reports every count's timeframe and
+# normalized pivots (``counts[]``), takes one CSV per timeframe (``candles_csvs``) and has the
+# severity ``info`` (``LBL-PRICE``). 1.10 comes after 1.9: compare the parts as numbers.
+API_SCHEMA_VERSION: str = "1.10"
 
 
 class CandleIn(BaseModel):
@@ -373,11 +376,14 @@ class LabelCheckRequest(BaseModel):
     ``label_file`` is a label file of ``docs/contracts/label_format.md`` (schema_version 1 or
     2); ``candles_csv`` is the text of the CSV its ``candles_file`` names. P25.4 (v2.1):
     ``lower_candles_csv`` is the text of the CSV its ``lower_candles_file`` names (R-FRC-5).
+    1.10 (v2.4): ``candles_csvs`` maps a timeframe to the text of the CSV ``candles_files`` names
+    for it; the file's own ``interval`` is always ``candles_csv``.
     """
 
     label_file: dict[str, Any]
     candles_csv: str
     lower_candles_csv: str | None = None
+    candles_csvs: dict[str, str] | None = None
 
 
 class LabelCheckIssueOut(BaseModel):
@@ -420,17 +426,43 @@ class LabelCheckLegOut(BaseModel):
     inner_count_id: str | None = None
 
 
+class LabelCheckPivotOut(BaseModel):
+    """One pivot of a checked count (1.10, label format v2.4).
+
+    ``time`` / ``price``: as drawn (the label file). ``normalized_time`` / ``normalized_price``:
+    the point the audit reads: the candle's high (H) or low (L), R-MEAS-1; at the ends of an
+    inner count on a smaller timeframe, the parent pivot's price and the candle holding it.
+    """
+
+    label: str
+    kind: Literal["H", "L"]
+    time: datetime
+    price: float
+    normalized_time: datetime
+    normalized_price: float
+
+
+class LabelCheckCountOut(BaseModel):
+    """One count of a checked label file (1.10): the timeframe it was judged on, its pivots."""
+
+    count_id: str
+    interval: str
+    pivots: list[LabelCheckPivotOut]
+
+
 class LabelCheckResponse(BaseModel):
     """Output payload for ``POST /labels/check``: ``ok`` = no error (import succeeds and no
     ``LBL-SHORT-LEG``). ``short_leg_min_candles`` is the ``LBL-SHORT-LEG`` threshold used
-    (P25.4; clients read it from here). ``legs`` (1.9): every leg's source per audit; empty
-    when the file is not imported."""
+    (P25.4; clients read it from here). ``legs`` (1.9): every leg's source per audit; ``counts``
+    (1.10): every count's timeframe and normalized pivots, in file order. Both are empty when the
+    file is not imported."""
 
     api_schema_version: str = API_SCHEMA_VERSION
     ok: bool
     short_leg_min_candles: int
     issues: list[LabelCheckIssueOut]
     legs: list[LabelCheckLegOut] = Field(default_factory=list)
+    counts: list[LabelCheckCountOut] = Field(default_factory=list)
 
 
 class ReviewDecisionRequest(BaseModel):

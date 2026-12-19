@@ -138,7 +138,14 @@ def check_label(json_path: Path) -> tuple[str, bool]:
             f"  Alt zaman dilimi CSV: {label_file.lower_candles_file}, {lower.interval}, "
             f"{len(lower.series)} mum (R-FRC-5)"
         )
-    series = label_file.analysis_series()
+    # P33.4 (v2.4): every count is judged on the candles of its own timeframe.
+    for other in label_file.other_intervals:
+        if any(label_file.interval_of(c) == other.interval for c in label_file.counts):
+            lines.append(
+                f"  Zaman dilimi {other.interval}: {other.candles_file}, {len(other.series)} mum"
+            )
+    many = len({label_file.interval_of(c) for c in label_file.counts}) > 1
+    candles = label_file.count_candles()
     short_errors = 0
     scales = label_scales(gold)
     cache = shared_comparison_cache()
@@ -148,22 +155,27 @@ def check_label(json_path: Path) -> tuple[str, bool]:
     }
     # P32.3: a leg with a primary inner count is judged by it, in both audits.
     stem = json_path.stem
-    auto_audits = audit_label_counts(series, label_file.counts, key_prefix=stem, lower=lower)
+    main_series = label_file.analysis_series()
+    auto_audits = audit_label_counts(
+        main_series, label_file.counts, key_prefix=stem, candles=candles
+    )
     fit_audits = audit_label_counts(
-        series,
+        main_series,
         label_file.counts,
         key_prefix=stem,
         count_scales={c.id: scales[f"{stem}#{c.id}"].n for c in label_file.counts},
-        lower=lower,
+        candles=candles,
     )
     for key, _, count in gold.gold_counts():
+        series = label_file.candles_of(count)
+        frame = f", zaman dilimi {label_file.interval_of(count)}" if many else ""
         pivots = " ".join(f"{p.label}@{p.bar}{p.kind}" for p in count.pivots)
         parent = (
             "" if count.parent_id is None else f", üst {count.parent_id}:{count.parent_label}"
         )
         lines.append("")
         lines.append(
-            f"Sayım {key}: {count.root_structure}, derece {count.degree or NONE}{parent}; "
+            f"Sayım {key}: {count.root_structure}, derece {count.degree or NONE}{parent}{frame}; "
             f"pivotlar {pivots}"
         )
         short = short_legs(label_file, count)

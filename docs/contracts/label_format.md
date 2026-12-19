@@ -447,6 +447,9 @@ değerlendirir (analiz, `/analyze`, değişmez):
 - Alternatif iç sayımlar bacağı belirlemez; kendi başlarına denetlenir.
 - `/labels/check` yanıtındaki `legs[]` her bacağın kaynağını, doğrulanıp doğrulanmadığını ve iç
   sayımın kimliğini verir (`docs/contracts/analysis_api.md`, şema 1.9).
+- v2.4: her sayım kendi zaman diliminin mumlarıyla ve kendi alt verisiyle (R-FRC-5) denetlenir;
+  oto N, N_label ve `LBL-SHORT-LEG` de o mumlarda hesaplanır. Yanıttaki `counts[]` sayım başına
+  `interval` ve pivot başına çizilen ve normalize noktayı verir (şema 1.10).
 
 ## Uygulamada etiketleme
 

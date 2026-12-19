@@ -116,7 +116,9 @@ def untyped_counts(gold: GoldSet) -> tuple[OldComplexLabel, ...]:
     """Every ``wxy``/``wxyxz`` label of a gold set with its type or the reason it has none."""
     return tuple(
         classify_old_label(
-            audit_count(label_file.analysis_series(), count, key=key, lower=label_file.lower)
+            audit_count(
+                label_file.candles_of(count), count, key=key, lower=label_file.lower_of(count)
+            )
         )
         for key, label_file, count in gold.gold_counts()
         if count.root_structure in UNTYPED_COMPLEX_LABELS

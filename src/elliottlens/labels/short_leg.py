@@ -58,12 +58,11 @@ class ShortLeg:
 
 
 def short_legs(label_file: LabelFile, count: LabelCount) -> tuple[ShortLeg, ...]:
-    """The legs of ``count`` that fail LBL-SHORT-LEG, in count order."""
+    """The legs of ``count`` that fail LBL-SHORT-LEG on its own timeframe, in count order."""
     lower = None
-    if label_file.lower_series is not None and label_file.lower_interval is not None:
-        lower = align_candles(
-            label_file.upper_series, label_file.lower_series, label_file.lower_interval
-        )
+    given = label_file.lower_of(count)
+    if given is not None:
+        lower = align_candles(label_file.candles_of(count), given.series, given.interval)
     out: list[ShortLeg] = []
     for index, (a, b) in enumerate(pairwise(count.pivots)):
         candles = b.bar - a.bar + 1
