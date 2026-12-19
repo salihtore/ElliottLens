@@ -58,7 +58,7 @@ crypto-chart isteği 9. Bir etiket dosyasını (`docs/contracts/label_format.md`
 ```
 
 Yanıt her zaman `200`'dür (dosyadaki sorunlar HTTP hatası değildir). `ok`: hata yok (dosya içe aktarılır ve `LBL-SHORT-LEG` yok). `short_leg_min_candles`: `LBL-SHORT-LEG` eşiği (8 mum; tanım `docs/contracts/label_format.md` "Etiket kontrolleri"); istemci eşiği buradan okur. `issues[]`:
-- `severity`: `error` kaydı engeller: içe aktarma hataları (etiket sözleşmesi kodları `LBL-*`) ve içe aktarılan dosyada `LBL-SHORT-LEG` (etiketleme yönergesi, kural değil; alt zaman dilimi CSV'si varsa bacak orada da kısaysa). `warning` engellemez: v1 dönüşüm notları (`LBL-V1-*`) ve kural denetimi bulguları (`R-*`, `docs/elliott_rules.md` kimlikleri). Kural bulguları oto N (R-PIV-5) ve N_label (P19.2) için ayrı ayrı verilir; hangisi olduğu `base_scale`'dadır.
+- `severity`: `error` kaydı engeller: içe aktarma hataları (etiket sözleşmesi kodları `LBL-*`) ve içe aktarılan dosyada `LBL-SHORT-LEG` (etiketleme yönergesi, kural değil; alt zaman dilimi CSV'si varsa bacak orada da kısaysa). `warning` engellemez: v1 dönüşüm notları (`LBL-V1-*`) ve kural denetimi bulguları (`R-*`, `docs/elliott_rules.md` kimlikleri). Kural bulguları oto N (R-PIV-5) ve N_label (P19.2) için ayrı ayrı verilir; hangisi olduğu `base_scale`'dadır. `info` (1.10) düzeltme istemez, `ok`'u etkilemez: `LBL-PRICE`, yani mumun fitilinden uzakta çizilmiş pivot (serbest fiyat, etiket formatı v2.4).
 - `count_id`, `label` (pivot etiketi), `leg_index`: bulgunun yeri. `leg_index`, sayımın o pivotta biten bacağıdır (0'dan); sayımın ilk pivotu (`0`) için ilk bacak (0). Sayıma bağlı olmayan bulguda üçü de `null`.
 - `code`, `message`: makinece okunur kod ve insan okunur açıklama.
 
@@ -83,7 +83,7 @@ Gerçek yanıt (`tests/fixtures/labels/invalid/` dosyası):
   "ok": false,
   "short_leg_min_candles": 8,
   "issues": [
-    {"severity": "error", "code": "LBL-PRICE", "message": "fiyat 110.0, 2026-01-01T08:00:00Z mumunun high değeri 110.5 ile eşit değil (tolerans 1e-09)", "count_id": "c1", "label": "1", "leg_index": 0, "base_scale": null},
+    {"severity": "error", "code": "LBL-KIND", "message": "kind H ama fiyat 109.5 mumun low değeri (109.5)", "count_id": "c1", "label": "1", "leg_index": 0, "base_scale": null},
     {"severity": "error", "code": "LBL-TIME", "message": "zaman 2026-01-01T18:30:00Z mum dosyasında yok", "count_id": "c1", "label": "3", "leg_index": 2, "base_scale": null}
   ],
   "legs": []

@@ -357,7 +357,8 @@ export interface LabelCheckRequestDto {
 
 /** 1.6: one check_label finding; leg_index is 0-based (leg "1" = 0). */
 export interface LabelCheckIssueDto {
-  severity: "error" | "warning";
+  /** "info" (1.10): nothing to fix, e.g. LBL-PRICE (pivot drawn off its candle's wick). */
+  severity: "error" | "warning" | "info";
   code: string;
   message: string;
   count_id: string | null;

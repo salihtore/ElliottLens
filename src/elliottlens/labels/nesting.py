@@ -20,7 +20,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from elliottlens.labels.types import LABEL_PRICE_TOLERANCE, STRUCTURE_LABELS, LabelIssue
+from elliottlens.labels.types import STRUCTURE_LABELS, LabelIssue
 from elliottlens.rules import RuleId
 from elliottlens.validators import flat, impulse, zigzag
 from elliottlens.validators.complex import SINGLE_PATTERNS, W_PATTERNS
@@ -31,7 +31,7 @@ from elliottlens.validators.types import (
     StructureKind,
 )
 
-#: Inner count's first/last pivot is not the parent leg's start/end (same candle, kind, price).
+#: Inner count's first/last pivot is not the parent leg's start/end (same candle and kind).
 LBL_INNER_ENDS = "LBL-INNER-ENDS"
 #: Inner count's degree is not exactly one below the parent's degree.
 LBL_INNER_DEGREE = "LBL-INNER-DEGREE"
@@ -381,21 +381,16 @@ def _end_issues(
         (len(pivots) - 1, bounds[1], "bitişi"),
     ):
         pivot, end = pivots[index], parent["pivots"][target]
-        # Same price: the import's own price equality (P17.1 tolerance; both are that candle's
-        # wick, R-MEAS-1).
-        same = (
-            (pivot["time"], pivot["kind"]) == (end["time"], end["kind"])
-            and abs(float(pivot["price"]) - float(end["price"])) <= LABEL_PRICE_TOLERANCE
-        )
-        if not same:
+        # v2.4: the drawn prices are free; the same candle and kind is the same wick (R-MEAS-1).
+        if (pivot["time"], pivot["kind"]) != (end["time"], end["kind"]):
             which = "ilk" if index == 0 else "son"
             issues.append(
                 LabelIssue(
                     file_name,
                     LBL_INNER_ENDS,
-                    f"iç sayımın {which} pivotu {pivot['time']} {pivot['kind']} {pivot['price']}, "
-                    f"üst bacağın ({leg}) {side} {end['time']} {end['kind']} {end['price']}; "
-                    "aynı mum ve fiyat olmalı",
+                    f"iç sayımın {which} pivotu {pivot['time']} {pivot['kind']}, "
+                    f"üst bacağın ({leg}) {side} {end['time']} {end['kind']}; "
+                    "aynı mum ve aynı tür olmalı",
                     count["id"],
                     index,
                     pivot["label"],

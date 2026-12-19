@@ -110,12 +110,18 @@ def test_unmatched_time_is_error(tmp_path: Path) -> None:
     assert "2026-01-01T18:30:00Z" in issue.message
 
 
-def test_price_must_equal_bar_extreme(tmp_path: Path) -> None:
+def test_price_off_the_bar_extreme_is_a_note(tmp_path: Path) -> None:
+    # P33.2 (v2.4): the drawn price is free; the audit reads the bar's extreme (was: an error).
     doc = _base_doc()
     doc["counts"][0]["pivots"][1]["price"] = 110.0  # bar 8 high is 110.5
-    issue = _only(validate_label_file(_write(tmp_path, doc)), "LBL-PRICE")
+    path = _write(tmp_path, doc)
+    assert validate_label_file(path) == ()
+    label_file = load_label_file(path)
+    issue = _only(label_file.infos, "LBL-PRICE")
     assert (issue.count_id, issue.pivot_index) == ("c1", 1)
     assert "110.5" in issue.message
+    pivot = label_file.counts[0].pivots[1]
+    assert (pivot.price, pivot.drawn_price) == (110.5, 110.0)
 
 
 def test_price_within_tolerance_is_accepted(tmp_path: Path) -> None:
@@ -245,9 +251,9 @@ def test_parent_leg_missing_is_error(tmp_path: Path) -> None:
 
 def test_all_errors_are_collected_with_readable_messages(tmp_path: Path) -> None:
     doc = _base_doc()
-    doc["counts"][0]["pivots"][1]["price"] = 110.0
+    doc["counts"][0]["pivots"][1]["price"] = 109.5  # H at the low of bar 8 (v2.4: not LBL-PRICE)
     doc["counts"][0]["pivots"][3]["time"] = "2026-01-01T18:30:00Z"
     issues = validate_label_file(_write(tmp_path, doc))
-    assert {"LBL-PRICE", "LBL-TIME"} <= _codes(issues)
-    text = str(_only(issues, "LBL-PRICE"))
-    assert JSON_NAME in text and "c1" in text and "LBL-PRICE" in text and "#1" in text
+    assert {"LBL-KIND", "LBL-TIME"} <= _codes(issues)
+    text = str(_only(issues, "LBL-KIND"))
+    assert JSON_NAME in text and "c1" in text and "LBL-KIND" in text and "#1" in text

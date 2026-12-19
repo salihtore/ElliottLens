@@ -118,7 +118,8 @@ def test_script_refuses_when_content_would_change(
 
 def test_script_refuses_an_invalid_v1_file(tmp_path: Path) -> None:
     doc = _v1_doc()
-    doc["counts"][0]["pivots"][1]["price"] = 1.0
+    # v2.4: a price alone is free; an H pivot at its candle's low is still invalid (LBL-KIND).
+    doc["counts"][0]["pivots"][1]["price"] = 109.5
     path = _write(tmp_path, doc)
     original = path.read_bytes()
     script = load_script("upgrade_labels")

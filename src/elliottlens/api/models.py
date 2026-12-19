@@ -384,13 +384,14 @@ class LabelCheckIssueOut(BaseModel):
     """One finding of ``POST /labels/check``.
 
     ``severity`` "error" blocks the import (label contract ``LBL-*`` codes); "warning" does
-    not (v1 conversion notes, Elliott rule findings ``R-*`` of the audit). ``label`` is the
+    not (v1 conversion notes, Elliott rule findings ``R-*`` of the audit); "info" (1.10) needs no
+    change (``LBL-PRICE``: a pivot drawn off its candle's wick, free price). ``label`` is the
     pivot label, ``leg_index`` the 0-based leg of the count ending at that pivot (the first
     leg for the count's first pivot); ``None`` when the finding has no place in a count.
     ``base_scale`` is the scale N of a rule finding (auto N or N_label), else ``None``.
     """
 
-    severity: Literal["error", "warning"]
+    severity: Literal["error", "warning", "info"]
     code: str
     message: str
     count_id: str | None = None

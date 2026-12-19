@@ -48,6 +48,8 @@ def summarize(gold: GoldSet) -> dict[str, Any]:
                 else len(label_file.lower_series),
                 "issues": [str(issue) for issue in entry.issues],
                 "warnings": [] if label_file is None else [str(w) for w in label_file.warnings],
+                # P33.2 (v2.4): pivots drawn off their wick (free price), nothing to fix.
+                "infos": [] if label_file is None else [str(i) for i in label_file.infos],
             }
         )
     gold_counts = [
@@ -104,6 +106,8 @@ def _print_text(summary: dict[str, Any]) -> None:
             print(f"    {issue}")
         for warning in item["warnings"]:
             print(f"    warning: {warning}")
+        for info in item["infos"]:
+            print(f"    info: {info}")
     for name in summary["orphan_csvs"]:
         print(f"- orphan CSV (no JSON references it): {name}")
     print(f"Gold counts: {len(summary['gold_counts'])}")

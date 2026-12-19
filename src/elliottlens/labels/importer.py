@@ -18,7 +18,8 @@ from jsonschema import Draft202012Validator
 
 from elliottlens.data.loader import load_csv
 from elliottlens.data.schema import OHLCV_COLUMNS, OHLCVSeries
-from elliottlens.labels.checks import bars_by_time, check_counts, count_interval, parse_utc
+from elliottlens.labels.binding import bind_counts
+from elliottlens.labels.checks import check_counts, free_price_notes, parse_utc
 from elliottlens.labels.intervals import (
     divides,
     interval_files,
@@ -30,11 +31,9 @@ from elliottlens.labels.nesting import check_inner_counts
 from elliottlens.labels.types import (
     WAVE_DEGREES,
     IntervalCandles,
-    LabelCount,
     LabelFile,
     LabelImportError,
     LabelIssue,
-    LabelPivot,
 )
 from elliottlens.parser.lower_tf import (
     LowerTimeframeError,
@@ -378,34 +377,7 @@ def inspect_label_file(
     # P32.2: a null degree on an inner count link is a warning, not an error (P32 decision 3).
     warnings.extend(check_inner_counts(doc["counts"], WAVE_DEGREES, file_name)[1])
 
-    bars = {
-        interval: bars_by_time(candles)
-        for interval, candles in {**other_series, doc["interval"]: series}.items()
-    }
-    counts = tuple(
-        LabelCount(
-            id=count["id"],
-            root_structure=count["root_structure"],
-            degree=count["degree"],
-            confidence=count["confidence"],
-            is_primary=count["is_primary"],
-            parent_id=count["parent_id"],
-            parent_label=count["parent_label"],
-            pivots=tuple(
-                LabelPivot(
-                    time=parse_utc(pivot["time"]),
-                    price=float(pivot["price"]),
-                    kind=pivot["kind"],
-                    label=pivot["label"],
-                    bar=bars[count_interval(count, doc["interval"])][parse_utc(pivot["time"])],
-                )
-                for pivot in count["pivots"]
-            ),
-            note=count["note"],
-            interval=count.get("interval"),
-        )
-        for count in doc["counts"]
-    )
+    counts = bind_counts(doc, {**other_series, doc["interval"]: series})
     lower = intervals.lower
     label_file = LabelFile(
         path=path,
@@ -422,6 +394,7 @@ def inspect_label_file(
         lower_candles_file=None if lower is None else interval_files(doc)[lower.interval],
         lower_series=None if lower is None else lower.series,
         other_intervals=intervals.others,
+        infos=free_price_notes(counts, file_name),
     )
     return (), label_file
 
@@ -431,7 +404,8 @@ def validate_label_file(path: str | Path) -> tuple[LabelIssue, ...]:
 
     Checks, in order: JSON schema (stops on failure), ``candles_file`` next to the JSON
     (header and OHLC validity), then per-count label order, chronology, time → bar
-    mapping, price = high/low, H/L kind and alternation, and parent/child alignment.
+    mapping, H/L kind and alternation, and parent/child alignment. A price off the candle's
+    wick is no issue (v2.4, ``LabelFile.infos``).
     """
     issues, _ = inspect_label_file(Path(path))
     return issues

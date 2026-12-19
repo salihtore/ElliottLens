@@ -13,7 +13,8 @@ from elliottlens.validators.types import StructureKind
 
 PivotKind = Literal["H", "L"]
 
-# P17.1 (human spec): label price must equal the candle's high/low within this tolerance.
+# P17.1 (human spec): a label price equals the candle's high/low within this tolerance. Since v2.4
+# (P33.2) a larger difference is a note (free price), not an error.
 LABEL_PRICE_TOLERANCE: float = 1e-9
 
 # Contract "Dereceler ve gösterim": the v2 degree enum, largest to smallest. v2.3 (P32.1):
@@ -98,13 +99,19 @@ class LabelIssue:
 
 @dataclass(frozen=True, slots=True)
 class LabelPivot:
-    """A labelled pivot bound to its candle by open time; ``bar`` is the CSV row index."""
+    """A labelled pivot bound to its candle by open time; ``bar`` is the CSV row index.
+
+    ``price`` is the normalized price every rule check reads: the candle's high (``H``) or low
+    (``L``), R-MEAS-1. ``drawn_price`` (v2.4): the price in the label file, free; ``None`` for a
+    pivot that comes from no file.
+    """
 
     time: datetime
     price: float
     kind: PivotKind
     label: str
     bar: int
+    drawn_price: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,7 +163,8 @@ class LabelFile:
     """A validated label file together with its candle series.
 
     ``schema_version`` is the version read from disk; the counts are always v2. ``warnings``
-    lists non-blocking v1 → v2 conversion notes (``LBL-V1-*``). P25.4 (v2.1): the optional
+    lists non-blocking v1 → v2 conversion notes (``LBL-V1-*``); ``infos`` (v2.4) the pivots drawn
+    off their wick (``LBL-PRICE``), which is allowed. P25.4 (v2.1): the optional
     lower timeframe CSV (``lower_candles_file``, ``lower_interval``) is ``lower_series``; it is
     checked against ``series`` on import (R-FRC-5 alignment and consistency). ``other_intervals``
     (v2.4): the candles of every timeframe but ``interval``. A count is read on the candles of its
@@ -177,6 +185,7 @@ class LabelFile:
     lower_candles_file: str | None = None
     lower_series: OHLCVSeries | None = None
     other_intervals: tuple[IntervalCandles, ...] = ()
+    infos: tuple[LabelIssue, ...] = ()
 
     def interval_of(self, count: LabelCount) -> str:
         """The timeframe ``count`` was drawn on (v2.4; without one, the file's)."""

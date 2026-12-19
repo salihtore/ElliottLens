@@ -1,7 +1,7 @@
 """P32.2: import checks of inner counts (label format v2.3, ``LBL-INNER-*`` codes).
 
 An inner count (``parent_id`` + ``parent_label``) must start and end at the parent leg's two
-pivots (same candle, kind and price), be exactly one degree lower (``null`` on either side:
+pivots (same candle and kind), be exactly one degree lower (``null`` on either side:
 warning only, P32 decision 3), be the only primary inner count of that leg (decision 2) and have
 a structure that the rules permit in that position. ``LBL-PARENT`` keeps reporting a missing
 parent, a missing leg, a self link and a cycle. Nesting depth is unlimited.
@@ -124,10 +124,18 @@ def test_inner_start_on_another_candle_is_an_error() -> None:
     assert (error.code, error.pivot_index) == (LBL_INNER_ENDS, 0)
 
 
-def test_inner_end_at_another_price_is_an_error() -> None:
+def test_inner_end_drawn_at_another_price_is_the_same_point() -> None:
+    # P33.2 (v2.4): the drawn price is free; same candle and kind = same wick (was: an error).
     parent = _count("p", "impulse")
     child = _inner(parent, "2", "zigzag")
     child["pivots"][-1]["price"] += 0.5
+    assert _errors(parent, child) == []
+
+
+def test_inner_end_of_the_other_kind_is_an_error() -> None:
+    parent = _count("p", "impulse")
+    child = _inner(parent, "2", "zigzag")
+    child["pivots"][-1]["kind"] = "H" if child["pivots"][-1]["kind"] == "L" else "L"
     (error,), _ = check_inner_counts([parent, child], WAVE_DEGREES, "f.json")
     assert (error.code, error.pivot_index) == (LBL_INNER_ENDS, 3)
 
@@ -405,10 +413,10 @@ def test_importer_reports_inner_errors(tmp_path: Path) -> None:
 
 
 def test_a_broken_parent_pivot_is_reported_once(tmp_path: Path) -> None:
-    """The parent's wrong price is LBL-PRICE; the inner count's ends do not repeat it."""
+    """The parent's wrong pivot is LBL-KIND; the inner count's ends do not repeat it."""
     doc = _doc()
-    doc["counts"][0]["pivots"][1]["price"] = 110.0  # bar 8 high is 110.5 (c2 starts there)
-    assert _codes(_write(tmp_path, doc)) == ["LBL-PRICE"]
+    doc["counts"][0]["pivots"][1]["price"] = 109.5  # H at the low of bar 8 (c2 starts there)
+    assert _codes(_write(tmp_path, doc)) == ["LBL-KIND"]
     doc["counts"][1]["degree"] = "minuette"  # still reported once the pivots are fixed
     doc["counts"][0]["pivots"][1]["price"] = 110.5
     assert _codes(_write(tmp_path, doc)) == [LBL_INNER_DEGREE]

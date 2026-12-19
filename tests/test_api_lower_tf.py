@@ -256,7 +256,7 @@ def test_labels_check_reports_import_errors_with_leg_index(tmp_path: Path) -> No
     assert body["ok"] is False
     errors = [i for i in body["issues"] if i["severity"] == "error"]
     assert [(i["count_id"], i["label"], i["leg_index"], i["code"]) for i in errors] == [
-        ("c1", "1", 0, "LBL-PRICE"),
+        ("c1", "1", 0, "LBL-KIND"),
         ("c1", "3", 2, "LBL-TIME"),
     ]
     assert all(i["message"] for i in errors)

@@ -26,7 +26,8 @@ from elliottlens.labels.label_scale import label_scales
 from elliottlens.labels.short_leg import LBL_SHORT_LEG, SHORT_LEG_MIN_CANDLES, short_legs
 from elliottlens.labels.types import LabelCount, LabelIssue
 
-Severity = Literal["error", "warning"]
+#: ``info`` (v2.4): nothing to fix, e.g. ``LBL-PRICE``, a pivot drawn off its candle's wick.
+Severity = Literal["error", "warning", "info"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -126,6 +127,7 @@ def check_label_file(json_path: str | Path) -> LabelCheck:
     # P25.4: the checks below read the file's lower timeframe candles when it has them.
     label_file = entry.label_file
     items = [_issue_item(w, "warning") for w in label_file.warnings]
+    items.extend(_issue_item(i, "info") for i in label_file.infos)
     scales = label_scales(gold)
     series, lower = label_file.analysis_series(), label_file.lower
     stem = entry.json_path.stem

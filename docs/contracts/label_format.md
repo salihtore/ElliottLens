@@ -234,13 +234,27 @@ taşımayan dosyalar aynen geçerlidir. v1 dosyalarında bu alanlar yoktur.
 
 | Alan | Tür | Açıklama |
 | --- | --- | --- |
-| `time` | string | Pivot mumunun **açılış** zamanı, ISO-8601 UTC saniyeli `Z`. CSV'deki bir `timestamp` ile birebir eşleşir. |
-| `price` | number | `kind` `H` ise mumun high'ı, `L` ise low'u — 8 ondalığa yuvarlanmış, CSV'deki aynı `timestamp` satırındaki değerle **birebir** eşit. |
+| `time` | string | Pivot mumunun **açılış** zamanı, ISO-8601 UTC saniyeli `Z`. Sayımın zaman diliminin CSV'sindeki bir `timestamp` ile birebir eşleşir. |
+| `price` | number | Çizilen fiyat, 8 ondalığa yuvarlanmış. v2.4: mumun fitiline eşit olması gerekmez ([Serbest fiyat](#serbest-fiyat-v24)). |
 | `kind` | `"H"` \| `"L"` | Tepe / dip. |
 | `label` | string | Yukarıdaki sıraya göre **sade** etiket (`0`, `1`..`5`, `A`..`E`, `W`, `X`, `Y`, `XX`, `Z`). |
 
 **Bar indeksi kullanılmaz.** Pivotlar yalnızca zamanla tanımlanır; CSV'deki satıra `time` eşleşmesiyle
 bağlanır. İçe aktarımda bulunan `index`/`bar_index` alanları yok sayılır.
+
+### Serbest fiyat (v2.4)
+
+- `price` kullanıcının çizdiği fiyattır ve dosyada öyle kalır; ElliottLens dosyayı değiştirmez.
+- İçe aktarma pivotu `time` ile sayımının zaman dilimindeki muma bağlar. Denetim o mumun `kind`
+  `H` ise high, `L` ise low değerini kullanır: **normalize fiyat** (R-MEAS-1, toleranssız).
+- Yalnızca fiyat serbesttir: `time` o zaman diliminde bir mumun açılış zamanı olmalıdır
+  (`LBL-TIME`).
+
+| Kod | Önem | Ne zaman |
+| --- | --- | --- |
+| `LBL-PRICE` | bilgi | Çizilen fiyat normalize fiyattan farklı (v2.4 öncesi hataydı). Düzeltme gerekmez, içe aktarmayı engellemez. |
+| `LBL-KIND` | hata | Çizilen fiyat mumun **karşı** fitiline eşit (`H` ama fiyat low, `L` ama fiyat high): fiyat ile `kind` çelişiyor. |
+| `LBL-ALT` | hata | Ardışık iki pivot aynı türde ya da tepenin normalize fiyatı bitişik dibinkinden yüksek değil. |
 
 ## Dereceler ve gösterim
 
@@ -341,7 +355,7 @@ yoktur.
 
 ## Etiket kontrolleri (`check_label`)
 
-İçe aktarma hataları (`LBL-SCHEMA`, `LBL-CANDLES`, `LBL-LOWER`, `LBL-PRICE`, `LBL-TIME`, …)
+İçe aktarma hataları (`LBL-SCHEMA`, `LBL-CANDLES`, `LBL-LOWER`, `LBL-KIND`, `LBL-TIME`, …)
 dosyayı geçersiz kılar. İçe aktarılan dosyada ayrıca şu **etiketleme yönergesi** denetlenir
 (Elliott kuralı değildir; `docs/elliott_rules.md`'de ve kural kimliklerinde yer almaz):
 
@@ -369,7 +383,7 @@ içe aktarırken (P32.2, v2.3) aşağıdakileri denetler; hata kodları dosyayı
 | Kod | Önem | Ne zaman |
 | --- | --- | --- |
 | `LBL-PARENT` | hata | `parent_id`'nin gösterdiği sayım dosyada yok; sayım kendisini gösteriyor; `parent_id` zinciri döngüsel; `parent_label` üst yapının bir bacak bitişi değil; üst sayımda o bacağın pivotları yok. |
-| `LBL-INNER-ENDS` | hata | İç sayımın **ilk** pivotu bacağın başlangıç pivotu, **son** pivotu bacağın bitiş pivotu değil: aynı mum (`time`), aynı `kind` ve aynı fiyat (içe aktarmanın fiyat eşitliği) olmalı. Eksik iç sayım da bacağın sonuna kadar uzanmalı. (v2.3 öncesi `LBL-ALIGN`'ın yerine; o yalnızca zamana ve tam sayımın sonuna bakıyordu.) |
+| `LBL-INNER-ENDS` | hata | İç sayımın **ilk** pivotu bacağın başlangıç pivotu, **son** pivotu bacağın bitiş pivotu değil: aynı mum (`time`) ve aynı `kind` olmalı (v2.4: çizilen fiyatlar karşılaştırılmaz). Eksik iç sayım da bacağın sonuna kadar uzanmalı. (v2.3 öncesi `LBL-ALIGN`'ın yerine; o yalnızca zamana ve tam sayımın sonuna bakıyordu.) |
 | `LBL-INNER-DEGREE` | hata | İki derece de dolu ve iç sayımın derecesi üst sayımın derecesinin **bir altı** değil (`miniscule`'ün altı yoktur). |
 | `LBL-INNER-DEGREE-UNKNOWN` | uyarı | Üst ya da iç sayımın derecesi `null`: derece denetimi atlanır, dosya içe aktarılır. |
 | `LBL-INNER-DUPLICATE` | hata | Aynı bacağın ikinci **birincil** (`is_primary: true`) iç sayımı. Bir bacağın en fazla bir birincil iç sayımı olur ve bacağı o doğrular; alternatif (`is_primary: false`) iç sayımlar sınırsızdır, kendi başlarına denetlenir. |

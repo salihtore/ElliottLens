@@ -23,7 +23,7 @@
         },
         {
           "time": "2026-01-01T08:00:00Z",
-          "price": 110.0,
+          "price": 109.5,
           "kind": "H",
           "label": "1"
         },
@@ -52,7 +52,7 @@
           "label": "5"
         }
       ],
-      "note": "invalid on purpose: pivot 1 price, pivot 3 time"
+      "note": "invalid on purpose: pivot 1 kind (H at the candle's low), pivot 3 time"
     },
     {
       "id": "c2",

@@ -126,6 +126,11 @@ def check_label(json_path: Path) -> tuple[str, bool]:
     lines.append(
         f"İçe aktarma: OK (schema_version {label_file.schema_version}; uyarılar: {warnings})"
     )
+    if label_file.infos:
+        lines.append(
+            f"  Serbest fiyat: {len(label_file.infos)} pivot mumun fitilinden uzakta çizilmiş; "
+            "denetim fitili kullanır (LBL-PRICE, bilgi)"
+        )
     lines.append(f"  CSV: {entry.csv_name}, {len(label_file.series)} mum")
     lower = label_file.lower
     if lower is not None:

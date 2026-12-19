@@ -6,21 +6,24 @@ Elliott rules (that is P17.3, via the existing validators).
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Any
 
-from elliottlens.data.schema import OHLCVSeries
+from elliottlens.data.schema import Candle, OHLCVSeries
 from elliottlens.labels.nesting import check_inner_counts
 from elliottlens.labels.types import (
     LABEL_PRICE_TOLERANCE,
     STRUCTURE_LABELS,
     WAVE_DEGREES,
+    LabelCount,
     LabelIssue,
 )
 
 #: Contract "Zaman dilimleri" (v2.4): no candle CSV for a count's timeframe.
 LBL_INTERVAL = "LBL-INTERVAL"
+#: Note (v2.4): a pivot is drawn off its candle's wick. An error before the free price (P33.2).
+LBL_PRICE = "LBL-PRICE"
 
 
 def parse_utc(text: str) -> datetime:
@@ -128,31 +131,22 @@ def _check_count_pivots(
                 index,
             )
 
+    # v2.4: the candles' wicks (normalized prices) are compared below, not the drawn prices.
+    prices = [float(pivot["price"]) for pivot in pivots]
     for index, pivot in enumerate(pivots):
         bar = bar_by_time.get(times[index])
         if bar is None:
             issue("LBL-TIME", f"zaman {pivot['time']} mum dosyasında yok", index)
             continue
-        candle = series.candles[bar]
-        own, other = (
-            (candle.high, candle.low) if pivot["kind"] == "H" else (candle.low, candle.high)
-        )
-        side = "high" if pivot["kind"] == "H" else "low"
-        price = float(pivot["price"])
-        if abs(price - own) <= LABEL_PRICE_TOLERANCE:
-            continue
-        if abs(price - other) <= LABEL_PRICE_TOLERANCE:
+        candle, kind = series.candles[bar], pivot["kind"]
+        price, own = prices[index], wick_price(candle, kind)
+        other = wick_price(candle, "L" if kind == "H" else "H")
+        prices[index] = own
+        if not _same_price(price, own) and _same_price(price, other):
             issue(
                 "LBL-KIND",
-                f"kind {pivot['kind']} ama fiyat {price!r} mumun "
-                f"{'low' if side == 'high' else 'high'} değeri ({other!r})",
-                index,
-            )
-        else:
-            issue(
-                "LBL-PRICE",
-                f"fiyat {price!r}, {pivot['time']} mumunun {side} değeri {own!r} ile eşit değil "
-                f"(tolerans {LABEL_PRICE_TOLERANCE})",
+                f"kind {kind} ama fiyat {price!r} mumun "
+                f"{'low' if kind == 'H' else 'high'} değeri ({other!r})",
                 index,
             )
 
@@ -165,15 +159,44 @@ def _check_count_pivots(
                 index,
             )
             continue
-        high, low = (cur, prev) if cur["kind"] == "H" else (prev, cur)
-        if float(high["price"]) <= float(low["price"]):
+        high, low = (index, index - 1) if cur["kind"] == "H" else (index - 1, index)
+        if prices[high] <= prices[low]:
             issue(
                 "LBL-ALT",
-                f"H pivotu ({float(high['price'])!r}) bitişik L pivotunun "
-                f"({float(low['price'])!r}) üstünde değil",
+                f"H pivotu ({prices[high]!r}) bitişik L pivotunun ({prices[low]!r}) üstünde değil",
                 index,
             )
     return issues
+
+
+def wick_price(candle: Candle, kind: str) -> float:
+    """The normalized price of a pivot on ``candle``: its high (``H``) or low (``L``), R-MEAS-1."""
+    return candle.high if kind == "H" else candle.low
+
+
+def _same_price(a: float, b: float) -> bool:
+    return abs(a - b) <= LABEL_PRICE_TOLERANCE
+
+
+def free_price_notes(counts: Sequence[LabelCount], file_name: str) -> tuple[LabelIssue, ...]:
+    """v2.4: an ``LBL-PRICE`` note for every pivot drawn off its wick; never an error.
+
+    The price on file stays as drawn; the rule checks read the normalized price.
+    """
+    return tuple(
+        LabelIssue(
+            file_name,
+            LBL_PRICE,
+            f"çizilen fiyat {pivot.drawn_price!r}; denetim mumun "
+            f"{'high' if pivot.kind == 'H' else 'low'} değerini kullanır ({pivot.price!r})",
+            count.id,
+            index,
+            pivot.label,
+        )
+        for count in counts
+        for index, pivot in enumerate(count.pivots)
+        if pivot.drawn_price is not None and not _same_price(pivot.drawn_price, pivot.price)
+    )
 
 
 def _check_parents(counts: list[dict[str, Any]], file_name: str) -> list[LabelIssue]:
@@ -252,8 +275,11 @@ def _has_cycle(count_id: str, by_id: dict[str, dict[str, Any]]) -> bool:
 __all__ = [
     "LABEL_PRICE_TOLERANCE",
     "LBL_INTERVAL",
+    "LBL_PRICE",
     "bars_by_time",
     "check_counts",
     "count_interval",
+    "free_price_notes",
     "parse_utc",
+    "wick_price",
 ]
