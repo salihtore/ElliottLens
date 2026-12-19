@@ -335,6 +335,18 @@ Kısıtlar (insan): dal `feat/p34-flat-b`, push/PR yok; GATE P34'te dur. Kural b
 - [x] P34.3 Altın küme ve gerçek veri etkisi (iç sayım kapalı/açık), kapı taslağı `docs/gates/P34.md` — kabul: taslak + `--full` yeşil.
 Kabul testi (insan): `docs/gates/P34.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.
 
+## Faz 35 — Etiket denetiminde iç yapı kontrolü kapalı (P21'den önce)
+Amaç: kullanıcının etiketleri denetlenirken bacakların iç yapısı (R-FRC-3/4/5) aranmasın; kullanıcıya güvenilsin. Motorun analizi (`/analyze`, oturumlar, Canlı Elliott) değişmez.
+Sıra (insan): Faz 34'ün ardından, P21'den önce yürütülür; dosya sırası iş sırasıdır.
+Kararlar (insan, 2026-12-20): 1) İç sayımı olmayan bacakta iç yapı doğrulanmaz, kaynağı `user`'dır (güvenildi), R-FRC-3 bulgusu üretilmez. 2) İç sayımı olan bacak P32/P33'teki gibi iç sayımıyla özyinelemeli denetlenir. 3) Fiyat ve geometri kuralları aynen denetlenir. 4) Bacak türüne dayanan kurallar yalnızca türü iç sayımdan bilinen bacağa uygulanır, diğerlerinde atlanır. 5) Eski davranış `--strict` (CLI) ve `"strict": true` (API isteği) ile seçilir.
+Kısıtlar (insan): dal `feat/p35-label-trust`, push/PR yok; GATE P35'te dur. Dosya düzenlemesi yalnızca Edit/Write ile. Görev commit'lerinden önce `scripts/verify.py --full`. Test gevşetme yok; etkilenen eski testler koşul sabitlemeyle (strict). Dondurulmuş raporlar ve yeniden üretim testleri strict koşulda aynen. Kural belgesi değişmez; gerekirse dur ve sor.
+
+- [ ] P35.1 Denetim çekirdeği (`labels/audit.py`, saf): varsayılan "kullanıcıya güven" koşulu, bacak kaynağı `user`, türü bilinen/bilinmeyen bacak kuralları, `strict` seçeneği; motorla ölçüm yapan eski betikler strict'e sabitlenir — kabul: kural başına olumlu ve olumsuz test; strict sonuçlar eskisiyle aynı.
+- [ ] P35.2 `check_label.py --strict` ve `/labels/check` `strict` isteği: bacak kaynağı `user`/`label`/`engine`, özet satırı, API şema sürümü 1.10 → 1.11, `analysis_api.md`, `label_format.md`, `web/src/types.ts` — kabul: test.
+- [ ] P35.3 `gold_report.py --strict`: varsayılan yeni koşul; dondurulmuş raporlar `--strict` ile birebir üretilir — kabul: test.
+- [ ] P35.4 Altın küme etkisi (eski/yeni geçerli sayım, engelleyen kurallar) ve "crypto-chart'ın bilmesi gerekenler" ile kapı taslağı `docs/gates/P35.md` — kabul: taslak + `--full` yeşil.
+Kabul testi (insan): `docs/gates/P35.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.
+
 ## Faz 12 — Profesyonel arayüz
 
 Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başlamadan önce dosyayı tamamen oku.
@@ -347,7 +359,7 @@ Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başla
 - [x] P12.6 Responsive, erişilebilirlik ve görsel regresyon (Playwright ekran görüntüleri) — kabul: CI'da ekran görüntüsü testi geçer. (P16.5: CI `e2e` işi Playwright imajında; push yapılmadığı için GitHub'da çalıştırılmadı, aynı imajla yerelde geçti) Kabul testi (insan): uygulamayı aç ve şartnamedeki "kabul kontrol listesi"ni tek tek işaretle.
 - [x] P12.7 Arayüze 'Oto N' seçeneği (R-PIV-5) (P16.5)
 
-Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 12, 9, 8.
+Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 12, 9, 8.
 ## Faz 9 — Yayın
 - [ ] P9.1 Tüm altın testler CI'da regresyon olarak çalışır — kabul: CI yeşil.
 - [ ] P9.2 Dockerfile — kabul: container ayağa kalkar.
