@@ -332,7 +332,7 @@ Kısıtlar (insan): dal `feat/p34-flat-b`, push/PR yok; GATE P34'te dur. Kural b
 
 - [x] P34.1 Kural metni: R-FLT-2 düzenlemesi ve yeni G-FLT-4 (koruma prosedürüyle), `GuidelineId.G_FLT_4`, sınırı ondalık tam karşılaştırmayla bulan sayaç, metin ve sınır testleri (0,7859 / 0,786 / 0,7999 / 0,80) — kabul: test; iki koruma dosyasının sha256'sı önce ve sonra aynı.
 - [x] P34.2 Puan: `config/scoring.yaml` çarpanı (0,9), yükleyici, puan dökümü ve eşit puan anahtarı; geçerlilik değişmez — kabul: test; çarpan 1,0 iken puan eskisiyle aynı.
-- [ ] P34.3 Altın küme ve gerçek veri etkisi (iç sayım kapalı/açık), kapı taslağı `docs/gates/P34.md` — kabul: taslak + `--full` yeşil.
+- [x] P34.3 Altın küme ve gerçek veri etkisi (iç sayım kapalı/açık), kapı taslağı `docs/gates/P34.md` — kabul: taslak + `--full` yeşil.
 Kabul testi (insan): `docs/gates/P34.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.
 
 ## Faz 12 — Profesyonel arayüz
