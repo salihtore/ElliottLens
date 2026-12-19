@@ -173,8 +173,9 @@ def _client(tmp_path: Path) -> TestClient:
 
 
 def test_schema_version_is_1_7_or_later() -> None:
-    # 1.7 (P27.2) introduced lower_warnings; 1.8 (P31.1), 1.9 (P32.3) and 1.10 (P33.4) keep it.
-    assert API_SCHEMA_VERSION == "1.10"
+    # 1.7 (P27.2) introduced lower_warnings; 1.8 (P31.1), 1.9 (P32.3), 1.10 (P33.4) and
+    # 1.11 (P35.2) keep it.
+    assert API_SCHEMA_VERSION == "1.11"
 
 
 def test_run_analysis_reports_one_tick_as_lower_warning() -> None:

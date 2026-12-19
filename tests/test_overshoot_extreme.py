@@ -153,10 +153,10 @@ def test_overshoot_does_not_change_the_ranking_or_labels(monkeypatch: pytest.Mon
 
 def test_api_schema_version_and_openapi_list_the_overshoot_field() -> None:
     """P22.3: adding the field was a minor version step (1.3 -> 1.4); 1.5 (P24.6), 1.6
-    (P25.3), 1.7 (P27.2), 1.8 (P31.1), 1.9 (P32.3) and 1.10 (P33.4) keep it."""
-    assert API_SCHEMA_VERSION == "1.10"
+    (P25.3), 1.7 (P27.2), 1.8 (P31.1), 1.9 (P32.3), 1.10 (P33.4) and 1.11 (P35.2) keep it."""
+    assert API_SCHEMA_VERSION == "1.11"
     spec = TestClient(create_app()).get("/openapi.json").json()
-    assert spec["info"]["version"] == "1.10"
+    assert spec["info"]["version"] == "1.11"
     props = spec["components"]["schemas"]["InProgressWaveOut"]["properties"]
     assert "overshoot_extreme" in props
     assert set(spec["components"]["schemas"]["OvershootExtremeOut"]["properties"]) == {

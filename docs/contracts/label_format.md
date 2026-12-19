@@ -376,8 +376,9 @@ yoktur.
   - Fark > 1 tick: hata `LBL-LOWER` (`LOWER_CANDLES_INCONSISTENT`), dosya içe aktarılmaz.
   - Motor (`POST /analyze`, oturumlar; R-FRC-5), içe aktarma ve `POST /labels/check` /
     `check_label.py` aynı denetimi kullanır (`check_lower_candles`).
-- Kullanım: kural denetimi (`check_label.py`, `POST /labels/check`, altın rapor) üst zaman
-  diliminde doğrulanamayan bacağı alt mumlarla doğrular (R-FRC-5); kısa bacak denetimi aşağıda.
+- Kullanım: kısa bacak denetimi (aşağıda) ve strict kural denetimi (P35: `--strict` /
+  `"strict": true`), üst zaman diliminde doğrulanamayan bacağı alt mumlarla doğrular (R-FRC-5).
+  Varsayılan denetim iç yapı aramadığı için alt mumları yalnızca kısa bacak denetiminde kullanır.
 
 ## Etiket kontrolleri (`check_label`)
 
@@ -469,10 +470,17 @@ değerlendirir (analiz, `/analyze`, değişmez):
   özyinelemeli denetlenir. Geçerliyse bacak onun yapısıyla doğrulanır; geçersizse bacak doğrulanmaz
   ve üst sayımda o bacak için tek bir R-FRC-3 bulgusu çıkar (mesajda iç sayımın kimliği ve
   kuralları). İç sayımın kendi ihlalleri iç sayımın `count_id`'siyle raporlanır.
-- İç sayımı olmayan bacak motorla değerlendirilir (kaynak `engine`; R-FRC-3/4/5).
+- İç sayımı olmayan bacakta kullanıcıya güvenilir (kaynak `user`, P35): iç yapı aranmaz, R-FRC-3
+  bulgusu çıkmaz. Fiyat ve konum kuralları aynen uygulanır; bacağın türüne dayanan kurallar
+  (R-DIA-3, R-IMP-4, R-FLT-1, R-ZZ-1, R-WXY-2 …) yalnızca türü geçerli bir iç sayımdan bilinen
+  bacaklara uygulanır.
+- Eski denetim seçilebilir: `check_label.py` için `--strict`, `/labels/check` için
+  `"strict": true`. O zaman iç sayımı olmayan bacağı motor doğrular (kaynak `engine`;
+  R-FRC-3/4/5).
 - Alternatif iç sayımlar bacağı belirlemez; kendi başlarına denetlenir.
 - `/labels/check` yanıtındaki `legs[]` her bacağın kaynağını, doğrulanıp doğrulanmadığını ve iç
-  sayımın kimliğini verir (`docs/contracts/analysis_api.md`, şema 1.9).
+  sayımın kimliğini verir; `leg_summary` kaynakları sayar (`docs/contracts/analysis_api.md`,
+  şema 1.9 ve 1.11).
 - v2.4: her sayım kendi zaman diliminin mumlarıyla ve kendi alt verisiyle (R-FRC-5) denetlenir;
   oto N, N_label ve `LBL-SHORT-LEG` de o mumlarda hesaplanır. Yanıttaki `counts[]` sayım başına
   `interval` ve pivot başına çizilen ve normalize noktayı verir (şema 1.10).

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check one label file right after saving it (P19.3).
 
-    .venv312/Scripts/python.exe scripts/check_label.py data/labels/<file>.json
+    .venv312/Scripts/python.exe scripts/check_label.py data/labels/<file>.json [--strict]
 
 Prints, for the file: the import outcome (contract ``docs/contracts/label_format.md``, v1 files
 converted to v2 with warnings); for each count, with Oto N (R-PIV-5) and with N_label (P19.2,
@@ -10,6 +10,9 @@ resolution indicator (P19.3) and the comparison with the tool (P18.4, full prima
 secondary). Rules are not changed; this only reports. P25.4: the label guideline
 ``LBL-SHORT-LEG`` (legs under 8 candles, see docs/contracts/label_format.md) per count, and the
 file's lower timeframe CSV (v2.1) in the audit (R-FRC-5).
+
+P35: the user is trusted on the inner structure of the legs without an inner count; ``--strict``
+has the engine verify it (R-FRC-3/4/5), as before P35.
 
 Exit codes: 0 imported without check errors, 1 import issues or ``LBL-SHORT-LEG`` errors,
 2 file not found.
@@ -35,7 +38,13 @@ from gold_report import (
     group_violations,
 )
 
-from elliottlens.labels.audit import LABEL_SOURCE, CountAudit, audit_label_counts
+from elliottlens.labels.audit import (
+    LABEL_SOURCE,
+    USER_SOURCE,
+    CountAudit,
+    audit_label_counts,
+)
+from elliottlens.labels.check import CheckLegSummary, leg_summary
 from elliottlens.labels.compare import (
     BAR_TOLERANCE,
     Comparison,
@@ -48,8 +57,25 @@ from elliottlens.labels.label_scale import label_scales
 from elliottlens.labels.resolution import CountResolution, count_resolution
 from elliottlens.labels.short_leg import LBL_SHORT_LEG, SHORT_LEG_MIN_CANDLES, short_legs
 
+CONDITION_TEXT = {
+    False: "kullanıcıya güven (iç sayımı olmayan bacağın iç yapısı aranmaz)",
+    True: "strict (iç sayımı olmayan bacağı motor doğrular, R-FRC-3/4/5)",
+}
 
-def _audit_line(audit: CountAudit) -> str:
+
+def _summary_line(summary: CheckLegSummary) -> str:
+    return (
+        f"Bacak özeti: kullanıcı {summary.user}, iç sayım {summary.label}, "
+        f"motor {summary.engine}; reddedilen {summary.rejected}"
+    )
+
+
+def _audit_line(audit: CountAudit, strict: bool) -> str:
+    if not strict:
+        return (
+            f"Denetim: {STATUS_TEXT[audit.status]}; "
+            f"ihlaller: {group_violations(audit.violations)}"
+        )
     causes = [leg.frc3_cause for leg in audit.legs if leg.frc3_cause is not None]
     cause_text = (
         ", ".join(f"{FRC3_CAUSE_TEXT[c]} {causes.count(c)}" for c in dict.fromkeys(causes))
@@ -64,14 +90,15 @@ def _audit_line(audit: CountAudit) -> str:
 
 
 def _legs_line(audit: CountAudit) -> str:
-    """P32.3: who judged each leg: the engine or the leg's primary inner count."""
+    """P32.3: who judged each leg: its primary inner count, the user (P35) or the engine."""
     parts = []
     for leg in audit.legs:
         if leg.source == LABEL_SOURCE:
             state = "geçerli" if leg.verified else "geçersiz"
             parts.append(f"{leg.label}: iç sayım {leg.inner_count_id} ({state})")
         else:
-            parts.append(f"{leg.label}: motor")
+            who = "kullanıcı" if leg.source == USER_SOURCE else "motor"
+            parts.append(f"{leg.label}: {who}")
     return "Bacak kaynağı: " + ", ".join(parts)
 
 
@@ -107,12 +134,12 @@ def _compare_line(row: Comparison | None) -> str:
     return text
 
 
-def render_check(json_path: Path) -> str:
+def render_check(json_path: Path, *, strict: bool = False) -> str:
     """The whole check summary of one label file; deterministic."""
-    return check_label(json_path)[0]
+    return check_label(json_path, strict=strict)[0]
 
 
-def check_label(json_path: Path) -> tuple[str, bool]:
+def check_label(json_path: Path, *, strict: bool = False) -> tuple[str, bool]:
     """``(summary, imported without issues and without check errors)``; deterministic."""
     gold = label_set_of_file(json_path)
     entry = gold.entries[0]
@@ -157,7 +184,7 @@ def check_label(json_path: Path) -> tuple[str, bool]:
     stem = json_path.stem
     main_series = label_file.analysis_series()
     auto_audits = audit_label_counts(
-        main_series, label_file.counts, key_prefix=stem, candles=candles, strict=True
+        main_series, label_file.counts, key_prefix=stem, candles=candles, strict=strict
     )
     fit_audits = audit_label_counts(
         main_series,
@@ -165,8 +192,10 @@ def check_label(json_path: Path) -> tuple[str, bool]:
         key_prefix=stem,
         count_scales={c.id: scales[f"{stem}#{c.id}"].n for c in label_file.counts},
         candles=candles,
-        strict=True,
+        strict=strict,
     )
+    lines.append(f"  Denetim koşulu: {CONDITION_TEXT[strict]}")
+    lines.append(f"  {_summary_line(leg_summary(auto_audits.values()))}")
     for key, _, count in gold.gold_counts():
         series = label_file.candles_of(count)
         frame = f", zaman dilimi {label_file.interval_of(count)}" if many else ""
@@ -187,7 +216,7 @@ def check_label(json_path: Path) -> tuple[str, bool]:
         )
         auto_audit = auto_audits[count.id]
         lines.append(f"  Oto N: {auto_audit.base_scale}")
-        lines.append(f"    {_audit_line(auto_audit)}")
+        lines.append(f"    {_audit_line(auto_audit, strict)}")
         lines.append(f"    {_legs_line(auto_audit)}")
         lines.append(f"    {_resolution_line(count_resolution(series, count, key=key))}")
         lines.append(f"    {_compare_line(auto_rows.get(key))}")
@@ -198,7 +227,7 @@ def check_label(json_path: Path) -> tuple[str, bool]:
         n = scale.n
         lines.append(f"  N_label: {n} (adaylar: {', '.join(map(str, scale.candidates))})")
         fit_audit = fit_audits[count.id]
-        lines.append(f"    {_audit_line(fit_audit)}")
+        lines.append(f"    {_audit_line(fit_audit, strict)}")
         lines.append(f"    {_legs_line(fit_audit)}")
         lines.append(
             f"    {_resolution_line(count_resolution(series, count, key=key, base_scale=n))}"
@@ -215,12 +244,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Print the check summary of one label file."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("json", type=Path, help="label JSON (its CSV next to it)")
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="the engine verifies legs without an inner count (R-FRC-3/4/5, before P35)",
+    )
     args = parser.parse_args(argv)
     path: Path = args.json
     if not path.is_file():
         sys.stderr.write(f"check_label: file not found: {path}\n")
         return 2
-    text, ok = check_label(path)
+    text, ok = check_label(path, strict=args.strict)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")  # Windows consoles default to cp125x
     sys.stdout.write(text)

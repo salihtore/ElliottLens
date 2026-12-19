@@ -40,7 +40,7 @@ crypto-chart isteği 8. `version` paket sürümüdür (`elliottlens.__version__`
 
 <!-- example: HealthResponse -->
 ```json
-{"status": "ok", "version": "0.0.1", "api_schema_version": "1.10"}
+{"status": "ok", "version": "0.0.1", "api_schema_version": "1.11"}
 ```
 
 ### `POST /labels/check` (1.6)
@@ -79,9 +79,22 @@ Yanıt her zaman `200`'dür (dosyadaki sorunlar HTTP hatası değildir). `ok`: h
 
 İç sayımlar (1.9, Faz 32; etiket formatı v2.3, `docs/contracts/label_format.md` "İç sayım"):
 - İçe aktarma, iç sayım bağlarını `LBL-PARENT` ve `LBL-INNER-*` kodlarıyla denetler (hata; `LBL-INNER-DEGREE-UNKNOWN` uyarıdır). `LBL-ALIGN` kalktı, yerine `LBL-INNER-ENDS`.
-- Birincil (`is_primary: true`) iç sayımı olan bacak motorla aranmaz: iç sayım aynı kurallarla, üst sayımdaki konumunda (`parent_label`) denetlenir ve geçerliyse bacak onun yapısıyla doğrulanmış sayılır; geçersizse bacak doğrulanmamıştır (`R-FRC-3` uyarısı, mesajda iç sayımın kimliği) ve iç sayımın ihlalleri kendi `count_id`'siyle `issues[]`'tedir. İç içelik özyinelemelidir. Diğer bacakları motor doğrular (R-FRC-3/4/5).
-- `legs[]` (1.9): içe aktarılan dosyada her sayımın her bacağı, her denetim için bir satır: `count_id`, `label` (bacağın bitiş pivotunun etiketi), `leg_index` (0'dan), `source` (`"label"` iç sayım / `"engine"` motor), `inner_count_id` (`source` `"label"` ise iç sayımın `id`'si, değilse `null`), `verified` (iç sayım geçerli ya da motor doğruladı), `audit` (`"auto"` oto N ya da `"n_label"` N_label) ve `base_scale` (o N). Dosya içe aktarılmadıysa `[]`.
+- Birincil (`is_primary: true`) iç sayımı olan bacak motorla aranmaz: iç sayım aynı kurallarla, üst sayımdaki konumunda (`parent_label`) denetlenir ve geçerliyse bacak onun yapısıyla doğrulanmış sayılır; geçersizse bacak doğrulanmamıştır (`R-FRC-3` uyarısı, mesajda iç sayımın kimliği) ve iç sayımın ihlalleri kendi `count_id`'siyle `issues[]`'tedir. İç içelik özyinelemelidir. Diğer bacaklar için aşağıdaki "Bacak kaynağı" geçerlidir.
+- `legs[]` (1.9): içe aktarılan dosyada her sayımın her bacağı, her denetim için bir satır: `count_id`, `label` (bacağın bitiş pivotunun etiketi), `leg_index` (0'dan), `source` (`"user"` / `"label"` / `"engine"`, aşağıda), `inner_count_id` (`source` `"label"` ise iç sayımın `id`'si, değilse `null`), `verified` (aşağıda), `audit` (`"auto"` oto N ya da `"n_label"` N_label) ve `base_scale` (o N). Dosya içe aktarılmadıysa `[]`.
 - Bu yalnızca etiket denetimidir: `POST /analyze` ve oturumlar iç sayımı bilmez, analiz değişmez.
+
+Bacak kaynağı ve `strict` (1.11, Faz 35):
+
+| `source` | Ne zaman | `verified` |
+| --- | --- | --- |
+| `"user"` | Birincil iç sayımı olmayan bacak, `strict` yokken. Kullanıcıya güvenilir: iç yapı aranmaz, `R-FRC-3` bulgusu çıkmaz. | her zaman `true`: kabul edildi, denetlenmedi |
+| `"label"` | Birincil iç sayımı olan bacak (iki koşulda da). | iç sayım geçerli mi |
+| `"engine"` | Birincil iç sayımı olmayan bacak, yalnızca `"strict": true` ile (R-FRC-3/4/5). | motor doğruladı mı |
+
+- İstekte `strict` (isteğe bağlı boolean, varsayılan `false`): `true` ise 1.10'un denetimi yapılır. Yanıttaki `strict` isteğin koşuludur.
+- `strict` yokken fiyat ve konum kuralları (R-IMP-1..3, R-DIA-1/6/7/9, R-ZZ-2, R-FLT-2/3, R-TRI, R-WXY/R-MZZ/R-CMB fiyat koşulları) aynen uygulanır. Bacağın türüne dayanan kurallar (R-DIA-3, R-IMP-4, R-FLT-1, R-ZZ-1, R-WXY-2 …) yalnızca türü geçerli bir iç sayımdan bilinen bacaklara uygulanır; türü bilinmeyen bacakta atlanır.
+- `leg_summary`: dosyadaki bacakların kaynağa göre sayısı. `user`, `label`, `engine` ve `rejected` (`verified: false` olan bacaklar, kaynağı ne olursa olsun). Her bacak bir kez sayılır (`audit: "auto"` satırları); `legs[]` ise N_label'ı olan sayımda bacak başına iki satır taşır. Dosya içe aktarılmadıysa hepsi `0`.
+- `strict` yokken bir sayımın oto N ve N_label bulguları aynıdır (iç yapı aranmadığı için N sonucu değiştirmez); iki denetim de listelenmeye devam eder.
 
 Zaman dilimleri ve serbest fiyat (1.10, Faz 33; etiket formatı v2.4, `docs/contracts/label_format.md` "Zaman dilimleri" ve "Serbest fiyat"):
 - Her sayım kendi zaman diliminin mumlarıyla denetlenir. `base_scale` o mumlarda ölçülür.
@@ -101,9 +114,11 @@ Gerçek yanıt (`tests/fixtures/labels/invalid/` dosyası):
 <!-- example: LabelCheckResponse -->
 ```json
 {
-  "api_schema_version": "1.10",
+  "api_schema_version": "1.11",
   "ok": false,
+  "strict": false,
   "short_leg_min_candles": 8,
+  "leg_summary": {"user": 0, "label": 0, "engine": 0, "rejected": 0},
   "issues": [
     {"severity": "error", "code": "LBL-KIND", "message": "kind H ama fiyat 109.5 mumun low değeri (109.5)", "count_id": "c1", "label": "1", "leg_index": 0, "base_scale": null},
     {"severity": "error", "code": "LBL-TIME", "message": "zaman 2026-01-01T18:30:00Z mum dosyasında yok", "count_id": "c1", "label": "3", "leg_index": 2, "base_scale": null}
@@ -186,7 +201,7 @@ Yanıt (`201 Created`):
 <!-- example: SessionOut -->
 ```json
 {
-  "api_schema_version": "1.10",
+  "api_schema_version": "1.11",
   "session_id": "6f1c2d0a9b8e4f3a8c7d6e5f4a3b2c1d",
   "symbol": "XRPUSDT",
   "interval": "5m",
@@ -261,7 +276,7 @@ Kısaltılmış örnek: gerçek bir yanıttan alındı (XRPUSDT 5m, 1000 mum, `p
 <!-- example-partial: AnalyzeResponse -->
 ```json
 {
-  "api_schema_version": "1.10",
+  "api_schema_version": "1.11",
   "count_id": "0f07f8278968fec5",
   "symbol": "XRPUSDT",
   "timeframe": "5m",
@@ -353,7 +368,7 @@ Oturum hataları tek biçimdedir. `issues[].index`, gönderilen `candles` (alt m
 
 ## Sürümleme
 
-- Yanıt şeması sürümü: `api_schema_version` = `1.10`. Sürüm `büyük.küçük` iki tam sayıdır: `1.10`, `1.9`'dan sonradır; metin ya da ondalık sayı olarak karşılaştırılmaz. Aynı değer OpenAPI `info.version` alanındadır (`GET /openapi.json`) ve `GET /health` yanıtındadır.
+- Yanıt şeması sürümü: `api_schema_version` = `1.11`. Sürüm `büyük.küçük` iki tam sayıdır: `1.10`, `1.9`'dan sonradır; metin ya da ondalık sayı olarak karşılaştırılmaz. Aynı değer OpenAPI `info.version` alanındadır (`GET /openapi.json`) ve `GET /health` yanıtındadır.
 - Yeni alan eklemek küçük sürüm artışıdır. İstemci bilmediği alanları yok saymalıdır.
   - 1.2 → 1.3: `in_progress.tentative_extreme`.
   - 1.3 → 1.4: `in_progress.overshoot_extreme` ve isteğe bağlı `include_candles` sorgu parametresi (varsayılan `true`; göndermeyen istemci için yanıt değişmez).
@@ -363,6 +378,7 @@ Oturum hataları tek biçimdedir. `issues[].index`, gönderilen `candles` (alt m
   - 1.7 → 1.8 (kural seti v2, Faz 31): `ranked_counts[].possible_role` (R-DIA-8); ağaç düğümünde isteğe bağlı `triangle_ended` (R-CMB-4); `score_breakdown.diagonal_shape` (G-DIA-2: ağaçtaki diyagonallerin genişlemeyen payı, diyagonal yoksa 1). `score_breakdown.diagonal_overlap` kullanımdan kalktı: örtüşme artık kuraldır (R-DIA-7), alan 2.0'a kadar hep `1.0` döner. `structure` değerlerinden `wxy` ve `wxyxz` kalktı; yerlerine `double_zigzag`, `double_combo`, `triple_zigzag`, `triple_combo` geldi (R-WXY-1). Yapı adına göre davranan istemci bu dört adı tanımalıdır. Kurallar değiştiği için aynı mumların sayımları ve sırası da değişebilir.
   - 1.8 → 1.9 (iç içe etiket, Faz 32): `LabelCheckResponse.legs[]` (`LabelCheckLegOut`: bacak kaynağı `label`/`engine`, `inner_count_id`, `verified`, `audit`, `base_scale`); etiket formatı v2.3'ün iç sayımları `POST /labels/check`'te özyinelemeli denetlenir ve üst bacağı belirler; yeni içe aktarma kodları `LBL-INNER-ENDS`, `LBL-INNER-DEGREE`, `LBL-INNER-DEGREE-UNKNOWN` (uyarı), `LBL-INNER-DUPLICATE`, `LBL-INNER-STRUCTURE`; `LBL-ALIGN` kalktı. Analiz uç noktalarının (`/analyze`, `/sessions`) yanıtı değişmez (`api_schema_version` dışında).
   - 1.9 → 1.10 (serbest etiket ve çoklu zaman dilimi, Faz 33): `LabelCheckResponse.counts[]` (`LabelCheckCountOut`, `LabelCheckPivotOut`: sayım başına `interval`, pivot başına çizilen ve normalize nokta); istekte isteğe bağlı `candles_csvs`; `severity`'ye `info` eklendi ve `LBL-PRICE` hatadan `info`'ya indi; yeni hata kodları `LBL-INTERVAL`, `LBL-INNER-INTERVAL`; yeni uyarı `LBL-BEYOND-LAST` (son mumun ötesindeki pivot artık `LBL-TIME` hatası değil, sayım atlanır); `LBL-INNER-ENDS` zaman aralığıyla karşılaştırır. v2.4 alanları taşımayan ve fiyatları fitilde olan bir dosyanın bulguları değişmez. Analiz uç noktalarının yanıtı değişmez (`api_schema_version` dışında).
+  - 1.10 → 1.11 (kullanıcıya güvenen etiket denetimi, Faz 35): `POST /labels/check` iç sayımı olmayan bacağın iç yapısını varsayılan olarak aramaz; `legs[].source`'a `"user"` eklendi. İstekte isteğe bağlı `strict` (varsayılan `false`; `true` = 1.10'un denetimi), yanıtta `strict` ve `leg_summary` (`LabelCheckLegSummaryOut`). Varsayılan istekte daha az `R-*` uyarısı gelir ve `"engine"` kaynağı görülmez; hata kodları ve `ok` değişmez. Analiz uç noktalarının yanıtı değişmez (`api_schema_version` dışında).
 - Alan kaldırmak ya da bir alanın anlamını değiştirmek büyük sürüm artışıdır (2.0).
 - Oturum uç noktaları (`/sessions`) 1.3 ile eklendi.
 

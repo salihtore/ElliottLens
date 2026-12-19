@@ -8,8 +8,10 @@ counts left out because they reach past the last candle (``LBL-BEYOND-LAST``, P3
 Elliott rule findings of the audit (``R-*`` ids of ``docs/elliott_rules.md``) at the automatic
 N (R-PIV-5) and at N_label (P19.2), with the file's lower timeframe candles (R-FRC-5) when it
 has them. P32.3 (label format v2.3): a leg with a primary inner count is judged by that inner
-count (recursively, source ``label``), every other leg by the engine (source ``engine``);
-``LabelCheck.legs`` lists each leg's source. P33.4 (v2.4): every count is judged on the candles
+count (recursively, source ``label``). P35 (human decision): the user is trusted on the inner
+structure of every other leg (source ``user``, no R-FRC-3); ``strict`` has the engine verify it
+instead (source ``engine``, R-FRC-3/4/5, the check before P35). ``LabelCheck.legs`` lists each
+leg's source, ``leg_summary`` counts them. P33.4 (v2.4): every count is judged on the candles
 of its own timeframe, at its normalized pivots (``LabelCheck.counts``). Every finding is placed
 by count id, pivot label and leg index: the 0-based leg of the count ending at that pivot (the
 first leg for the count's first pivot). The tool comparison of ``check_label.py`` (ranks of the
@@ -18,13 +20,21 @@ analysis) is not part of it.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections import Counter
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
-from elliottlens.labels.audit import CountAudit, LegSource, audit_label_counts
+from elliottlens.labels.audit import (
+    ENGINE_SOURCE,
+    LABEL_SOURCE,
+    USER_SOURCE,
+    CountAudit,
+    LegSource,
+    audit_label_counts,
+)
 from elliottlens.labels.goldset import label_set_of_file
 from elliottlens.labels.label_scale import label_scales
 from elliottlens.labels.short_leg import LBL_SHORT_LEG, SHORT_LEG_MIN_CANDLES, short_legs
@@ -55,8 +65,9 @@ class CheckLeg:
     """P32.3: how one leg of a count was judged in one audit (auto N or N_label).
 
     ``source`` is ``"label"`` when the leg's primary inner count decides it (label format
-    v2.3; ``inner_count_id`` names it; ``verified`` = the inner count is valid) and
-    ``"engine"`` otherwise (R-FRC-3/4/5).
+    v2.3; ``inner_count_id`` names it; ``verified`` = the inner count is valid). Otherwise it is
+    ``"user"`` (P35: trusted, ``verified`` is always true and means accepted, not checked) or, in
+    a strict check, ``"engine"`` (R-FRC-3/4/5).
     """
 
     count_id: str
@@ -67,6 +78,32 @@ class CheckLeg:
     audit: AuditMode
     base_scale: int
     inner_count_id: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class CheckLegSummary:
+    """P35.2: legs per source, each leg counted once (automatic N audit).
+
+    ``rejected``: legs of any source with ``verified`` false (an invalid inner count; strict:
+    also a leg the engine did not verify).
+    """
+
+    user: int = 0
+    label: int = 0
+    engine: int = 0
+    rejected: int = 0
+
+
+def leg_summary(audits: Iterable[CountAudit]) -> CheckLegSummary:
+    """``CheckLegSummary`` of the legs of ``audits`` (one audit per count)."""
+    legs = [leg for audit in audits for leg in audit.legs]
+    sources = Counter(leg.source for leg in legs)
+    return CheckLegSummary(
+        user=sources[USER_SOURCE],
+        label=sources[LABEL_SOURCE],
+        engine=sources[ENGINE_SOURCE],
+        rejected=sum(not leg.verified for leg in legs),
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,6 +134,7 @@ class LabelCheck:
     ``short_leg_min_candles`` is the ``LBL-SHORT-LEG`` threshold the check used (clients read
     it from here, P25.4). ``legs`` (P32.3): every leg's source in each audit. ``counts`` (P33.4):
     every count's timeframe and normalized pivots. Both are empty when the file does not import.
+    ``strict`` (P35): the condition of the check; ``leg_summary``: legs per source.
     """
 
     ok: bool
@@ -105,6 +143,8 @@ class LabelCheck:
     short_leg_min_candles: int = SHORT_LEG_MIN_CANDLES
     legs: tuple[CheckLeg, ...] = ()
     counts: tuple[CheckCount, ...] = ()
+    strict: bool = False
+    leg_summary: CheckLegSummary = CheckLegSummary()
 
 
 def leg_index_of(pivot_index: int | None) -> int | None:
@@ -145,12 +185,17 @@ def _audit_items(count: LabelCount, audit: CountAudit) -> list[CheckItem]:
     return items
 
 
-def check_label_file(json_path: str | Path) -> LabelCheck:
-    """Findings of the label file ``json_path`` (its CSV next to it); deterministic."""
+def check_label_file(json_path: str | Path, *, strict: bool = False) -> LabelCheck:
+    """Findings of the label file ``json_path`` (its CSV next to it); deterministic.
+
+    ``strict`` (P35): the engine verifies the legs without an inner count (R-FRC-3/4/5);
+    default: the user is trusted on them.
+    """
     gold = label_set_of_file(json_path)
     entry = gold.entries[0]
     if not entry.ok or entry.label_file is None:
-        return LabelCheck(False, None, tuple(_issue_item(i, "error") for i in entry.issues))
+        issues = tuple(_issue_item(i, "error") for i in entry.issues)
+        return LabelCheck(False, None, issues, strict=strict)
     # P25.4: the checks below read the file's lower timeframe candles when it has them.
     label_file = entry.label_file
     items = [_issue_item(w, "warning") for w in label_file.warnings]
@@ -161,7 +206,7 @@ def check_label_file(json_path: str | Path) -> LabelCheck:
     # count on the candles of its own timeframe.
     series, candles = label_file.analysis_series(), label_file.count_candles()
     auto = audit_label_counts(
-        series, label_file.counts, key_prefix=stem, candles=candles, strict=True
+        series, label_file.counts, key_prefix=stem, candles=candles, strict=strict
     )
     n_label = {count.id: scales[f"{stem}#{count.id}"].n for count in label_file.counts}
     fitted = audit_label_counts(
@@ -170,7 +215,7 @@ def check_label_file(json_path: str | Path) -> LabelCheck:
         key_prefix=stem,
         count_scales=n_label,
         candles=candles,
-        strict=True,
+        strict=strict,
     )
     legs: list[CheckLeg] = []
     for _, _, count in gold.gold_counts():
@@ -196,6 +241,8 @@ def check_label_file(json_path: str | Path) -> LabelCheck:
         tuple(items),
         legs=tuple(legs),
         counts=tuple(_check_count(label_file, count) for count in label_file.counts),
+        strict=strict,
+        leg_summary=leg_summary(auto.values()),
     )
 
 
@@ -243,10 +290,12 @@ __all__ = [
     "CheckCount",
     "CheckItem",
     "CheckLeg",
+    "CheckLegSummary",
     "CheckPivot",
     "LabelCheck",
     "Severity",
     "check_label_file",
     "errors",
     "leg_index_of",
+    "leg_summary",
 ]

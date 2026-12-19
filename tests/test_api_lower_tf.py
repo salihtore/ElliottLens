@@ -81,8 +81,8 @@ def _leg_timeframes(response_json):
 def test_schema_version_is_1_6_or_later() -> None:
     # 1.6 (P25.3) introduced these fields; 1.7 (P27.2, one-tick lower_warnings) and
     # 1.8 (P31.1, possible_role + the four complex structures) and 1.9 (P32.3, leg sources of
-    # /labels/check) and 1.10 (P33.4, its counts[]) keep them.
-    assert API_SCHEMA_VERSION == "1.10"
+    # /labels/check), 1.10 (P33.4, its counts[]) and 1.11 (P35.2, its strict) keep them.
+    assert API_SCHEMA_VERSION == "1.11"
 
 
 def test_health_reports_version_and_schema(tmp_path: Path) -> None:
@@ -263,7 +263,8 @@ def test_labels_check_reports_import_errors_with_leg_index(tmp_path: Path) -> No
 
 
 def test_labels_check_lists_rule_warnings_and_short_leg_errors(tmp_path: Path) -> None:
-    res = _client(tmp_path).post("/labels/check", json=_label_body(LABELS))
+    # P35: the R-FRC-3 warnings are the engine's (strict).
+    res = _client(tmp_path).post("/labels/check", json={**_label_body(LABELS), "strict": True})
     assert res.status_code == 200, res.text
     body = res.json()
     # P25.4: every leg of the fixture is under 8 candles and the file has no lower CSV, so

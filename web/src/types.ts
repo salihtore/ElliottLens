@@ -2,7 +2,7 @@ export type PivotKind = "H" | "L";
 export type ReviewDecision = "approve" | "reject" | "correct";
 
 /** API schema version these types describe (P23.4, P24.6, P25.3, P27.2, P31.1, P32.3, P33.4; `api_schema_version` in responses). */
-export const API_SCHEMA_VERSION = "1.10";
+export const API_SCHEMA_VERSION = "1.11";
 
 export interface CandleDto {
   timestamp: string;
@@ -358,6 +358,8 @@ export interface LabelCheckRequestDto {
    * every timeframe but label_file.interval (that one is always read from candles_csv).
    */
   candles_csvs?: Record<string, string> | null;
+  /** 1.11: true = the engine verifies legs without an inner count (default: user is trusted). */
+  strict?: boolean;
 }
 
 /** 1.6: one check_label finding; leg_index is 0-based (leg "1" = 0). */
@@ -376,8 +378,12 @@ export interface LabelCheckIssueDto {
 export interface LabelCheckResponseDto {
   api_schema_version: string;
   ok: boolean;
+  /** 1.11: the condition of this check (the request's strict). */
+  strict: boolean;
   /** LBL-SHORT-LEG threshold in candles (8); read it from here, do not hard-code it. */
   short_leg_min_candles: number;
+  /** 1.11: legs per source, each leg once (all zero when the file does not import). */
+  leg_summary: LabelCheckLegSummaryDto;
   issues: LabelCheckIssueDto[];
   /** 1.9: how each leg was judged, per audit (empty when the file does not import). */
   legs: LabelCheckLegDto[];
@@ -405,12 +411,23 @@ export interface LabelCheckPivotDto {
   normalized_price: number;
 }
 
-/** 1.9: one leg of a count in one audit; "label" = judged by its primary inner count. */
+/** 1.11: legs per source; rejected = legs of any source with verified false. */
+export interface LabelCheckLegSummaryDto {
+  user: number;
+  label: number;
+  engine: number;
+  rejected: number;
+}
+
+/**
+ * 1.9: one leg of a count in one audit; "label" = judged by its primary inner count, "user"
+ * (1.11) = trusted, not checked (verified is true), "engine" = only with strict.
+ */
 export interface LabelCheckLegDto {
   count_id: string;
   label: string;
   leg_index: number;
-  source: "engine" | "label";
+  source: "user" | "label" | "engine";
   verified: boolean;
   audit: "auto" | "n_label";
   base_scale: number;

@@ -135,7 +135,7 @@ def test_labels_check_of_the_tree_lists_the_label_legs() -> None:
 def test_old_format_file_audits_as_before() -> None:
     gold = label_set_of_file(json_path("old_format"))
     assert audit_gold_set(gold, inner=True) == audit_gold_set(gold)
-    check = check_label_file(json_path("old_format"))
+    check = check_label_file(json_path("old_format"), strict=True)
     assert check.legs and all(leg.source == ENGINE_SOURCE for leg in check.legs)
 
 
