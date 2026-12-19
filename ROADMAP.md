@@ -322,7 +322,7 @@ Kısıtlar (insan): dal `feat/p33-free-labels`, push/PR yok; GATE P33'te dur. `d
 - [x] P33.5 Çok zaman dilimli iç içe fikstür (5m üst, 1m iç), serbest fiyat ve eski biçim fikstürleri; LBL kodu → test eşlemesi eksiksiz — kabul: test.
 - [x] P33.6 İnsan kararları (2026-12-19): son mumun ötesindeki pivotu içeren sayım ve iç sayımları uyarıyla atlanır (`LBL-BEYOND-LAST`), dosya reddedilmez; `LBL-INNER-ENDS` hata kalır; `/labels/check` `candles_csvs` alanının adı ve biçimi sözleşmede kesinleşir — kabul: test.
 - [x] P33.7 `counts[].style` (isteğe bağlı nesne, yalnızca görünüm): şema kabul eder, içe aktarma ve denetim yok sayar — kabul: test.
-- [ ] P33.8 Kapı taslağı `docs/gates/P33.md`: biçim değişiklikleri, kod kararları (gerekçeyle), gerçek veriye etki, "crypto-chart'ın bilmesi gerekenler" — kabul: taslak + `--full` yeşil.
+- [x] P33.8 Kapı taslağı `docs/gates/P33.md`: biçim değişiklikleri, kod kararları (gerekçeyle), gerçek veriye etki, "crypto-chart'ın bilmesi gerekenler" — kabul: taslak + `--full` yeşil.
 Kabul testi (insan): `docs/gates/P33.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.
 
 ## Faz 12 — Profesyonel arayüz
