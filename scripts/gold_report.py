@@ -13,7 +13,9 @@ import table (schema_version 1/2, v1 -> v2 warnings); the P18.4/P18.5 sections a
 
 Each gold count (``scripts/import_labels.py``) is audited with the existing validators and the
 R-FRC-3/4 verification on its own candles (``elliottlens.labels.audit``; base scale N from
-R-PIV-5). Each gold count is then located in the tool's full ranking on the same CSV for
+R-PIV-5). P35: that is ``--strict``; by default the user is trusted on the legs without an inner
+count (no R-FRC-3/4/5). Reports made before P35 reproduce with ``--strict``; the command in
+their text stays as it was. Each gold count is then located in the tool's full ranking on the same CSV for
 Oto N and N = 10, 15, 20 (``elliottlens.labels.compare``). Rules are not changed; the tables
 only report.
 """
@@ -38,6 +40,7 @@ from elliottlens.data.loader import load_csv
 from elliottlens.data.schema import OHLCVSeries
 from elliottlens.labels.audit import (
     LABEL_SOURCE,
+    USER_SOURCE,
     AuditStatus,
     AuditViolation,
     CountAudit,
@@ -131,9 +134,12 @@ def leg_reason(leg: LegAudit) -> str:
 
     P28.2: for cause (d) the lower data's reason comes first, then the R-FRC-4 one.
     P32.3: a leg judged by its inner count names it (and its violations when invalid).
+    P35: a trusted leg says so.
     """
     if leg.source == LABEL_SOURCE:
         return _inner_reason(leg)
+    if leg.source == USER_SOURCE:
+        return "kullanıcıya güvenildi (iç yapı aranmadı)"
     if leg.verified_scale is not None:
         return ""
     if leg.lower is not None:
@@ -204,9 +210,12 @@ def render_frc3_cause_table(audits: Sequence[CountAudit]) -> str:
 
 
 def _leg_scale_cell(leg: LegAudit) -> str:
-    """Verification scale of an engine leg; ``iç cN`` (``✗`` if invalid) for an inner count."""
+    """Verification scale of an engine leg; ``iç cN`` (``✗`` if invalid) for an inner count;
+    ``kullanıcı`` for a trusted leg (P35)."""
     if leg.source == LABEL_SOURCE:
         return f"iç {leg.inner_count_id}" + ("" if leg.verified else " ✗")
+    if leg.source == USER_SOURCE:
+        return USER_OUTCOME
     return NONE if leg.verified_scale is None else str(leg.verified_scale)
 
 
@@ -216,6 +225,26 @@ INNER_LEG_TEXT = (
     "bacak onun yapısıyla doğrulanır; geçersizse bacak doğrulanamaz (R-FRC-3) ve ihlaller iç "
     "sayımın satırındadır. İç sayımı olmayan bacak motorla denetlenir (kaynak `engine`, "
     "R-FRC-3/4/5). Tabloda yalnızca iç sayımla değerlendirilen bacaklar var."
+)
+#: P35: a leg without an inner count in the default condition (source ``user``).
+USER_OUTCOME = "kullanıcı"
+TRUST_TEXT = (
+    "Denetim koşulu (P35): kullanıcıya güvenilir. İç sayımı olmayan bacağın iç yapısı aranmaz "
+    "(kaynak `user`; R-FRC-3/4/5 uygulanmaz). Fiyat ve konum kuralları aynen uygulanır; bacağın "
+    "türüne dayanan kurallar yalnızca türü geçerli bir iç sayımdan bilinen bacaklara uygulanır. "
+    "`--strict` motorun doğrulamasıdır; P35 öncesi raporlar onunla yeniden üretilir."
+)
+TRUST_AUDIT_TEXT = (
+    "Her altın sayım kendi mumlarında mevcut doğrulayıcılarla denetlenir; bacakların iç yapısı "
+    "aranmaz (P35). 'Sayım ölçeği' ve pivot tablosu bilgidir, sonucu etkilemez. 'Yalnız fiyat "
+    "kuralları' sütunu yapı doğrulayıcısını el pivotlarının fiyatlarıyla, alt yapıdan bağımsız "
+    "uygular."
+)
+TRUST_INNER_LEG_TEXT = (
+    "Birincil iç sayımı olan bacak o iç sayımın özyinelemeli denetimiyle değerlendirilir "
+    "(kaynak `label`). İç sayım geçersizse üst sayımda o bacak için tek bir R-FRC-3 bulgusu "
+    "çıkar ve ihlaller iç sayımın satırındadır. Diğer bacaklarda kullanıcıya güvenilir "
+    "(kaynak `user`)."
 )
 
 
@@ -434,12 +463,13 @@ def render_label_scale_section(
     *,
     audits: Sequence[CountAudit] | None = None,
     cache: ComparisonCache | None = None,
+    strict: bool = False,
 ) -> str:
     """P19.2 section: N_label per gold count, its audit and comparison next to Oto N."""
-    audits = audit_gold_set(gold, strict=True) if audits is None else audits
+    audits = audit_gold_set(gold, strict=strict) if audits is None else audits
     scales = label_scales(gold)
     label_audits = audit_gold_set_at_scales(
-        gold, {k: s.n for k, s in scales.items()}, strict=True
+        gold, {k: s.n for k, s in scales.items()}, strict=strict
     )
     label_rows = compare_gold_set_at_label_scale(gold, scales, cache=cache)
     return render_label_scale_table(audits, scales, label_audits, label_rows)
@@ -731,8 +761,20 @@ def render_import_table(gold: GoldSet, *, header: str = IMPORT_WARNINGS_HEADER) 
     return "\n".join(lines)
 
 
-def render_summary(gold: GoldSet, audits: Sequence[CountAudit], rows: Sequence[Comparison]) -> str:
-    """Computed headline numbers of the report."""
+def _frc3_summary(audits: Sequence[CountAudit]) -> str:
+    return ", ".join(
+        f"{FRC3_CAUSE_TEXT[cause]} {n}" for cause, n in frc3_cause_counts(audits).items()
+    )
+
+
+def render_summary(
+    gold: GoldSet,
+    audits: Sequence[CountAudit],
+    rows: Sequence[Comparison],
+    *,
+    strict: bool = False,
+) -> str:
+    """Computed headline numbers of the report (R-FRC-3 causes only with ``strict``)."""
     valid_files = sum(entry.ok for entry in gold.entries)
     statuses = Counter(STATUS_TEXT[a.status] for a in audits)
     rules = Counter(
@@ -744,11 +786,11 @@ def render_summary(gold: GoldSet, audits: Sequence[CountAudit], rows: Sequence[C
         "- P17.3 sonuç: "
         + (", ".join(f"{text} {n}" for text, n in sorted(statuses.items())) or NONE)
         + ".",
-        "- R-FRC-3 nedenleri (doğrulanamayan bacak): "
-        + ", ".join(
-            f"{FRC3_CAUSE_TEXT[cause]} {n}" for cause, n in frc3_cause_counts(audits).items()
-        )
-        + ".",
+        *(
+            [f"- R-FRC-3 nedenleri (doğrulanamayan bacak): {_frc3_summary(audits)}."]
+            if strict
+            else []
+        ),
         "- P17.3 ihlal edilen kurallar (sayım adedi): "
         + (", ".join(f"{rule} {n}" for rule, n in sorted(rules.items())) or "yok")
         + ".",
@@ -831,6 +873,8 @@ def render_p19_summary(
     label_audits: Mapping[str, CountAudit],
     label_rows: Sequence[Comparison],
     resolved: Resolved,
+    *,
+    strict: bool = False,
 ) -> str:
     """P19 headline lines (N_label, its audit and comparison, resolution)."""
     with_n = {k: s.n for k, s in scales.items() if s.n is not None}
@@ -845,10 +889,8 @@ def render_p19_summary(
         ),
         "- N_label denetimi: "
         + (", ".join(f"{text} {n}" for text, n in sorted(statuses.items())) or NONE)
-        + "; R-FRC-3 nedenleri: "
-        + ", ".join(
-            f"{FRC3_CAUSE_TEXT[c]} {n}"
-            for c, n in frc3_cause_counts(list(label_audits.values())).items()
+        + (
+            f"; R-FRC-3 nedenleri: {_frc3_summary(list(label_audits.values()))}" if strict else ""
         )
         + ".",
         (
@@ -894,9 +936,12 @@ def leg_outcome(leg: LegAudit) -> str:
     """P28.2: how a leg ends: verified by R-FRC-4 or R-FRC-5, or its R-FRC-3 cause text.
 
     P32.3: a leg judged by its inner count: ``iç sayım`` (valid) or ``iç sayım geçersiz``.
+    P35: a trusted leg is ``kullanıcı``.
     """
     if leg.source == LABEL_SOURCE:
         return INNER_OUTCOMES[0] if leg.verified else INNER_OUTCOMES[1]
+    if leg.source == USER_SOURCE:
+        return USER_OUTCOME
     if leg.verified_scale is not None:
         return "R-FRC-5" if leg.verified_timeframe is not None else "R-FRC-4"
     assert leg.frc3_cause is not None
@@ -905,7 +950,8 @@ def leg_outcome(leg: LegAudit) -> str:
 
 def render_leg_outcome_table(gold: GoldSet, audits: Sequence[CountAudit]) -> str:
     """P28.2: every leg of every label file per outcome (verified or R-FRC-3 cause)."""
-    columns = [*LEG_OUTCOMES, *INNER_OUTCOMES, *(FRC3_CAUSE_TEXT[c] for c in Frc3Cause)]
+    causes = [FRC3_CAUSE_TEXT[c] for c in Frc3Cause]
+    columns = [*LEG_OUTCOMES, *INNER_OUTCOMES, USER_OUTCOME, *causes]
     by_file: dict[str, Counter[str]] = {}
     for audit in audits:
         name = audit.key.split("#", 1)[0]
@@ -990,6 +1036,7 @@ def render_report(
     ignore_lower: bool = False,
     shown_dir: str | None = None,
     inner: bool = False,
+    strict: bool = False,
 ) -> str:
     """The whole ``docs/quality/<phase>_gold_report.md`` for the gold set in ``directory``.
 
@@ -1000,11 +1047,15 @@ def render_report(
     ``inner`` (P32.3, ``--inner``): legs with a primary inner count are judged by it (label
     format v2.3) and a table lists them. Off by default: the phase reports were made with the
     engine-only audit and reproduce unchanged (P32 human decision 4).
+    ``strict`` (P35, ``--strict``): the engine verifies the legs (R-FRC-3/4/5), as in every
+    report made before P35; the text is theirs byte for byte, so its command line does not show
+    the flag. By default the user is trusted: inner counts are always read (``inner`` has no
+    effect) and the R-FRC-3 cause sections are left out.
     """
     if phase not in REPORT_PHASES:
         raise ValueError(f"phase must be one of {REPORT_PHASES}, got {phase!r}")
     gold = discover_without_lower(directory) if ignore_lower else discover_label_set(directory)
-    audits = audit_gold_set(gold, inner=inner, strict=True)
+    audits = audit_gold_set(gold, inner=inner, strict=strict)
     cache = shared_comparison_cache()  # P19.6: analyses shared within the process
     rows = compare_gold_set(gold, cache=cache)
     p28 = phase == "P28"
@@ -1020,9 +1071,11 @@ def render_report(
         "schema_version 1 ve 2; v1 içe aktarımda v2'ye dönüştürülür). Kural belgesi "
         "değiştirilmedi; tablolar yalnızca raporlar."
     )
+    if not strict:
+        intro += "\n\n" + TRUST_TEXT
     if p18:
         intro += "\n\n" + P18_ADDITIONS
-    summary = render_summary(gold, audits, rows)
+    summary = render_summary(gold, audits, rows, strict=strict)
     p19_sections: list[str] = []
     cause_section = [
         "### R-FRC-3 nedenleri (P18.5)",
@@ -1037,11 +1090,13 @@ def render_report(
         intro += "\n\n" + P19_ADDITIONS
         scales = label_scales(gold)
         label_audits = audit_gold_set_at_scales(
-            gold, {k: s.n for k, s in scales.items()}, inner=inner, strict=True
+            gold, {k: s.n for k, s in scales.items()}, inner=inner, strict=strict
         )
         label_rows = compare_gold_set_at_label_scale(gold, scales, cache=cache)
         resolved = count_resolutions(gold, scales)
-        summary += "\n" + render_p19_summary(scales, label_audits, label_rows, resolved)
+        summary += "\n" + render_p19_summary(
+            scales, label_audits, label_rows, resolved, strict=strict
+        )
         p19_sections = [
             "## P19.2 — Etiket-uyumlu N: oto N ve N_label yan yana",
             P19_LABEL_SCALE_TEXT,
@@ -1063,14 +1118,23 @@ def render_report(
         ]
     if p28:
         intro += "\n\n" + P28_ADDITIONS
-        p19_sections += [
-            "## P28.2 — Alt veride de doğrulanmayan bacaklar (R-FRC-5)",
-            P28_LOWER_TEXT,
+        outcomes = [
             "### Bacak sonuçları (oto N, tüm etiketler)",
             render_leg_outcome_table(gold, audits),
-            "### (d) bacakları: alt ölçek bazında neden",
-            render_lower_unverified_table(audits),
         ]
+        p19_sections += (
+            [
+                "## P28.2 — Alt veride de doğrulanmayan bacaklar (R-FRC-5)",
+                P28_LOWER_TEXT,
+                *outcomes,
+                "### (d) bacakları: alt ölçek bazında neden",
+                render_lower_unverified_table(audits),
+            ]
+            if strict
+            else outcomes
+        )
+    if not strict:
+        cause_section = []  # no leg was searched: there is no cause to list
     import_section = (
         [
             "## P18.3 — İçe aktarım (schema_version 1 ve 2)",
@@ -1106,14 +1170,20 @@ def render_report(
             "sayım o zaman fiyat kurallarıyla ve bacak doğrulamasıyla raporlanır. 'Yalnız fiyat "
             "kuralları' sütunu yapı doğrulayıcısını el pivotlarının fiyatlarıyla, alt yapıdan "
             "bağımsız uygular."
-        ),
+        )
+        if strict
+        else TRUST_AUDIT_TEXT,
         "### Özet tablo",
         render_audit_table(audits),
-        "### Bacaklar (R-FRC-3/4)",
+        "### Bacaklar (R-FRC-3/4)" if strict else "### Bacaklar",
         render_leg_table(audits),
         *(
-            ["### Bacak kaynağı: iç sayımlar (P32.3)", INNER_LEG_TEXT, render_inner_leg_table(audits)]
-            if inner
+            [
+                "### Bacak kaynağı: iç sayımlar (P32.3)",
+                INNER_LEG_TEXT if strict else TRUST_INNER_LEG_TEXT,
+                render_inner_leg_table(audits),
+            ]
+            if inner or not strict
             else []
         ),
         *cause_section,
@@ -1191,7 +1261,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--inner",
         action="store_true",
-        help="judge legs with a primary inner count by it (label format v2.3, P32.3)",
+        help="with --strict: judge legs with a primary inner count by it (P32.3); always on "
+        "without --strict",
+    )
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="the engine verifies the legs (R-FRC-3/4/5); reproduces the reports before P35",
     )
     args = parser.parse_args(argv)
     if args.out is not None:
@@ -1202,7 +1278,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         if refuse_if_frozen(args.out, "gold_report"):
             return 1
     text = render_report(
-        args.dir, phase=args.phase, ignore_lower=args.ignore_lower, inner=args.inner
+        args.dir,
+        phase=args.phase,
+        ignore_lower=args.ignore_lower,
+        inner=args.inner,
+        strict=args.strict,
     )
     if args.out is None:
         if hasattr(sys.stdout, "reconfigure"):

@@ -27,7 +27,7 @@ def report():  # type: ignore[no-untyped-def]
 
 @pytest.fixture(scope="module")
 def p19_text(report) -> str:  # type: ignore[no-untyped-def]
-    return report.render_report(FIXTURES, phase="P19")
+    return report.render_report(FIXTURES, phase="P19", strict=True)
 
 
 def test_p19_is_a_report_phase(report) -> None:  # type: ignore[no-untyped-def]
@@ -79,7 +79,7 @@ def test_cause_table_counts_both_n(report) -> None:  # type: ignore[no-untyped-d
 
 
 def test_p18_report_has_no_p19_sections(report) -> None:  # type: ignore[no-untyped-def]
-    text = report.render_report(FIXTURES, phase="P18")
+    text = report.render_report(FIXTURES, phase="P18", strict=True)
     assert "P19" not in text
 
 

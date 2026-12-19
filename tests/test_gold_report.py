@@ -89,7 +89,7 @@ def test_xrp_section_reports_missing_file(report, tmp_path) -> None:
 
 
 def test_full_report_has_every_section(report) -> None:
-    text = report.render_report(FIXTURES)
+    text = report.render_report(FIXTURES, strict=True)
     for heading in (
         "# P17 — Altın etiket kümesi raporu",
         "## Özet",
