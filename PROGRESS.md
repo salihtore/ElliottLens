@@ -362,3 +362,4 @@ GATE: P32 insan onayı bekliyor
 - 2026-12-19 | P33.8 | Kapı taslağı `docs/gates/P33.md`: biçim ve kod kararları, insan kararları, gerçek veriye etki (17 dosyanın 15'i aynı; `labels_pending`'de 2 dosya artık içe aktarılıyor), "crypto-chart'ın bilmesi gerekenler". `--full` 1785 geçti. | docs(P33.8)
 GATE: P33 insan onayı bekliyor
 - 2026-12-19 | P33 onay | `APPROVED: P33` (insan). Kararlar kapı raporunda: (1) `LBL-KIND` hata olarak kalır, (2) alt veri olarak en yakın küçük zaman dilimi kullanılır. `scripts/freeze_reports.py --phase P33`. Dondurma sonrası `--full` 1785 geçti (223,3 sn); varsayılan `verify` commit hook'unda koşar (kırmızıysa commit engellenir). Dal `feat/p33-free-labels`, main'e PR (merge edilmedi). | chore(P33)
+- 2026-12-19 | Yol haritası | Faz 34 "Flat B sınırı" eklendi (P34.1–P34.3; P33'ün ardından, P21'den önce). Dal `feat/p34-flat-b`, `main` 1a7ae0d üstünde. İnsan kararı: 0,786 ≤ B/A < 0,80 flat geçerli, puan × 0,9 (G-FLT-4). | docs(roadmap)

@@ -64,14 +64,29 @@ def test_roadmap_phase_order_is_preserved() -> None:
     # (maintenance) follows Faz 22; Faz 24 (live API 1.5) follows Faz 23; Faz 25 (lower
     # timeframe verification) follows Faz 24; Faz 26-30 (maintenance, label upkeep, R-FRC-5
     # diagnosis, R-PIV-6 on the lower data, coarser lower data for 1m labels) and Faz 31
-    # (rule set v2), Faz 32 (nested labels) and Faz 33 (free labels, several timeframes) follow.
+    # (rule set v2), Faz 32 (nested labels), Faz 33 (free labels, several timeframes) and Faz 34
+    # (flat B limit) follow.
     # All precede P21 (rule tuning, not yet in the file); number 21 is reserved for it.
     order = [pid for pid, _ in nt.parse_roadmap(ROADMAP)]
     assert order == [
         "P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P10", "P11", "P13", "P14", "P15",
         "P16", "P17", "P18", "P19", "P20", "P22", "P23", "P24", "P25", "P26", "P27", "P28",
-        "P29", "P30", "P31", "P32", "P33", "P12", "P9", "P8",
+        "P29", "P30", "P31", "P32", "P33", "P34", "P12", "P9", "P8",
     ]
+
+
+def test_roadmap_phase_34_tasks_are_parseable() -> None:
+    assert [tid for _, tid, _ in _phases()["P34"]] == [f"P34.{i}" for i in range(1, 4)]
+
+
+def test_after_p33_approval_next_step_is_in_p34() -> None:
+    out, code = nt.decide(ROADMAP, _approvals_before("P34"))
+    open_p34 = [tid for done, tid, _ in _phases()["P34"] if not done]
+    if open_p34:
+        assert code == 0
+        assert out.startswith(f"TASK {open_p34[0]} ")
+    else:
+        assert (out, code) == ("GATE P34", 2)
 
 
 def test_roadmap_phase_31_tasks_are_parseable() -> None:
