@@ -344,7 +344,7 @@ Kısıtlar (insan): dal `feat/p35-label-trust`, push/PR yok; GATE P35'te dur. Do
 - [x] P35.1 Denetim çekirdeği (`labels/audit.py`, saf): varsayılan "kullanıcıya güven" koşulu, bacak kaynağı `user`, türü bilinen/bilinmeyen bacak kuralları, `strict` seçeneği; motorla ölçüm yapan eski betikler strict'e sabitlenir — kabul: kural başına olumlu ve olumsuz test; strict sonuçlar eskisiyle aynı.
 - [x] P35.2 `check_label.py --strict` ve `/labels/check` `strict` isteği: bacak kaynağı `user`/`label`/`engine`, özet satırı, API şema sürümü 1.10 → 1.11, `analysis_api.md`, `label_format.md`, `web/src/types.ts` — kabul: test.
 - [x] P35.3 `gold_report.py --strict`: varsayılan yeni koşul; dondurulmuş raporlar `--strict` ile birebir üretilir — kabul: test.
-- [ ] P35.4 Altın küme etkisi (eski/yeni geçerli sayım, engelleyen kurallar) ve "crypto-chart'ın bilmesi gerekenler" ile kapı taslağı `docs/gates/P35.md` — kabul: taslak + `--full` yeşil.
+- [x] P35.4 Altın küme etkisi (eski/yeni geçerli sayım, engelleyen kurallar) ve "crypto-chart'ın bilmesi gerekenler" ile kapı taslağı `docs/gates/P35.md` — kabul: taslak + `--full` yeşil.
 Kabul testi (insan): `docs/gates/P35.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.
 
 ## Faz 12 — Profesyonel arayüz
