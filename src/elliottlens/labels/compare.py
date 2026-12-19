@@ -491,10 +491,17 @@ def shared_comparison_cache() -> ComparisonCache:
 def _parent(
     gold: GoldSet, label_file: LabelFile, count: LabelCount
 ) -> tuple[str, LabelCount] | None:
+    """The parent of a sub-count, looked up in the tree of the sub-count's own analysis.
+
+    ``None`` (no lookup) also when the parent is drawn on another timeframe (v2.4): its bars are
+    not bars of that analysis.
+    """
     if count.parent_id is None:
         return None
     keys_by_count = {id(c): key for key, _, c in gold.gold_counts()}
     parent_count = next(c for c in label_file.counts if c.id == count.parent_id)
+    if label_file.interval_of(parent_count) != label_file.interval_of(count):
+        return None
     return keys_by_count[id(parent_count)], parent_count
 
 
@@ -512,7 +519,7 @@ def _compare_modes(
     for mode in (PRIMARY_MODE, SECONDARY_MODE):
         by_mode[mode] = _compare(
             cache.analysis(
-                label_file.analysis_series(), n, mode, max_depth, label_file.lower
+                label_file.candles_of(count), n, mode, max_depth, label_file.lower_of(count)
             ),
             count,
             key=key,

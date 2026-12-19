@@ -36,7 +36,7 @@ def test_invalid_fixture_reports_issues() -> None:
     assert not gold.ok
     entry = gold.entries[0]
     assert entry.label_file is None
-    assert {issue.code for issue in entry.issues} >= {"LBL-PRICE", "LBL-TIME"}
+    assert {issue.code for issue in entry.issues} >= {"LBL-KIND", "LBL-TIME"}
     assert list(gold.gold_counts()) == []
 
 
@@ -67,7 +67,7 @@ def test_script_exits_one_and_prints_issues_on_invalid_set(
     code = _script().main(["--dir", str(INVALID_FIXTURES)])
     out = capsys.readouterr().out
     assert code == 1
-    assert "LBL-PRICE" in out and "LBL-TIME" in out
+    assert "LBL-KIND" in out and "LBL-TIME" in out
 
 
 def test_script_json_output(capsys: pytest.CaptureFixture[str]) -> None:

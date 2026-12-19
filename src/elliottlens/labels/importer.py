@@ -9,7 +9,7 @@ free-text ``degree`` → degree enum or ``None``, ``leading_diagonal`` / ``endin
 from __future__ import annotations
 
 import json
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -18,18 +18,31 @@ from jsonschema import Draft202012Validator
 
 from elliottlens.data.loader import load_csv
 from elliottlens.data.schema import OHLCV_COLUMNS, OHLCVSeries
-from elliottlens.labels.checks import check_counts, parse_utc
+from elliottlens.labels.binding import bind_counts
+from elliottlens.labels.checks import (
+    check_counts,
+    free_price_notes,
+    parse_utc,
+    skip_beyond_last,
+)
+from elliottlens.labels.intervals import (
+    divides,
+    interval_files,
+    name_conflicts,
+    nearest_lower,
+    whole_upper_candles,
+)
 from elliottlens.labels.nesting import check_inner_counts
 from elliottlens.labels.types import (
     WAVE_DEGREES,
-    LabelCount,
+    IntervalCandles,
     LabelFile,
     LabelImportError,
     LabelIssue,
-    LabelPivot,
 )
 from elliottlens.parser.lower_tf import (
     LowerTimeframeError,
+    LowerTimeframeInput,
     check_intervals,
     check_lower_candles,
 )
@@ -234,6 +247,88 @@ def _load_lower(
     return replace(lower, timeframe=interval), [], warnings
 
 
+@dataclass(frozen=True, slots=True)
+class _Intervals:
+    """The file's timeframes but its ``interval`` (v2.4) and the lower data of ``interval``."""
+
+    others: tuple[IntervalCandles, ...]
+    lower: LowerTimeframeInput | None
+    errors: list[LabelIssue]
+    warnings: list[LabelIssue]
+
+
+def _load_intervals(
+    doc: dict[str, Any],
+    folder: Path,
+    series: OHLCVSeries,
+    lower: OHLCVSeries | None,
+    file_name: str,
+    *,
+    ignore_lower: bool,
+) -> _Intervals:
+    """Load the CSV of every other timeframe (``candles_files``, v2.4) and pair them (R-FRC-5).
+
+    ``lower``: the already loaded and checked v2.1 lower CSV. Every pair of timeframes of which
+    one properly divides the other must agree (``check_lower_candles``; upper candles the smaller
+    CSV covers only in part at its ends are left out). The nearest smaller timeframe of each is
+    its lower data, the v2.1 ``lower_interval`` first for the file's own ``interval``.
+    """
+    main = doc["interval"]
+    given = None if lower is None else doc["lower_interval"]
+    errors: list[LabelIssue] = []
+    warnings: list[LabelIssue] = []
+    loaded: dict[str, OHLCVSeries] = {}
+    files = interval_files(doc, ignore_lower=ignore_lower)
+    for interval, name in files.items():
+        if lower is not None and interval == given:
+            loaded[interval] = lower
+            continue
+        other, issues = _load_candles(folder / name, file_name)
+        errors.extend(
+            replace(issue, message=f"candles_files[{interval}]: {issue.message}")
+            for issue in issues
+        )
+        if other is not None:
+            loaded[interval] = replace(other, timeframe=interval)
+    if errors or ignore_lower:
+        others = tuple(IntervalCandles(i, s, None, files[i]) for i, s in loaded.items())
+        return _Intervals(others, None, errors, warnings)
+
+    by_interval = {**loaded, main: replace(series, timeframe=main)}
+    lowers: dict[str, LowerTimeframeInput] = {}
+    for upper_interval, upper in by_interval.items():
+        nearest = nearest_lower(upper_interval, loaded)
+        for lower_interval, candles in loaded.items():
+            if not divides(lower_interval, upper_interval):
+                continue
+            if upper_interval == main and lower_interval == given:
+                continue  # checked by ``_load_lower``
+            part = whole_upper_candles(upper, candles, upper_interval, lower_interval)
+            pair = f"{upper_interval}/{lower_interval}: "
+            try:
+                check = check_lower_candles(upper, part, lower_interval)
+            except LowerTimeframeError as exc:
+                errors.append(
+                    LabelIssue(file_name, LBL_LOWER, f"{pair}{exc.code}: {exc.message}")
+                )
+                continue
+            if lower_interval == nearest:
+                warnings.extend(
+                    LabelIssue(file_name, LBL_LOWER_TICK, f"{pair}{m.code}: {m.message}")
+                    for m in check.tick_mismatches
+                )
+                if part.candles:
+                    lowers[upper_interval] = LowerTimeframeInput(part, lower_interval)
+    if lower is not None and given is not None:
+        lowers[main] = LowerTimeframeInput(lower, given)
+    return _Intervals(
+        tuple(IntervalCandles(i, s, lowers.get(i), files[i]) for i, s in loaded.items()),
+        lowers.get(main),
+        errors,
+        warnings,
+    )
+
+
 def inspect_label_file(
     path: Path, *, ignore_lower: bool = False
 ) -> tuple[tuple[LabelIssue, ...], LabelFile | None]:
@@ -241,7 +336,8 @@ def inspect_label_file(
 
     ``ignore_lower`` (P27): read the file as if it had no lower timeframe CSV: the CSV is not
     read and the ``lower_*`` fields are ``None``. Reproduces reports made before the lower data
-    existed; new analyses use the lower data.
+    existed; new analyses use the lower data. A timeframe some count is drawn on (v2.4) is still
+    read, for that count only.
     """
     file_name = path.name
     if not path.is_file():
@@ -262,44 +358,38 @@ def inspect_label_file(
     if series is None:
         return tuple(candle_issues), None
 
-    if ignore_lower:
-        doc.pop("lower_interval", None)
-        doc.pop("lower_candles_file", None)
-    lower_series, lower_issues, lower_warnings = _load_lower(doc, path.parent, series, file_name)
-    if lower_issues:
-        return tuple(lower_issues), None
-    warnings.extend(lower_warnings)
+    conflicts = name_conflicts(doc)
+    if conflicts:
+        return tuple(LabelIssue(file_name, "LBL-CANDLES", text) for text in conflicts), None
+    lower_series = None
+    if not ignore_lower:
+        lower_series, lower_issues, lower_warnings = _load_lower(
+            doc, path.parent, series, file_name
+        )
+        if lower_issues:
+            return tuple(lower_issues), None
+        warnings.extend(lower_warnings)
+    intervals = _load_intervals(
+        doc, path.parent, series, lower_series, file_name, ignore_lower=ignore_lower
+    )
+    if intervals.errors:
+        return tuple(intervals.errors), None
+    warnings.extend(intervals.warnings)
+    other_series = {item.interval: item.series for item in intervals.others}
 
-    issues = check_counts(doc, series, file_name)
+    # P33.6 (human decision): counts reaching past the last candle are left out with a warning.
+    doc, skipped = skip_beyond_last(doc, {**other_series, doc["interval"]: series}, file_name)
+    warnings.extend(skipped)
+    issues = check_counts(doc, series, file_name, other_series)
     if issues:
         return issues, None
     # P32.2: a null degree on an inner count link is a warning, not an error (P32 decision 3).
-    warnings.extend(check_inner_counts(doc["counts"], WAVE_DEGREES, file_name)[1])
-
-    bar_by_time = {candle.timestamp: index for index, candle in enumerate(series.candles)}
-    counts = tuple(
-        LabelCount(
-            id=count["id"],
-            root_structure=count["root_structure"],
-            degree=count["degree"],
-            confidence=count["confidence"],
-            is_primary=count["is_primary"],
-            parent_id=count["parent_id"],
-            parent_label=count["parent_label"],
-            pivots=tuple(
-                LabelPivot(
-                    time=parse_utc(pivot["time"]),
-                    price=float(pivot["price"]),
-                    kind=pivot["kind"],
-                    label=pivot["label"],
-                    bar=bar_by_time[parse_utc(pivot["time"])],
-                )
-                for pivot in count["pivots"]
-            ),
-            note=count["note"],
-        )
-        for count in doc["counts"]
+    warnings.extend(
+        check_inner_counts(doc["counts"], WAVE_DEGREES, file_name, doc["interval"])[1]
     )
+
+    counts = bind_counts(doc, {**other_series, doc["interval"]: series})
+    lower = intervals.lower
     label_file = LabelFile(
         path=path,
         symbol=doc["symbol"],
@@ -311,9 +401,11 @@ def inspect_label_file(
         series=series,
         schema_version=schema_version,
         warnings=tuple(warnings),
-        lower_interval=doc.get("lower_interval"),
-        lower_candles_file=doc.get("lower_candles_file"),
-        lower_series=lower_series,
+        lower_interval=None if lower is None else lower.interval,
+        lower_candles_file=None if lower is None else interval_files(doc)[lower.interval],
+        lower_series=None if lower is None else lower.series,
+        other_intervals=intervals.others,
+        infos=free_price_notes(counts, file_name),
     )
     return (), label_file
 
@@ -323,7 +415,9 @@ def validate_label_file(path: str | Path) -> tuple[LabelIssue, ...]:
 
     Checks, in order: JSON schema (stops on failure), ``candles_file`` next to the JSON
     (header and OHLC validity), then per-count label order, chronology, time → bar
-    mapping, price = high/low, H/L kind and alternation, and parent/child alignment.
+    mapping, H/L kind and alternation, and parent/child alignment. A price off the candle's
+    wick is no issue (v2.4, ``LabelFile.infos``), nor is a count reaching past the last candle
+    (left out, ``LBL-BEYOND-LAST`` in ``LabelFile.warnings``).
     """
     issues, _ = inspect_label_file(Path(path))
     return issues

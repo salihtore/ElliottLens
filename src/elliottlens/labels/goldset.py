@@ -65,9 +65,12 @@ def _referenced_csv(json_path: Path) -> str | None:
 
 
 def _referenced_csvs(json_path: Path) -> set[str]:
-    """``candles_file`` and (v2.1, P25.4) ``lower_candles_file`` named by the JSON."""
+    """Every CSV the JSON names: ``candles_file``, ``lower_candles_file`` (v2.1, P25.4) and
+    ``candles_files`` (v2.4, P33.1)."""
     doc = _read_doc(json_path)
-    names = (doc.get("candles_file"), doc.get("lower_candles_file"))
+    files = doc.get("candles_files")
+    names = [doc.get("candles_file"), doc.get("lower_candles_file")]
+    names.extend(files.values() if isinstance(files, dict) else ())
     return {name for name in names if isinstance(name, str)}
 
 

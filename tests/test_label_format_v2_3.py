@@ -127,7 +127,7 @@ def test_schema_and_contract_describe_v2_3() -> None:
     assert "inner count" in count["parent_label"]["description"]
     assert "parent" not in count  # human decision 1: no new field
     text = CONTRACT.read_text(encoding="utf-8")
-    assert "v2.3" in text.splitlines()[0]
+    # The title names the current version (v2.4 since P33.1); v2.3 keeps its own section.
     assert "## İç sayım (v2.3)" in text
     for degree in TRADINGVIEW_DEGREES:
         assert f"| `{degree}` |" in text, degree

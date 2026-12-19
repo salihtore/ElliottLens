@@ -81,8 +81,8 @@ def _leg_timeframes(response_json):
 def test_schema_version_is_1_6_or_later() -> None:
     # 1.6 (P25.3) introduced these fields; 1.7 (P27.2, one-tick lower_warnings) and
     # 1.8 (P31.1, possible_role + the four complex structures) and 1.9 (P32.3, leg sources of
-    # /labels/check) keep them.
-    assert API_SCHEMA_VERSION == "1.9"
+    # /labels/check) and 1.10 (P33.4, its counts[]) keep them.
+    assert API_SCHEMA_VERSION == "1.10"
 
 
 def test_health_reports_version_and_schema(tmp_path: Path) -> None:
@@ -256,7 +256,7 @@ def test_labels_check_reports_import_errors_with_leg_index(tmp_path: Path) -> No
     assert body["ok"] is False
     errors = [i for i in body["issues"] if i["severity"] == "error"]
     assert [(i["count_id"], i["label"], i["leg_index"], i["code"]) for i in errors] == [
-        ("c1", "1", 0, "LBL-PRICE"),
+        ("c1", "1", 0, "LBL-KIND"),
         ("c1", "3", 2, "LBL-TIME"),
     ]
     assert all(i["message"] for i in errors)

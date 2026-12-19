@@ -3,20 +3,24 @@
 Errors are label contract findings (``LBL-*``, ``docs/contracts/label_format.md``): import
 errors (the file is not imported) and, for an imported file, ``LBL-SHORT-LEG`` (P25.4, a
 labeling guideline, not an Elliott rule: a leg below ``SHORT_LEG_MIN_CANDLES`` candles without
-enough lower timeframe candles). Warnings never block: v1 conversion notes (``LBL-V1-*``) and
+enough lower timeframe candles). Warnings never block: v1 conversion notes (``LBL-V1-*``), the
+counts left out because they reach past the last candle (``LBL-BEYOND-LAST``, P33.6) and
 Elliott rule findings of the audit (``R-*`` ids of ``docs/elliott_rules.md``) at the automatic
 N (R-PIV-5) and at N_label (P19.2), with the file's lower timeframe candles (R-FRC-5) when it
 has them. P32.3 (label format v2.3): a leg with a primary inner count is judged by that inner
 count (recursively, source ``label``), every other leg by the engine (source ``engine``);
-``LabelCheck.legs`` lists each leg's source. Every finding is placed by count id, pivot label
-and leg index: the 0-based leg of the count ending at that pivot (the first leg for the count's first pivot). The tool
-comparison of ``check_label.py`` (ranks of the analysis) is not part of it.
+``LabelCheck.legs`` lists each leg's source. P33.4 (v2.4): every count is judged on the candles
+of its own timeframe, at its normalized pivots (``LabelCheck.counts``). Every finding is placed
+by count id, pivot label and leg index: the 0-based leg of the count ending at that pivot (the
+first leg for the count's first pivot). The tool comparison of ``check_label.py`` (ranks of the
+analysis) is not part of it.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
@@ -24,9 +28,10 @@ from elliottlens.labels.audit import CountAudit, LegSource, audit_label_counts
 from elliottlens.labels.goldset import label_set_of_file
 from elliottlens.labels.label_scale import label_scales
 from elliottlens.labels.short_leg import LBL_SHORT_LEG, SHORT_LEG_MIN_CANDLES, short_legs
-from elliottlens.labels.types import LabelCount, LabelIssue
+from elliottlens.labels.types import LabelCount, LabelFile, LabelIssue, PivotKind
 
-Severity = Literal["error", "warning"]
+#: ``info`` (v2.4): nothing to fix, e.g. ``LBL-PRICE``, a pivot drawn off its candle's wick.
+Severity = Literal["error", "warning", "info"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,11 +70,33 @@ class CheckLeg:
 
 
 @dataclass(frozen=True, slots=True)
+class CheckPivot:
+    """P33.4: a pivot as drawn (``time``, ``price``) and as the audit reads it (normalized)."""
+
+    label: str
+    kind: PivotKind
+    time: datetime
+    price: float
+    normalized_time: datetime
+    normalized_price: float
+
+
+@dataclass(frozen=True, slots=True)
+class CheckCount:
+    """P33.4: the timeframe a count was judged on and its pivots."""
+
+    count_id: str
+    interval: str
+    pivots: tuple[CheckPivot, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class LabelCheck:
     """Findings of one label file; ``ok`` = no error (imports, no ``LBL-SHORT-LEG``).
 
     ``short_leg_min_candles`` is the ``LBL-SHORT-LEG`` threshold the check used (clients read
-    it from here, P25.4). ``legs`` (P32.3): every leg's source in each audit.
+    it from here, P25.4). ``legs`` (P32.3): every leg's source in each audit. ``counts`` (P33.4):
+    every count's timeframe and normalized pivots. Both are empty when the file does not import.
     """
 
     ok: bool
@@ -77,6 +104,7 @@ class LabelCheck:
     items: tuple[CheckItem, ...]
     short_leg_min_candles: int = SHORT_LEG_MIN_CANDLES
     legs: tuple[CheckLeg, ...] = ()
+    counts: tuple[CheckCount, ...] = ()
 
 
 def leg_index_of(pivot_index: int | None) -> int | None:
@@ -126,14 +154,16 @@ def check_label_file(json_path: str | Path) -> LabelCheck:
     # P25.4: the checks below read the file's lower timeframe candles when it has them.
     label_file = entry.label_file
     items = [_issue_item(w, "warning") for w in label_file.warnings]
+    items.extend(_issue_item(i, "info") for i in label_file.infos)
     scales = label_scales(gold)
-    series, lower = label_file.analysis_series(), label_file.lower
     stem = entry.json_path.stem
-    # P32.3: a leg with a primary inner count is judged by it, in both audits.
-    auto = audit_label_counts(series, label_file.counts, key_prefix=stem, lower=lower)
+    # P32.3: a leg with a primary inner count is judged by it, in both audits. P33.4: every
+    # count on the candles of its own timeframe.
+    series, candles = label_file.analysis_series(), label_file.count_candles()
+    auto = audit_label_counts(series, label_file.counts, key_prefix=stem, candles=candles)
     n_label = {count.id: scales[f"{stem}#{count.id}"].n for count in label_file.counts}
     fitted = audit_label_counts(
-        series, label_file.counts, key_prefix=stem, count_scales=n_label, lower=lower
+        series, label_file.counts, key_prefix=stem, count_scales=n_label, candles=candles
     )
     legs: list[CheckLeg] = []
     for _, _, count in gold.gold_counts():
@@ -153,7 +183,31 @@ def check_label_file(json_path: str | Path) -> LabelCheck:
         if n_label[count.id] is not None:
             items.extend(_audit_items(count, fitted[count.id]))
             legs.extend(_check_legs(count, fitted[count.id], "n_label"))
-    return LabelCheck(not errors(items), label_file.schema_version, tuple(items), legs=tuple(legs))
+    return LabelCheck(
+        not errors(items),
+        label_file.schema_version,
+        tuple(items),
+        legs=tuple(legs),
+        counts=tuple(_check_count(label_file, count) for count in label_file.counts),
+    )
+
+
+def _check_count(label_file: LabelFile, count: LabelCount) -> CheckCount:
+    return CheckCount(
+        count_id=count.id,
+        interval=label_file.interval_of(count),
+        pivots=tuple(
+            CheckPivot(
+                label=p.label,
+                kind=p.kind,
+                time=p.time if p.drawn_time is None else p.drawn_time,
+                price=p.price if p.drawn_price is None else p.drawn_price,
+                normalized_time=p.time,
+                normalized_price=p.price,
+            )
+            for p in count.pivots
+        ),
+    )
 
 
 def _check_legs(count: LabelCount, audit: CountAudit, mode: AuditMode) -> list[CheckLeg]:
@@ -179,8 +233,10 @@ def errors(items: Sequence[CheckItem]) -> tuple[CheckItem, ...]:
 
 __all__ = [
     "AuditMode",
+    "CheckCount",
     "CheckItem",
     "CheckLeg",
+    "CheckPivot",
     "LabelCheck",
     "Severity",
     "check_label_file",

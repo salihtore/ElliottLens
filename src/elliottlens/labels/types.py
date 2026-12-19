@@ -13,7 +13,8 @@ from elliottlens.validators.types import StructureKind
 
 PivotKind = Literal["H", "L"]
 
-# P17.1 (human spec): label price must equal the candle's high/low within this tolerance.
+# P17.1 (human spec): a label price equals the candle's high/low within this tolerance. Since v2.4
+# (P33.2) a larger difference is a note (free price), not an error.
 LABEL_PRICE_TOLERANCE: float = 1e-9
 
 # Contract "Dereceler ve gösterim": the v2 degree enum, largest to smallest. v2.3 (P32.1):
@@ -98,13 +99,22 @@ class LabelIssue:
 
 @dataclass(frozen=True, slots=True)
 class LabelPivot:
-    """A labelled pivot bound to its candle by open time; ``bar`` is the CSV row index."""
+    """A labelled pivot bound to its candle by open time; ``bar`` is the CSV row index.
+
+    ``price`` is the normalized price every rule check reads: the candle's high (``H``) or low
+    (``L``), R-MEAS-1. ``drawn_price`` (v2.4): the price in the label file, free; ``None`` for a
+    pivot that comes from no file. The first/last pivot of an inner count on a smaller timeframe is
+    its parent's point (P33.3): ``price`` is then the parent's and ``time``/``bar`` the candle of
+    the parent's extreme; ``drawn_time`` is the candle in the file.
+    """
 
     time: datetime
     price: float
     kind: PivotKind
     label: str
     bar: int
+    drawn_price: float | None = None
+    drawn_time: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,7 +123,9 @@ class LabelCount:
 
     ``degree`` is a v2 degree name (``supermillennium`` … ``miniscule``, v2.3) or ``None`` when
     unknown. ``parent_id`` / ``parent_label`` (v2.3): this count is the inner count of the leg of
-    count ``parent_id`` that ends at the pivot labelled ``parent_label``.
+    count ``parent_id`` that ends at the pivot labelled ``parent_label``. ``interval`` (v2.4): the
+    timeframe the count was drawn on as written, ``None`` = the file's (``LabelFile.interval_of``);
+    the pivots' bars are rows of that timeframe's candles (``LabelFile.candles_of``).
     """
 
     id: str
@@ -125,6 +137,7 @@ class LabelCount:
     parent_label: str | None
     pivots: tuple[LabelPivot, ...]
     note: str
+    interval: str | None = None
 
     @property
     def is_complete(self) -> bool:
@@ -133,13 +146,35 @@ class LabelCount:
 
 
 @dataclass(frozen=True, slots=True)
+class IntervalCandles:
+    """The candles of one timeframe of a label file (v2.4, ``candles_files``).
+
+    Attributes:
+        interval: The timeframe.
+        series: Its candles, with ``timeframe`` set.
+        lower: R-FRC-5 lower timeframe candles of the counts drawn on it: the file's nearest
+            smaller timeframe that properly divides it, or ``None``.
+        candles_file: Its CSV name.
+    """
+
+    interval: str
+    series: OHLCVSeries
+    lower: LowerTimeframeInput | None = None
+    candles_file: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class LabelFile:
     """A validated label file together with its candle series.
 
     ``schema_version`` is the version read from disk; the counts are always v2. ``warnings``
-    lists non-blocking v1 → v2 conversion notes (``LBL-V1-*``). P25.4 (v2.1): the optional
+    lists non-blocking findings: v1 → v2 conversion notes (``LBL-V1-*``) and the counts left out of
+    ``counts`` because they reach past the last candle (``LBL-BEYOND-LAST``, P33.6); ``infos``
+    (v2.4) the pivots drawn off their wick (``LBL-PRICE``), which is allowed. P25.4 (v2.1): the optional
     lower timeframe CSV (``lower_candles_file``, ``lower_interval``) is ``lower_series``; it is
-    checked against ``series`` on import (R-FRC-5 alignment and consistency).
+    checked against ``series`` on import (R-FRC-5 alignment and consistency). ``other_intervals``
+    (v2.4): the candles of every timeframe but ``interval``. A count is read on the candles of its
+    own timeframe: ``candles_of`` and ``lower_of``, not ``series`` and ``lower``.
     """
 
     path: Path
@@ -155,6 +190,29 @@ class LabelFile:
     lower_interval: str | None = None
     lower_candles_file: str | None = None
     lower_series: OHLCVSeries | None = None
+    other_intervals: tuple[IntervalCandles, ...] = ()
+    infos: tuple[LabelIssue, ...] = ()
+
+    def interval_of(self, count: LabelCount) -> str:
+        """The timeframe ``count`` was drawn on (v2.4; without one, the file's)."""
+        return self.interval if count.interval is None else count.interval
+
+    def _other(self, interval: str) -> IntervalCandles:
+        return next(item for item in self.other_intervals if item.interval == interval)
+
+    def candles_of(self, count: LabelCount) -> OHLCVSeries:
+        """The candles ``count`` is judged on: those of its own timeframe."""
+        interval = self.interval_of(count)
+        return self.analysis_series() if interval == self.interval else self._other(interval).series
+
+    def lower_of(self, count: LabelCount) -> LowerTimeframeInput | None:
+        """The R-FRC-5 lower timeframe candles of ``count``'s timeframe, ``None`` without them."""
+        interval = self.interval_of(count)
+        return self.lower if interval == self.interval else self._other(interval).lower
+
+    def count_candles(self) -> dict[str, tuple[OHLCVSeries, LowerTimeframeInput | None]]:
+        """Count id -> ``(candles_of, lower_of)``, what ``audit_label_counts`` reads."""
+        return {count.id: (self.candles_of(count), self.lower_of(count)) for count in self.counts}
 
     @property
     def upper_series(self) -> OHLCVSeries:
@@ -189,6 +247,7 @@ class LabelImportError(ValueError):
 __all__ = [
     "STRUCTURE_LABELS",
     "WAVE_DEGREES",
+    "IntervalCandles",
     "LabelCount",
     "LabelFile",
     "LabelImportError",

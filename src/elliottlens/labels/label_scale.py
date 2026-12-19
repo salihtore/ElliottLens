@@ -141,13 +141,17 @@ def label_scale(series: OHLCVSeries, count: LabelCount, *, key: str) -> LabelSca
 
 
 def label_scales(gold: GoldSet) -> dict[str, LabelScale]:
-    """N_label of every gold count, in gold-set order (pivots extracted once per file)."""
-    by_file: dict[int, ScalePivots] = {}
+    """N_label of every gold count on its own candles, in gold-set order.
+
+    Pivots are extracted once per file and timeframe (P33.4: ``LabelFile.candles_of``).
+    """
+    by_file: dict[tuple[int, str], ScalePivots] = {}
     out: dict[str, LabelScale] = {}
     for key, label_file, count in gold.gold_counts():
-        sp = by_file.get(id(label_file))
+        cache_key = (id(label_file), label_file.interval_of(count))
+        sp = by_file.get(cache_key)
         if sp is None:
-            sp = by_file[id(label_file)] = scale_pivots(label_file.series)
+            sp = by_file[cache_key] = scale_pivots(label_file.candles_of(count))
         out[key] = label_scale_from(sp, count, key=key)
     return out
 

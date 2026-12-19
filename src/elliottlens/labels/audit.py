@@ -660,6 +660,7 @@ def audit_label_counts(
     count_scales: Mapping[str, int | None] | None = None,
     max_depth: int = DEFAULT_MAX_DEPTH,
     lower: LowerTimeframeInput | None = None,
+    candles: Mapping[str, tuple[OHLCVSeries, LowerTimeframeInput | None]] | None = None,
 ) -> dict[str, CountAudit]:
     """P32.3: audit every count of one label file, inner counts first (recursive).
 
@@ -678,6 +679,9 @@ def audit_label_counts(
             and the coarsest scale holding it.
         max_depth: Parser depth budget.
         lower: R-FRC-5 lower timeframe candles of the file.
+        candles: P33.4 (label format v2.4): count id -> its own candles and lower candles
+            (``LabelFile.count_candles()``), read instead of ``series`` and ``lower``. Each count
+            is audited on its own timeframe; a leg with an inner count reads only that audit.
 
     Returns:
         count id -> audit, for every count.
@@ -696,14 +700,15 @@ def audit_label_counts(
             None if count.parent_label is None else wave_position_for_label(count.parent_label)
         )
         n = None if count_scales is None else count_scales.get(count.id)
+        own_series, own_lower = (series, lower) if candles is None else candles[count.id]
         audits[count.id] = audit_count(
-            series,
+            own_series,
             count,
             key=f"{key_prefix}#{count.id}",
             base_scale=base_scale if n is None else n,
             max_depth=max_depth,
             count_scale=n,
-            lower=lower,
+            lower=own_lower,
             wave_position=position,
             inner=inner,
         )
@@ -731,12 +736,12 @@ def audit_gold_set(
         return tuple(_tree_audits(gold, base_scale=base_scale, max_depth=max_depth).values())
     return tuple(
         audit_count(
-            label_file.analysis_series(),
+            label_file.candles_of(count),
             count,
             key=key,
             base_scale=base_scale,
             max_depth=max_depth,
-            lower=label_file.lower,
+            lower=label_file.lower_of(count),
         )
         for key, label_file, count in gold.gold_counts()
     )
@@ -768,7 +773,7 @@ def _tree_audits(
             base_scale=base_scale,
             count_scales=scales,
             max_depth=max_depth,
-            lower=label_file.lower,
+            candles=label_file.count_candles(),
         )
         out.update({f"{stem}#{c.id}": audits[c.id] for c in label_file.counts})
     return out
@@ -796,13 +801,13 @@ def audit_gold_set_at_scales(
         if n is None:
             continue
         out[key] = audit_count(
-            label_file.analysis_series(),
+            label_file.candles_of(count),
             count,
             key=key,
             base_scale=n,
             max_depth=max_depth,
             count_scale=n,
-            lower=label_file.lower,
+            lower=label_file.lower_of(count),
         )
     return out
 

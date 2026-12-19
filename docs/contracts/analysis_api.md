@@ -40,14 +40,14 @@ crypto-chart isteği 8. `version` paket sürümüdür (`elliottlens.__version__`
 
 <!-- example: HealthResponse -->
 ```json
-{"status": "ok", "version": "0.0.1", "api_schema_version": "1.9"}
+{"status": "ok", "version": "0.0.1", "api_schema_version": "1.10"}
 ```
 
 ### `POST /labels/check` (1.6)
 
 crypto-chart isteği 9. Bir etiket dosyasını (`docs/contracts/label_format.md`, `schema_version` 1 ya da 2) ElliottLens'in içe aktarma ve kural denetimiyle kontrol eder. Mantık `scripts/check_label.py` ile aynıdır (ortak modül `elliottlens.labels.check`).
 
-İstek, crypto-chart'ın önerdiği biçimdedir: `label_file` etiket JSON'u, `candles_csv` onun `candles_file` alanında adı geçen CSV'nin metnidir. `candles_file` yalnızca düz bir `*.csv` dosya adı olabilir (dizin parçası içermez); aksi halde içe aktarma `LBL-CANDLES` ya da `LBL-SCHEMA` hatası verir. İsteğe bağlı `lower_candles_csv` (P25.4, etiket formatı v2.1): `lower_candles_file` alanında adı geçen alt zaman dilimi CSV'sinin metni. Dosya `lower_candles_file` taşıyıp bu alan gönderilmezse içe aktarma `LBL-LOWER` hatası verir.
+İstek, crypto-chart'ın önerdiği biçimdedir: `label_file` etiket JSON'u, `candles_csv` onun `candles_file` alanında adı geçen CSV'nin metnidir. `candles_file` yalnızca düz bir `*.csv` dosya adı olabilir (dizin parçası içermez); aksi halde içe aktarma `LBL-CANDLES` ya da `LBL-SCHEMA` hatası verir. İsteğe bağlı `lower_candles_csv` (P25.4, etiket formatı v2.1): `lower_candles_file` alanında adı geçen alt zaman dilimi CSV'sinin metni. Dosya `lower_candles_file` taşıyıp bu alan gönderilmezse içe aktarma `LBL-LOWER` hatası verir. Birden çok zaman dilimi için `candles_csvs` kullanılır (aşağıda).
 
 <!-- example: LabelCheckRequest -->
 ```json
@@ -57,8 +57,23 @@ crypto-chart isteği 9. Bir etiket dosyasını (`docs/contracts/label_format.md`
 }
 ```
 
+`candles_csvs` (1.10, etiket formatı v2.4; ad ve biçim kesindir): birden çok zaman diliminde çizilmiş dosyanın CSV'leri.
+- Biçim: isteğe bağlı nesne (ya da `null`). Anahtar zaman dilimi, `label_file.candles_files`'taki anahtarla aynı yazılır (ör. `"1m"`); değer o CSV'nin tam metnidir, başlık satırıyla birlikte. Dosya adı gönderilmez, `candles_files`'tan alınır.
+- `label_file.interval` dışında `candles_files`'ta adı geçen her zaman dilimi gönderilir. Eksik olan `LBL-CANDLES` hatası verir.
+- Dosyanın kendi `interval`'ı her zaman zorunlu `candles_csv`'den okunur. `candles_csvs`'te ona ya da `candles_files`'ta olmayan bir zaman dilimine ait girdi yok sayılır.
+- Dosya `lower_candles_file` de taşıyor ve aynı CSV `candles_files`'ta da geçiyorsa metin `lower_candles_csv` ya da `candles_csvs` ile gönderilebilir; ikisi de gelirse `lower_candles_csv` geçerlidir.
+
+<!-- example: LabelCheckRequest -->
+```json
+{
+  "label_file": {"schema_version": 2, "symbol": "SOLUSDT", "interval": "5m", "candles_file": "SOLUSDT_5m_20261205T1535Z_20261206T2320Z.csv", "candles_files": {"5m": "SOLUSDT_5m_20261205T1535Z_20261206T2320Z.csv", "1m": "SOLUSDT_1m_20261205T1535Z_20261206T2324Z.csv"}, "counts": []},
+  "candles_csv": "timestamp,open,high,low,close,volume\n2026-12-05T15:35:00Z,233.1,233.4,232.9,233.2,1520.4\n",
+  "candles_csvs": {"1m": "timestamp,open,high,low,close,volume\n2026-12-05T15:35:00Z,233.1,233.2,232.9,233.0,310.2\n"}
+}
+```
+
 Yanıt her zaman `200`'dür (dosyadaki sorunlar HTTP hatası değildir). `ok`: hata yok (dosya içe aktarılır ve `LBL-SHORT-LEG` yok). `short_leg_min_candles`: `LBL-SHORT-LEG` eşiği (8 mum; tanım `docs/contracts/label_format.md` "Etiket kontrolleri"); istemci eşiği buradan okur. `issues[]`:
-- `severity`: `error` kaydı engeller: içe aktarma hataları (etiket sözleşmesi kodları `LBL-*`) ve içe aktarılan dosyada `LBL-SHORT-LEG` (etiketleme yönergesi, kural değil; alt zaman dilimi CSV'si varsa bacak orada da kısaysa). `warning` engellemez: v1 dönüşüm notları (`LBL-V1-*`) ve kural denetimi bulguları (`R-*`, `docs/elliott_rules.md` kimlikleri). Kural bulguları oto N (R-PIV-5) ve N_label (P19.2) için ayrı ayrı verilir; hangisi olduğu `base_scale`'dadır.
+- `severity`: `error` kaydı engeller: içe aktarma hataları (etiket sözleşmesi kodları `LBL-*`) ve içe aktarılan dosyada `LBL-SHORT-LEG` (etiketleme yönergesi, kural değil; alt zaman dilimi CSV'si varsa bacak orada da kısaysa). `warning` engellemez: v1 dönüşüm notları (`LBL-V1-*`), son mumun ötesine uzandığı için denetlenmeyen sayımlar (`LBL-BEYOND-LAST`, 1.10) ve kural denetimi bulguları (`R-*`, `docs/elliott_rules.md` kimlikleri). Kural bulguları oto N (R-PIV-5) ve N_label (P19.2) için ayrı ayrı verilir; hangisi olduğu `base_scale`'dadır. `info` (1.10) düzeltme istemez, `ok`'u etkilemez: `LBL-PRICE`, yani mumun fitilinden uzakta çizilmiş pivot (serbest fiyat, etiket formatı v2.4).
 - `count_id`, `label` (pivot etiketi), `leg_index`: bulgunun yeri. `leg_index`, sayımın o pivotta biten bacağıdır (0'dan); sayımın ilk pivotu (`0`) için ilk bacak (0). Sayıma bağlı olmayan bulguda üçü de `null`.
 - `code`, `message`: makinece okunur kod ve insan okunur açıklama.
 
@@ -67,6 +82,13 @@ Yanıt her zaman `200`'dür (dosyadaki sorunlar HTTP hatası değildir). `ok`: h
 - Birincil (`is_primary: true`) iç sayımı olan bacak motorla aranmaz: iç sayım aynı kurallarla, üst sayımdaki konumunda (`parent_label`) denetlenir ve geçerliyse bacak onun yapısıyla doğrulanmış sayılır; geçersizse bacak doğrulanmamıştır (`R-FRC-3` uyarısı, mesajda iç sayımın kimliği) ve iç sayımın ihlalleri kendi `count_id`'siyle `issues[]`'tedir. İç içelik özyinelemelidir. Diğer bacakları motor doğrular (R-FRC-3/4/5).
 - `legs[]` (1.9): içe aktarılan dosyada her sayımın her bacağı, her denetim için bir satır: `count_id`, `label` (bacağın bitiş pivotunun etiketi), `leg_index` (0'dan), `source` (`"label"` iç sayım / `"engine"` motor), `inner_count_id` (`source` `"label"` ise iç sayımın `id`'si, değilse `null`), `verified` (iç sayım geçerli ya da motor doğruladı), `audit` (`"auto"` oto N ya da `"n_label"` N_label) ve `base_scale` (o N). Dosya içe aktarılmadıysa `[]`.
 - Bu yalnızca etiket denetimidir: `POST /analyze` ve oturumlar iç sayımı bilmez, analiz değişmez.
+
+Zaman dilimleri ve serbest fiyat (1.10, Faz 33; etiket formatı v2.4, `docs/contracts/label_format.md` "Zaman dilimleri" ve "Serbest fiyat"):
+- Her sayım kendi zaman diliminin mumlarıyla denetlenir. `base_scale` o mumlarda ölçülür.
+- Son mumun ötesinde pivotu olan sayım ve iç sayımları denetlenmez: her biri `issues[]`'te bir `LBL-BEYOND-LAST` uyarısıdır, `legs[]` ve `counts[]`'ta yer almaz. `ok`'u etkilemez; diğer sayımlar normal denetlenir.
+- `counts[]` (1.10): içe aktarılan dosyanın denetlenen her sayımı, dosya sırasıyla: `count_id`, `interval` (sayımın zaman dilimi; yoksa dosyanınki) ve `pivots[]`. Dosya içe aktarılmadıysa `[]`.
+- `pivots[]`: `label`, `kind`, `time` ve `price` (dosyadaki çizilen nokta), `normalized_time` ve `normalized_price` (denetimin kullandığı nokta). Normalize fiyat mumun `kind`'a göre high/low'udur (R-MEAS-1). `normalized_time` yalnızca daha küçük zaman dilimindeki bir iç sayımın ilk ve son pivotunda `time`'dan farklı olabilir: o uç, üst pivotun noktasıdır.
+- Yeni kodlar: `LBL-INTERVAL` ve `LBL-INNER-INTERVAL` (hata). `LBL-PRICE` artık `info`'dur. `LBL-INNER-ENDS` zaman aralığıyla karşılaştırır.
 
 crypto-chart önerisinden farklar ve gerekçeleri:
 - `severity`, `leg_index`, `base_scale` ve `ok` eklendi. Önerideki alanlar (`count_id`, `label`, `code`, `message`) aynen duruyor. `leg_index` istemcinin "etiketten bacak bulma" kuralını sunucuda sabitler (öneri: `0`/`null` → ilk bacak; burada da öyle).
@@ -79,14 +101,15 @@ Gerçek yanıt (`tests/fixtures/labels/invalid/` dosyası):
 <!-- example: LabelCheckResponse -->
 ```json
 {
-  "api_schema_version": "1.9",
+  "api_schema_version": "1.10",
   "ok": false,
   "short_leg_min_candles": 8,
   "issues": [
-    {"severity": "error", "code": "LBL-PRICE", "message": "fiyat 110.0, 2026-01-01T08:00:00Z mumunun high değeri 110.5 ile eşit değil (tolerans 1e-09)", "count_id": "c1", "label": "1", "leg_index": 0, "base_scale": null},
+    {"severity": "error", "code": "LBL-KIND", "message": "kind H ama fiyat 109.5 mumun low değeri (109.5)", "count_id": "c1", "label": "1", "leg_index": 0, "base_scale": null},
     {"severity": "error", "code": "LBL-TIME", "message": "zaman 2026-01-01T18:30:00Z mum dosyasında yok", "count_id": "c1", "label": "3", "leg_index": 2, "base_scale": null}
   ],
-  "legs": []
+  "legs": [],
+  "counts": []
 }
 ```
 
@@ -95,6 +118,16 @@ Gerçek yanıt (`tests/fixtures/labels/invalid/` dosyası):
 <!-- example: LabelCheckLegOut -->
 ```json
 {"count_id": "c1", "label": "2", "leg_index": 1, "source": "label", "verified": false, "audit": "auto", "base_scale": 2, "inner_count_id": "c2"}
+```
+
+Bir `counts[]` satırı (1.10; örnek: 5m'lik bir sayımın 1m'lik iç sayımı, uçları ve fiyatları serbest çizilmiş; kısaltılmış, iki pivot):
+
+<!-- example: LabelCheckCountOut -->
+```json
+{"count_id": "a1", "interval": "1m", "pivots": [
+  {"label": "0", "kind": "L", "time": "2026-01-01T00:41:00Z", "price": 99.2, "normalized_time": "2026-01-01T00:42:00Z", "normalized_price": 99.5},
+  {"label": "1", "kind": "H", "time": "2026-01-01T01:24:00Z", "price": 109.8, "normalized_time": "2026-01-01T01:24:00Z", "normalized_price": 109.5}
+]}
 ```
 
 ### Alt zaman dilimi mumları (1.6, R-FRC-5)
@@ -153,7 +186,7 @@ Yanıt (`201 Created`):
 <!-- example: SessionOut -->
 ```json
 {
-  "api_schema_version": "1.9",
+  "api_schema_version": "1.10",
   "session_id": "6f1c2d0a9b8e4f3a8c7d6e5f4a3b2c1d",
   "symbol": "XRPUSDT",
   "interval": "5m",
@@ -228,7 +261,7 @@ Kısaltılmış örnek: gerçek bir yanıttan alındı (XRPUSDT 5m, 1000 mum, `p
 <!-- example-partial: AnalyzeResponse -->
 ```json
 {
-  "api_schema_version": "1.9",
+  "api_schema_version": "1.10",
   "count_id": "0f07f8278968fec5",
   "symbol": "XRPUSDT",
   "timeframe": "5m",
@@ -320,7 +353,7 @@ Oturum hataları tek biçimdedir. `issues[].index`, gönderilen `candles` (alt m
 
 ## Sürümleme
 
-- Yanıt şeması sürümü: `api_schema_version` = `1.9`. Aynı değer OpenAPI `info.version` alanındadır (`GET /openapi.json`) ve `GET /health` yanıtındadır.
+- Yanıt şeması sürümü: `api_schema_version` = `1.10`. Sürüm `büyük.küçük` iki tam sayıdır: `1.10`, `1.9`'dan sonradır; metin ya da ondalık sayı olarak karşılaştırılmaz. Aynı değer OpenAPI `info.version` alanındadır (`GET /openapi.json`) ve `GET /health` yanıtındadır.
 - Yeni alan eklemek küçük sürüm artışıdır. İstemci bilmediği alanları yok saymalıdır.
   - 1.2 → 1.3: `in_progress.tentative_extreme`.
   - 1.3 → 1.4: `in_progress.overshoot_extreme` ve isteğe bağlı `include_candles` sorgu parametresi (varsayılan `true`; göndermeyen istemci için yanıt değişmez).
@@ -329,6 +362,7 @@ Oturum hataları tek biçimdedir. `issues[].index`, gönderilen `candles` (alt m
   - 1.6 → 1.7: alt mum tutarlılığında 1 tick tolerans (veri tutarlılık denetimi, kural değil); `AnalyzeResponse.lower_warnings` (`LowerWarningOut`, kod `LOWER_CANDLES_TICK`); `POST /labels/check`'te `LBL-LOWER-TICK` uyarısı. Daha önce `422` olan 1 tick'lik farklar artık kabul edilir; alt veri göndermeyen istemci için yanıta yalnızca `"lower_warnings": []` eklenir.
   - 1.7 → 1.8 (kural seti v2, Faz 31): `ranked_counts[].possible_role` (R-DIA-8); ağaç düğümünde isteğe bağlı `triangle_ended` (R-CMB-4); `score_breakdown.diagonal_shape` (G-DIA-2: ağaçtaki diyagonallerin genişlemeyen payı, diyagonal yoksa 1). `score_breakdown.diagonal_overlap` kullanımdan kalktı: örtüşme artık kuraldır (R-DIA-7), alan 2.0'a kadar hep `1.0` döner. `structure` değerlerinden `wxy` ve `wxyxz` kalktı; yerlerine `double_zigzag`, `double_combo`, `triple_zigzag`, `triple_combo` geldi (R-WXY-1). Yapı adına göre davranan istemci bu dört adı tanımalıdır. Kurallar değiştiği için aynı mumların sayımları ve sırası da değişebilir.
   - 1.8 → 1.9 (iç içe etiket, Faz 32): `LabelCheckResponse.legs[]` (`LabelCheckLegOut`: bacak kaynağı `label`/`engine`, `inner_count_id`, `verified`, `audit`, `base_scale`); etiket formatı v2.3'ün iç sayımları `POST /labels/check`'te özyinelemeli denetlenir ve üst bacağı belirler; yeni içe aktarma kodları `LBL-INNER-ENDS`, `LBL-INNER-DEGREE`, `LBL-INNER-DEGREE-UNKNOWN` (uyarı), `LBL-INNER-DUPLICATE`, `LBL-INNER-STRUCTURE`; `LBL-ALIGN` kalktı. Analiz uç noktalarının (`/analyze`, `/sessions`) yanıtı değişmez (`api_schema_version` dışında).
+  - 1.9 → 1.10 (serbest etiket ve çoklu zaman dilimi, Faz 33): `LabelCheckResponse.counts[]` (`LabelCheckCountOut`, `LabelCheckPivotOut`: sayım başına `interval`, pivot başına çizilen ve normalize nokta); istekte isteğe bağlı `candles_csvs`; `severity`'ye `info` eklendi ve `LBL-PRICE` hatadan `info`'ya indi; yeni hata kodları `LBL-INTERVAL`, `LBL-INNER-INTERVAL`; yeni uyarı `LBL-BEYOND-LAST` (son mumun ötesindeki pivot artık `LBL-TIME` hatası değil, sayım atlanır); `LBL-INNER-ENDS` zaman aralığıyla karşılaştırır. v2.4 alanları taşımayan ve fiyatları fitilde olan bir dosyanın bulguları değişmez. Analiz uç noktalarının yanıtı değişmez (`api_schema_version` dışında).
 - Alan kaldırmak ya da bir alanın anlamını değiştirmek büyük sürüm artışıdır (2.0).
 - Oturum uç noktaları (`/sessions`) 1.3 ile eklendi.
 

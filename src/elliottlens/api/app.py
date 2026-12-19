@@ -22,8 +22,10 @@ from elliottlens.api.models import (
     AnalyzeResponse,
     CandlesAppendRequest,
     HealthResponse,
+    LabelCheckCountOut,
     LabelCheckIssueOut,
     LabelCheckLegOut,
+    LabelCheckPivotOut,
     LabelCheckRequest,
     LabelCheckResponse,
     ReviewDecisionRequest,
@@ -72,6 +74,22 @@ def _safe_csv_name(name: object, fallback: str) -> str:
     return name if isinstance(name, str) and SAFE_CSV_NAME.match(name) else fallback
 
 
+def _interval_csvs(request: LabelCheckRequest) -> dict[str, str]:
+    """CSV name -> text of ``candles_csvs``, for the timeframes ``candles_files`` names.
+
+    An unsafe name or a timeframe the label file does not name is left out; the import then
+    reports the missing CSV (``LBL-CANDLES``) or the name (``LBL-SCHEMA``).
+    """
+    names = request.label_file.get("candles_files")
+    if not isinstance(names, dict) or request.candles_csvs is None:
+        return {}
+    return {
+        names[interval]: text
+        for interval, text in request.candles_csvs.items()
+        if isinstance(names.get(interval), str) and SAFE_CSV_NAME.match(names[interval])
+    }
+
+
 def check_label_request(request: LabelCheckRequest) -> LabelCheckResponse:
     """Run ``check_label_file`` on the posted label file and CSV text (temporary directory).
 
@@ -79,7 +97,9 @@ def check_label_request(request: LabelCheckRequest) -> LabelCheckResponse:
     when that is a plain ``*.csv`` file name (otherwise under ``FALLBACK_CSV_NAME``, so the
     import reports ``LBL-CANDLES`` or ``LBL-SCHEMA``). P25.4: ``lower_candles_csv`` is written
     the same way under ``lower_candles_file`` (fallback ``FALLBACK_LOWER_CSV_NAME``, then the
-    import reports ``LBL-LOWER`` or ``LBL-SCHEMA``). Nothing outside the directory is read.
+    import reports ``LBL-LOWER`` or ``LBL-SCHEMA``). 1.10 (v2.4): ``candles_csvs`` are written
+    under their ``candles_files`` names (``_interval_csvs``). Nothing outside the directory is
+    read.
     """
     # Imported here, not at module level: labels.audit -> api.service -> api/__init__ -> api.app
     # would otherwise import labels.check -> labels.audit half loaded (P27, import cycle).
@@ -93,6 +113,8 @@ def check_label_request(request: LabelCheckRequest) -> LabelCheckResponse:
         root = Path(folder)
         json_path = root / "label.json"
         json_path.write_text(json.dumps(request.label_file), encoding="utf-8")
+        for name, text in _interval_csvs(request).items():
+            (root / name).write_text(text, encoding="utf-8", newline="")
         if request.lower_candles_csv is not None and lower_name != csv_name:
             (root / lower_name).write_text(
                 request.lower_candles_csv, encoding="utf-8", newline=""
@@ -126,6 +148,24 @@ def check_label_request(request: LabelCheckRequest) -> LabelCheckResponse:
                 inner_count_id=leg.inner_count_id,
             )
             for leg in result.legs
+        ],
+        counts=[
+            LabelCheckCountOut(
+                count_id=count.count_id,
+                interval=count.interval,
+                pivots=[
+                    LabelCheckPivotOut(
+                        label=pivot.label,
+                        kind=pivot.kind,
+                        time=pivot.time,
+                        price=pivot.price,
+                        normalized_time=pivot.normalized_time,
+                        normalized_price=pivot.normalized_price,
+                    )
+                    for pivot in count.pivots
+                ],
+            )
+            for count in result.counts
         ],
     )
 

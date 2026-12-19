@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://elliottlens.local/schemas/label_format.v2.json",
   "title": "Elliott label file (schema_version 2)",
-  "description": "Hand-made Elliott wave counts exported by crypto-chart's labeling mode for import into ElliottLens. Pivots are identified by candle open time only; bar indices are never used. Labels are plain (0, 1-5, A-E, W, X, Y, XX, Z); on-chart notation is derived from the degree. See docs/label_format.md for the v1 -> v2 differences. v2.1 (backward compatible, schema_version stays 2): optional lower timeframe CSV (lower_interval + lower_candles_file, both or neither). v2.2 (backward compatible, schema_version stays 2): four complex correction types in root_structure; wxy and wxyxz stay readable. v2.3 (backward compatible, schema_version stays 2): TradingView's full Elliott degree list (supermillennium, millennium, submillennium, miniscule added); parent_id + parent_label link an inner count to the parent leg it labels.",
+  "description": "Hand-made Elliott wave counts exported by crypto-chart's labeling mode for import into ElliottLens. Pivots are identified by candle open time only; bar indices are never used. Labels are plain (0, 1-5, A-E, W, X, Y, XX, Z); on-chart notation is derived from the degree. See docs/label_format.md for the v1 -> v2 differences. v2.1 (backward compatible, schema_version stays 2): optional lower timeframe CSV (lower_interval + lower_candles_file, both or neither). v2.2 (backward compatible, schema_version stays 2): four complex correction types in root_structure; wxy and wxyxz stay readable. v2.3 (backward compatible, schema_version stays 2): TradingView's full Elliott degree list (supermillennium, millennium, submillennium, miniscule added); parent_id + parent_label link an inner count to the parent leg it labels. v2.4 (backward compatible, schema_version stays 2): counts[].interval (a count's own timeframe) and candles_files (one candle CSV per timeframe); pivot prices are free.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -50,6 +50,18 @@
       "type": "string",
       "pattern": "^[A-Z0-9]+_[0-9]+[smhdw]_[0-9]{8}T[0-9]{4}Z_[0-9]{8}T[0-9]{4}Z\\.csv$",
       "description": "v2.1 (optional, with lower_interval): name of the companion lower timeframe candle CSV, same naming and format as candles_file."
+    },
+    "candles_files": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[1-9][0-9]*[smhdwM]$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[A-Z0-9]+_[0-9]+[smhdwM]_[0-9]{8}T[0-9]{4}Z_[0-9]{8}T[0-9]{4}Z\\.csv$"
+      },
+      "description": "v2.4 (optional): interval -> candle CSV name, one per timeframe used by the counts, e.g. {\"5m\": \"...\", \"1m\": \"...\"}. Same naming and format as candles_file. Without it, candles_file (interval) and lower_candles_file (lower_interval) serve."
     },
     "labeler": {
       "type": "string",
@@ -139,6 +151,11 @@
           "type": "boolean",
           "description": "true = primary count, false = alternative."
         },
+        "interval": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*[smhdwM]$",
+          "description": "v2.4 (optional): the timeframe this count was drawn on; its pivots are candles of that timeframe. Default: the file's interval. An inner count's is the parent's or smaller."
+        },
         "parent_id": {
           "type": [
             "string",
@@ -162,6 +179,30 @@
         },
         "note": {
           "type": "string"
+        },
+        "style": {
+          "type": "object",
+          "description": "v2.4 (optional): how crypto-chart draws this count. Appearance only: the import and the audit ignore it, its values are not checked and other fields are allowed.",
+          "properties": {
+            "line_color": {
+              "description": "Colour of the count's lines."
+            },
+            "line_width": {
+              "description": "Width of the count's lines."
+            },
+            "line_style": {
+              "description": "Style of the count's lines, e.g. solid or dashed."
+            },
+            "label_color": {
+              "description": "Colour of the wave labels."
+            },
+            "font_size": {
+              "description": "Font size of the wave labels."
+            },
+            "locked": {
+              "description": "Whether the count is locked against editing in the chart."
+            }
+          }
         }
       },
       "allOf": [
@@ -375,7 +416,7 @@
         "price": {
           "type": "number",
           "exclusiveMinimum": 0,
-          "description": "The candle's high (kind H) or low (kind L)."
+          "description": "The price as drawn (v2.4: free). The audit uses the candle's high (kind H) or low (kind L)."
         },
         "kind": {
           "enum": [

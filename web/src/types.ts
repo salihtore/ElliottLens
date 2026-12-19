@@ -1,8 +1,8 @@
 export type PivotKind = "H" | "L";
 export type ReviewDecision = "approve" | "reject" | "correct";
 
-/** API schema version these types describe (P23.4, P24.6, P25.3, P27.2, P31.1, P32.3; `api_schema_version` in responses). */
-export const API_SCHEMA_VERSION = "1.9";
+/** API schema version these types describe (P23.4, P24.6, P25.3, P27.2, P31.1, P32.3, P33.4; `api_schema_version` in responses). */
+export const API_SCHEMA_VERSION = "1.10";
 
 export interface CandleDto {
   timestamp: string;
@@ -353,11 +353,17 @@ export interface LabelCheckRequestDto {
   candles_csv: string;
   /** Label format v2.1: text of the CSV named by label_file.lower_candles_file (R-FRC-5). */
   lower_candles_csv?: string | null;
+  /**
+   * 1.10, label format v2.4: timeframe -> text of the CSV label_file.candles_files names, for
+   * every timeframe but label_file.interval (that one is always read from candles_csv).
+   */
+  candles_csvs?: Record<string, string> | null;
 }
 
 /** 1.6: one check_label finding; leg_index is 0-based (leg "1" = 0). */
 export interface LabelCheckIssueDto {
-  severity: "error" | "warning";
+  /** "info" (1.10): nothing to fix, e.g. LBL-PRICE (pivot drawn off its candle's wick). */
+  severity: "error" | "warning" | "info";
   code: string;
   message: string;
   count_id: string | null;
@@ -375,6 +381,28 @@ export interface LabelCheckResponseDto {
   issues: LabelCheckIssueDto[];
   /** 1.9: how each leg was judged, per audit (empty when the file does not import). */
   legs: LabelCheckLegDto[];
+  /**
+   * 1.10: each checked count's timeframe and normalized pivots (empty when the file does not
+   * import). A count past the last candle is left out (LBL-BEYOND-LAST warning in issues).
+   */
+  counts: LabelCheckCountDto[];
+}
+
+/** 1.10: one count of the label file and the timeframe it was judged on. */
+export interface LabelCheckCountDto {
+  count_id: string;
+  interval: string;
+  pivots: LabelCheckPivotDto[];
+}
+
+/** 1.10: a pivot as drawn (time, price) and as the audit reads it (normalized_*). */
+export interface LabelCheckPivotDto {
+  label: string;
+  kind: PivotKind;
+  time: string;
+  price: number;
+  normalized_time: string;
+  normalized_price: number;
 }
 
 /** 1.9: one leg of a count in one audit; "label" = judged by its primary inner count. */

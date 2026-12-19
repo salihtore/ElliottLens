@@ -1,4 +1,4 @@
-# Elliott etiket dosya formatı (schema_version 2, v2.3)
+# Elliott etiket dosya formatı (schema_version 2, v2.4)
 
 crypto-chart'ın **Etiketle** modu, grafikte elle işaretlenen Elliott sayımlarını ElliottLens'in
 içe aktaracağı iki dosya olarak kaydeder (v2.1'de isteğe bağlı üçüncü dosya: alt zaman dilimi
@@ -9,6 +9,7 @@ CSV'si, bkz. [Alt zaman dilimi CSV'si](#alt-zaman-dilimi-csvsi-v21)):
 | `{SYMBOL}_{interval}_{başlangıç}_{bitiş}.csv` | Mum verisi |
 | `{SYMBOL}_{interval}_{başlangıç}_{bitiş}.json` | Etiketler (bu belge) |
 | `{SYMBOL}_{lower_interval}_{başlangıç}_{bitiş}.csv` | İsteğe bağlı (v2.1): alt zaman dilimi mumları |
+| `{SYMBOL}_{counts[].interval}_{başlangıç}_{bitiş}.csv` | İsteğe bağlı (v2.4): sayımların çizildiği her başka zaman diliminin mumları ([Zaman dilimleri](#zaman-dilimleri-v24)) |
 
 - `başlangıç` / `bitiş`: CSV'deki ilk ve son mumun açılış zamanı, UTC, dosya adına uygun
   kompakt biçimde `YYYYMMDDTHHMMZ` (ör. `20261201T1230Z`).
@@ -126,6 +127,7 @@ Makine tarafından okunabilir şema: [`label_format.schema.json`](label_format.s
 | `candles_file` | string | Eşlik eden CSV'nin dosya adı. |
 | `lower_interval` | string, isteğe bağlı (v2.1) | Alt zaman dilimi CSV'sinin aralığı; `interval`'ın tam böleni ve ondan küçük (ör. `1h` altında `15m`, `1m` altında `1s`). `lower_candles_file` ile birlikte yazılır. |
 | `lower_candles_file` | string, isteğe bağlı (v2.1) | Alt zaman dilimi CSV'sinin dosya adı (`candles_file` ile aynı adlandırma ve biçim). `lower_interval` ile birlikte yazılır. |
+| `candles_files` | object, isteğe bağlı (v2.4) | Zaman dilimi → CSV dosya adı, kullanılan her zaman dilimi için bir tane, ör. `{"5m": "…", "1m": "…"}` ([Zaman dilimleri](#zaman-dilimleri-v24)). Yoksa `candles_file` ve `lower_candles_file` geçerlidir. |
 | `labeler` | string | Etiketleyen kişinin adı (serbest metin). |
 | `created_at` | string | Kaydın oluşturulma zamanı, ISO-8601 UTC saniyeli `Z`. |
 | `counts` | array | Sayımlar (aynı grafikte birden çok olabilir). Pivotu olmayan sayımlar yazılmaz. |
@@ -141,8 +143,26 @@ Makine tarafından okunabilir şema: [`label_format.schema.json`](label_format.s
 | `is_primary` | bool | `true` birincil, `false` alternatif sayım. |
 | `parent_id` | string \| null | v2.3: bu sayım bir **iç sayım** ise, içini etiketlediği bacağın üst sayımının `id`'si ([İç sayım](#iç-sayım-v23)). |
 | `parent_label` | string \| null | Üst sayımın hangi bacağı: o bacağın **bittiği** pivotun etiketi (ör. `"2"` → 1→2 bacağı, `"C"` → B→C bacağı, `"XX"` → Y→XX bacağı). `parent_id` null ise null. |
+| `interval` | string, isteğe bağlı (v2.4) | Sayımın çizildiği zaman dilimi, ör. `1m`. Yoksa dosyanın `interval`'ı ([Zaman dilimleri](#zaman-dilimleri-v24)). |
 | `pivots` | array | Zamana göre sıralı pivotlar. |
 | `note` | string | Serbest not. |
+| `style` | object, isteğe bağlı (v2.4) | Sayımın grafikteki görünümü ([Görünüm](#görünüm-countsstyle-v24)). |
+
+### Görünüm (`counts[].style`, v2.4)
+
+Yalnızca görünümdür ve crypto-chart'ındır. ElliottLens içe aktarma ve denetimde yok sayar: alanın
+olması, olmaması ya da içeriği hiçbir bulguyu değiştirmez. Alanların hepsi isteğe bağlıdır; şema
+yalnızca `style`'ın bir nesne olmasını ister, değerleri denetlemez ve başka alanları reddetmez.
+v1 dosyalarında yoktur.
+
+| Alan | Açıklama |
+| --- | --- |
+| `line_color` | Çizgi rengi. |
+| `line_width` | Çizgi kalınlığı. |
+| `line_style` | Çizgi biçimi (ör. düz, kesikli). |
+| `label_color` | Dalga etiketlerinin rengi. |
+| `font_size` | Dalga etiketlerinin yazı boyutu. |
+| `locked` | Sayımın grafikte düzenlemeye kilitli olup olmadığı. |
 
 ### Etiket sırası
 
@@ -199,17 +219,68 @@ genişler, ve `parent_id` + `parent_label` **iç sayım** bağı olarak tanımla
 - `parent_id`'si olmayan dosyalar (v2.3 öncesi) aynen geçerlidir.
 - İçe aktarma denetimleri ve etiket denetimine etkisi: [Alt sayım hizası](#alt-sayım-hizası).
 
+## Zaman dilimleri (v2.4)
+
+Geriye uyumlu küçük sürüm: `schema_version` **2** kalır; `candles_files` ve `counts[].interval`
+taşımayan dosyalar aynen geçerlidir. v1 dosyalarında bu alanlar yoktur.
+
+- Bir dosyada farklı zaman dilimlerinde çizilmiş sayımlar olabilir. Sayımın zaman dilimi
+  `counts[].interval`'dır; yoksa dosyanın `interval`'ı. Pivotların `time` değeri **o zaman
+  diliminin** bir mumunun açılış zamanıdır.
+- Kullanılan her zaman dilimi için bir CSV olmalıdır. `candles_files` varsa CSV'ler oradan okunur;
+  yoksa `interval` için `candles_file`, `lower_interval` için `lower_candles_file` geçerlidir.
+  İkisi birlikte de yazılabilir. `interval` ve `candles_file` her zaman zorunludur;
+  `candles_files` bu zaman dilimini yinelerse dosya adı aynı olmalıdır (`lower_*` için de öyle).
+- Her CSV [Mum CSV'si](#mum-csvsi) biçimindedir. Adındaki zaman dilimi, `candles_files`
+  anahtarıyla aynı olmalıdır.
+- Her sayım kendi zaman diliminin mumlarıyla denetlenir. Alt veri (R-FRC-5): sayımın zaman
+  diliminin tam böleni olan, dosyadaki **en yakın** (en büyük) küçük zaman dilimi; dosyanın
+  `interval`'ı için `lower_interval` verilmişse o.
+- Biri ötekinin tam böleni olan zaman dilimleri
+  [Alt zaman dilimi CSV'si](#alt-zaman-dilimi-csvsi-v21) bölümündeki tutarlılık denetiminden geçer
+  (`LBL-LOWER`, `LBL-LOWER-TICK`; mesaj `5m/1m:` ile başlar). Küçük zaman diliminin CSV'si bir
+  büyük mumun ortasında başlayabilir ya da bitebilir: yarım kapsanan o mum için alt veri yok
+  sayılır, dosya reddedilmez. (`lower_candles_file` için yarım mum hâlâ hatadır.)
+
+| Kod | Önem | Ne zaman |
+| --- | --- | --- |
+| `LBL-INTERVAL` | hata | Sayımın zaman dilimi için mum CSV'si yok. |
+| `LBL-CANDLES` | hata | `candles_files`'taki bir CSV bulunamıyor ya da okunamıyor; adındaki zaman dilimi anahtarıyla aynı değil; `candles_file` / `lower_candles_file` ile çelişiyor. |
+
 ### Pivot (`pivots[]`)
 
 | Alan | Tür | Açıklama |
 | --- | --- | --- |
-| `time` | string | Pivot mumunun **açılış** zamanı, ISO-8601 UTC saniyeli `Z`. CSV'deki bir `timestamp` ile birebir eşleşir. |
-| `price` | number | `kind` `H` ise mumun high'ı, `L` ise low'u — 8 ondalığa yuvarlanmış, CSV'deki aynı `timestamp` satırındaki değerle **birebir** eşit. |
+| `time` | string | Pivot mumunun **açılış** zamanı, ISO-8601 UTC saniyeli `Z`. Sayımın zaman diliminin CSV'sindeki bir `timestamp` ile birebir eşleşir. |
+| `price` | number | Çizilen fiyat, 8 ondalığa yuvarlanmış. v2.4: mumun fitiline eşit olması gerekmez ([Serbest fiyat](#serbest-fiyat-v24)). |
 | `kind` | `"H"` \| `"L"` | Tepe / dip. |
 | `label` | string | Yukarıdaki sıraya göre **sade** etiket (`0`, `1`..`5`, `A`..`E`, `W`, `X`, `Y`, `XX`, `Z`). |
 
 **Bar indeksi kullanılmaz.** Pivotlar yalnızca zamanla tanımlanır; CSV'deki satıra `time` eşleşmesiyle
 bağlanır. İçe aktarımda bulunan `index`/`bar_index` alanları yok sayılır.
+
+### Serbest fiyat (v2.4)
+
+- `price` kullanıcının çizdiği fiyattır ve dosyada öyle kalır; ElliottLens dosyayı değiştirmez.
+- İçe aktarma pivotu `time` ile sayımının zaman dilimindeki muma bağlar. Denetim o mumun `kind`
+  `H` ise high, `L` ise low değerini kullanır: **normalize fiyat** (R-MEAS-1, toleranssız).
+- Yalnızca fiyat serbesttir: `time` o zaman diliminde bir mumun açılış zamanı olmalıdır
+  (`LBL-TIME`).
+- **Son mumun ötesindeki pivot:** `time` sayımın zaman dilimindeki son mumun bitişinde
+  (açılış + zaman dilimi) ya da sonrasındaysa pivotun mumu henüz yoktur. Dosya reddedilmez; o
+  sayım ve bütün iç sayımları (her derinlikte) denetlenmez, her biri için bir `LBL-BEYOND-LAST`
+  uyarısı verilir. Diğer sayımlar, atlananlar dosyada yokmuş gibi denetlenir: atlanan iç sayımın
+  üst bacağını motor değerlendirir. Atlanan sayımın öteki sorunları (etiket sırası, uçlar, …)
+  mumları gelip sayım yeniden denetlenince raporlanır; yinelenen `id` (`LBL-ID`) her durumda
+  hatadır.
+
+| Kod | Önem | Ne zaman |
+| --- | --- | --- |
+| `LBL-PRICE` | bilgi | Çizilen fiyat normalize fiyattan farklı (v2.4 öncesi hataydı). Düzeltme gerekmez, içe aktarmayı engellemez. |
+| `LBL-TIME` | hata | Zaman, sayımın zaman diliminde bir mumun açılışı değil: bir mumun ortasında, veri boşluğunda ya da ilk mumdan önce. (Son mumun ötesi: `LBL-BEYOND-LAST`.) |
+| `LBL-BEYOND-LAST` | uyarı | Sayımın bir pivotu son mumun ötesinde ya da üst sayımı bu yüzden atlandı. Sayım denetlenmez, dosya içe aktarılır. |
+| `LBL-KIND` | hata | Çizilen fiyat mumun **karşı** fitiline eşit (`H` ama fiyat low, `L` ama fiyat high): fiyat ile `kind` çelişiyor. |
+| `LBL-ALT` | hata | Ardışık iki pivot aynı türde ya da tepenin normalize fiyatı bitişik dibinkinden yüksek değil. |
 
 ## Dereceler ve gösterim
 
@@ -310,7 +381,7 @@ yoktur.
 
 ## Etiket kontrolleri (`check_label`)
 
-İçe aktarma hataları (`LBL-SCHEMA`, `LBL-CANDLES`, `LBL-LOWER`, `LBL-PRICE`, `LBL-TIME`, …)
+İçe aktarma hataları (`LBL-SCHEMA`, `LBL-CANDLES`, `LBL-LOWER`, `LBL-KIND`, `LBL-TIME`, …)
 dosyayı geçersiz kılar. İçe aktarılan dosyada ayrıca şu **etiketleme yönergesi** denetlenir
 (Elliott kuralı değildir; `docs/elliott_rules.md`'de ve kural kimliklerinde yer almaz):
 
@@ -338,11 +409,22 @@ içe aktarırken (P32.2, v2.3) aşağıdakileri denetler; hata kodları dosyayı
 | Kod | Önem | Ne zaman |
 | --- | --- | --- |
 | `LBL-PARENT` | hata | `parent_id`'nin gösterdiği sayım dosyada yok; sayım kendisini gösteriyor; `parent_id` zinciri döngüsel; `parent_label` üst yapının bir bacak bitişi değil; üst sayımda o bacağın pivotları yok. |
-| `LBL-INNER-ENDS` | hata | İç sayımın **ilk** pivotu bacağın başlangıç pivotu, **son** pivotu bacağın bitiş pivotu değil: aynı mum (`time`), aynı `kind` ve aynı fiyat (içe aktarmanın fiyat eşitliği) olmalı. Eksik iç sayım da bacağın sonuna kadar uzanmalı. (v2.3 öncesi `LBL-ALIGN`'ın yerine; o yalnızca zamana ve tam sayımın sonuna bakıyordu.) |
+| `LBL-INNER-ENDS` | hata | İç sayımın **ilk** pivotu bacağın başlangıç pivotu, **son** pivotu bacağın bitiş pivotu değil. Aynı zaman diliminde aynı mum (`time`) ve aynı `kind`; daha küçük zaman diliminde (v2.4) pivotun zamanı üst pivotun mumunun içinde, `[t, t + üst zaman dilimi)`, ve aynı `kind` olmalı. Çizilen fiyatlar karşılaştırılmaz. Eksik iç sayım da bacağın sonuna kadar uzanmalı. (v2.3 öncesi `LBL-ALIGN`'ın yerine; o yalnızca zamana ve tam sayımın sonuna bakıyordu.) |
+| `LBL-INNER-INTERVAL` | hata | (v2.4) İç sayımın zaman dilimi üst sayımınkinden büyük. Aynı ya da daha küçük olabilir. |
 | `LBL-INNER-DEGREE` | hata | İki derece de dolu ve iç sayımın derecesi üst sayımın derecesinin **bir altı** değil (`miniscule`'ün altı yoktur). |
 | `LBL-INNER-DEGREE-UNKNOWN` | uyarı | Üst ya da iç sayımın derecesi `null`: derece denetimi atlanır, dosya içe aktarılır. |
 | `LBL-INNER-DUPLICATE` | hata | Aynı bacağın ikinci **birincil** (`is_primary: true`) iç sayımı. Bir bacağın en fazla bir birincil iç sayımı olur ve bacağı o doğrular; alternatif (`is_primary: false`) iç sayımlar sınırsızdır, kendi başlarına denetlenir. |
 | `LBL-INNER-STRUCTURE` | hata | İç sayımın yapısı o konumda izinli değil. Mesaj kural kimliğini taşır (aşağıdaki tablo). |
+
+**Uçlar, farklı zaman dilimlerinde (v2.4).** Üst pivot 5m mumunda (`t` = 10:40), iç sayım 1m'de
+ise iç sayımın o ucu 10:40, 10:41, … 10:44 mumlarından herhangi birinde çizilebilir; 10:39 ve
+10:45 `LBL-INNER-ENDS` verir. Aralık içindeki uç üst pivotla **aynı noktadır**:
+
+- Denetim o uçta üst pivotun normalize fiyatını kullanır.
+- Denetimin baktığı mum, üst mumun içinde uç değeri (H: en yüksek high, L: en düşük low) taşıyan en
+  erken küçük mumdur (R-FRC-5 uç tanımı); hangi dakikada çizildiği sonucu değiştirmez. Bu mum
+  komşu pivotun öbür yanına düşüyorsa çizilen mum kalır.
+- Aradaki pivotlar taşınmaz. Dosya değiştirilmez.
 
 İzinli iç yapılar (`docs/elliott_rules.md`; mesajdaki kimlikler):
 
@@ -391,6 +473,9 @@ değerlendirir (analiz, `/analyze`, değişmez):
 - Alternatif iç sayımlar bacağı belirlemez; kendi başlarına denetlenir.
 - `/labels/check` yanıtındaki `legs[]` her bacağın kaynağını, doğrulanıp doğrulanmadığını ve iç
   sayımın kimliğini verir (`docs/contracts/analysis_api.md`, şema 1.9).
+- v2.4: her sayım kendi zaman diliminin mumlarıyla ve kendi alt verisiyle (R-FRC-5) denetlenir;
+  oto N, N_label ve `LBL-SHORT-LEG` de o mumlarda hesaplanır. Yanıttaki `counts[]` sayım başına
+  `interval` ve pivot başına çizilen ve normalize noktayı verir (şema 1.10).
 
 ## Uygulamada etiketleme
 
@@ -443,6 +528,8 @@ tutulur (eski taslaklar da aynı dönüşümle açılır).
 | Son mumun kapanışı | yalnızca saat: açılış + aralık ≤ şimdi ise yazılır (veri kapanıştan önce alınmışsa yarım mum yazılabiliyordu) | **doğrulanır**: kapanış zamanı geçmiş **ve** mumun verisi kapanıştan sonra alınmış olmalı; emin olunamazsa mum (ve sonrası) yazılmaz ([Mum CSV'si](#mum-csvsi)) |
 | Şema dosyası | [`label_format.v1.schema.json`](label_format.v1.schema.json) | [`label_format.schema.json`](label_format.schema.json) |
 | Alt zaman dilimi CSV'si | yok | v2.1: isteğe bağlı `lower_interval` + `lower_candles_file` |
+| Çoklu zaman dilimi | yok | v2.4: isteğe bağlı `counts[].interval` + `candles_files` |
+| Görünüm | yok | v2.4: isteğe bağlı `counts[].style` (denetimde yok sayılır) |
 
 v1 dosyası yüklenirken:
 
