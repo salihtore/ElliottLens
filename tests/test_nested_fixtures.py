@@ -18,6 +18,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import multi_tf_fixtures
 import pytest
 from nested_fixtures import (
     SCENARIOS,
@@ -175,9 +176,17 @@ def _diagonal_wave_3(doc: dict[str, Any]) -> None:
     _count(doc, "w1")["root_structure"] = "diagonal"  # R-IMP-4: wave 3 is an impulse
 
 
+def _inner_on_a_larger_timeframe(doc: dict[str, Any]) -> None:
+    # v2.4: needs two timeframes, so the whole document is the two-timeframe one (a 1m parent
+    # with a 5m inner count); ``_write`` adds its CSVs.
+    doc.clear()
+    doc.update(multi_tf_fixtures.larger_inner())
+
+
 #: code -> (change of the tree file, "error" or "warning").
 CODE_CASES: dict[str, tuple[Callable[[dict[str, Any]], None], str]] = {
     "LBL-PARENT": (_missing_parent, "error"),
+    "LBL-INNER-INTERVAL": (_inner_on_a_larger_timeframe, "error"),
     "LBL-INNER-ENDS": (_inner_end_elsewhere, "error"),
     "LBL-INNER-DEGREE": (_same_degree, "error"),
     "LBL-INNER-DEGREE-UNKNOWN": (_null_degree, "warning"),
@@ -193,6 +202,8 @@ def test_every_contract_code_has_a_case() -> None:
 
 
 def _write(tmp_path: Path, doc: dict[str, Any]) -> Path:
+    if "candles_files" in doc:
+        return multi_tf_fixtures.write(tmp_path, doc)
     shutil.copy(csv_path("tree"), tmp_path / csv_path("tree").name)
     path = tmp_path / json_path("tree").name
     path.write_text(json.dumps(doc), encoding="utf-8")

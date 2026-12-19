@@ -201,6 +201,17 @@ def unlinked(doc: dict[str, Any] | None = None) -> dict[str, Any]:
     return out
 
 
+def larger_inner() -> dict[str, Any]:
+    """``r1`` drawn on 1m and ``a1`` (its pivots 0 and 1 only) on 5m: an inner count too large."""
+    out = document()
+    root, inner = out["counts"]
+    root.update(_count("r1", "zigzag", "0ABC", LOWER, ROOT_BARS, "minor"))
+    bars = [ROOT_BARS[0] // PER_BAR, ROOT_BARS[1] // PER_BAR]
+    inner["pivots"] = _count("a1", "impulse", "01", UPPER, bars, "minute")["pivots"]
+    del inner["interval"]
+    return out
+
+
 def write(
     folder: Path, doc: dict[str, Any] | None = None, *, csvs: dict[str, str] | None = None
 ) -> Path:

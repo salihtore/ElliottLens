@@ -18,9 +18,11 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from typing import Any
 
 from elliottlens.labels.types import STRUCTURE_LABELS, LabelIssue
+from elliottlens.parser.lower_tf import interval_duration
 from elliottlens.rules import RuleId
 from elliottlens.validators import flat, impulse, zigzag
 from elliottlens.validators.complex import SINGLE_PATTERNS, W_PATTERNS
@@ -31,8 +33,11 @@ from elliottlens.validators.types import (
     StructureKind,
 )
 
-#: Inner count's first/last pivot is not the parent leg's start/end (same candle and kind).
+#: Inner count's first/last pivot is not the parent leg's start/end: another kind, another candle
+#: or (v2.4, smaller timeframe) a candle that does not open inside the parent pivot's candle.
 LBL_INNER_ENDS = "LBL-INNER-ENDS"
+#: v2.4: the inner count's timeframe is larger than the parent's.
+LBL_INNER_INTERVAL = "LBL-INNER-INTERVAL"
 #: Inner count's degree is not exactly one below the parent's degree.
 LBL_INNER_DEGREE = "LBL-INNER-DEGREE"
 #: Warning: the parent's or the inner count's degree is ``null``; the degree check is skipped.
@@ -44,6 +49,7 @@ LBL_INNER_STRUCTURE = "LBL-INNER-STRUCTURE"
 
 #: Error codes of this module (the warning is separate).
 INNER_ERROR_CODES: tuple[str, ...] = (
+    LBL_INNER_INTERVAL,
     LBL_INNER_ENDS,
     LBL_INNER_DEGREE,
     LBL_INNER_DUPLICATE,
@@ -193,6 +199,27 @@ def leg_bounds(parent_structure: str, parent_label: str) -> tuple[int, int] | No
     return end - 1, end
 
 
+def end_pairs(
+    count: Mapping[str, Any], parent: Mapping[str, Any]
+) -> tuple[tuple[int, int], tuple[int, int]] | None:
+    """``(inner pivot, parent pivot)`` indexes of the leg's start and of its end.
+
+    ``None`` when ``count`` is not linked to an existing leg of ``parent`` (``LBL-PARENT``).
+    """
+    label = count["parent_label"]
+    bounds = None if label is None else leg_bounds(parent["root_structure"], label)
+    if bounds is None or bounds[1] >= len(parent["pivots"]) or not count["pivots"]:
+        return None
+    return (0, bounds[0]), (len(count["pivots"]) - 1, bounds[1])
+
+
+def same_point(
+    inner_time: datetime, parent_time: datetime, parent_step: timedelta
+) -> bool:
+    """v2.4: whether the inner candle opens inside the parent's, ``[t, t + parent_step)``."""
+    return parent_time <= inner_time < parent_time + parent_step
+
+
 def primary_inner_counts(
     counts: Sequence[Mapping[str, Any]],
 ) -> dict[tuple[str, str], Mapping[str, Any]]:
@@ -288,12 +315,16 @@ def sibling_issues(
 
 
 def check_inner_counts(
-    counts: Sequence[Mapping[str, Any]], degrees: Sequence[str], file_name: str
+    counts: Sequence[Mapping[str, Any]],
+    degrees: Sequence[str],
+    file_name: str,
+    file_interval: str | None = None,
 ) -> tuple[list[LabelIssue], list[LabelIssue]]:
     """``(errors, warnings)`` of every inner count of a schema-valid document (P32.2).
 
     Only counts whose parent link is sound are checked (``LBL-PARENT`` reports the rest: parent
-    missing, itself, a cycle, no such leg, or the leg's pivots missing).
+    missing, itself, a cycle, no such leg, or the leg's pivots missing). ``file_interval``
+    (v2.4): the timeframe of the counts without an ``interval``.
     """
     by_id: dict[str, Mapping[str, Any]] = {}
     for count in counts:
@@ -309,11 +340,12 @@ def check_inner_counts(
         parent = by_id.get(parent_id)
         if parent is None or _in_cycle(count["id"], by_id):
             continue
-        bounds = leg_bounds(parent["root_structure"], label)
-        if bounds is None or bounds[1] >= len(parent["pivots"]) or not count["pivots"]:
+        pairs = end_pairs(count, parent)
+        if pairs is None:
             continue
         count_id = count["id"]
-        leg = f"{parent_id} {STRUCTURE_LABELS[parent['root_structure']][bounds[0]]}→{label}"
+        start_label = STRUCTURE_LABELS[parent["root_structure"]][pairs[0][1]]
+        leg = f"{parent_id} {start_label}→{label}"
 
         if count["is_primary"]:
             key = (parent_id, label)
@@ -329,7 +361,23 @@ def check_inner_counts(
                 )
             seen_primary.add(key)
 
-        errors.extend(_end_issues(count, parent, bounds, leg, file_name))
+        interval = count.get("interval") or file_interval
+        parent_interval = parent.get("interval") or file_interval
+        if interval == parent_interval or _is_smaller(interval, parent_interval):
+            step = None if interval == parent_interval else interval_duration(parent_interval)
+            errors.extend(
+                _end_issues(count, parent, pairs, leg, file_name, parent_interval, step)
+            )
+        else:
+            errors.append(
+                LabelIssue(
+                    file_name,
+                    LBL_INNER_INTERVAL,
+                    f"iç sayımın zaman dilimi {interval}, üst sayımınki ({parent_id}) "
+                    f"{parent_interval}; aynı ya da daha küçük olmalı",
+                    count_id,
+                )
+            )
 
         parent_degree, degree = parent["degree"], count["degree"]
         if parent_degree is None or degree is None:
@@ -367,30 +415,44 @@ def check_inner_counts(
     return errors, warnings
 
 
+def _is_smaller(interval: str | None, other: str | None) -> bool:
+    small, large = interval_duration(interval), interval_duration(other)
+    return small is not None and large is not None and small < large
+
+
 def _end_issues(
     count: Mapping[str, Any],
     parent: Mapping[str, Any],
-    bounds: tuple[int, int],
+    pairs: tuple[tuple[int, int], tuple[int, int]],
     leg: str,
     file_name: str,
+    parent_interval: str | None,
+    parent_step: timedelta | None,
 ) -> list[LabelIssue]:
+    """``LBL-INNER-ENDS`` at both ends; ``parent_step`` is ``None`` on the same timeframe."""
     pivots = count["pivots"]
     issues: list[LabelIssue] = []
-    for index, target, side in (
-        (0, bounds[0], "başlangıcı"),
-        (len(pivots) - 1, bounds[1], "bitişi"),
-    ):
+    for (index, target), side in zip(pairs, ("başlangıcı", "bitişi"), strict=True):
         pivot, end = pivots[index], parent["pivots"][target]
         # v2.4: the drawn prices are free; the same candle and kind is the same wick (R-MEAS-1).
-        if (pivot["time"], pivot["kind"]) != (end["time"], end["kind"]):
+        if parent_step is None:
+            same_time = pivot["time"] == end["time"]
+            want = "aynı mum ve aynı tür olmalı"
+        else:
+            same_time = same_point(
+                datetime.fromisoformat(pivot["time"]),
+                datetime.fromisoformat(end["time"]),
+                parent_step,
+            )
+            want = f"o {parent_interval} mumunun içinde [t, t + {parent_interval}) ve aynı tür olmalı"
+        if not same_time or pivot["kind"] != end["kind"]:
             which = "ilk" if index == 0 else "son"
             issues.append(
                 LabelIssue(
                     file_name,
                     LBL_INNER_ENDS,
                     f"iç sayımın {which} pivotu {pivot['time']} {pivot['kind']}, "
-                    f"üst bacağın ({leg}) {side} {end['time']} {end['kind']}; "
-                    "aynı mum ve aynı tür olmalı",
+                    f"üst bacağın ({leg}) {side} {end['time']} {end['kind']}; {want}",
                     count["id"],
                     index,
                     pivot["label"],

@@ -103,7 +103,9 @@ class LabelPivot:
 
     ``price`` is the normalized price every rule check reads: the candle's high (``H``) or low
     (``L``), R-MEAS-1. ``drawn_price`` (v2.4): the price in the label file, free; ``None`` for a
-    pivot that comes from no file.
+    pivot that comes from no file. The first/last pivot of an inner count on a smaller timeframe is
+    its parent's point (P33.3): ``price`` is then the parent's and ``time``/``bar`` the candle of
+    the parent's extreme; ``drawn_time`` is the candle in the file.
     """
 
     time: datetime
@@ -112,6 +114,7 @@ class LabelPivot:
     label: str
     bar: int
     drawn_price: float | None = None
+    drawn_time: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)

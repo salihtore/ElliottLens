@@ -383,11 +383,22 @@ içe aktarırken (P32.2, v2.3) aşağıdakileri denetler; hata kodları dosyayı
 | Kod | Önem | Ne zaman |
 | --- | --- | --- |
 | `LBL-PARENT` | hata | `parent_id`'nin gösterdiği sayım dosyada yok; sayım kendisini gösteriyor; `parent_id` zinciri döngüsel; `parent_label` üst yapının bir bacak bitişi değil; üst sayımda o bacağın pivotları yok. |
-| `LBL-INNER-ENDS` | hata | İç sayımın **ilk** pivotu bacağın başlangıç pivotu, **son** pivotu bacağın bitiş pivotu değil: aynı mum (`time`) ve aynı `kind` olmalı (v2.4: çizilen fiyatlar karşılaştırılmaz). Eksik iç sayım da bacağın sonuna kadar uzanmalı. (v2.3 öncesi `LBL-ALIGN`'ın yerine; o yalnızca zamana ve tam sayımın sonuna bakıyordu.) |
+| `LBL-INNER-ENDS` | hata | İç sayımın **ilk** pivotu bacağın başlangıç pivotu, **son** pivotu bacağın bitiş pivotu değil. Aynı zaman diliminde aynı mum (`time`) ve aynı `kind`; daha küçük zaman diliminde (v2.4) pivotun zamanı üst pivotun mumunun içinde, `[t, t + üst zaman dilimi)`, ve aynı `kind` olmalı. Çizilen fiyatlar karşılaştırılmaz. Eksik iç sayım da bacağın sonuna kadar uzanmalı. (v2.3 öncesi `LBL-ALIGN`'ın yerine; o yalnızca zamana ve tam sayımın sonuna bakıyordu.) |
+| `LBL-INNER-INTERVAL` | hata | (v2.4) İç sayımın zaman dilimi üst sayımınkinden büyük. Aynı ya da daha küçük olabilir. |
 | `LBL-INNER-DEGREE` | hata | İki derece de dolu ve iç sayımın derecesi üst sayımın derecesinin **bir altı** değil (`miniscule`'ün altı yoktur). |
 | `LBL-INNER-DEGREE-UNKNOWN` | uyarı | Üst ya da iç sayımın derecesi `null`: derece denetimi atlanır, dosya içe aktarılır. |
 | `LBL-INNER-DUPLICATE` | hata | Aynı bacağın ikinci **birincil** (`is_primary: true`) iç sayımı. Bir bacağın en fazla bir birincil iç sayımı olur ve bacağı o doğrular; alternatif (`is_primary: false`) iç sayımlar sınırsızdır, kendi başlarına denetlenir. |
 | `LBL-INNER-STRUCTURE` | hata | İç sayımın yapısı o konumda izinli değil. Mesaj kural kimliğini taşır (aşağıdaki tablo). |
+
+**Uçlar, farklı zaman dilimlerinde (v2.4).** Üst pivot 5m mumunda (`t` = 10:40), iç sayım 1m'de
+ise iç sayımın o ucu 10:40, 10:41, … 10:44 mumlarından herhangi birinde çizilebilir; 10:39 ve
+10:45 `LBL-INNER-ENDS` verir. Aralık içindeki uç üst pivotla **aynı noktadır**:
+
+- Denetim o uçta üst pivotun normalize fiyatını kullanır.
+- Denetimin baktığı mum, üst mumun içinde uç değeri (H: en yüksek high, L: en düşük low) taşıyan en
+  erken küçük mumdur (R-FRC-5 uç tanımı); hangi dakikada çizildiği sonucu değiştirmez. Bu mum
+  komşu pivotun öbür yanına düşüyorsa çizilen mum kalır.
+- Aradaki pivotlar taşınmaz. Dosya değiştirilmez.
 
 İzinli iç yapılar (`docs/elliott_rules.md`; mesajdaki kimlikler):
 

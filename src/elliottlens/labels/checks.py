@@ -11,7 +11,7 @@ from datetime import datetime
 from typing import Any
 
 from elliottlens.data.schema import Candle, OHLCVSeries
-from elliottlens.labels.nesting import check_inner_counts
+from elliottlens.labels.nesting import check_inner_counts, end_pairs, same_point
 from elliottlens.labels.types import (
     LABEL_PRICE_TOLERANCE,
     STRUCTURE_LABELS,
@@ -19,6 +19,7 @@ from elliottlens.labels.types import (
     LabelCount,
     LabelIssue,
 )
+from elliottlens.parser.lower_tf import interval_duration
 
 #: Contract "Zaman dilimleri" (v2.4): no candle CSV for a count's timeframe.
 LBL_INTERVAL = "LBL-INTERVAL"
@@ -63,6 +64,9 @@ def check_counts(
     """
     by_interval = {**(other_series or {}), doc["interval"]: series}
     bars = {interval: bars_by_time(candles) for interval, candles in by_interval.items()}
+    by_id: dict[str, dict[str, Any]] = {}
+    for count in doc["counts"]:
+        by_id.setdefault(count["id"], count)
     issues: list[LabelIssue] = []
     seen: set[str] = set()
     for count in doc["counts"]:
@@ -84,13 +88,53 @@ def check_counts(
                 )
             )
             continue
+        ends = _parent_ends(count, by_id, by_interval, bars, doc["interval"])
         issues.extend(
-            _check_count_pivots(count, by_interval[interval], bars[interval], file_name)
+            _check_count_pivots(count, by_interval[interval], bars[interval], file_name, ends)
         )
     broken = {issue.count_id for issue in issues if issue.count_id is not None}
     issues.extend(_check_parents(doc["counts"], file_name))
-    issues.extend(_check_inner(doc["counts"], file_name, broken))
+    issues.extend(_check_inner(doc["counts"], file_name, broken, doc["interval"]))
     return tuple(issues)
+
+
+def _parent_ends(
+    count: dict[str, Any],
+    by_id: Mapping[str, dict[str, Any]],
+    by_interval: Mapping[str, OHLCVSeries],
+    bars: Mapping[str, dict[datetime, int]],
+    file_interval: str,
+) -> dict[int, float]:
+    """v2.4: pivot index -> wick of the parent pivot that end of an inner count stands for.
+
+    A smaller timeframe's end may be drawn on any candle of the parent's; the audit reads the
+    parent's price there. Ends that do not match are left out (``LBL-INNER-ENDS``).
+    """
+    parent = by_id.get(count["parent_id"])
+    if parent is None:
+        return {}
+    pairs = end_pairs(count, parent)
+    interval = count_interval(parent, file_interval)
+    step = interval_duration(interval)
+    if (
+        pairs is None
+        or step is None
+        or interval not in by_interval
+        or interval == count_interval(count, file_interval)
+    ):
+        return {}
+    out: dict[int, float] = {}
+    for index, target in pairs:
+        pivot, end = count["pivots"][index], parent["pivots"][target]
+        opened = parse_utc(end["time"])
+        bar = bars[interval].get(opened)
+        if (
+            bar is not None
+            and end["kind"] == pivot["kind"]
+            and same_point(parse_utc(pivot["time"]), opened, step)
+        ):
+            out[index] = wick_price(by_interval[interval].candles[bar], end["kind"])
+    return out
 
 
 def _check_count_pivots(
@@ -98,6 +142,7 @@ def _check_count_pivots(
     series: OHLCVSeries,
     bar_by_time: dict[datetime, int],
     file_name: str,
+    parent_ends: Mapping[int, float],
 ) -> list[LabelIssue]:
     count_id = count["id"]
     pivots = count["pivots"]
@@ -141,7 +186,7 @@ def _check_count_pivots(
         candle, kind = series.candles[bar], pivot["kind"]
         price, own = prices[index], wick_price(candle, kind)
         other = wick_price(candle, "L" if kind == "H" else "H")
-        prices[index] = own
+        prices[index] = parent_ends.get(index, own)
         if not _same_price(price, own) and _same_price(price, other):
             issue(
                 "LBL-KIND",
@@ -244,7 +289,7 @@ def _check_parents(counts: list[dict[str, Any]], file_name: str) -> list[LabelIs
 
 
 def _check_inner(
-    counts: list[dict[str, Any]], file_name: str, broken: set[str]
+    counts: list[dict[str, Any]], file_name: str, broken: set[str], file_interval: str
 ) -> list[LabelIssue]:
     """P32.2 (v2.3): ``LBL-INNER-*`` errors (ends, degree, one primary per leg, placement).
 
@@ -255,7 +300,7 @@ def _check_inner(
     parent_of = {count["id"]: count["parent_id"] for count in counts}
     return [
         issue
-        for issue in check_inner_counts(counts, WAVE_DEGREES, file_name)[0]
+        for issue in check_inner_counts(counts, WAVE_DEGREES, file_name, file_interval)[0]
         if issue.count_id not in broken and parent_of.get(issue.count_id or "") not in broken
     ]
 

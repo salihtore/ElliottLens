@@ -375,7 +375,9 @@ def inspect_label_file(
     if issues:
         return issues, None
     # P32.2: a null degree on an inner count link is a warning, not an error (P32 decision 3).
-    warnings.extend(check_inner_counts(doc["counts"], WAVE_DEGREES, file_name)[1])
+    warnings.extend(
+        check_inner_counts(doc["counts"], WAVE_DEGREES, file_name, doc["interval"])[1]
+    )
 
     counts = bind_counts(doc, {**other_series, doc["interval"]: series})
     lower = intervals.lower
