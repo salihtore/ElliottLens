@@ -7,10 +7,11 @@ interval, so it has no ``interval``), ``a1`` is the 1m impulse inside its wave A
 Inside their 5m candles the 1m extremes of 0, A, B and C sit at minutes 2, 0, 1 and 3, so the 5m
 pivot times differ from the 1m ones (``a1`` starts at 00:42, inside the 5m candle of 00:40).
 
-Scenarios (written out under ``tests/fixtures/labels/multi_tf/``):
+Scenarios (written out as ``tests/fixtures/labels/multi_tf/MULTIUSDT_5m_{scenario}.json`` with
+the two CSVs; ``tests/test_multi_tf_fixtures.py`` compares them with this module):
 
-- ``exact/``: every price is the candle's wick and ``a1``'s ends are the 1m extremes.
-- ``free/``: the same counts as drawn by hand: prices off the wicks, and ``a1``'s ends on another
+- ``exact``: every price is the candle's wick and ``a1``'s ends are the 1m extremes.
+- ``free``: the same counts as drawn by hand: prices off the wicks, and ``a1``'s ends on another
   minute of the parent's 5m end candles (still the same points, v2.4).
 """
 
@@ -222,6 +223,11 @@ def write(
     path = folder / JSON_NAME
     path.write_text(json.dumps(document() if doc is None else doc), encoding="utf-8")
     return path
+
+
+def json_path(scenario: str) -> Path:
+    """The label JSON file of ``scenario`` on disk."""
+    return FOLDER / f"{SYMBOL}_{UPPER}_{scenario}.json"
 
 
 def json_text(scenario: str) -> str:

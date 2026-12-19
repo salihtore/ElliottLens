@@ -319,7 +319,7 @@ Kısıtlar (insan): dal `feat/p33-free-labels`, push/PR yok; GATE P33'te dur. `d
 - [x] P33.2 Serbest fiyat: çizilen fiyat korunur, pivot kendi sayımının zaman dilimindeki muma zamanla eşlenir ve denetim o mumun `kind`'a göre high/low değerini (normalize fiyat) kullanır; fark hata değil bilgidir — kabul: test.
 - [x] P33.3 `LBL-INNER-ENDS` yeni tanım: iç sayımın ilk/son pivotu, üst bacağın ilgili uç mumunun `[t, t + üst interval)` aralığında ve aynı `kind` ise aynı noktadır, denetimde üst pivotun normalize fiyatı kullanılır; aralık dışı hata; iç sayım üst sayımla aynı ya da daha küçük zaman diliminde — kabul: aralık içi/dışı testleri.
 - [x] P33.4 Denetim: her sayım kendi zaman diliminin mumlarıyla (R-FRC-5 alt verisi dahil); `/labels/check` yanıtında sayım başına `interval`, pivot başına normalize fiyat; API şema sürümü artar; `analysis_api.md`, `web/src/types.ts`, betikler güncel — kabul: test.
-- [ ] P33.5 Çok zaman dilimli iç içe fikstür (5m üst, 1m iç), serbest fiyat ve eski biçim fikstürleri; LBL kodu → test eşlemesi eksiksiz — kabul: test.
+- [x] P33.5 Çok zaman dilimli iç içe fikstür (5m üst, 1m iç), serbest fiyat ve eski biçim fikstürleri; LBL kodu → test eşlemesi eksiksiz — kabul: test.
 - [ ] P33.6 Kapı taslağı `docs/gates/P33.md`: biçim değişiklikleri, kod kararları (gerekçeyle), gerçek veriye etki, "crypto-chart'ın bilmesi gerekenler" — kabul: taslak + `--full` yeşil.
 Kabul testi (insan): `docs/gates/P33.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.
 
