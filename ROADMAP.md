@@ -347,6 +347,19 @@ Kısıtlar (insan): dal `feat/p35-label-trust`, push/PR yok; GATE P35'te dur. Do
 - [x] P35.4 Altın küme etkisi (eski/yeni geçerli sayım, engelleyen kurallar) ve "crypto-chart'ın bilmesi gerekenler" ile kapı taslağı `docs/gates/P35.md` — kabul: taslak + `--full` yeşil.
 Kabul testi (insan): `docs/gates/P35.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.
 
+## Faz 36 — Aralık analizi (P21'den önce)
+Amaç: kullanıcının grafikte seçtiği aralık, kendi uzunluğuna uygun küçük N ile analiz edilsin; seçimin uçları pay mumlarıyla pivot olabilsin.
+Sıra (insan): Faz 35'in ardından, P21'den önce yürütülür; dosya sırası iş sırasıdır.
+Kararlar (insan, 2026-12-20): 1) Aralık analizinde ölçek N1'dir: N = max(2, ⌊seçimin mum sayısı / 25⌋), en çok 5. Yalnızca aralık analizi; Canlı Elliott ve oturumlar değişmez. 2) Aralık analizinde kökteki üçgen geçerlidir ve "olası 4/B/X" olarak işaretlenir. `/labels/check` ve altın küme denetiminde kullanıcının kökteki üçgen etiketi R-TRI-2 ihlali sayılmaz. Canlı Elliott ve oturumlar değişmez. Üçgenle biten kombo kökte her yerde yasaktır (R-CMB-4).
+Kısıtlar (insan): dal `feat/p36-range`, push/PR yok; GATE P36'da dur. Dosya düzenlemesi yalnızca Edit/Write ile. Görev içinde yalnızca ilgili test dosyaları; `scripts/verify.py --full` yalnızca kapıdan önce bir kez; ek galeri/rapor yok. Aynı test 3 kez kalırsa dur. Kural belgesinde yalnızca R-PIV-5 ve R-TRI-2, koruma prosedürüyle.
+
+- [x] P36.1 Kural belgesi (R-PIV-5 aralık istisnası, R-TRI-2 kök üçgen maddesi), N1 ölçek seçimi ve doğrulayıcıda açık izinle kök üçgen — kabul: metin ve sınır testleri; izin verilmeyen çağrılar eskisi gibi.
+- [ ] P36.2 `POST /analyze` aralık modu: `selection: {start, end}`, pay mumları yalnızca pivot doğrulaması için, alt zaman dilimi mumları, en küçük seçim sınırı, `possible_role: "triangle_4bx"`, API şema sürümü 1.12 → 1.13, `analysis_api.md`, `web/src/types.ts` — kabul: test; seçimsiz analiz ve oturumlar aynı.
+- [ ] P36.3 Etiket denetimi: kökteki üçgen etiketi R-TRI-2 ihlali değildir (`/labels/check`, altın küme denetimi) — kabul: test.
+- [ ] P36.4 Eşit fitil (R-PIV-2) varyantlarında aynı gruplamanın tekrar değerlendirilmemesi — kabul: önce/sonra sayım, puan ve sıra birebir aynı (karşılaştırma testi).
+- [ ] P36.5 Aralık modunun ölçümü (güncel ve P31 etiketleri, alt veriyle ve alt verisiz; 13 fikstür) ve "crypto-chart'ın bilmesi gerekenler" ile kapı taslağı `docs/gates/P36.md` — kabul: taslak + `--full` yeşil.
+Kabul testi (insan): `docs/gates/P36.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.
+
 ## Faz 12 — Profesyonel arayüz
 
 Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başlamadan önce dosyayı tamamen oku.
@@ -359,7 +372,7 @@ Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başla
 - [x] P12.6 Responsive, erişilebilirlik ve görsel regresyon (Playwright ekran görüntüleri) — kabul: CI'da ekran görüntüsü testi geçer. (P16.5: CI `e2e` işi Playwright imajında; push yapılmadığı için GitHub'da çalıştırılmadı, aynı imajla yerelde geçti) Kabul testi (insan): uygulamayı aç ve şartnamedeki "kabul kontrol listesi"ni tek tek işaretle.
 - [x] P12.7 Arayüze 'Oto N' seçeneği (R-PIV-5) (P16.5)
 
-Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 12, 9, 8.
+Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 12, 9, 8.
 ## Faz 9 — Yayın
 - [ ] P9.1 Tüm altın testler CI'da regresyon olarak çalışır — kabul: CI yeşil.
 - [ ] P9.2 Dockerfile — kabul: container ayağa kalkar.

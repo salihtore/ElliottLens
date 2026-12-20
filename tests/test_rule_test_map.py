@@ -132,6 +132,12 @@ RULE_TESTS: dict[str, dict[str, str]] = {
     "R-TRI-2": {
         "positive": f"{TRI}::test_r_tri_2_only_allowed_in_wave_4_b_or_x",
         "negative": "test_wxy_constraints::test_r_tri_2_root_triangle_requires_known_position",
+        "boundary": "test_rules_p36_text::test_root_triangle_needs_the_explicit_permission",
+    },
+    "R-PIV-5": {  # P36: range analysis exception
+        "positive": "test_rules_p36_text::test_range_scale_follows_the_selection_length",
+        "negative": "test_rules_p36_text::test_range_scale_rejects_an_empty_selection",
+        "boundary": "test_rules_p36_text::test_range_scale_follows_the_selection_length",
     },
     "R-WXY-1": {
         "positive": f"{C}::test_r_wxy_1_x_may_be_any_correction",
@@ -244,7 +250,6 @@ UNCHANGED: dict[str, str] = {
     "R-PIV-2": "0c5753a647ad0f12",
     "R-PIV-3": "45dc7d78337a1c6e",
     "R-PIV-4": "0e7f915ff78b5038",
-    "R-PIV-5": "ae7cd56d734852f6",
     "R-PIV-6": "4e3f2695184d7107",
     "R-FRC-1": "5f2af1f126d7f527",
     "R-FRC-2": "76ebd92eb2433be6",
