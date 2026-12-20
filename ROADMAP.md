@@ -370,6 +370,16 @@ Kısıtlar (insan, 2026-12-20): dal `feat/p37-unverified` (`feat/p36-range` ucun
 - [x] P37.2 Ölçüm (sahte pozitif, bulma, gürültü, süre) ve kapı taslağı `docs/gates/P37.md`; betik `exp/p37-measure` dalında — kabul: taslak + `--full` yeşil.
 Kabul testi (insan): `docs/gates/P37.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.
 
+## Faz 38 — Unverified filtreleri ve eşit fitil varyant sınırı: ölçüm (P12'den önce)
+Amaç: P37 listesini daraltan filtrelerin ve eşit fitil (R-PIV-2) varyant sayısına konacak üst sınır seçeneklerinin bedelini ölçmek; seçimi insan yapar.
+Sıra (insan): P36 ve P37 onayı beklerken, `feat/p37-unverified` ucundan ayrı dalda yürütülür.
+Kısıtlar (insan, 2026-12-21): dal `feat/p38-variants`; bu dala yalnızca ROADMAP, raporlar ve (insan kararı) faz sırası testi girer. Ürün kodu değişmez; filtreler ve seçenekler yalnızca betikte (`exp/p37-filters`, `exp/p38-variants`). `verify --full` yok. Dosya değişikliği yalnızca Edit/Write ile. Kural belgesine dokunulmaz. Push/PR yok.
+
+- [x] P38.1 A: unverified listesi filtreleri F1–F6 ve kombinasyonları (arama bütçesi 10 kat; gürültü, çizili sayımlar, fikstürler, süre); betik `exp/p37-filters` — kabul: rapordaki A tablosu.
+- [x] P38.2 B: eşit fitil varyant dağılımı ve üst sınır seçenekleri V1–V6 (49 isteklik eşitlik, çizili sayımlar, fikstürler, süre); betik `exp/p38-variants` — kabul: rapordaki B tablosu.
+- [x] P38.3 Rapor `docs/gates/P38_olcum.md`: öneriler, insanın vereceği kararlar, P37'nin iki açık sorusu bu verilerle — kabul: rapor.
+Kabul testi (insan): `docs/gates/P38_olcum.md`'yi oku ve kararları ver.
+
 ## Faz 12 — Profesyonel arayüz
 
 Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başlamadan önce dosyayı tamamen oku.
