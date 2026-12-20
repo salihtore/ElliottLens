@@ -10,8 +10,11 @@ depth 2) on the selected candles, no lower timeframe candles.
 
 Conditions: ``a`` the engine as it is; ``b`` every leg is taken as verified (price rules only);
 ``c`` a + a triangle is allowed as the root (R-TRI-2 only there); ``d`` b + c.
+Small N instead of the automatic one, root triangle allowed: ``a-N1``, ``b-N1`` (c, d with one N
+from the length of the range), ``a-N2``, ``b-N2`` (c, d with every N of 2..5, one merged list).
 Margins: ``0`` the selection itself, as crypto-chart sends it; ``N`` the smallest margin that is
-at least the automatic N of the cut, so that the count's two ends can be pivots (R-PIV-1).
+at least the N in use, so that the count's two ends can be pivots (R-PIV-1). ``run`` measures
+``N``; ``--margin 0`` the other one (conditions a-d only).
 """
 
 from __future__ import annotations
@@ -24,7 +27,7 @@ from collections import Counter
 from collections.abc import Iterator, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import contextmanager
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from itertools import groupby, pairwise
@@ -48,11 +51,23 @@ from elliottlens.pivots.scale_selection import AUTO_SCALE_MAX_N, select_pivot_sc
 from elliottlens.pivots.types import Pivot
 from elliottlens.scoring.composite import ScoreBreakdown, score_count
 from elliottlens.scoring.config import load_scoring_config
+from elliottlens.scoring.ranking import RankedCount, _ranking_sort_key
 from elliottlens.validators.triangle import is_triangle
 from elliottlens.validators.types import Result, StructureKind, Wave, WavePosition
 
 LABEL_DIRS = ("data/labels", "data/labels_snapshots/P31")
-CONDITIONS = ("a", "b", "c", "d")
+#: name -> (engine condition, how N is chosen)
+CONDITIONS = {
+    **{name: (name, "auto") for name in "abcd"},
+    "a-N1": ("c", "N1"),
+    "b-N1": ("d", "N1"),
+    "a-N2": ("c", "N2"),
+    "b-N2": ("d", "N2"),
+}
+SMALL_N = (2, 3, 4, 5)
+CANDLES_PER_N = 25
+REPEATS = 5  # a short analysis is timed this often, the fastest counts
+SHORT_SECONDS = 0.2
 MARGINS = ("0", "N")
 MAX_DEPTH = 2
 RANGE_MIN_CANDLES = 150  # crypto-chart refuses a shorter selection
@@ -99,6 +114,27 @@ def _assumed_leg(
     return tuple(_assumed_node(pivots[start_pos], pivots[end_pos], kind) for kind in kinds)
 
 
+def _once(evaluate: Any) -> Any:
+    """Conditions b, d: evaluate one grouping once over all tie variants (R-PIV-2).
+
+    With assumed legs a grouping reads its boundary pivots only, and ``analyze_pivots`` keeps
+    the union over the variants without a cap: a repeat can add nothing. Hundreds of variants
+    would otherwise repeat the same groupings for hours.
+    """
+    seen: set[tuple[Any, ...]] = set()
+
+    def wrapper(
+        self: RecursiveParser, by_bar: Any, options: Any, pivots: tuple[Pivot, ...], **kw: Any
+    ) -> list[WaveNode]:
+        key = (kw["family"], kw["position"], *((p.index, p.kind, p.scale) for p in pivots))
+        if key in seen:
+            return []
+        seen.add(key)
+        return evaluate(self, by_bar, options, pivots, **kw)
+
+    return wrapper
+
+
 def _root_triangle(wave: Wave, *, position: WavePosition | None = None) -> Result:
     """Conditions c, d: only the root has no position; it is read as a possible 4/B/X."""
     if position is None and wave.position is None:
@@ -110,9 +146,14 @@ def _root_triangle(wave: Wave, *, position: WavePosition | None = None) -> Resul
 def condition(name: str) -> Iterator[None]:
     """Apply one condition inside this process; everything is restored on exit."""
     saved = (RecursiveParser._leg_span, service.analyze_pivots, recursive.is_triangle)
+    five, three = RecursiveParser._evaluate_five_leg, RecursiveParser._evaluate_three_leg
+    partial_counts = RecursiveParser.verified_substructures
     if name in "bd":
         RecursiveParser._leg_span = _assumed_leg  # type: ignore[method-assign]
         service.analyze_pivots = partial(analyze_pivots, max_counts_per_span=_NO_CAP)  # type: ignore[assignment]
+        RecursiveParser._evaluate_five_leg = _once(five)  # type: ignore[method-assign]
+        RecursiveParser._evaluate_three_leg = _once(three)  # type: ignore[method-assign]
+        RecursiveParser.verified_substructures = ()  # type: ignore[assignment,method-assign]
     if name in "cd":
         recursive.is_triangle = _root_triangle  # type: ignore[assignment]
     try:
@@ -123,6 +164,9 @@ def condition(name: str) -> Iterator[None]:
             service.analyze_pivots,  # type: ignore[assignment]
             recursive.is_triangle,
         ) = saved
+        RecursiveParser._evaluate_five_leg = five  # type: ignore[method-assign]
+        RecursiveParser._evaluate_three_leg = three  # type: ignore[method-assign]
+        RecursiveParser.verified_substructures = partial_counts  # type: ignore[method-assign]
 
 
 # --- one count --------------------------------------------------------------------------------
@@ -259,92 +303,183 @@ def first_block(
     return (rules[0], rules) if rules else ("ihlal yok, aramada dönmedi", [])
 
 
-def run_count(job: tuple[int, str]) -> list[dict[str, Any]]:
-    """Every condition of one count with one margin."""
-    index, margin_name = job
+@dataclass(frozen=True)
+class Found:
+    """One count of a merged list; ``bars`` are bars of the whole series."""
+
+    key: tuple[Any, ...]
+    bars: tuple[int, ...]
+    item: RankedCount
+
+
+@dataclass(frozen=True)
+class Part:
+    """One analysis: its N, its candles and the bar of the first one."""
+
+    n: int
+    series: OHLCVSeries
+    begin: int
+    levels: AnalysisLevels
+
+
+def scales_of(whole: OHLCVSeries, first: int, last: int, how: str, margin: str) -> list[int]:
+    """The base N values of one condition."""
+    if how == "N1":
+        return [min(SMALL_N[-1], max(SMALL_N[0], (last - first + 1) // CANDLES_PER_N))]
+    if how == "N2":
+        return list(SMALL_N)
+    return [select_pivot_scale(cut(whole, first, last, margin_of(whole, first, last, margin))[0])]
+
+
+def analyse(
+    whole: OHLCVSeries, first: int, last: int, cond: str, margin: str = "N"
+) -> tuple[list[Part], list[Found], int]:
+    """Analyses of one condition, their counts in ranking order and the count before merging.
+
+    Counts with the same structure and pivots found with several N are kept once; one N keeps
+    the engine's list as it is (the same pivots with other leg structures are separate counts).
+    """
+    letter, how = CONDITIONS[cond]
+    parts, found = [], []
+    for n in scales_of(whole, first, last, how, margin):
+        pad = n if how != "auto" else margin_of(whole, first, last, margin)
+        series, begin = cut(whole, first, last, pad)
+        with condition(letter):
+            levels = analysis_levels(series, n)
+            _, ranking = rank_levels(series, levels, mode="recent", max_depth=MAX_DEPTH, top_k=None)
+        ends = frozenset(
+            level[-1].index
+            for level in map(levels.hierarchy.at_scale, levels.count_scales)
+            if level
+        )
+        parts.append(Part(n, series, begin, levels))
+        for item in ranking.ranked_counts:
+            bars = tuple(b + begin for b in item.count.pivot_indices)
+            key = _ranking_sort_key(
+                (item.count, item.score_breakdown, item.invalidated_by_price), ends
+            )
+            # The last entry holds bars of the cut: compare bars of the whole series instead.
+            found.append(Found((*key[:-1], key[-1][0], bars, n), bars, item))
+    total = len(found)
+    if len(parts) > 1:
+        unique: dict[tuple[Any, ...], Found] = {}
+        for f in sorted(found, key=lambda f: f.key):
+            unique.setdefault((f.item.count.structure, f.bars), f)
+        found = list(unique.values())
+    return parts, found, total
+
+
+def _progress(block: tuple[str, list[str]]) -> tuple[int, int]:
+    """Order of the obstacles of several N: the one nearest to the count first."""
+    name, details = block
+    if name.startswith("pivot"):
+        return 2, details[0].count(",")
+    return (1, 0) if name.startswith("bitiş") else (0, len(details))
+
+
+def run_count(job: tuple[int, str, str]) -> dict[str, Any]:
+    """One condition of one count with one margin."""
+    index, cond, margin = job
+    letter, _ = CONDITIONS[cond]
     name, file, count = label_counts()[index]
     whole = file.candles_of(count)
-    first, last = count.pivots[0].bar, count.pivots[-1].bar
-    margin = margin_of(whole, first, last, margin_name)
-    series, begin = cut(whole, first, last, margin)
+    gold = tuple(p.bar for p in count.pivots)
+    first, last = gold[0], gold[-1]
     kinds = label_structures(count.root_structure)
-    gold = tuple(p.bar - begin for p in count.pivots)
     labels = [p.label for p in count.pivots]
-    base = select_pivot_scale(series)
-    pivots = tuple(
-        Pivot(b, series.candles[b].timestamp, p.price, p.kind, base)
-        for b, p in zip(gold, count.pivots, strict=True)
-    )
-    rows = []
-    for cond in CONDITIONS:
-        started = time.process_time()
-        with condition(cond):
-            levels = analysis_levels(series, base)
-            _, ranking = rank_levels(series, levels, mode="recent", max_depth=MAX_DEPTH, top_k=None)
-        seconds = time.process_time() - started
-        exact = near = None
-        for item in ranking.ranked_counts:
-            bars = item.count.pivot_indices
-            if item.count.structure not in kinds or len(bars) != len(gold):
-                continue
-            off = max(abs(a - b) for a, b in zip(bars, gold, strict=True))
-            exact = item if off == 0 and exact is None else exact
-            near = item if off <= BAR_TOLERANCE and near is None else near
-        row: dict[str, Any] = {
-            "set": name,
-            "file": file.path.stem,
-            "id": count.id,
-            "structure": count.root_structure,
-            "inner": count.parent_id is not None,
-            "cond": cond,
-            "margin": margin_name,
-            "margin_bars": [first - begin, len(series) - 1 - gold[-1]],
-            "candles": len(series),
-            "n": base,
-            "seconds": seconds,
-            "total": ranking.total_valid_counts,
-            "exact": exact.rank if exact else None,
-            "near": near.rank if near else None,
-            "prices": min(
-                (
-                    [
-                        _rule(v)
-                        for v in evaluate_prices(
-                            k, pivots, WavePosition.WAVE_4 if k is StructureKind.TRIANGLE else None
-                        )
-                    ]
-                    for k in kinds
-                ),
-                key=len,
+
+    def pivots_in(part: Part) -> tuple[Pivot, ...]:
+        return tuple(
+            Pivot(b - part.begin, whole.candles[b].timestamp, p.price, p.kind, part.n)
+            for b, p in zip(gold, count.pivots, strict=True)
+        )
+
+    analyse(whole, first, last, "a", margin)  # warm up, not timed
+    times: list[float] = []
+    while not times or (len(times) < REPEATS and times[0] < SHORT_SECONDS):
+        started = time.perf_counter()
+        parts, found, before = analyse(whole, first, last, cond, margin)
+        times.append(time.perf_counter() - started)
+    exact = near = None
+    for rank, f in enumerate(found, start=1):
+        if f.item.count.structure not in kinds or len(f.bars) != len(gold):
+            continue
+        off = max(abs(a - b) for a, b in zip(f.bars, gold, strict=True))
+        exact = rank if off == 0 and exact is None else exact
+        near = rank if off <= BAR_TOLERANCE and near is None else near
+    pivots = pivots_in(parts[0])
+    row: dict[str, Any] = {
+        "set": name,
+        "file": file.path.stem,
+        "id": count.id,
+        "structure": count.root_structure,
+        "inner": count.parent_id is not None,
+        "cond": cond,
+        "margin": margin,
+        "margin_bars": [[first - p.begin, p.begin + len(p.series) - 1 - last] for p in parts],
+        "candles": last - first + 1,
+        "n": [p.n for p in parts],
+        "seconds": min(times),
+        "total": len(found),
+        "before_merge": before,
+        "distinct": len({(f.item.count.structure, f.bars) for f in found}),
+        "exact": exact,
+        "near": near,
+        "prices": min(
+            (
+                [
+                    _rule(v)
+                    for v in evaluate_prices(
+                        k, pivots, WavePosition.WAVE_4 if k is StructureKind.TRIANGLE else None
+                    )
+                ]
+                for k in kinds
             ),
+            key=len,
+        ),
+    }
+    if near is None:
+        blocks = [first_block(p.levels, kinds, pivots_in(p), labels, letter) for p in parts]
+        row["block"], row["block_all"] = min(blocks, key=_progress)
+        row["block_by_n"] = [[p.n, *b] for p, b in zip(parts, blocks, strict=True)]
+    if found and near != 1:
+        mine = found[near - 1].item.score_breakdown if near else _label_score(kinds, pivots)
+        bars = found[near - 1].bars if near else gold
+        top, tb = found[0].item, found[0].bars
+        theirs = _parts(top.score_breakdown)
+        row["top"] = {
+            "structure": top.count.structure.value,
+            "bars": tb,
+            "coverage": (tb[-1] - tb[0]) - (bars[-1] - bars[0]),
+            "label_invalidated": bool(near and found[near - 1].item.invalidated_by_price),
+            "invalidated": top.invalidated_by_price,
+            "score": top.score_breakdown.total,
+            "label_score": mine.total,
+            "diff": {k: theirs[k] - v for k, v in _parts(mine).items()},
         }
-        if near is None:
-            row["block"], row["block_all"] = first_block(levels, kinds, pivots, labels, cond)
-        top = ranking.ranked_counts[0] if ranking.ranked_counts else None
-        if top is not None and not (near is not None and near.rank == 1):
-            mine = near.score_breakdown if near else _label_score(kinds, pivots)
-            theirs = _parts(top.score_breakdown)
-            bars = near.count.pivot_indices if near else gold
-            tb = top.count.pivot_indices
-            row["top"] = {
-                "structure": top.count.structure.value,
-                "bars": [b + begin for b in tb],
-                "coverage": (tb[-1] - tb[0]) - (bars[-1] - bars[0]),
-                "label_invalidated": bool(near and near.invalidated_by_price),
-                "invalidated": top.invalidated_by_price,
-                "score": top.score_breakdown.total,
-                "label_score": mine.total,
-                "diff": {k: theirs[k] - v for k, v in _parts(mine).items()},
-            }
-        rows.append(row)
-    return rows
+    return row
 
 
-def run(out: Path) -> None:
-    """Every count x margin in its own process."""
-    jobs = [(i, m) for i in range(len(label_counts())) for m in MARGINS]
+def run(out: Path, margin: str) -> None:
+    """Every count x condition as its own job, the long ones (many N, long range) first."""
+    counts = label_counts()
+    jobs = [
+        (i, cond, margin)
+        for i in range(len(counts))
+        for cond, (_, how) in CONDITIONS.items()
+        if margin == "N" or how == "auto"
+    ]
+    order = sorted(
+        range(len(jobs)),
+        key=lambda j: (
+            jobs[j][1] != "b-N2",
+            jobs[j][1] != "a-N2",
+            counts[jobs[j][0]][2].pivots[0].bar - counts[jobs[j][0]][2].pivots[-1].bar,
+        ),
+    )
     with ProcessPoolExecutor(WORKERS) as pool:
-        rows = [row for part in pool.map(run_count, jobs) for row in part]
+        done = dict(zip(order, pool.map(run_count, [jobs[j] for j in order]), strict=True))
+    rows = [done[j] for j in range(len(jobs))]
     out.write_text(json.dumps(rows, indent=1), encoding="utf-8")
     print("rows", len(rows))
 
@@ -367,13 +502,15 @@ def _source(row: dict[str, Any]) -> str:
 def summary(path: Path) -> None:
     """Tables of measures 1-4."""
     rows = json.loads(path.read_text(encoding="utf-8"))
-    for margin in MARGINS:
+    for margin in sorted({r["margin"] for r in rows}):
         for name in ("labels", "P31"):
             print(f"\n## margin {margin}, {name}")
             for cond in CONDITIONS:
                 part = [
                     r for r in rows if (r["margin"], r["set"], r["cond"]) == (margin, name, cond)
                 ]
+                if not part:
+                    continue
                 near = [r["near"] for r in part if r["near"]]
                 exact = [r["exact"] for r in part if r["exact"]]
                 tops = [r for r in part if "top" in r]
@@ -382,9 +519,11 @@ def summary(path: Path) -> None:
                     f"{cond}: n={len(part)} exact={len(exact)} near={len(near)} "
                     f"#1={near.count(1)} top5={sum(x <= 5 for x in near)} "
                     f"total={sum(r['total'] for r in part)} "
+                    f"before={sum(r['before_merge'] for r in part)} "
+                    f"distinct={sum(r['distinct'] for r in part)} "
                     f"none={sum(r['total'] == 0 for r in part)} "
-                    f"cpu={sum(r['seconds'] for r in part):.1f} "
-                    f"max={max(r['seconds'] for r in part):.1f}"
+                    f"sec={sum(r['seconds'] for r in part):.3f} "
+                    f"max={max(r['seconds'] for r in part):.3f}"
                 )
                 print("   blocks", Counter(r["block"] for r in part if "block" in r).most_common())
                 print("   #1 is", Counter(r["top"]["structure"] for r in tops).most_common())
@@ -397,7 +536,7 @@ def summary(path: Path) -> None:
         print(
             r["margin"], r["set"], r["file"][:24], r["id"], r["structure"], r["cond"],
             f"N={r['n']} candles={r['candles']} pad={r['margin_bars']}",
-            f"rank={r['exact']}/{r['near']} of {r['total']} {r['seconds']:.1f}s",
+            f"rank={r['exact']}/{r['near']} of {r['total']} {r['seconds']:.3f}s",
             r.get("block", ""), r.get("block_all", ""), "prices:", r["prices"],
         )  # fmt: skip
         if top:
@@ -501,18 +640,20 @@ def fixtures() -> None:
     for name, series, ends, wrong, need in cases:
         print(f"{name}: forbids {sorted(wrong)} needs {sorted(need)}")
         for cond in CONDITIONS:
-            with condition(cond):
-                levels = analysis_levels(series, select_pivot_scale(series))
-                _, r = rank_levels(series, levels, mode="recent", max_depth=MAX_DEPTH, top_k=None)
+            if CONDITIONS[cond][1] == "auto":  # the whole fixture with its PAD
+                parts, found, _ = analyse(series, 0, len(series) - 1, cond, "0")
+            else:  # the fixture's own range + N, as for a label
+                first, last = (ends[0], ends[-1]) if ends else (0, len(series) - 1)
+                parts, found, _ = analyse(series, first, last, cond)
             span, same = set(), set()
-            for item in r.ranked_counts:
-                b = item.count.pivot_indices
-                if ends is None or (b[0], b[-1]) == (ends[0], ends[-1]):
-                    span.add(item.count.structure.value)
-                if b == ends:
-                    same.add(item.count.structure.value)
+            for f in found:
+                kind = f.item.count.structure.value
+                if ends is None or (f.bars[0], f.bars[-1]) == (ends[0], ends[-1]):
+                    span.add(kind)
+                if f.bars == ends:
+                    same.add(kind)
             print(
-                f"   {cond}: wrong span={sorted(span & wrong)} same pivots={sorted(same & wrong)} "
+                f"   {cond} N={[p.n for p in parts]}: wrong span={sorted(span & wrong)} same pivots={sorted(same & wrong)} "
                 f"need={sorted(span & need)} all={sorted(span)}"
             )
 
@@ -523,12 +664,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("fixtures")
     for name in ("run", "summary"):
-        sub.add_parser(name).add_argument("--out", type=Path, required=True)
+        command = sub.add_parser(name)
+        command.add_argument("--out", type=Path, required=True)
+        if name == "run":
+            command.add_argument("--margin", choices=MARGINS, default="N")
     args = parser.parse_args(argv)
     if args.command == "fixtures":
         fixtures()
     elif args.command == "run":
-        run(args.out)
+        run(args.out, args.margin)
     else:
         summary(args.out)
     return 0
