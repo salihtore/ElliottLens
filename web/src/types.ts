@@ -1,8 +1,8 @@
 export type PivotKind = "H" | "L";
 export type ReviewDecision = "approve" | "reject" | "correct";
 
-/** API schema version these types describe (P23.4, P24.6, P25.3, P27.2, P31.1, P32.3, P33.4; `api_schema_version` in responses). */
-export const API_SCHEMA_VERSION = "1.12";
+/** API schema version these types describe (P23.4, P24.6, P25.3, P27.2, P31.1, P32.3, P33.4, P36.2; `api_schema_version` in responses). */
+export const API_SCHEMA_VERSION = "1.13";
 
 export interface CandleDto {
   timestamp: string;
@@ -80,8 +80,11 @@ export interface RankedCountDto {
   tie_group?: number | null;
   /** R-DEC-5 geçici bitiş (P16.3): end pivot passed later in the count's direction; last wave open. */
   end_provisional?: boolean;
-  /** R-DIA-8 (1.8): not a correction but possibly wave 1 of a 3-3-3-3-3 diagonal. */
-  possible_role?: "diagonal_wave_1" | null;
+  /**
+   * "diagonal_wave_1" (R-DIA-8, 1.8): not a correction but possibly wave 1 of a 3-3-3-3-3 diagonal.
+   * "triangle_4bx" (R-TRI-2, 1.13): root triangle of a range analysis, possibly wave 4, B or X.
+   */
+  possible_role?: "diagonal_wave_1" | "triangle_4bx" | null;
 }
 
 /** R-DEC-5 in_progress tail after the count end: dashed, unlabeled, never verified. */
@@ -159,6 +162,17 @@ export interface AnalyzeResponseDto {
   last_timestamp?: string;
   /** P27.2 (1.7): one-tick lower candle differences (information only), in bar order. */
   lower_warnings?: LowerWarningDto[];
+  /** P36.2 (1.13): the analyzed range of a range analysis (bar 0 = its start); else null. */
+  selection?: SelectionDto | null;
+}
+
+/** P36.2 (1.13): analyzed range and the margin candles sent around it (margin_full = 4N). */
+export interface SelectionDto {
+  start: string;
+  end: string;
+  margin_before: number;
+  margin_after: number;
+  margin_full: number;
 }
 
 /**

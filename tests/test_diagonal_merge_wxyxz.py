@@ -216,8 +216,8 @@ def test_schema_versions_are_bumped() -> None:
     # P20/P22/P24/P25/P27 (P25's verified_timeframe / lower_subwave_count are optional node
     # keys). 1.8 (P31.1) adds possible_role and the four complex structure names; 1.9 (P32.3,
     # leg sources of /labels/check), 1.10 (P33.4, its counts[]), 1.11 and 1.12 (P35)
-    # keep them.
-    assert API_SCHEMA_VERSION == "1.12"
+    # and 1.13 (P36) keep them.
+    assert API_SCHEMA_VERSION == "1.13"
     outcome = analyze_pivots(pivots_from_prices(DIAGONAL_535), max_depth=2)
 
     validate_count_tree_dict(outcome_to_dict(outcome))

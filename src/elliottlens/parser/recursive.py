@@ -423,6 +423,7 @@ class RecursiveParser:
         max_counts_per_span: int = DEFAULT_MAX_COUNTS_PER_SPAN,
         sub_scales: Sequence[Sequence[Pivot]] = (),
         lower_verifier: LegVerifier | None = None,
+        allow_root_triangle: bool = False,
     ) -> None:
         """Create a parser.
 
@@ -434,6 +435,8 @@ class RecursiveParser:
             lower_verifier: R-FRC-5: verifies, on the lower timeframe, a leg that none of the
                 R-FRC-4 scales verified (shared by the finer scales). ``None`` (no lower
                 candles) keeps the R-FRC-4 behaviour unchanged.
+            allow_root_triangle: R-TRI-2 range analysis exception (P36): a root (unknown
+                position) may be a triangle. Legs always have a position and are unaffected.
         """
         if max_depth < 1:
             raise ValueError(f"max_depth must be >= 1, got {max_depth}")
@@ -443,6 +446,7 @@ class RecursiveParser:
         self.max_counts_per_span = max_counts_per_span
         self._raw_sub_scales: tuple[tuple[Pivot, ...], ...] = tuple(tuple(s) for s in sub_scales)
         self._lower = lower_verifier
+        self._allow_root_triangle = allow_root_triangle
         self._finer: RecursiveParser | None = None
         self._finer_pivots: tuple[Pivot, ...] = ()
         self._finer_pos: dict[int, int] = {}
@@ -1167,7 +1171,9 @@ class RecursiveParser:
                     )
                 )
 
-            if family == TRIANGLE_FAMILY and self._is_valid(is_triangle(wave, position=position)):
+            if family == TRIANGLE_FAMILY and self._is_valid(
+                is_triangle(wave, position=position, allow_root=self._allow_root_triangle)
+            ):
                 children = tuple(
                     _redegree(combo[i], degree=1, label=TRIANGLE_LABELS[i])
                     for i in range(FIVE_LEG_COUNT)

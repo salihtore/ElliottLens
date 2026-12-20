@@ -260,7 +260,8 @@ def test_openapi_and_contract_describe_1_8() -> None:
     """P31.1: ``possible_role`` (R-DIA-8) and the four complex structure names (R-WXY-1)."""
     spec = create_app(store=InMemoryCountStore()).openapi()
     role = spec["components"]["schemas"]["RankedCountOut"]["properties"]["possible_role"]
-    assert {"const": "diagonal_wave_1", "type": "string"} in role["anyOf"]
+    # 1.13 (P36.2) added the second value (R-TRI-2, range analysis).
+    assert {"enum": ["diagonal_wave_1", "triangle_4bx"], "type": "string"} in role["anyOf"]
     assert {"type": "null"} in role["anyOf"]
     assert "1.7 → 1.8" in TEXT
     for term in (

@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from types import MappingProxyType
 
-from elliottlens.data.schema import OHLCVSeries
+from elliottlens.data.schema import Candle, OHLCVSeries
 from elliottlens.pivots.alternation import enforce_alternation
 from elliottlens.pivots.detector import MIN_WINDOW_N, detect_extrema_pivots
 from elliottlens.pivots.significance import filter_significant_swings, wilder_atr
@@ -80,6 +80,34 @@ class PivotHierarchy:
         )
 
 
+@dataclass(frozen=True, slots=True)
+class PivotMargin:
+    """Candles right before and after an analyzed range (P36 range analysis).
+
+    They only complete the ``N`` candles on each side that ``R-PIV-1`` compares a candle of
+    the range with; they carry no pivot themselves.
+    """
+
+    before: tuple[Candle, ...] = ()
+    after: tuple[Candle, ...] = ()
+
+
+def _detect_in_range(
+    series: OHLCVSeries, n: int, margin: PivotMargin | None
+) -> tuple[Pivot, ...]:
+    """R-PIV-1 extrema of ``series``, compared with up to ``n`` margin candles on each side."""
+    if margin is None:
+        return detect_extrema_pivots(series, n)
+    before = margin.before[-n:]
+    offset, count = len(before), len(series.candles)
+    extended = replace(series, candles=(*before, *series.candles, *margin.after[:n]))
+    return tuple(
+        replace(pivot, index=pivot.index - offset)
+        for pivot in detect_extrema_pivots(extended, n)
+        if 0 <= pivot.index - offset < count
+    )
+
+
 def _validate_scales(scales: Sequence[int]) -> tuple[int, ...]:
     if not scales:
         raise ValueError("scales must be a non-empty sequence of positive integers")
@@ -95,6 +123,7 @@ def extract_multiscale_pivots(
     *,
     keep_ties: bool = True,
     significance_filter: bool = False,
+    margin: PivotMargin | None = None,
 ) -> PivotHierarchy:
     """Extract alternating pivots across multiple N scales as a nested hierarchy.
 
@@ -112,6 +141,9 @@ def extract_multiscale_pivots(
             drop both pivots) to every scale except the smallest; the base scale stays
             unfiltered. Coarser scales are built from the filtered finer level, so nesting
             is preserved (default ``False``).
+        margin: P36 range analysis: candles around ``series`` read only by ``R-PIV-1``.
+            Alternation, ties and ``R-PIV-4`` see the pivots and candles of ``series`` alone,
+            so an extreme outside the range never replaces one inside it.
 
     Returns:
         An immutable ``PivotHierarchy`` keyed by ascending unique scales.
@@ -125,7 +157,7 @@ def extract_multiscale_pivots(
     atr = wilder_atr(series) if significance_filter else ()
 
     for n in ordered_scales:
-        raw = detect_extrema_pivots(series, n)
+        raw = _detect_in_range(series, n, margin)
         if prev_keys is not None:
             raw = tuple(p for p in raw if (p.index, p.kind) in prev_keys)
         level = enforce_alternation(raw, preserve_ties=keep_ties)
@@ -145,6 +177,7 @@ __all__ = [
     "FINE_SCALE_DIVISORS",
     "MIN_FINE_SCALE",
     "PivotHierarchy",
+    "PivotMargin",
     "extract_multiscale_pivots",
     "fine_verification_scales",
 ]

@@ -41,7 +41,9 @@ from elliottlens.scoring.ranking import DEFAULT_TOP_K, PossibleRole
 # (``legs[].source`` ``user``, no R-FRC-3); request ``strict`` is the check of 1.10; response
 # ``strict`` and ``leg_summary``. 1.12 (P35 gate): ``LBL-SHORT-LEG`` is a warning (no effect on
 # ``ok``); new warning ``LBL-PIVOT-SCALE``.
-API_SCHEMA_VERSION: str = "1.12"
+# 1.13 (P36.2): range analysis: optional ``selection`` on ``/analyze`` (response ``selection``);
+# ``ranked_counts[].possible_role`` ``triangle_4bx`` for a root triangle (R-TRI-2), only there.
+API_SCHEMA_VERSION: str = "1.13"
 
 
 class CandleIn(BaseModel):
@@ -53,6 +55,13 @@ class CandleIn(BaseModel):
     low: float
     close: float
     volume: float = Field(ge=0.0, default=0.0)
+
+
+class SelectionIn(BaseModel):
+    """P36.2 (1.13): open times of the first and last selected candle (both in ``candles``)."""
+
+    start: datetime
+    end: datetime
 
 
 class AnalyzeRequest(BaseModel):
@@ -72,6 +81,9 @@ class AnalyzeRequest(BaseModel):
     # that verify legs no R-FRC-4 scale verifies; both or neither.
     lower_candles: list[CandleIn] | None = None
     lower_interval: str | None = None
+    # P36.2 (1.13): analyze only this range; the other ``candles`` are margin that confirms
+    # pivots at its edges (R-PIV-1). ``None`` -> every candle is analyzed (no range analysis).
+    selection: SelectionIn | None = None
 
 
 class PivotOut(BaseModel):
@@ -180,6 +192,8 @@ class RankedCountOut(BaseModel):
     # R-DIA-8 (P31.1): a finished triple zigzag/combo whose end price later passed, with an
     # opposite pivot in between, is no correction: possibly wave 1 of a 3-3-3-3-3 diagonal.
     # Recent mode only; ``end_provisional`` is then false and waves 2-5 are not labeled.
+    # R-TRI-2 (P36.2): ``triangle_4bx``: a root triangle (range analysis only) is possibly a
+    # wave 4, B or X; ``end_provisional`` keeps its own meaning.
     possible_role: PossibleRole | None = None
 
 
@@ -253,6 +267,20 @@ class LowerWarningOut(BaseModel):
     message: str
 
 
+class SelectionOut(BaseModel):
+    """P36.2 (1.13): the analyzed range and the margin candles given around it.
+
+    ``margin_full`` is the number of margin candles per side every count scale can use
+    (R-PIV-1 on 4N); with fewer, pivots near that edge may be missing on the coarser scales.
+    """
+
+    start: datetime
+    end: datetime
+    margin_before: int = Field(ge=0)
+    margin_after: int = Field(ge=0)
+    margin_full: int = Field(ge=1)
+
+
 class AnalyzeResponse(BaseModel):
     """Complete analysis response returned by ``POST /analyze`` and ``GET /counts/{id}``."""
 
@@ -292,6 +320,8 @@ class AnalyzeResponse(BaseModel):
     # P27.2 (1.7): one-tick lower candle differences, in bar order (empty without lower
     # candles or when they match exactly). Information only; the analysis is unchanged.
     lower_warnings: list[LowerWarningOut] = []
+    # P36.2 (1.13): set only for a range analysis; bar 0 is then ``selection.start``.
+    selection: SelectionOut | None = None
 
     @model_validator(mode="before")
     @classmethod

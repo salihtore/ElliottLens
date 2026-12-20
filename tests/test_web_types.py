@@ -30,6 +30,7 @@ from elliottlens.api.models import (
     LowerWarningOut,
     OvershootExtremeOut,
     RankedCountOut,
+    SelectionOut,
     SessionCreateRequest,
     SessionOut,
     TentativeExtremeOut,
@@ -68,6 +69,7 @@ RESPONSES: dict[str, type[BaseModel]] = {
     "LabelCheckCountDto": LabelCheckCountOut,  # P33.4 (1.10)
     "LabelCheckPivotDto": LabelCheckPivotOut,  # P33.4 (1.10)
     "LowerWarningDto": LowerWarningOut,  # P27.2 (1.7)
+    "SelectionDto": SelectionOut,  # P36.2 (1.13)
 }
 #: Request DTOs: same keys, and ``?`` exactly where the model has a default.
 REQUESTS: dict[str, type[BaseModel]] = {
@@ -132,8 +134,9 @@ def test_schema_version_constant_matches_the_api() -> None:
     # -> 1.9 (P32.3: /labels/check legs[], inner count audit)
     # -> 1.10 (P33.4: /labels/check counts[], candles_csvs, severity info)
     # -> 1.11 (P35.2: /labels/check strict, leg source user, leg_summary)
-    # -> 1.12 (P35 gate: LBL-SHORT-LEG is a warning, new warning LBL-PIVOT-SCALE).
-    assert m.group(1) == API_SCHEMA_VERSION == "1.12"
+    # -> 1.12 (P35 gate: LBL-SHORT-LEG is a warning, new warning LBL-PIVOT-SCALE)
+    # -> 1.13 (P36.2: range analysis selection, possible_role triangle_4bx).
+    assert m.group(1) == API_SCHEMA_VERSION == "1.13"
 
 
 def test_wave_node_carries_the_optional_lower_timeframe_fields() -> None:

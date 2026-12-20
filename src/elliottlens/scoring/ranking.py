@@ -19,10 +19,12 @@ from elliottlens.parser.recursive import WaveNode, _node_sort_key
 from elliottlens.pivots.types import Pivot
 from elliottlens.scoring.composite import ScoreBreakdown, score_count
 from elliottlens.scoring.config import ScoringConfig, load_scoring_config
+from elliottlens.validators.types import StructureKind
 
 DEFAULT_TOP_K: int = 3
-PossibleRole = Literal["diagonal_wave_1"]
+PossibleRole = Literal["diagonal_wave_1", "triangle_4bx"]
 DIAGONAL_WAVE_1: PossibleRole = "diagonal_wave_1"
+TRIANGLE_4BX: PossibleRole = "triangle_4bx"
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,6 +45,7 @@ class RankedCount:
     end_provisional: bool = False
     # R-DIA-8: a finished triple structure whose end price passed after an opposite pivot is
     # no correction but possibly wave 1 of a 3-3-3-3-3 diagonal (waves 2-5 are not labeled).
+    # R-TRI-2 (P36): a root triangle (range analysis) is possibly a wave 4, B or X.
     possible_role: PossibleRole | None = None
 
 
@@ -166,6 +169,9 @@ def rank_counts(
     tie_groups = _tie_groups(ordered)
 
     def _role(node: WaveNode) -> PossibleRole | None:
+        # R-TRI-2: a root triangle exists only in a range analysis; its position is open.
+        if node.structure is StructureKind.TRIANGLE:
+            return TRIANGLE_4BX
         # R-DIA-8: judged on the pivots of the scale the root was found on.
         if candles is None or recent_scale_pivots is None or node.verification_scale is None:
             return None
@@ -185,7 +191,7 @@ def rank_counts(
             invalidated_by_price=invalidated,
             tie_group=tie_groups[idx - 1],
             end_provisional=candles is not None
-            and roles[idx - 1] is None
+            and roles[idx - 1] != DIAGONAL_WAVE_1
             and end_exceeded_after(node, pivots_by_bar, candles),
             possible_role=roles[idx - 1],
         )

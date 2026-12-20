@@ -26,8 +26,10 @@ from elliottlens.api.models import (
     RankedCountOut,
     RuleRejectionDiagnostic,
     ScoreBreakdownOut,
+    SelectionOut,
     TentativeExtremeOut,
 )
+from elliottlens.api.selection import select_range
 from elliottlens.data.schema import Candle, OHLCVSeries
 from elliottlens.data.validation import validate_ohlcv
 from elliottlens.parser.decision import FALLBACK_LABEL, ParseOutcome, analyze_pivots
@@ -52,10 +54,11 @@ from elliottlens.parser.recursive import (
 from elliottlens.parser.schema import wave_node_to_dict
 from elliottlens.pivots.multiscale import (
     PivotHierarchy,
+    PivotMargin,
     extract_multiscale_pivots,
     fine_verification_scales,
 )
-from elliottlens.pivots.scale_selection import select_pivot_scale
+from elliottlens.pivots.scale_selection import select_pivot_scale, select_range_scale
 from elliottlens.pivots.types import Pivot, PivotKind
 from elliottlens.quality.report import verification_summary
 from elliottlens.rules import RuleId
@@ -76,6 +79,7 @@ class AnalysisLevels:
         fine_levels: Pivots of each fine scale (unfiltered, like the base N).
         lower: R-FRC-5 lower timeframe candles aligned to the analyzed ones; ``None``
             without lower candles (behaviour unchanged).
+        range_analysis: P36 range analysis: a root triangle is valid (R-TRI-2).
     """
 
     base_scale: int
@@ -84,6 +88,7 @@ class AnalysisLevels:
     fine_scales: tuple[int, ...]
     fine_levels: Mapping[int, tuple[Pivot, ...]]
     lower: LowerTimeframe | None = None
+    range_analysis: bool = False
 
     def lower_verifier(self, max_depth: int) -> LowerTimeframeVerifier | None:
         """R-FRC-5 verifier for these levels (R-PIV-6 scope: outside bars of every scale)."""
@@ -135,6 +140,7 @@ def analysis_levels(
     significance_filter: bool = True,
     fine_verification: bool = True,
     lower: LowerTimeframeInput | None = None,
+    margin: PivotMargin | None = None,
 ) -> AnalysisLevels:
     """Extract the pivot levels ``run_analysis`` uses for base scale ``base_scale``.
 
@@ -143,25 +149,38 @@ def analysis_levels(
     (unfiltered, like the base N) so the count levels above stay untouched.
     R-FRC-5: ``lower`` (validated lower candles and their interval) is aligned to ``series``
     and pivoted with the R-FRC-4 numbers of ``base_scale`` (``align_lower_timeframe``).
+    P36: ``margin`` (possibly empty) makes this a range analysis of ``series``; its candles
+    only confirm pivots at the edges (R-PIV-1).
 
     Raises:
         LowerTimeframeError: unusable lower candles (coded).
     """
+    range_analysis = margin is not None
     lower_tf = (
         None
         if lower is None
-        else align_lower_timeframe(series, lower.series, lower.interval, base_scale=base_scale)
+        else align_lower_timeframe(
+            series,
+            lower.series,
+            lower.interval,
+            base_scale=base_scale,
+            range_analysis=range_analysis,
+        )
     )
     scales = tuple(base_scale * multiplier for multiplier in RECENT_SCALE_MULTIPLIERS)
     hierarchy = extract_multiscale_pivots(
-        series, scales, significance_filter=significance_filter
+        series, scales, significance_filter=significance_filter, margin=margin
     )
     fine_scales = fine_verification_scales(base_scale) if fine_verification else ()
     fine_levels: dict[int, tuple[Pivot, ...]] = {}
     if fine_scales:
-        fine_hierarchy = extract_multiscale_pivots(series, (*fine_scales, base_scale))
+        fine_hierarchy = extract_multiscale_pivots(
+            series, (*fine_scales, base_scale), margin=margin
+        )
         fine_levels = {scale: fine_hierarchy.at_scale(scale) for scale in fine_scales}
-    return AnalysisLevels(base_scale, scales, hierarchy, fine_scales, fine_levels, lower_tf)
+    return AnalysisLevels(
+        base_scale, scales, hierarchy, fine_scales, fine_levels, lower_tf, range_analysis
+    )
 
 
 def parse_levels(
@@ -192,6 +211,7 @@ def parse_levels(
                 *fine_descending,
             ),
             lower_verifier=lower_verifier,
+            allow_root_triangle=levels.range_analysis,
         )
         for position, scale in enumerate(scales)
     ]
@@ -346,6 +366,7 @@ def structural_analysis(
             levels.pivots_by_scale,
             max_depth=max_depth,
             count_scales=scales,
+            allow_root_triangle=levels.range_analysis,
             start_bars=(
                 None
                 if mode == "recent"
@@ -421,8 +442,15 @@ def prepare_lower(
 
 
 def base_scale_for(request: AnalyzeRequest, series: OHLCVSeries) -> int:
-    """R-PIV-5: the automatic base scale only when the user gave no N."""
-    return select_pivot_scale(series) if request.pivot_scale is None else request.pivot_scale
+    """R-PIV-5: the automatic base scale only when the user gave no N.
+
+    For a range analysis ``series`` is the selection and N follows its length (P36).
+    """
+    if request.pivot_scale is not None:
+        return request.pivot_scale
+    if request.selection is not None:
+        return select_range_scale(len(series))
+    return select_pivot_scale(series)
 
 
 def _ensure_utc(ts: datetime) -> datetime:
@@ -448,9 +476,21 @@ def _deterministic_count_id(request: AnalyzeRequest) -> str:
             "lower_candles": _candle_rows(request.lower_candles),
         }
     )
+    # P36.2: likewise the selection.
+    selection: dict[str, object] = (
+        {}
+        if request.selection is None
+        else {
+            "selection": [
+                _ensure_utc(request.selection.start).isoformat(),
+                _ensure_utc(request.selection.end).isoformat(),
+            ]
+        }
+    )
     canonical = json.dumps(
         {
             **lower,
+            **selection,
             "symbol": request.symbol,
             "timeframe": request.timeframe,
             "analysis_mode": request.analysis_mode,
@@ -490,8 +530,21 @@ def run_analysis(
     P20.2: ``prepare_series`` -> ``analysis_levels`` -> ``structural_analysis`` (pivots only)
     -> ``assemble_analysis`` (candles); the live sessions reuse the structural part while no
     new pivot is confirmed.
+
+    P36.2 (range analysis): with ``request.selection`` only the selected candles are analyzed
+    (bar 0 = its first candle). N is ``select_range_scale`` of the selection (R-PIV-5) unless
+    given, and a root triangle is valid (R-TRI-2). Raises ``SelectionError`` (coded).
     """
     series = prepare_series(request)
+    selected = (
+        None
+        if request.selection is None
+        else select_range(
+            series, _ensure_utc(request.selection.start), _ensure_utc(request.selection.end)
+        )
+    )
+    if selected is not None:
+        series = selected.series
     if lower_candles is None and lower_interval is None:
         lower_candles, lower_interval = request.lower_candles, request.lower_interval
     lower = prepare_lower(
@@ -505,6 +558,7 @@ def run_analysis(
         significance_filter=significance_filter,
         fine_verification=fine_verification,
         lower=lower,
+        margin=None if selected is None else selected.margin,
     )
     if progress_callback is not None:
         progress_callback(len(series), len(series), "mumları_tarama")
@@ -515,7 +569,20 @@ def run_analysis(
         max_depth=request.max_depth,
         truncated_start=request.truncated_start,
     )
-    return assemble_analysis(request, series, levels, structure)
+    response = assemble_analysis(request, series, levels, structure)
+    if selected is None:
+        return response
+    return response.model_copy(
+        update={
+            "selection": SelectionOut(
+                start=series.candles[0].timestamp,
+                end=series.candles[-1].timestamp,
+                margin_before=len(selected.margin.before),
+                margin_after=len(selected.margin.after),
+                margin_full=max(levels.count_scales),
+            )
+        }
+    )
 
 
 def assemble_analysis(

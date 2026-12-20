@@ -23,6 +23,7 @@ import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from enum import StrEnum
+from functools import partial
 from itertools import pairwise, product
 from typing import Literal
 
@@ -185,6 +186,20 @@ _FAMILIES: tuple[_Family, ...] = (
     _Family(StructureKind.DOUBLE_COMBO, DOUBLE_LABELS, DOUBLE_POSITIONS, ("C",) * 3,
             is_double_combo),
 )
+
+
+def _families(allow_root_triangle: bool) -> tuple[_Family, ...]:
+    """``_FAMILIES``; R-TRI-2 exceptions (P36): a triangle of unknown position is allowed."""
+    if not allow_root_triangle:
+        return _FAMILIES
+    return tuple(
+        replace(f, validate=partial(is_triangle, allow_root=True))
+        if f.structure is StructureKind.TRIANGLE
+        else f
+        for f in _FAMILIES
+    )
+
+
 _FAMILY_ORDER: dict[StructureKind, int] = {
     StructureKind.IMPULSE: 0,
     StructureKind.DIAGONAL: 1,
@@ -349,7 +364,9 @@ class _ScaleSearch:
         finer: tuple[tuple[Pivot, ...], ...],
         max_depth: int,
         lower_verifier: LegVerifier | None = None,
+        allow_root_triangle: bool = False,
     ) -> None:
+        self.families = _families(allow_root_triangle)
         self.scale = scale
         self.pivots = pivots
         self.max_depth = max_depth
@@ -363,7 +380,7 @@ class _ScaleSearch:
     def candidates(
         self, start: int, end: int, wave_position: WavePosition | None = None
     ) -> Iterator[NearMiss]:
-        for family in _FAMILIES:
+        for family in self.families:
             for bounds in _groupings(self.pivots, start, end, len(family.labels)):
                 yield self._evaluate(family, bounds, wave_position)
 
@@ -518,6 +535,7 @@ def search_near_misses(
     clock_ceiling_s: float | None = NEAR_MISS_CLOCK_CEILING_S,
     clock: Callable[[], float] = time.perf_counter,
     max_range_pivots: int = MAX_NEAR_MISS_PIVOTS,
+    allow_root_triangle: bool = False,
 ) -> NearMissSearch:
     """Return the best rejected candidates ending at each count scale's last pivot.
 
@@ -539,6 +557,8 @@ def search_near_misses(
             output never depends on machine speed.
         clock: Monotonic clock in seconds (injectable for tests).
         max_range_pivots: Largest range searched on one scale (search bound).
+        allow_root_triangle: R-TRI-2 range analysis exception (P36): a triangle candidate's
+            unknown position is no violation.
 
     Returns:
         Candidates with at least one violation, and whether the budget truncated the search.
@@ -565,7 +585,9 @@ def search_near_misses(
             if len(pivots) < MIN_RANGE_PIVOTS:
                 continue
             finer = tuple(tuple(pivots_by_scale[s]) for s in reversed(scales) if s < scale)
-            search = _ScaleSearch(scale, pivots, finer, max_depth)
+            search = _ScaleSearch(
+                scale, pivots, finer, max_depth, allow_root_triangle=allow_root_triangle
+            )
             end = len(pivots) - 1
             wanted = None if start_bars is None else set(start_bars)
             starts = [

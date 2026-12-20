@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import replace
+from functools import partial
 
 from elliottlens.parser.invalidation import invalidation_breached_by_own_legs
 from elliottlens.parser.recursive import (
@@ -63,7 +64,9 @@ _VALIDATORS: dict[StructureKind, Callable[[Wave], Result]] = {
     StructureKind.DIAGONAL: is_diagonal,
     StructureKind.ZIGZAG: is_zigzag,
     StructureKind.FLAT: is_flat,
-    StructureKind.TRIANGLE: is_triangle,
+    # R-TRI-2 (P36): a triangle of unknown position reaches this module only when the parser
+    # allowed it (range analysis); every other position is judged as usual.
+    StructureKind.TRIANGLE: partial(is_triangle, allow_root=True),
     StructureKind.DOUBLE_ZIGZAG: is_double_zigzag,
     StructureKind.TRIPLE_ZIGZAG: is_triple_zigzag,
     StructureKind.DOUBLE_COMBO: is_double_combo,

@@ -103,6 +103,7 @@ def analyze_pivots(
     truncated_start: bool = False,
     sub_scales: Sequence[Sequence[Pivot]] = (),
     lower_verifier: LegVerifier | None = None,
+    allow_root_triangle: bool = False,
 ) -> ParseOutcome:
     """Run the full rule-based Elliott Wave decision procedure over ``pivots``.
 
@@ -125,6 +126,8 @@ def analyze_pivots(
             ``pivots`` (R-FRC-4). Without them, atomic legs stay base degree and unverified.
         lower_verifier: R-FRC-5 lower timeframe verifier for legs no R-FRC-4 scale verifies;
             ``None`` without lower candles.
+        allow_root_triangle: R-TRI-2 range analysis exception (P36): a count itself may be a
+            triangle.
 
     Returns:
         An immutable ``ParseOutcome``.
@@ -140,6 +143,7 @@ def analyze_pivots(
         max_counts_per_span=max_counts_per_span,
         sub_scales=sub_scales,
         lower_verifier=lower_verifier,
+        allow_root_triangle=allow_root_triangle,
     )
 
     unique_counts: dict[tuple[object, ...], WaveNode] = {}

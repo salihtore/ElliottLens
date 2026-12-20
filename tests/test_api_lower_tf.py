@@ -81,8 +81,8 @@ def _leg_timeframes(response_json):
 def test_schema_version_is_1_6_or_later() -> None:
     # 1.6 (P25.3) introduced these fields; 1.7 (P27.2, one-tick lower_warnings) and
     # 1.8 (P31.1, possible_role + the four complex structures) and 1.9 (P32.3, leg sources of
-    # /labels/check), 1.10 (P33.4, its counts[]), 1.11 and 1.12 (P35) keep them.
-    assert API_SCHEMA_VERSION == "1.12"
+    # /labels/check), 1.10 (P33.4, its counts[]), 1.11 and 1.12 (P35), 1.13 (P36) keep them.
+    assert API_SCHEMA_VERSION == "1.13"
 
 
 def test_health_reports_version_and_schema(tmp_path: Path) -> None:
