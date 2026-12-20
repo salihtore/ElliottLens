@@ -78,6 +78,10 @@ def test_roadmap_phase_order_is_preserved() -> None:
     ]
 
 
+def test_roadmap_phase_38_tasks_are_parseable() -> None:
+    assert [tid for _, tid, _ in _phases()["P38"]] == ["P38.1", "P38.2", "P38.3", "P38.4"]
+
+
 def test_roadmap_phase_37_tasks_are_parseable() -> None:
     assert [tid for _, tid, _ in _phases()["P37"]] == ["P37.0", "P37.1", "P37.2"]
 

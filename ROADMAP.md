@@ -370,15 +370,17 @@ Kısıtlar (insan, 2026-12-20): dal `feat/p37-unverified` (`feat/p36-range` ucun
 - [x] P37.2 Ölçüm (sahte pozitif, bulma, gürültü, süre) ve kapı taslağı `docs/gates/P37.md`; betik `exp/p37-measure` dalında — kabul: taslak + `--full` yeşil.
 Kabul testi (insan): `docs/gates/P37.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.
 
-## Faz 38 — Unverified filtreleri ve eşit fitil varyant sınırı: ölçüm (P12'den önce)
-Amaç: P37 listesini daraltan filtrelerin ve eşit fitil (R-PIV-2) varyant sayısına konacak üst sınır seçeneklerinin bedelini ölçmek; seçimi insan yapar.
-Sıra (insan): P36 ve P37 onayı beklerken, `feat/p37-unverified` ucundan ayrı dalda yürütülür.
-Kısıtlar (insan, 2026-12-21): dal `feat/p38-variants`; bu dala yalnızca ROADMAP, raporlar ve (insan kararı) faz sırası testi girer. Ürün kodu değişmez; filtreler ve seçenekler yalnızca betikte (`exp/p37-filters`, `exp/p38-variants`). `verify --full` yok. Dosya değişikliği yalnızca Edit/Write ile. Kural belgesine dokunulmaz. Push/PR yok.
+## Faz 38 — Eşit fitil varyant sınırı ve unverified listesinin daraltılması (P12'den önce)
+Amaç: eşit fitil (R-PIV-2) varyantlarının sayısı bir sayım ölçeğinde sınırlansın, istek her veride bitsin; P37'nin unverified listesi okunur boya insin ve yasak adlı adaylar uyarıyla gösterilsin.
+Ölçüm (yapıldı, 2026-12-21): `docs/gates/P38_olcum.md` (dal `feat/p38-variants`, betikler `exp/p37-filters`, `exp/p38-variants`).
+Kararlar (insan, 2026-12-21): 1) Unverified listesi: aynı ilk ve son pivotta, aynı yapıda yalnızca en yüksek puanlı aday (F5), ardından ilk 10; `total_unverified_counts` F5 sonrası toplam. 2) Yasak adlı adaylar uyarıyla kalır: her adayda `verified_same_endpoints` (filtre değil). 3) V6: sayım ölçeğinde varyant çarpımı ≤ 1024 ise hepsi; aşarsa her grubun ilk mumu ve `variants_truncated: true`; çarpım erken durdurmayla, tek sabit `VARIANT_LIMIT = 1024`. 4) Unverified arama bütçesi 2M adımda kalır.
+Kısıtlar (insan): dal `feat/p38-limits` (`feat/p38-variants` ucundan), push/PR yok; GATE P38'de dur. Kural belgesinde tek seferlik izinle yalnızca R-PIV-2 cümlesi, koruma prosedürüyle; R-DEC-2a TODO(user) kalır. Dosya değişikliği yalnızca Edit/Write ile. Görev içinde yalnızca ilgili testler; `verify --full` kapıda bir kez. Aynı test 3 kez kalırsa dur.
 
-- [x] P38.1 A: unverified listesi filtreleri F1–F6 ve kombinasyonları (arama bütçesi 10 kat; gürültü, çizili sayımlar, fikstürler, süre); betik `exp/p37-filters` — kabul: rapordaki A tablosu.
-- [x] P38.2 B: eşit fitil varyant dağılımı ve üst sınır seçenekleri V1–V6 (49 isteklik eşitlik, çizili sayımlar, fikstürler, süre); betik `exp/p38-variants` — kabul: rapordaki B tablosu.
-- [x] P38.3 Rapor `docs/gates/P38_olcum.md`: öneriler, insanın vereceği kararlar, P37'nin iki açık sorusu bu verilerle — kabul: rapor.
-Kabul testi (insan): `docs/gates/P38_olcum.md`'yi oku ve kararları ver.
+- [x] P38.1 Kural belgesi: R-PIV-2'nin sonuna insanın cümlesi (koruma kaldır → ekle → geri koy, sha256'lar, deneme Edit'i reddedilir); metin testi — kabul: metin testi.
+- [ ] P38.2 V6: varyant çarpımı erken durdurmayla, `VARIANT_LIMIT = 1024`, eşik üstünde grubun ilk mumu, `variants_truncated` — kabul: eşik altı/üstü, taşma yok, bayrak, deterministik sonuç testleri.
+- [ ] P38.3 Unverified listesi: F5, ardından ilk 10; `total_unverified_counts` F5 sonrası; `verified_same_endpoints` — kabul: test.
+- [ ] P38.4 API şema sürümü 1.14 → 1.15 (`variants_truncated`, `verified_same_endpoints`), `analysis_api.md`, `web/src/types.ts`, `test_web_types`; kabul ölçümleri ve kapı taslağı `docs/gates/P38.md` — kabul: test + taslak + `--full` yeşil.
+Kabul testi (insan): `docs/gates/P38.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.
 
 ## Faz 12 — Profesyonel arayüz
 
