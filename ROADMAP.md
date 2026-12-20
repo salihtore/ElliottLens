@@ -367,7 +367,7 @@ Kısıtlar (insan, 2026-12-20): dal `feat/p37-unverified` (`feat/p36-range` ucun
 
 - [x] P37.0 SOL 15m c1 etiketini güncel kümeden ve P31 kümesinden çıkar (insan kararı: R-DIA-3 ile çelişiyor); eski raporların koşulu anlık görüntü ve sha256 ile sabit — kabul: eski yeniden üretim testleri aynı beklentiyle geçer.
 - [x] P37.1 `/analyze` ve `/analysis-jobs`: isteğe bağlı `include_unverified` (varsayılan false); true ise yanıtta ayrı `unverified_counts` listesi (tek engeli R-FRC-3 olan adaylar, takılan bacaklar ve nedenleri). API şema sürümü 1.13 → 1.14, `analysis_api.md`, `web/src/types.ts` — kabul: test; P36'daki 49 istekte ana sonuç birebir aynı.
-- [ ] P37.2 Ölçüm (sahte pozitif, bulma, gürültü, süre) ve kapı taslağı `docs/gates/P37.md`; betik `exp/p37-measure` dalında — kabul: taslak + `--full` yeşil.
+- [x] P37.2 Ölçüm (sahte pozitif, bulma, gürültü, süre) ve kapı taslağı `docs/gates/P37.md`; betik `exp/p37-measure` dalında — kabul: taslak + `--full` yeşil.
 Kabul testi (insan): `docs/gates/P37.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.
 
 ## Faz 12 — Profesyonel arayüz
