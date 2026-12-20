@@ -366,7 +366,7 @@ Sıra (insan): Faz 36'nın ucundan ayrı dalda, Faz 36 onayı beklerken yürüt�
 Kısıtlar (insan, 2026-12-20): dal `feat/p37-unverified` (`feat/p36-range` ucundan), push/PR yok; GATE P37'de dur. Varsayılan davranış değişmez: ana liste, puan ve sıra birebir aynı. Kural belgesine dokunulmaz; gereken kural metni raporda `TODO(user)` olarak önerilir. Görev içinde yalnızca ilgili testler; `scripts/verify.py --full` yalnızca kapıda bir kez. Aynı test 3 kez kalırsa dur. Kapsam dışı (yalnızca raporlanır): eşit fitil varyant üst sınırı, alt TF ölçek zinciri, R-PIV-6.
 
 - [x] P37.0 SOL 15m c1 etiketini güncel kümeden ve P31 kümesinden çıkar (insan kararı: R-DIA-3 ile çelişiyor); eski raporların koşulu anlık görüntü ve sha256 ile sabit — kabul: eski yeniden üretim testleri aynı beklentiyle geçer.
-- [ ] P37.1 `/analyze` ve `/analysis-jobs`: isteğe bağlı `include_unverified` (varsayılan false); true ise yanıtta ayrı `unverified_counts` listesi (tek engeli R-FRC-3 olan adaylar, takılan bacaklar ve nedenleri). API şema sürümü 1.13 → 1.14, `analysis_api.md`, `web/src/types.ts` — kabul: test; P36'daki 49 istekte ana sonuç birebir aynı.
+- [x] P37.1 `/analyze` ve `/analysis-jobs`: isteğe bağlı `include_unverified` (varsayılan false); true ise yanıtta ayrı `unverified_counts` listesi (tek engeli R-FRC-3 olan adaylar, takılan bacaklar ve nedenleri). API şema sürümü 1.13 → 1.14, `analysis_api.md`, `web/src/types.ts` — kabul: test; P36'daki 49 istekte ana sonuç birebir aynı.
 - [ ] P37.2 Ölçüm (sahte pozitif, bulma, gürültü, süre) ve kapı taslağı `docs/gates/P37.md`; betik `exp/p37-measure` dalında — kabul: taslak + `--full` yeşil.
 Kabul testi (insan): `docs/gates/P37.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.
 

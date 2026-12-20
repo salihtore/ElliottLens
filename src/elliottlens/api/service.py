@@ -28,6 +28,8 @@ from elliottlens.api.models import (
     ScoreBreakdownOut,
     SelectionOut,
     TentativeExtremeOut,
+    UnverifiedCountOut,
+    UnverifiedLegOut,
 )
 from elliottlens.api.selection import select_range
 from elliottlens.data.schema import Candle, OHLCVSeries
@@ -46,12 +48,20 @@ from elliottlens.parser.lower_tf import (
 )
 from elliottlens.parser.near_miss import NearMiss, TruncatedReason, search_near_misses
 from elliottlens.parser.recursive import (
+    RecursiveParser,
     RuleRejectionStat,
     WaveNode,
     same_bar_high_low_bars,
     without_outside_bars,
 )
 from elliottlens.parser.schema import wave_node_to_dict
+from elliottlens.parser.unverified import (
+    ParsedScale,
+    UnverifiedCount,
+    UnverifiedSearch,
+    explain_legs,
+    search_unverified,
+)
 from elliottlens.pivots.multiscale import (
     PivotHierarchy,
     PivotMargin,
@@ -62,7 +72,8 @@ from elliottlens.pivots.scale_selection import select_pivot_scale, select_range_
 from elliottlens.pivots.types import Pivot, PivotKind
 from elliottlens.quality.report import verification_summary
 from elliottlens.rules import RuleId
-from elliottlens.scoring.ranking import RankingOutcome, rank_counts
+from elliottlens.scoring.ranking import RankedCount, RankingOutcome, rank_counts
+from elliottlens.validators.types import MOTIVE_STRUCTURES
 
 RECENT_SCALE_MULTIPLIERS: tuple[int, ...] = (1, 2, 4)
 
@@ -189,12 +200,20 @@ def parse_levels(
     mode: Literal["recent", "full"],
     max_depth: int,
     truncated_start: bool = False,
+    parsed: list[ParsedScale] | None = None,
 ) -> ParseOutcome:
     """Parse every count scale of ``levels`` (pivots only; no candle is read).
 
     R-FRC-4: legs atomic on one scale are verified with the finer scales, down to the fine
     verification scales; count levels stay N, 2N, 4N. Reads ``levels.structural()``.
+    P37: ``parsed`` collects each scale's parser after its parse (the outcome is the same).
     """
+
+    def keep(scale: int) -> Callable[[RecursiveParser, tuple[Pivot, ...]], None] | None:
+        if parsed is None:
+            return None
+        return lambda parser, pivots: parsed.append(ParsedScale(scale, pivots, parser))
+
     levels = levels.structural()
     scales, hierarchy = levels.count_scales, levels.hierarchy
     fine_descending = tuple(levels.fine_levels[s] for s in reversed(levels.fine_scales))
@@ -212,6 +231,7 @@ def parse_levels(
             ),
             lower_verifier=lower_verifier,
             allow_root_triangle=levels.range_analysis,
+            on_parsed=keep(scale),
         )
         for position, scale in enumerate(scales)
     ]
@@ -318,6 +338,8 @@ class StructuralAnalysis:
     near_misses: tuple[NearMiss, ...]
     near_misses_truncated: bool
     near_misses_truncated_reason: TruncatedReason | None
+    # P37: candidates whose only violation is R-FRC-3; ``None`` when not asked for.
+    unverified: UnverifiedSearch | None = None
     # Memo of ``deepen`` (pure in the node and the levels), keyed by ``id`` of a node of
     # ``outcome.counts`` (kept alive by ``outcome``; hashing a whole tree per lookup is slow).
     _deepened: dict[int, WaveNode] = field(default_factory=dict)
@@ -347,14 +369,22 @@ def structural_analysis(
     mode: Literal["recent", "full"],
     max_depth: int,
     truncated_start: bool = False,
+    include_unverified: bool = False,
 ) -> StructuralAnalysis:
     """Parse ``levels`` and, without a valid count, search the near misses (P13.2, R-DEC-2).
 
     Reads only ``levels.structural()`` (kept as ``StructuralAnalysis.levels``).
+    ``include_unverified`` (P37) also searches the candidates whose only violation is R-FRC-3;
+    nothing else of the result changes.
     """
     levels = levels.structural()
+    parsed: list[ParsedScale] | None = [] if include_unverified else None
     outcome = parse_levels(
-        levels, mode=mode, max_depth=max_depth, truncated_start=truncated_start
+        levels,
+        mode=mode,
+        max_depth=max_depth,
+        truncated_start=truncated_start,
+        parsed=parsed,
     )
     near_misses: tuple[NearMiss, ...] = ()
     truncated = False
@@ -374,8 +404,27 @@ def structural_analysis(
             ),
         )
         near_misses, truncated, reason = search.candidates, search.truncated, search.truncated_reason
+    unverified = (
+        None
+        if parsed is None
+        else search_unverified(
+            parsed,
+            mode=mode,
+            max_depth=max_depth,
+            allow_root_triangle=levels.range_analysis,
+            known=outcome.counts,
+        )
+    )
     return StructuralAnalysis(
-        levels, mode, max_depth, truncated_start, outcome, near_misses, truncated, reason
+        levels,
+        mode,
+        max_depth,
+        truncated_start,
+        outcome,
+        near_misses,
+        truncated,
+        reason,
+        unverified,
     )
 
 
@@ -487,10 +536,15 @@ def _deterministic_count_id(request: AnalyzeRequest) -> str:
             ]
         }
     )
+    # P37.1: likewise the flag (the stored response differs).
+    unverified: dict[str, object] = (
+        {"include_unverified": True} if request.include_unverified else {}
+    )
     canonical = json.dumps(
         {
             **lower,
             **selection,
+            **unverified,
             "symbol": request.symbol,
             "timeframe": request.timeframe,
             "analysis_mode": request.analysis_mode,
@@ -568,8 +622,19 @@ def run_analysis(
         mode=request.analysis_mode,
         max_depth=request.max_depth,
         truncated_start=request.truncated_start,
+        include_unverified=request.include_unverified,
     )
     response = assemble_analysis(request, series, levels, structure)
+    if structure.unverified is not None:
+        response = response.model_copy(
+            update={
+                "unverified_counts": unverified_counts(
+                    series, levels, structure, top_k=request.top_k
+                ),
+                "total_unverified_counts": len(structure.unverified.candidates),
+                "unverified_truncated": structure.unverified.truncated,
+            }
+        )
     if selected is None:
         return response
     return response.model_copy(
@@ -583,6 +648,89 @@ def run_analysis(
             )
         }
     )
+
+
+def rank_unverified(
+    series: OHLCVSeries,
+    levels: AnalysisLevels,
+    structure: StructuralAnalysis,
+    *,
+    top_k: int | None,
+) -> list[tuple[RankedCount, UnverifiedCount]]:
+    """P37: ``structure``'s unverified candidates in the order of the counts (``rank_parsed``).
+
+    Their own ranking: the counts and their ranks are not touched. ``top_k`` ``None`` = all.
+    """
+    found = () if structure.unverified is None else structure.unverified.candidates
+    if not found:
+        return []
+    by_key = {(item.node.structure, item.node.pivot_indices): item for item in found}
+    ranking = rank_parsed(
+        series,
+        levels,
+        ParseOutcome(
+            status="counted",
+            counts=tuple(item.node for item in found),
+            fallback_label=None,
+            tentative=False,
+        ),
+        mode=structure.mode,
+        top_k=top_k,
+    )
+    return [(rc, by_key[rc.count.structure, rc.count.pivot_indices]) for rc in ranking.ranked_counts]
+
+
+def unverified_counts(
+    series: OHLCVSeries,
+    levels: AnalysisLevels,
+    structure: StructuralAnalysis,
+    *,
+    top_k: int,
+) -> list[UnverifiedCountOut]:
+    """P37.1: the best ``top_k`` unverified candidates with the reason of each unverified leg."""
+    ranked = rank_unverified(series, levels, structure, top_k=top_k)
+    verifier = structure.levels.lower_verifier(structure.max_depth)
+    out = []
+    for rc, item in ranked:
+        reasons = {
+            leg.start_bar: leg
+            for leg in explain_legs(item, structure.pivots_by_scale, verifier)
+        }
+        legs = []
+        for leg in item.candidate.legs:
+            why = reasons.get(leg.start_bar)
+            legs.append(
+                UnverifiedLegOut(
+                    label=leg.label,
+                    start_bar=leg.start_bar,
+                    end_bar=leg.end_bar,
+                    wanted="motive" if leg.structure in MOTIVE_STRUCTURES else "corrective",
+                    verified=leg.verified,
+                    structure=leg.structure.value if leg.verified else None,
+                    reason=None if why is None else why.reason,
+                    rule_id=None if why is None else why.rule_id.value,
+                    message=None if why is None else why.message,
+                )
+            )
+        out.append(
+            UnverifiedCountOut(
+                rank=rc.rank,
+                structure=rc.count.structure.value,
+                scale=item.scale,
+                pivot_indices=list(rc.count.pivot_indices),
+                score=rc.score_breakdown.total,
+                invalidation=InvalidationOut(
+                    price=rc.invalidation.price,
+                    rule_id=rc.invalidation.rule_id.value,
+                    reason=rc.invalidation.reason,
+                ),
+                invalidated_by_price=rc.invalidated_by_price,
+                possible_role=rc.possible_role,
+                unverified_leg_count=item.unverified_legs,
+                legs=legs,
+            )
+        )
+    return out
 
 
 def assemble_analysis(
@@ -977,7 +1125,9 @@ __all__ = [
     "prepare_series",
     "rank_levels",
     "rank_parsed",
+    "rank_unverified",
     "run_analysis",
     "structural_analysis",
     "tentative_extreme",
+    "unverified_counts",
 ]

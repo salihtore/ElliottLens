@@ -1,8 +1,8 @@
 export type PivotKind = "H" | "L";
 export type ReviewDecision = "approve" | "reject" | "correct";
 
-/** API schema version these types describe (P23.4, P24.6, P25.3, P27.2, P31.1, P32.3, P33.4, P36.2; `api_schema_version` in responses). */
-export const API_SCHEMA_VERSION = "1.13";
+/** API schema version these types describe (P23.4, P24.6, P25.3, P27.2, P31.1, P32.3, P33.4, P36.2, P37.1; `api_schema_version` in responses). */
+export const API_SCHEMA_VERSION = "1.14";
 
 export interface CandleDto {
   timestamp: string;
@@ -164,6 +164,58 @@ export interface AnalyzeResponseDto {
   lower_warnings?: LowerWarningDto[];
   /** P36.2 (1.13): the analyzed range of a range analysis (bar 0 = its start); else null. */
   selection?: SelectionDto | null;
+  /**
+   * P37.1 (1.14): candidates whose only obstacle is R-FRC-3 (a leg's inner structure is not
+   * verified), best top_k; null unless the request had include_unverified: true. NOT counts:
+   * never draw them as a count; ranked_counts, scores and order do not depend on them.
+   */
+  unverified_counts?: UnverifiedCountDto[] | null;
+  /** P37.1 (1.14): all candidates found (a minimum when unverified_truncated); else null. */
+  total_unverified_counts?: number | null;
+  /** P37.1 (1.14): true = the search bound was reached (narrower ranges not searched). */
+  unverified_truncated?: boolean | null;
+}
+
+/**
+ * P37.1 (1.14): body field of `POST /analyze` and `POST /analysis-jobs` (default false).
+ * true adds unverified_counts to the response; every other field stays the same.
+ */
+export interface AnalyzeUnverifiedOptionDto {
+  include_unverified?: boolean;
+}
+
+/** P37.1 (1.14): why a leg is unverified (see docs/contracts/analysis_api.md). */
+export type UnverifiedReason =
+  | "LEG_TOO_SHORT"
+  | "NO_INNER_PIVOT"
+  | "OUTSIDE_BAR"
+  | "INNER_COUNT_NOT_VERIFIED";
+
+/** P37.1 (1.14): one leg of an unverified candidate; reason fields are null when verified. */
+export interface UnverifiedLegDto {
+  label: string;
+  start_bar: number;
+  end_bar: number;
+  wanted: "motive" | "corrective";
+  verified: boolean;
+  structure: string | null;
+  reason: UnverifiedReason | null;
+  rule_id: string | null;
+  message: string | null;
+}
+
+/** P37.1 (1.14): "inner structure not verified" candidate; rank orders this list only. */
+export interface UnverifiedCountDto {
+  rank: number;
+  structure: string;
+  scale: number;
+  pivot_indices: number[];
+  score: number;
+  invalidation: InvalidationDto;
+  invalidated_by_price: boolean;
+  possible_role?: "diagonal_wave_1" | "triangle_4bx" | null;
+  unverified_leg_count: number;
+  legs: UnverifiedLegDto[];
 }
 
 /** P36.2 (1.13): analyzed range and the margin candles sent around it (margin_full = 4N). */

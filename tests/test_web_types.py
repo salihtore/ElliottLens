@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from typing import get_args
 
 import pytest
 from pydantic import BaseModel
@@ -34,8 +35,11 @@ from elliottlens.api.models import (
     SessionCreateRequest,
     SessionOut,
     TentativeExtremeOut,
+    UnverifiedCountOut,
+    UnverifiedLegOut,
 )
 from elliottlens.api.sessions import SESSION_ERROR_CODES
+from elliottlens.parser.unverified import UnverifiedReason
 
 ROOT = Path(__file__).resolve().parent.parent
 #: LF-normalized (a CRLF checkout would break the ``$`` anchors).
@@ -70,6 +74,8 @@ RESPONSES: dict[str, type[BaseModel]] = {
     "LabelCheckPivotDto": LabelCheckPivotOut,  # P33.4 (1.10)
     "LowerWarningDto": LowerWarningOut,  # P27.2 (1.7)
     "SelectionDto": SelectionOut,  # P36.2 (1.13)
+    "UnverifiedCountDto": UnverifiedCountOut,  # P37.1 (1.14)
+    "UnverifiedLegDto": UnverifiedLegOut,  # P37.1 (1.14)
 }
 #: Request DTOs: same keys, and ``?`` exactly where the model has a default.
 REQUESTS: dict[str, type[BaseModel]] = {
@@ -136,7 +142,16 @@ def test_schema_version_constant_matches_the_api() -> None:
     # -> 1.11 (P35.2: /labels/check strict, leg source user, leg_summary)
     # -> 1.12 (P35 gate: LBL-SHORT-LEG is a warning, new warning LBL-PIVOT-SCALE)
     # -> 1.13 (P36.2: range analysis selection, possible_role triangle_4bx).
-    assert m.group(1) == API_SCHEMA_VERSION == "1.13"
+    # -> 1.14 (P37.1: include_unverified, unverified_counts).
+    assert m.group(1) == API_SCHEMA_VERSION == "1.14"
+
+
+def test_unverified_option_and_reasons_match_the_api() -> None:
+    assert _interfaces()["AnalyzeUnverifiedOptionDto"] == {"include_unverified": (True, "boolean")}
+    m = re.search(r"^export type UnverifiedReason =\n?(.*?);$", TYPES_TS, re.MULTILINE | re.DOTALL)
+    assert m is not None
+    reasons = set(re.findall(r'"([A-Z_]+)"', m.group(1)))
+    assert reasons == set(get_args(UnverifiedReason))
 
 
 def test_wave_node_carries_the_optional_lower_timeframe_fields() -> None:

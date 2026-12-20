@@ -365,15 +365,19 @@ class _ScaleSearch:
         max_depth: int,
         lower_verifier: LegVerifier | None = None,
         allow_root_triangle: bool = False,
+        parser: RecursiveParser | None = None,
     ) -> None:
+        """``parser`` (P37): one that already parsed ``pivots`` (its memo is reused)."""
         self.families = _families(allow_root_triangle)
         self.scale = scale
         self.pivots = pivots
         self.max_depth = max_depth
-        self.parser = RecursiveParser(
-            max_depth=max_depth, sub_scales=finer, lower_verifier=lower_verifier
-        )
-        self.parser.prepare(pivots)
+        if parser is None:
+            parser = RecursiveParser(
+                max_depth=max_depth, sub_scales=finer, lower_verifier=lower_verifier
+            )
+            parser.prepare(pivots)
+        self.parser = parser
         self.by_bar = self.parser.pivots_by_bar
         self.by_bar.update({p.index: p for p in pivots})
 
@@ -391,6 +395,17 @@ class _ScaleSearch:
         wave_position: WavePosition | None = None,
         fixed_legs: Mapping[int, WaveNode | None] | None = None,
     ) -> NearMiss:
+        return self.evaluate(family, bounds, wave_position, fixed_legs)[0]
+
+    def evaluate(
+        self,
+        family: _Family,
+        bounds: tuple[int, ...],
+        wave_position: WavePosition | None = None,
+        fixed_legs: Mapping[int, WaveNode | None] | None = None,
+    ) -> tuple[NearMiss, tuple[WaveNode, ...]]:
+        """One candidate with every violation, and the node of each leg as it was judged (an
+        unverified leg is a base leaf)."""
         violations: list[NearMissViolation] = []
         children: list[WaveNode] = []
         out_legs: list[NearMissLeg] = []
@@ -468,7 +483,7 @@ class _ScaleSearch:
         unique: dict[tuple[RuleId, str | None, str], NearMissViolation] = {}
         for violation in violations:
             unique.setdefault((violation.rule_id, violation.leg, violation.message), violation)
-        return NearMiss(
+        item = NearMiss(
             structure=family.structure,
             scale=self.scale,
             start_bar=bars[0],
@@ -477,6 +492,7 @@ class _ScaleSearch:
             legs=tuple(out_legs),
             violations=tuple(unique.values()),
         )
+        return item, tuple(children)
 
     @staticmethod
     def _from_result(result: Result, labels: tuple[str, ...]) -> list[NearMissViolation]:

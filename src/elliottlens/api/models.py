@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from elliottlens.labeling.reasons import REJECTION_REASON_CODES
 from elliottlens.parser.decision import CountStatus
+from elliottlens.parser.unverified import UnverifiedReason
 from elliottlens.pivots.types import PivotKind
 from elliottlens.scoring.ranking import DEFAULT_TOP_K, PossibleRole
 
@@ -43,7 +44,9 @@ from elliottlens.scoring.ranking import DEFAULT_TOP_K, PossibleRole
 # ``ok``); new warning ``LBL-PIVOT-SCALE``.
 # 1.13 (P36.2): range analysis: optional ``selection`` on ``/analyze`` (response ``selection``);
 # ``ranked_counts[].possible_role`` ``triangle_4bx`` for a root triangle (R-TRI-2), only there.
-API_SCHEMA_VERSION: str = "1.13"
+# 1.14 (P37.1): optional ``include_unverified`` on ``/analyze`` (response ``unverified_counts``,
+# ``total_unverified_counts``, ``unverified_truncated``); without it they are null.
+API_SCHEMA_VERSION: str = "1.14"
 
 
 class CandleIn(BaseModel):
@@ -84,6 +87,9 @@ class AnalyzeRequest(BaseModel):
     # P36.2 (1.13): analyze only this range; the other ``candles`` are margin that confirms
     # pivots at its edges (R-PIV-1). ``None`` -> every candle is analyzed (no range analysis).
     selection: SelectionIn | None = None
+    # P37.1 (1.14): also list the candidates whose only violation is R-FRC-3
+    # (``unverified_counts``). The counts, scores and order do not depend on it.
+    include_unverified: bool = False
 
 
 class PivotOut(BaseModel):
@@ -239,6 +245,46 @@ class NearMissOut(BaseModel):
     variant_count: int = 1
 
 
+class UnverifiedLegOut(BaseModel):
+    """One leg of an unverified count (1.14, P37.1).
+
+    ``wanted``: the inner structure the pattern needs, ``motive`` (5) or ``corrective`` (3).
+    ``structure``: the verified structure; ``None`` for an unverified leg, which is never
+    labeled as a 5 or a 3 (R-FRC-3). ``reason``, ``rule_id`` and ``message`` say why it is
+    unverified and are ``None`` for a verified leg.
+    """
+
+    label: str
+    start_bar: int
+    end_bar: int
+    wanted: Literal["motive", "corrective"]
+    verified: bool
+    structure: str | None
+    reason: UnverifiedReason | None
+    rule_id: str | None
+    message: str | None
+
+
+class UnverifiedCountOut(BaseModel):
+    """A candidate that breaks no rule but R-FRC-3: the inner structure of at least one leg is
+    not verified (1.14, P37.1). It is NOT a count and must not be drawn as one.
+
+    ``rank`` orders this list only (same order as the counts: R-DEC-5, R-DEC-6, score);
+    ``score`` is the guideline score of the boundaries, no confidence.
+    """
+
+    rank: int
+    structure: str
+    scale: int
+    pivot_indices: list[int]
+    score: float
+    invalidation: InvalidationOut
+    invalidated_by_price: bool
+    possible_role: PossibleRole | None = None
+    unverified_leg_count: int = Field(ge=1)
+    legs: list[UnverifiedLegOut]
+
+
 class AnalysisDiagnostics(BaseModel):
     """Explain pivot extraction and candidate rejection for one analysis request."""
 
@@ -322,6 +368,12 @@ class AnalyzeResponse(BaseModel):
     lower_warnings: list[LowerWarningOut] = []
     # P36.2 (1.13): set only for a range analysis; bar 0 is then ``selection.start``.
     selection: SelectionOut | None = None
+    # P37.1 (1.14): candidates whose only violation is R-FRC-3, best ``top_k``; no counts, apart
+    # from ``ranked_counts``. All three are null unless ``include_unverified`` was true.
+    unverified_counts: list[UnverifiedCountOut] | None = None
+    total_unverified_counts: int | None = None
+    # True: the search bound was reached; narrower ranges were not searched, the total is a minimum.
+    unverified_truncated: bool | None = None
 
     @model_validator(mode="before")
     @classmethod
@@ -568,4 +620,6 @@ __all__ = [
     "SessionCreateRequest",
     "SessionOut",
     "TentativeExtremeOut",
+    "UnverifiedCountOut",
+    "UnverifiedLegOut",
 ]

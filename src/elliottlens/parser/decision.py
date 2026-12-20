@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Literal
 
@@ -108,6 +108,7 @@ def analyze_pivots(
     sub_scales: Sequence[Sequence[Pivot]] = (),
     lower_verifier: LegVerifier | None = None,
     allow_root_triangle: bool = False,
+    on_parsed: Callable[[RecursiveParser, tuple[Pivot, ...]], None] | None = None,
 ) -> ParseOutcome:
     """Run the full rule-based Elliott Wave decision procedure over ``pivots``.
 
@@ -132,6 +133,9 @@ def analyze_pivots(
             ``None`` without lower candles.
         allow_root_triangle: R-TRI-2 range analysis exception (P36): a count itself may be a
             triangle.
+        on_parsed: P37: called once, after everything of the outcome has been read from it, with
+            the parser and the last variant it parsed (its memo is then reusable). The outcome
+            does not depend on it.
 
     Returns:
         An immutable ``ParseOutcome``.
@@ -180,6 +184,8 @@ def analyze_pivots(
         RuleRejectionStat(rule_id, rejection_counts[rule_id], rejection_messages[rule_id])
         for rule_id in sorted(rejection_counts, key=lambda item: item.value)
     )
+    if on_parsed is not None and variants:
+        on_parsed(parser, tuple(variants[-1]))
 
     if not unique_counts:
         return ParseOutcome(

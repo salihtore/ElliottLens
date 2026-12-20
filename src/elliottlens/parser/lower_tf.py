@@ -527,6 +527,20 @@ class LowerTimeframeVerifier:
             )
         return first, last, anchored
 
+    def inner_levels(
+        self, start: Pivot, end: Pivot
+    ) -> tuple[int, tuple[tuple[Pivot, ...], ...]] | Violation:
+        """What the leg ``start -> end`` looks like on the lower candles (P37, reporting only).
+
+        The number of lower candles between its ends and its anchored pivots on every usable
+        lower scale; a violation when the lower data cannot be used for it (``_prepare``).
+        """
+        prepared = self._prepare(start, end)
+        if isinstance(prepared, Violation):
+            return prepared
+        first, last, anchored = prepared
+        return last - first + 1, tuple(v for v in anchored.values() if v is not None)
+
     def diagnose(
         self,
         start: Pivot,
