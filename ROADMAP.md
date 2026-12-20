@@ -360,6 +360,16 @@ Kısıtlar (insan): dal `feat/p36-range`, push/PR yok; GATE P36'da dur. Dosya d�
 - [x] P36.5 Aralık modunun ölçümü (güncel ve P31 etiketleri, alt veriyle ve alt verisiz; 13 fikstür) ve "crypto-chart'ın bilmesi gerekenler" ile kapı taslağı `docs/gates/P36.md` — kabul: taslak + `--full` yeşil.
 Kabul testi (insan): `docs/gates/P36.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.
 
+## Faz 37 — "İç yapısı doğrulanamadı" listesi (P12'den önce)
+Amaç: fiyat kurallarının hepsine uyan, ama bacaklarının iç yapısı doğrulanamadığı için (R-FRC-3) reddedilen adaylar, istek üzerine ayrı bir listede gösterilsin; listenin ne kadar güvenilir olduğu ölçülsün.
+Sıra (insan): Faz 36'nın ucundan ayrı dalda, Faz 36 onayı beklerken yürütülür.
+Kısıtlar (insan, 2026-12-20): dal `feat/p37-unverified` (`feat/p36-range` ucundan), push/PR yok; GATE P37'de dur. Varsayılan davranış değişmez: ana liste, puan ve sıra birebir aynı. Kural belgesine dokunulmaz; gereken kural metni raporda `TODO(user)` olarak önerilir. Görev içinde yalnızca ilgili testler; `scripts/verify.py --full` yalnızca kapıda bir kez. Aynı test 3 kez kalırsa dur. Kapsam dışı (yalnızca raporlanır): eşit fitil varyant üst sınırı, alt TF ölçek zinciri, R-PIV-6.
+
+- [x] P37.0 SOL 15m c1 etiketini güncel kümeden ve P31 kümesinden çıkar (insan kararı: R-DIA-3 ile çelişiyor); eski raporların koşulu anlık görüntü ve sha256 ile sabit — kabul: eski yeniden üretim testleri aynı beklentiyle geçer.
+- [ ] P37.1 `/analyze` ve `/analysis-jobs`: isteğe bağlı `include_unverified` (varsayılan false); true ise yanıtta ayrı `unverified_counts` listesi (tek engeli R-FRC-3 olan adaylar, takılan bacaklar ve nedenleri). API şema sürümü 1.13 → 1.14, `analysis_api.md`, `web/src/types.ts` — kabul: test; P36'daki 49 istekte ana sonuç birebir aynı.
+- [ ] P37.2 Ölçüm (sahte pozitif, bulma, gürültü, süre) ve kapı taslağı `docs/gates/P37.md`; betik `exp/p37-measure` dalında — kabul: taslak + `--full` yeşil.
+Kabul testi (insan): `docs/gates/P37.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.
+
 ## Faz 12 — Profesyonel arayüz
 
 Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başlamadan önce dosyayı tamamen oku.
@@ -372,7 +382,7 @@ Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başla
 - [x] P12.6 Responsive, erişilebilirlik ve görsel regresyon (Playwright ekran görüntüleri) — kabul: CI'da ekran görüntüsü testi geçer. (P16.5: CI `e2e` işi Playwright imajında; push yapılmadığı için GitHub'da çalıştırılmadı, aynı imajla yerelde geçti) Kabul testi (insan): uygulamayı aç ve şartnamedeki "kabul kontrol listesi"ni tek tek işaretle.
 - [x] P12.7 Arayüze 'Oto N' seçeneği (R-PIV-5) (P16.5)
 
-Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 12, 9, 8.
+Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 12, 9, 8.
 ## Faz 9 — Yayın
 - [ ] P9.1 Tüm altın testler CI'da regresyon olarak çalışır — kabul: CI yeşil.
 - [ ] P9.2 Dockerfile — kabul: container ayağa kalkar.

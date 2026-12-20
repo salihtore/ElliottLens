@@ -65,15 +65,20 @@ def test_roadmap_phase_order_is_preserved() -> None:
     # timeframe verification) follows Faz 24; Faz 26-30 (maintenance, label upkeep, R-FRC-5
     # diagnosis, R-PIV-6 on the lower data, coarser lower data for 1m labels) and Faz 31
     # (rule set v2), Faz 32 (nested labels), Faz 33 (free labels, several timeframes), Faz 34
-    # (flat B limit), Faz 35 (label audit trusts the user) and Faz 36 (range analysis) follow.
+    # (flat B limit), Faz 35 (label audit trusts the user), Faz 36 (range analysis) and Faz 37
+    # (list of counts with an unverified inner structure) follow.
     # All precede P21 (rule tuning, not yet in the file); number 21 is reserved for it.
     order = [pid for pid, _ in nt.parse_roadmap(ROADMAP)]
     assert order == [
         "P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P10", "P11", "P13", "P14", "P15",
         "P16", "P17", "P18", "P19", "P20", "P22", "P23", "P24", "P25", "P26", "P27", "P28",
-        "P29", "P30", "P31", "P32", "P33", "P34", "P35", "P36", "P12", "P9",
-        "P8",
+        "P29", "P30", "P31", "P32", "P33", "P34", "P35", "P36", "P37", "P12",
+        "P9", "P8",
     ]
+
+
+def test_roadmap_phase_37_tasks_are_parseable() -> None:
+    assert [tid for _, tid, _ in _phases()["P37"]] == ["P37.0", "P37.1", "P37.2"]
 
 
 def test_roadmap_phase_36_tasks_are_parseable() -> None:

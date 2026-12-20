@@ -32,7 +32,8 @@ from elliottlens.labels.compare import Comparison
 from elliottlens.labels.goldset import GoldSet, discover_label_set
 from elliottlens.labels.regression import LABEL_KEY, baseline_comparisons, scale_key
 
-DEFAULT_DIR = ROOT / "data" / "labels_snapshots" / "P31"
+# P37.0: the P31 set as the report was made (SOL 15m c1 was later removed from ``P31``).
+DEFAULT_DIR = ROOT / "data" / "labels_snapshots" / "P31_tam"
 DEFAULT_OUT = ROOT / "docs" / "quality" / "P31_rules_impact.md"
 OLD_RECORD = ROOT / "tests" / "data" / "gold_old_rules_P31.json"
 # Last commit before the rule changes (P31.1 is the next one).

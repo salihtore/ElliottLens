@@ -6,6 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 
+import pytest
 from labels_snapshot import MANIFESTS, ROOT, snapshot_problems
 
 
@@ -58,6 +59,27 @@ def test_p29_manifest_differs_from_p28_only_in_the_lower_csvs() -> None:
     ]
     for report in p29["reports"]:
         assert (ROOT / report).is_file()
+
+
+REMOVED = "SOLUSDT_15m_20261203T1330Z_20261207T0115Z.json"  # its only count is c1
+
+
+def test_sol_15m_c1_is_out_of_the_p31_and_current_sets() -> None:
+    """P37.0 (human decision): c1 contradicts R-DIA-3. The reports made with it keep their own
+    unchanged copy (``P31_tam``); nothing else of the P31 set changed."""
+    p31, p37 = (
+        json.loads((MANIFESTS / f"labels_snapshot_{phase}.json").read_text(encoding="utf-8"))
+        for phase in ("P31", "P37")
+    )
+    assert p31["directory"] == "data/labels_snapshots/P31_tam"
+    assert REMOVED in p31["files"] and REMOVED not in p37["files"]
+    assert p37["directory"] == "data/labels_snapshots/P37"
+    if not (ROOT / "data" / "labels").is_dir():
+        pytest.skip("data/ not present (git-ignored); the label snapshots live there.")
+    kept = {name: digest for name, digest in p31["files"].items() if name != REMOVED}
+    assert snapshot_problems({"files": kept}, ROOT / "data/labels_snapshots/P31") == []
+    for manifest in (p31, p37):
+        assert snapshot_problems(manifest, ROOT / manifest["directory"]) == []
 
 
 def test_p28_manifest_shape() -> None:
