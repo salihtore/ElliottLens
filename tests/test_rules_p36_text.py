@@ -21,7 +21,8 @@ RULES_DOC = Path(__file__).resolve().parent.parent / "docs" / "elliott_rules.md"
 R_PIV_5_RANGE = (
     " Aralık analizi istisnası: kullanıcının seçtiği aralık analiz edilirken (kullanıcı N "
     "vermediyse) N = max(2, ⌊seçimin mum sayısı / 25⌋), en çok 5 kullanılır. Seçimin iki "
-    "yanındaki pay mumları bu sayıya girmez. Canlı analiz ve oturumlarda istisna uygulanmaz."
+    "yanındaki pay mumları bu sayıya girmez. Seçim en az 20 mumdur; daha kısa seçim analiz "
+    "edilmez. Canlı analiz ve oturumlarda istisna uygulanmaz."
 )
 R_TRI_2_ROOT = (
     " Konumu bilinmeyen kökte üçgene izin verilmez. İki istisna: (1) aralık analizinde kökteki "
