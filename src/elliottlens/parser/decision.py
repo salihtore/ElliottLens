@@ -18,6 +18,7 @@ from elliottlens.parser.recursive import (
     _node_sort_key,
     without_outside_bars,
 )
+from elliottlens.parser.variant_cache import VariantCache
 from elliottlens.pivots.types import Pivot
 from elliottlens.rules import RuleId
 from elliottlens.validators.types import StructureKind, WavePosition, structures_alternate
@@ -33,6 +34,9 @@ APPLIED_RULES: tuple[RuleId, ...] = (
 )
 FALLBACK_LABEL: str = "düzeltici/belirsiz"
 MIN_CHILDREN_FOR_ALTERNATION: int = 5
+# P36.4: share work between the R-PIV-2 variants; ``False`` only reproduces the unshared search
+# for the before/after equality proof.
+VARIANT_SHARING: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,6 +148,8 @@ def analyze_pivots(
         sub_scales=sub_scales,
         lower_verifier=lower_verifier,
         allow_root_triangle=allow_root_triangle,
+        # P36.4: spans without a differing pivot are parsed once for all variants.
+        variant_cache=VariantCache(variants) if VARIANT_SHARING and len(variants) > 1 else None,
     )
 
     unique_counts: dict[tuple[object, ...], WaveNode] = {}

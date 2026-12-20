@@ -356,7 +356,7 @@ Kısıtlar (insan): dal `feat/p36-range`, push/PR yok; GATE P36'da dur. Dosya d�
 - [x] P36.1 Kural belgesi (R-PIV-5 aralık istisnası, R-TRI-2 kök üçgen maddesi), N1 ölçek seçimi ve doğrulayıcıda açık izinle kök üçgen — kabul: metin ve sınır testleri; izin verilmeyen çağrılar eskisi gibi.
 - [x] P36.2 `POST /analyze` aralık modu: `selection: {start, end}`, pay mumları yalnızca pivot doğrulaması için, alt zaman dilimi mumları, en küçük seçim sınırı, `possible_role: "triangle_4bx"`, API şema sürümü 1.12 → 1.13, `analysis_api.md`, `web/src/types.ts` — kabul: test; seçimsiz analiz ve oturumlar aynı.
 - [x] P36.3 Etiket denetimi: kökteki üçgen etiketi R-TRI-2 ihlali değildir (`/labels/check`, altın küme denetimi) — kabul: test.
-- [ ] P36.4 Eşit fitil (R-PIV-2) varyantlarında aynı gruplamanın tekrar değerlendirilmemesi — kabul: önce/sonra sayım, puan ve sıra birebir aynı (karşılaştırma testi).
+- [x] P36.4 Eşit fitil (R-PIV-2) varyantlarında aynı gruplamanın tekrar değerlendirilmemesi — kabul: önce/sonra sayım, puan ve sıra birebir aynı (karşılaştırma testi).
 - [ ] P36.5 Aralık modunun ölçümü (güncel ve P31 etiketleri, alt veriyle ve alt verisiz; 13 fikstür) ve "crypto-chart'ın bilmesi gerekenler" ile kapı taslağı `docs/gates/P36.md` — kabul: taslak + `--full` yeşil.
 Kabul testi (insan): `docs/gates/P36.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.
 
