@@ -645,6 +645,21 @@ def find_near_misses(
     ).candidates
 
 
+def _label_families(structure: StructureKind, leg_count: int) -> list[_Family]:
+    """Families of a hand-made count (label audit).
+
+    R-TRI-2 label audit exception (P36): the user's triangle of unknown position is allowed.
+    """
+    families = [
+        f
+        for f in _families(allow_root_triangle=True)
+        if f.structure is structure and len(f.labels) == leg_count
+    ]
+    if not families:
+        raise ValueError(f"no {structure.value} family with {leg_count} legs")
+    return families
+
+
 def evaluate_pattern(
     pivots_by_scale: Mapping[int, Sequence[Pivot]],
     *,
@@ -694,11 +709,7 @@ def evaluate_pattern(
     missing = [bar for bar in bars if bar not in positions]
     if missing:
         raise ValueError(f"bars {missing} are not pivots on scale {scale}")
-    families = [
-        f for f in _FAMILIES if f.structure is structure and len(f.labels) == len(bars) - 1
-    ]
-    if not families:
-        raise ValueError(f"no {structure.value} family with {len(bars) - 1} legs")
+    families = _label_families(structure, len(bars) - 1)
     scales = sorted(pivots_by_scale)
     finer = tuple(tuple(pivots_by_scale[s]) for s in reversed(scales) if s < scale)
     search = _ScaleSearch(scale, pivots, finer, max_depth, lower_verifier)
@@ -724,11 +735,7 @@ def evaluate_prices(
     Raises:
         ValueError: No family of ``structure`` has ``len(pivots) - 1`` legs.
     """
-    families = [
-        f for f in _FAMILIES if f.structure is structure and len(f.labels) == len(pivots) - 1
-    ]
-    if not families:
-        raise ValueError(f"no {structure.value} family with {len(pivots) - 1} legs")
+    families = _label_families(structure, len(pivots) - 1)
     best: tuple[NearMissViolation, ...] | None = None
     for family in families:
         choices = [_choices((), family, index) for index in range(len(family.labels))]
@@ -788,11 +795,7 @@ def evaluate_trusted(
     Raises:
         ValueError: No family of ``structure`` has ``len(pivots) - 1`` legs.
     """
-    families = [
-        f for f in _FAMILIES if f.structure is structure and len(f.labels) == len(pivots) - 1
-    ]
-    if not families:
-        raise ValueError(f"no {structure.value} family with {len(pivots) - 1} legs")
+    families = _label_families(structure, len(pivots) - 1)
     ends = tuple(pairwise(pivots))
 
     def evaluate(family: _Family) -> tuple[int, tuple[NearMissViolation, ...]]:

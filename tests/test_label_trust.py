@@ -129,8 +129,12 @@ TRIANGLE = [100, 110, 102, 108, 104, 106]
 def test_triangle_position_and_shape_are_still_checked() -> None:
     four = WavePosition.WAVE_4
     assert _audit("triangle", TRIANGLE, four).status is AuditStatus.VALID
-    # R-TRI-2: a root, or a wave 2, is no place for a triangle.
-    assert _rules(_audit("triangle", TRIANGLE)) == {R.R_TRI_2}
+    # R-TRI-2 (P36, human decision): the user's root triangle is no violation; wave 2 stays one.
+    assert _audit("triangle", TRIANGLE).status is AuditStatus.VALID
+    series, count = _drawn("triangle", TRIANGLE)
+    strict = audit_count(series, count, key="k", base_scale=N, strict=True)
+    assert R.R_TRI_2 not in _rules(strict)
+    assert R.R_TRI_2 not in {v.rule_id for v in strict.price_violations}
     assert _rules(_audit("triangle", TRIANGLE, WavePosition.WAVE_2)) == {R.R_TRI_2}
     # R-TRI-1: expanding; B beyond A's start (own-leg invalidation, R-MEAS-2).
     assert _rules(_audit("triangle", [100, 110, 104, 112, 102, 114], four)) == {R.R_TRI_1}

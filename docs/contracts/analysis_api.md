@@ -93,6 +93,7 @@ Bacak kaynağı ve `strict` (1.11, Faz 35):
 
 - İstekte `strict` (isteğe bağlı boolean, varsayılan `false`): `true` ise 1.10'un kural denetimi yapılır (`LBL-*` kodlarının önemi iki koşulda aynıdır). Yanıttaki `strict` isteğin koşuludur.
 - `strict` yokken fiyat ve konum kuralları (R-IMP-1..3, R-DIA-1/6/7/9, R-ZZ-2, R-FLT-2/3, R-TRI, R-WXY/R-MZZ/R-CMB fiyat koşulları) aynen uygulanır. Bacağın türüne dayanan kurallar (R-DIA-3, R-IMP-4, R-FLT-1, R-ZZ-1, R-WXY-2 …) yalnızca türü geçerli bir iç sayımdan bilinen bacaklara uygulanır; türü bilinmeyen bacakta atlanır.
+- Kökteki (konumu bilinmeyen) üçgen etiketi R-TRI-2 ihlali değildir (1.13, `strict`'ten bağımsız). Konumu bilinen bir iç sayımda R-TRI-2 aynen uygulanır; kökte üçgenle biten kombo yasak kalır (R-CMB-4).
 - `leg_summary`: dosyadaki bacakların kaynağa göre sayısı. `user`, `label`, `engine` ve `rejected` (`verified: false` olan bacaklar, kaynağı ne olursa olsun). Her bacak bir kez sayılır (`audit: "auto"` satırları); `legs[]` ise N_label'ı olan sayımda bacak başına iki satır taşır. Dosya içe aktarılmadıysa hepsi `0`.
 - `strict` yokken bir sayımın oto N ve N_label bulguları aynıdır (iç yapı aranmadığı için N sonucu değiştirmez); iki denetim de listelenmeye devam eder.
 
