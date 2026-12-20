@@ -376,18 +376,21 @@ yoktur.
   - Fark > 1 tick: hata `LBL-LOWER` (`LOWER_CANDLES_INCONSISTENT`), dosya içe aktarılmaz.
   - Motor (`POST /analyze`, oturumlar; R-FRC-5), içe aktarma ve `POST /labels/check` /
     `check_label.py` aynı denetimi kullanır (`check_lower_candles`).
-- Kullanım: kural denetimi (`check_label.py`, `POST /labels/check`, altın rapor) üst zaman
-  diliminde doğrulanamayan bacağı alt mumlarla doğrular (R-FRC-5); kısa bacak denetimi aşağıda.
+- Kullanım: kısa bacak denetimi (aşağıda) ve strict kural denetimi (P35: `--strict` /
+  `"strict": true`), üst zaman diliminde doğrulanamayan bacağı alt mumlarla doğrular (R-FRC-5).
+  Varsayılan denetim iç yapı aramadığı için alt mumları yalnızca kısa bacak denetiminde kullanır.
 
 ## Etiket kontrolleri (`check_label`)
 
 İçe aktarma hataları (`LBL-SCHEMA`, `LBL-CANDLES`, `LBL-LOWER`, `LBL-KIND`, `LBL-TIME`, …)
-dosyayı geçersiz kılar. İçe aktarılan dosyada ayrıca şu **etiketleme yönergesi** denetlenir
-(Elliott kuralı değildir; `docs/elliott_rules.md`'de ve kural kimliklerinde yer almaz):
+dosyayı geçersiz kılar. İçe aktarılan dosyada ayrıca şu **etiketleme uyarıları** verilir
+(Elliott kuralı değildir; `docs/elliott_rules.md`'de ve kural kimliklerinde yer almaz). Hiçbiri
+kaydı engellemez ve `ok`'u etkilemez:
 
 | Kod | Önem | Ne zaman |
 | --- | --- | --- |
-| `LBL-SHORT-LEG` | hata | Bacak **8 mumdan** kısa (iki uç mum dahil: bitiş barı − başlangıç barı + 1 < 8) **ve** alt zaman dilimi CSV'si yok, bacağın her mumunu kapsamıyor ya da bacak alt zaman diliminde de 8 mumdan kısa. |
+| `LBL-PIVOT-SCALE` | uyarı | (P35) Pivot, aracın oto N ölçeklerinin (N, 2N, 4N, N/2, N/4) hiçbirinde aynı mumda ve aynı `kind` ile pivot değil; mesaj pivotu adıyla yazar. Araç bu sayımı o ölçeklerde aynı pivotlarla üretemez. Sayımı geçersiz yapmaz. |
+| `LBL-SHORT-LEG` | uyarı | (P35 öncesi hataydı) Bacak **8 mumdan** kısa (iki uç mum dahil: bitiş barı − başlangıç barı + 1 < 8) **ve** alt zaman dilimi CSV'si yok, bacağın her mumunu kapsamıyor ya da bacak alt zaman diliminde de 8 mumdan kısa. |
 | `LBL-LOWER-TICK` | uyarı | (P27.2) Bir üst mumun high/low'u alt mumlarının uç değerinden 1 tick farklı ([Alt zaman dilimi CSV'si](#alt-zaman-dilimi-csvsi-v21)); içe aktarmayı engellemez. |
 
 - **Eşik: 8 mum.** İstemci eşiği koda gömmez; `POST /labels/check` yanıtındaki
@@ -469,10 +472,17 @@ değerlendirir (analiz, `/analyze`, değişmez):
   özyinelemeli denetlenir. Geçerliyse bacak onun yapısıyla doğrulanır; geçersizse bacak doğrulanmaz
   ve üst sayımda o bacak için tek bir R-FRC-3 bulgusu çıkar (mesajda iç sayımın kimliği ve
   kuralları). İç sayımın kendi ihlalleri iç sayımın `count_id`'siyle raporlanır.
-- İç sayımı olmayan bacak motorla değerlendirilir (kaynak `engine`; R-FRC-3/4/5).
+- İç sayımı olmayan bacakta kullanıcıya güvenilir (kaynak `user`, P35): iç yapı aranmaz, R-FRC-3
+  bulgusu çıkmaz. Fiyat ve konum kuralları aynen uygulanır; bacağın türüne dayanan kurallar
+  (R-DIA-3, R-IMP-4, R-FLT-1, R-ZZ-1, R-WXY-2 …) yalnızca türü geçerli bir iç sayımdan bilinen
+  bacaklara uygulanır.
+- Eski denetim seçilebilir: `check_label.py` için `--strict`, `/labels/check` için
+  `"strict": true`. O zaman iç sayımı olmayan bacağı motor doğrular (kaynak `engine`;
+  R-FRC-3/4/5).
 - Alternatif iç sayımlar bacağı belirlemez; kendi başlarına denetlenir.
 - `/labels/check` yanıtındaki `legs[]` her bacağın kaynağını, doğrulanıp doğrulanmadığını ve iç
-  sayımın kimliğini verir (`docs/contracts/analysis_api.md`, şema 1.9).
+  sayımın kimliğini verir; `leg_summary` kaynakları sayar (`docs/contracts/analysis_api.md`,
+  şema 1.9 ve 1.11).
 - v2.4: her sayım kendi zaman diliminin mumlarıyla ve kendi alt verisiyle (R-FRC-5) denetlenir;
   oto N, N_label ve `LBL-SHORT-LEG` de o mumlarda hesaplanır. Yanıttaki `counts[]` sayım başına
   `interval` ve pivot başına çizilen ve normalize noktayı verir (şema 1.10).

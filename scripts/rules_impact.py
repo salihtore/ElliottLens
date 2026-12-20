@@ -58,7 +58,7 @@ def _ranking(row: Comparison) -> Record:
 def measure(gold: GoldSet) -> dict[str, Record]:
     """``{gold key: audit and rankings}``, JSON-ready and deterministic."""
     out: dict[str, Record] = {}
-    for audit in audit_gold_set(gold):
+    for audit in audit_gold_set(gold, strict=True):  # the condition of the P31 report
         out[audit.key] = {
             "structure": audit.root_structure,
             "valid": audit.valid,

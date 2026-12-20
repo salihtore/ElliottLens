@@ -2,9 +2,9 @@
 
 Not an Elliott rule (no ``R-*`` id, not in ``docs/elliott_rules.md``): a hand-made leg shorter
 than ``SHORT_LEG_MIN_CANDLES`` candles (both end candles included) cannot show its inner
-structure on the label's own candles. Such a leg is a check error unless the label file
-carries lower timeframe candles (v2.1) and the leg spans at least ``SHORT_LEG_MIN_CANDLES``
-lower candles between its R-FRC-5 lower ends (inside each end bar, the earliest lower candle
+structure on the label's own candles. Such a leg is a check warning (an error until the P35
+gate: the audit no longer searches inner structure) unless the label file carries lower
+timeframe candles (v2.1) and the leg spans at least ``SHORT_LEG_MIN_CANDLES`` lower candles between its R-FRC-5 lower ends (inside each end bar, the earliest lower candle
 holding the bar's extreme). Pure and deterministic.
 """
 

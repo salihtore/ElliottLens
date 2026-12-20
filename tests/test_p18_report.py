@@ -24,7 +24,7 @@ def report():  # type: ignore[no-untyped-def]
 
 
 def test_p18_report_has_the_p17_sections_and_the_p18_additions(report) -> None:  # type: ignore[no-untyped-def]
-    text = report.render_report(FIXTURES, phase="P18")
+    text = report.render_report(FIXTURES, phase="P18", strict=True)
     for heading in (
         "# P18 — Altın etiket kümesi raporu",
         "## Özet",
@@ -90,6 +90,7 @@ def test_committed_p18_report_is_reproducible(report) -> None:  # type: ignore[n
     # tests/data/labels_snapshot_P19.json); the expected text (the frozen file) is unchanged.
     labels = label_snapshot("P19")
     committed = (ROOT / "docs" / "quality" / "P18_gold_report.md").read_text(encoding="utf-8")
-    rendered = report.render_report(labels, phase="P18", shown_dir="data/labels")
+    # P35: strict is the audit the frozen report was made with (condition pinning).
+    rendered = report.render_report(labels, phase="P18", shown_dir="data/labels", strict=True)
     # P31: the frozen text plus the listed line changes of rule set v2 (``rule_changes.py``).
     assert with_rule_changes("P18", committed) == rendered, COMMAND

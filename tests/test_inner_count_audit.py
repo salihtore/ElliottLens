@@ -34,6 +34,12 @@ from nested_fixtures import (
     zigzag,
 )
 from script_loader import load_script
+from strict_audit import (
+    audit_count,
+    audit_gold_set,
+    audit_gold_set_at_scales,
+    audit_label_counts,
+)
 
 from elliottlens.api.app import create_app
 from elliottlens.api.models import LabelCheckLegOut
@@ -45,10 +51,6 @@ from elliottlens.labels.audit import (
     LABEL_SOURCE,
     AuditStatus,
     CountAudit,
-    audit_count,
-    audit_gold_set,
-    audit_gold_set_at_scales,
-    audit_label_counts,
     primary_inner_counts,
     wave_position_for_label,
 )
@@ -241,7 +243,7 @@ def test_the_analysis_never_fixes_legs() -> None:
 
 
 def test_check_label_file_lists_each_legs_source() -> None:
-    check = check_label_file(FIXTURES / f"{STEM}.json")
+    check = check_label_file(FIXTURES / f"{STEM}.json", strict=True)
     auto = [leg for leg in check.legs if leg.audit == "auto"]
     assert [(leg.count_id, leg.label, leg.leg_index) for leg in auto] == [
         *(("c1", label, i) for i, label in enumerate("12345")),
@@ -271,6 +273,7 @@ def test_labels_check_response_lists_legs(tmp_path: Path) -> None:
     body = {
         "label_file": json.loads((FIXTURES / f"{STEM}.json").read_text(encoding="utf-8")),
         "candles_csv": (FIXTURES / f"{STEM}.csv").read_text(encoding="utf-8"),
+        "strict": True,
     }
     res = _client(tmp_path).post("/labels/check", json=body)
     assert res.status_code == 200, res.text
@@ -301,7 +304,7 @@ def check_script():  # type: ignore[no-untyped-def]
 def test_check_label_script_shows_the_leg_source(check_script, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
     shutil.copy(FIXTURES / f"{STEM}.csv", tmp_path / f"{STEM}.csv")
     shutil.copy(FIXTURES / f"{STEM}.json", tmp_path / f"{STEM}.json")
-    out = check_script.render_check(tmp_path / f"{STEM}.json")
+    out = check_script.render_check(tmp_path / f"{STEM}.json", strict=True)
     assert "2: iç sayım c2 (geçersiz)" in out
     assert "1: motor" in out
 

@@ -25,6 +25,7 @@ from elliottlens.api.models import (
     LabelCheckCountOut,
     LabelCheckIssueOut,
     LabelCheckLegOut,
+    LabelCheckLegSummaryOut,
     LabelCheckPivotOut,
     LabelCheckRequest,
     LabelCheckResponse,
@@ -98,8 +99,8 @@ def check_label_request(request: LabelCheckRequest) -> LabelCheckResponse:
     import reports ``LBL-CANDLES`` or ``LBL-SCHEMA``). P25.4: ``lower_candles_csv`` is written
     the same way under ``lower_candles_file`` (fallback ``FALLBACK_LOWER_CSV_NAME``, then the
     import reports ``LBL-LOWER`` or ``LBL-SCHEMA``). 1.10 (v2.4): ``candles_csvs`` are written
-    under their ``candles_files`` names (``_interval_csvs``). Nothing outside the directory is
-    read.
+    under their ``candles_files`` names (``_interval_csvs``). 1.11 (P35): ``strict`` selects
+    the engine's verification of the legs. Nothing outside the directory is read.
     """
     # Imported here, not at module level: labels.audit -> api.service -> api/__init__ -> api.app
     # would otherwise import labels.check -> labels.audit half loaded (P27, import cycle).
@@ -120,9 +121,16 @@ def check_label_request(request: LabelCheckRequest) -> LabelCheckResponse:
                 request.lower_candles_csv, encoding="utf-8", newline=""
             )
         (root / csv_name).write_text(request.candles_csv, encoding="utf-8", newline="")
-        result = check_label_file(json_path)
+        result = check_label_file(json_path, strict=request.strict)
     return LabelCheckResponse(
         ok=result.ok,
+        strict=result.strict,
+        leg_summary=LabelCheckLegSummaryOut(
+            user=result.leg_summary.user,
+            label=result.leg_summary.label,
+            engine=result.leg_summary.engine,
+            rejected=result.leg_summary.rejected,
+        ),
         short_leg_min_candles=result.short_leg_min_candles,
         issues=[
             LabelCheckIssueOut(

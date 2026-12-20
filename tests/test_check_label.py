@@ -23,11 +23,11 @@ def test_valid_file_summary(check, capsys) -> None:  # type: ignore[no-untyped-d
     code = check.main([str(FIXTURES / f"{STEM}.json")])
     out = capsys.readouterr().out
     # P25.4: the file imports, but every leg is under 8 candles without a lower timeframe
-    # CSV: LBL-SHORT-LEG errors make the check fail (exit 1).
-    assert code == 1
+    # CSV: LBL-SHORT-LEG. P35 gate (human decision): a warning, the check passes (exit 0).
+    assert code == 0
     assert "İçe aktarma: OK" in out
-    assert "LBL-SHORT-LEG (en az 8 mum): HATA" in out
-    assert "Etiket kontrolü: HATA (8 kısa bacak)" in out
+    assert "LBL-SHORT-LEG (en az 8 mum): UYARI" in out
+    assert "Etiket kontrolü: OK (uyarı: LBL-SHORT-LEG 8)" in out
     for count_id in ("c1", "c2"):
         assert f"{STEM}#{count_id}" in out
     for text in ("Oto N", "N_label", "Denetim", "Çözünürlük", "Karşılaştırma", "full", "recent"):

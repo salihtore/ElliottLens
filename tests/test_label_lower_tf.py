@@ -18,12 +18,12 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from script_loader import load_script
+from strict_audit import audit_count
 
 from elliottlens.api.app import create_app
 from elliottlens.api.store import InMemoryCountStore
 from elliottlens.data.loader import load_csv
 from elliottlens.labels import load_label_file, validate_label_file
-from elliottlens.labels.audit import audit_count
 from elliottlens.labels.check import check_label_file
 from elliottlens.labels.checks import parse_utc
 from elliottlens.labels.goldset import discover_label_set
@@ -167,7 +167,7 @@ def test_contract_describes_v2_1_and_the_short_leg_threshold() -> None:
         "`lower_interval`",
         "`lower_candles_file`",
         "`LBL-LOWER`",
-        "| `LBL-SHORT-LEG` | hata |",
+        "| `LBL-SHORT-LEG` | uyarı |",  # P35 gate (human decision)
         "**Eşik: 8 mum.**",
         "`short_leg_min_candles`",
     ):
@@ -234,12 +234,13 @@ def test_partial_lower_data_does_not_lift(tmp_path: Path) -> None:
     assert "kapsamıyor" in legs[0].message
 
 
-def test_check_reports_short_legs_as_errors_with_the_threshold(tmp_path: Path) -> None:
+def test_check_reports_short_legs_as_warnings_with_the_threshold(tmp_path: Path) -> None:
+    # P35 gate (human decision): a warning, no effect on ``ok`` (an error before).
     result = check_label_file(write_label(tmp_path, None))
     assert result.short_leg_min_candles == 8
-    assert not result.ok
+    assert result.ok
     short = [i for i in result.items if i.code == LBL_SHORT_LEG]
-    assert all(i.severity == "error" for i in short)
+    assert all(i.severity == "warning" for i in short)
     assert len(short) == 8
 
 
@@ -322,9 +323,9 @@ def test_labels_check_endpoint_reads_the_lower_csv(tmp_path: Path) -> None:
     assert body["ok"] is True, body
     assert body["short_leg_min_candles"] == 8
     short = _post(tmp_path, path, lower_csv(SHORT_POSITIONS))
-    errors = [(i["count_id"], i["label"], i["leg_index"], i["code"]) for i in short["issues"]]
-    assert ("c2", "B", 1, "LBL-SHORT-LEG") in errors
-    assert short["ok"] is False
+    found = [(i["count_id"], i["label"], i["leg_index"], i["code"]) for i in short["issues"]]
+    assert ("c2", "B", 1, "LBL-SHORT-LEG") in found
+    assert short["ok"] is True  # P35 gate: a warning
 
 
 def test_labels_check_endpoint_without_the_named_lower_csv(tmp_path: Path) -> None:

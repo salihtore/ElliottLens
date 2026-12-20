@@ -15,9 +15,10 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from strict_audit import audit_count
 
 from elliottlens.api.service import analysis_levels, rank_levels
-from elliottlens.labels.audit import Frc3Cause, audit_count
+from elliottlens.labels.audit import Frc3Cause
 from elliottlens.labels.goldset import discover_label_set
 from elliottlens.parser.near_miss import diagnose_leg
 from elliottlens.parser.recursive import WaveNode

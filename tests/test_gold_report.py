@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 from script_loader import load_script
+from strict_audit import audit_gold_set
 
-from elliottlens.labels.audit import audit_gold_set
 from elliottlens.labels.goldset import discover_label_set
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -89,7 +89,7 @@ def test_xrp_section_reports_missing_file(report, tmp_path) -> None:
 
 
 def test_full_report_has_every_section(report) -> None:
-    text = report.render_report(FIXTURES)
+    text = report.render_report(FIXTURES, strict=True)
     for heading in (
         "# P17 — Altın etiket kümesi raporu",
         "## Özet",

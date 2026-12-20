@@ -143,6 +143,7 @@ CONTRACT_CODES = dict(CODE_ROW.findall(CONTRACT.read_text(encoding="utf-8")))
 ELSEWHERE = {
     "LBL-SHORT-LEG": "test_label_lower_tf.py",
     "LBL-LOWER-TICK": "test_lower_tick.py",
+    "LBL-PIVOT-SCALE": "test_label_pivot_scale.py",
 }
 
 

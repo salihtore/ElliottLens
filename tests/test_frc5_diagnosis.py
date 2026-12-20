@@ -13,6 +13,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from script_loader import load_script
+from strict_audit import audit_count, audit_gold_set
 from test_label_lower_tf import LOWER_NAME, PER_BAR, write_label
 
 from elliottlens.labels import LabelIssue, load_label_file
@@ -20,7 +21,6 @@ from elliottlens.labels.audit import (
     Frc3Cause,
     LegAudit,
     LowerLegAudit,
-    audit_count,
     frc3_cause_counts,
 )
 from elliottlens.labels.goldset import discover_label_set
@@ -103,7 +103,7 @@ def test_leg_reason_gives_the_lower_reason_first(tmp_path: Path) -> None:
 
 def test_p28_report_has_the_cause_d_section(tmp_path: Path) -> None:
     write_label(tmp_path)
-    text = gold_report.render_report(tmp_path, phase="P28", shown_dir="t")
+    text = gold_report.render_report(tmp_path, phase="P28", shown_dir="t", strict=True)
     assert "## P28.2 — Alt veride de doğrulanmayan bacaklar (R-FRC-5)" in text
     assert "(d) alt veride de doğrulanmadı" in text
     section = text.split("### (d) bacakları: alt ölçek bazında neden", 1)[1]
@@ -113,7 +113,7 @@ def test_p28_report_has_the_cause_d_section(tmp_path: Path) -> None:
 def test_reports_without_lower_data_have_no_cause_d(tmp_path: Path) -> None:
     write_label(tmp_path, None)
     for phase in ("P18", "P19"):
-        text = gold_report.render_report(tmp_path, phase=phase, shown_dir="t")
+        text = gold_report.render_report(tmp_path, phase=phase, shown_dir="t", strict=True)
         assert "(d)" not in text
         assert "P28" not in text
 
@@ -148,7 +148,7 @@ def test_p28_report_uses_the_new_import_header(tmp_path: Path) -> None:
 def test_leg_outcomes_cover_every_leg(tmp_path: Path) -> None:
     write_label(tmp_path)
     gold = discover_label_set(tmp_path)
-    audits = gold_report.audit_gold_set(gold)
+    audits = audit_gold_set(gold)
     table = gold_report.render_leg_outcome_table(gold, audits)
     total = table.splitlines()[-1].split("|")
     legs = sum(len(a.legs) for a in audits)

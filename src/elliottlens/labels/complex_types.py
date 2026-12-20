@@ -117,7 +117,11 @@ def untyped_counts(gold: GoldSet) -> tuple[OldComplexLabel, ...]:
     return tuple(
         classify_old_label(
             audit_count(
-                label_file.candles_of(count), count, key=key, lower=label_file.lower_of(count)
+                label_file.candles_of(count),
+                count,
+                key=key,
+                lower=label_file.lower_of(count),
+                strict=True,  # the kinds of W, Y, Z are read from the candles (R-FRC-4/5)
             )
         )
         for key, label_file, count in gold.gold_counts()

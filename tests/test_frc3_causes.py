@@ -12,13 +12,12 @@ from pathlib import Path
 
 import pytest
 from script_loader import load_script
+from strict_audit import audit_count, audit_gold_set
 
 from elliottlens.labels import load_label_file
 from elliottlens.labels.audit import (
     Frc3Cause,
     LegLevel,
-    audit_count,
-    audit_gold_set,
     classify_frc3_cause,
     frc3_cause_counts,
 )

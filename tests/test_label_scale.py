@@ -12,8 +12,9 @@ from pathlib import Path
 import pytest
 from labels_snapshot import label_snapshot
 from script_loader import load_script
+from strict_audit import audit_count
 
-from elliottlens.labels.audit import AuditStatus, audit_count
+from elliottlens.labels.audit import AuditStatus
 from elliottlens.labels.compare import (
     PRIMARY_MODE,
     SECONDARY_MODE,
@@ -146,7 +147,7 @@ def test_compare_at_label_scale_full_and_recent(fixture_set) -> None:  # type: i
 
 def test_report_label_scale_table(fixture_set) -> None:  # type: ignore[no-untyped-def]
     report = load_script("gold_report")
-    table = report.render_label_scale_section(fixture_set)
+    table = report.render_label_scale_section(fixture_set, strict=True)
     lines = table.splitlines()
     header = next(line for line in lines if line.startswith("| Altın sayım |"))
     assert "Oto N" in header and "N_label" in header

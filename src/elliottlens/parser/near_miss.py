@@ -79,7 +79,7 @@ from elliottlens.validators.types import (
     Wave,
     WavePosition,
 )
-from elliottlens.validators.zigzag import is_zigzag
+from elliottlens.validators.zigzag import MOTIVE_SUBWAVE_COUNT, is_zigzag
 
 APPLIED_RULES: tuple[RuleId, ...] = (RuleId.R_DEC_2, RuleId.R_FRC_3, RuleId.R_FRC_4)
 
@@ -718,6 +718,108 @@ def evaluate_prices(
     return best
 
 
+def _trusted_leg(
+    family: _Family, index: int, start: Pivot, end: Pivot, node: WaveNode | None
+) -> Leg:
+    """Leg ``index`` with its known structure, or with one that breaks no type rule.
+
+    The stand-in of an unknown leg: five verified sub-waves in a motive slot (R-ZZ-3 reads them
+    for a truncated C), a flat as W, Y or Z of a combo (R-CMB-1/2 count zigzags) and a zigzag in
+    every other corrective slot.
+    """
+    if node is not None:
+        return Leg(
+            start=start,
+            end=end,
+            structure=node.structure,
+            lower_subwave_count=node.lower_subwave_count,
+            triangle_ended=node.is_triangle_ended,
+        )
+    if family.slots[index] == _MOTIVE:
+        return Leg(
+            start=start,
+            end=end,
+            structure=StructureKind.IMPULSE,
+            lower_subwave_count=MOTIVE_SUBWAVE_COUNT,
+        )
+    component = family.structure in COMBO_STRUCTURES and index % 2 == 0
+    return Leg(
+        start=start, end=end, structure=StructureKind.FLAT if component else StructureKind.ZIGZAG
+    )
+
+
+def evaluate_trusted(
+    structure: StructureKind,
+    pivots: Sequence[Pivot],
+    known_legs: Mapping[int, WaveNode],
+    wave_position: WavePosition | None = None,
+) -> tuple[NearMissViolation, ...]:
+    """P35.1 (label audit only): rule violations of a count whose legs the user is trusted on.
+
+    The structure's validator on the boundary prices, plus a triangle's own-leg invalidation
+    level (R-TRI-1, R-MEAS-2). A rule that reads a leg's type (R-IMP-4, R-DIA-3/4/5, R-ZZ-1, R-ZZ-3, R-FLT-1,
+    R-TRI-1, R-WXY-1/2/7, R-MZZ-1, R-CMB-1/2/4) is applied only to the legs of ``known_legs``
+    (leg index -> node of its valid inner count). No inner structure is searched and no pivot
+    scale is read. With several families (diagonal) the one fitting most known legs is used,
+    then the one with the fewest violations.
+
+    Raises:
+        ValueError: No family of ``structure`` has ``len(pivots) - 1`` legs.
+    """
+    families = [
+        f for f in _FAMILIES if f.structure is structure and len(f.labels) == len(pivots) - 1
+    ]
+    if not families:
+        raise ValueError(f"no {structure.value} family with {len(pivots) - 1} legs")
+    ends = tuple(pairwise(pivots))
+
+    def evaluate(family: _Family) -> tuple[int, tuple[NearMissViolation, ...]]:
+        legs = tuple(
+            _trusted_leg(family, i, a, b, known_legs.get(i)) for i, (a, b) in enumerate(ends)
+        )
+        misfits = sum(
+            legs[i].is_motive_structure != (family.slots[i] == _MOTIVE) for i in known_legs
+        )
+        result = family.validate(Wave(legs=legs, position=wave_position))
+        return misfits, tuple(_ScaleSearch._from_result(result, family.labels))
+
+    evaluated = [evaluate(family) for family in families]
+    _, violations = min(evaluated, key=lambda item: (item[0], len(item[1])))
+    labels = families[0].labels
+    if structure is StructureKind.DIAGONAL:
+        # R-DIA-3 lists waves 1, 3 and 5: name only the known ones.
+        got = ", ".join(
+            f"{labels[i]}: {known_legs[i].structure.value}" for i in (0, 2, 4) if i in known_legs
+        )
+        violations = tuple(
+            replace(
+                v,
+                message=f"Diagonal Waves 1, 3, 5 must be all 5-wave or all 3-wave, got ({got})",
+            )
+            if v.rule_id is RuleId.R_DIA_3
+            else v
+            for v in violations
+        )
+    if structure is StructureKind.TRIANGLE:
+        # The other validators check their invalidation level themselves; a triangle's does not.
+        bars = tuple(p.index for p in pivots)
+        node = WaveNode(
+            structure=structure,
+            degree=0,
+            label="label",
+            start_pivot_index=bars[0],
+            end_pivot_index=bars[-1],
+            pivot_indices=bars,
+            rules_used=(),
+            children=tuple(_base_leaf(a, b) for a, b in ends),
+        )
+        breach = invalidation_breached_by_own_legs(node, {p.index: p for p in pivots})
+        if breach is not None:
+            message = f"Kendi bacakları geçersizleşme seviyesini ({breach.price}) aştı"
+            violations = (*violations, NearMissViolation(breach.rule_id, message, None))
+    return violations
+
+
 # --- P14.1: recursive near-miss of one leg rejected by R-FRC-3 ---------------------------------
 
 # Sub-count candidates shown per scale (P14.1: "her ince ölçekte en iyi 3 alt sayım adayı").
@@ -1021,6 +1123,7 @@ __all__ = [
     "diagnose_leg",
     "evaluate_pattern",
     "evaluate_prices",
+    "evaluate_trusted",
     "find_near_misses",
     "search_near_misses",
 ]

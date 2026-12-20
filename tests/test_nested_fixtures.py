@@ -27,15 +27,10 @@ from nested_fixtures import (
     document,
     json_path,
 )
+from strict_audit import audit_gold_set, audit_label_counts
 
 from elliottlens.labels import load_label_file, validate_label_file
-from elliottlens.labels.audit import (
-    ENGINE_SOURCE,
-    LABEL_SOURCE,
-    AuditStatus,
-    audit_gold_set,
-    audit_label_counts,
-)
+from elliottlens.labels.audit import ENGINE_SOURCE, LABEL_SOURCE, AuditStatus
 from elliottlens.labels.check import check_label_file
 from elliottlens.labels.goldset import label_set_of_file
 from elliottlens.rules import RuleId
@@ -140,7 +135,7 @@ def test_labels_check_of_the_tree_lists_the_label_legs() -> None:
 def test_old_format_file_audits_as_before() -> None:
     gold = label_set_of_file(json_path("old_format"))
     assert audit_gold_set(gold, inner=True) == audit_gold_set(gold)
-    check = check_label_file(json_path("old_format"))
+    check = check_label_file(json_path("old_format"), strict=True)
     assert check.legs and all(leg.source == ENGINE_SOURCE for leg in check.legs)
 
 

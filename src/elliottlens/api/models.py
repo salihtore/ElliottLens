@@ -37,7 +37,11 @@ from elliottlens.scoring.ranking import DEFAULT_TOP_K, PossibleRole
 # 1.10 (P33.4, label format v2.4): ``POST /labels/check`` reports every count's timeframe and
 # normalized pivots (``counts[]``), takes one CSV per timeframe (``candles_csvs``) and has the
 # severity ``info`` (``LBL-PRICE``). 1.10 comes after 1.9: compare the parts as numbers.
-API_SCHEMA_VERSION: str = "1.10"
+# 1.11 (P35.2): ``POST /labels/check`` trusts the user on the legs without an inner count
+# (``legs[].source`` ``user``, no R-FRC-3); request ``strict`` is the check of 1.10; response
+# ``strict`` and ``leg_summary``. 1.12 (P35 gate): ``LBL-SHORT-LEG`` is a warning (no effect on
+# ``ok``); new warning ``LBL-PIVOT-SCALE``.
+API_SCHEMA_VERSION: str = "1.12"
 
 
 class CandleIn(BaseModel):
@@ -379,19 +383,23 @@ class LabelCheckRequest(BaseModel):
     1.10 (v2.4): ``candles_csvs`` maps a timeframe to the text of the CSV ``candles_files`` names
     for it. The file's own ``interval`` is always read from ``candles_csv``: an entry for it, or
     for a timeframe ``candles_files`` does not name, is ignored.
+    1.11 (P35): ``strict`` true has the engine verify the legs without an inner count
+    (R-FRC-3/4/5, the check of 1.10); by default the user is trusted on them.
     """
 
     label_file: dict[str, Any]
     candles_csv: str
     lower_candles_csv: str | None = None
     candles_csvs: dict[str, str] | None = None
+    strict: bool = False
 
 
 class LabelCheckIssueOut(BaseModel):
     """One finding of ``POST /labels/check``.
 
     ``severity`` "error" blocks the import (label contract ``LBL-*`` codes); "warning" does
-    not (v1 conversion notes, Elliott rule findings ``R-*`` of the audit); "info" (1.10) needs no
+    not (v1 conversion notes, ``LBL-SHORT-LEG`` and ``LBL-PIVOT-SCALE`` since 1.12, Elliott rule
+    findings ``R-*`` of the audit); "info" (1.10) needs no
     change (``LBL-PRICE``: a pivot drawn off its candle's wick, free price). ``label`` is the
     pivot label, ``leg_index`` the 0-based leg of the count ending at that pivot (the first
     leg for the count's first pivot); ``None`` when the finding has no place in a count.
@@ -411,8 +419,9 @@ class LabelCheckLegOut(BaseModel):
     """One leg of a count in one audit of ``POST /labels/check`` (1.9, P32.3).
 
     ``source``: ``"label"`` when the leg's primary inner count (label format v2.3,
-    ``inner_count_id``) decides it, ``"engine"`` when ElliottLens verifies it (R-FRC-3/4/5).
-    ``verified``: the inner count is valid (label) or the engine verified the leg. ``audit``:
+    ``inner_count_id``) decides it; otherwise ``"user"`` (1.11: trusted, not checked) or, with
+    ``strict``, ``"engine"`` (R-FRC-3/4/5). ``verified``: the inner count is valid (label), the
+    engine verified the leg (engine); always true for user: accepted, not checked. ``audit``:
     ``"auto"`` (automatic N, R-PIV-5) or ``"n_label"`` (N_label, P19.2); ``base_scale`` is
     that N. ``leg_index`` is 0-based, ``label`` the label of the leg's end pivot.
     """
@@ -420,11 +429,24 @@ class LabelCheckLegOut(BaseModel):
     count_id: str
     label: str
     leg_index: int
-    source: Literal["engine", "label"]
+    source: Literal["user", "label", "engine"]
     verified: bool
     audit: Literal["auto", "n_label"]
     base_scale: int
     inner_count_id: str | None = None
+
+
+class LabelCheckLegSummaryOut(BaseModel):
+    """Legs of a checked label file per source (1.11, P35.2), each leg counted once.
+
+    ``rejected``: legs of any source with ``verified`` false. All zero when the file is not
+    imported.
+    """
+
+    user: int
+    label: int
+    engine: int
+    rejected: int
 
 
 class LabelCheckPivotOut(BaseModel):
@@ -452,16 +474,19 @@ class LabelCheckCountOut(BaseModel):
 
 
 class LabelCheckResponse(BaseModel):
-    """Output payload for ``POST /labels/check``: ``ok`` = no error (import succeeds and no
-    ``LBL-SHORT-LEG``). ``short_leg_min_candles`` is the ``LBL-SHORT-LEG`` threshold used
-    (P25.4; clients read it from here). ``legs`` (1.9): every leg's source per audit; ``counts``
+    """Output payload for ``POST /labels/check``: ``ok`` = no error, i.e. the import succeeds
+    (1.12: ``LBL-SHORT-LEG`` is a warning). ``short_leg_min_candles`` is the ``LBL-SHORT-LEG``
+    threshold used (P25.4; clients read it from here). ``legs`` (1.9): every leg's source per audit; ``counts``
     (1.10): every checked count's timeframe and normalized pivots, in file order. A count left out
     because it reaches past the last candle (``LBL-BEYOND-LAST`` warning) is in neither. Both are
-    empty when the file is not imported."""
+    empty when the file is not imported. ``strict`` (1.11) is the request's; ``leg_summary``
+    (1.11): legs per source."""
 
     api_schema_version: str = API_SCHEMA_VERSION
     ok: bool
+    strict: bool
     short_leg_min_candles: int
+    leg_summary: LabelCheckLegSummaryOut
     issues: list[LabelCheckIssueOut]
     legs: list[LabelCheckLegOut] = Field(default_factory=list)
     counts: list[LabelCheckCountOut] = Field(default_factory=list)

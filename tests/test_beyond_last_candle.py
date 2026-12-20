@@ -81,7 +81,7 @@ def test_the_parent_of_a_skipped_inner_count_is_judged(tmp_path: Path) -> None:
     lines = csv_path.read_text(encoding="utf-8").splitlines(keepends=True)
     csv_path.write_text("".join(lines[: 1 + 200]), encoding="utf-8")  # ends at 03:19
     assert _skipped(path) == [("a1", "5")]
-    check = check_label_file(path)
+    check = check_label_file(path, strict=True)
     assert {leg.count_id for leg in check.legs} == {"r1"}
     assert {leg.source for leg in check.legs} == {"engine"}
 

@@ -13,16 +13,11 @@ import multi_tf_fixtures as multi
 import pytest
 from fastapi.testclient import TestClient
 from script_loader import load_script
+from strict_audit import audit_count, audit_gold_set, audit_gold_set_at_scales
 
 from elliottlens.api.app import create_app
 from elliottlens.api.store import InMemoryCountStore
-from elliottlens.labels.audit import (
-    LABEL_SOURCE,
-    AuditStatus,
-    audit_count,
-    audit_gold_set,
-    audit_gold_set_at_scales,
-)
+from elliottlens.labels.audit import LABEL_SOURCE, AuditStatus
 from elliottlens.labels.check import LabelCheck, check_label_file
 from elliottlens.labels.compare import compare_gold_set
 from elliottlens.labels.goldset import GoldSet, label_set_of_file

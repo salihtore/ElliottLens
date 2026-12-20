@@ -6,9 +6,10 @@ from pathlib import Path
 
 import pytest
 from label_helpers import ZIGZAG_VERTICES, make_count, series_from_vertices
+from strict_audit import audit_count, audit_gold_set
 
 from elliottlens.labels import LabelCount, load_label_file
-from elliottlens.labels.audit import AuditStatus, CountAudit, audit_count, audit_gold_set
+from elliottlens.labels.audit import AuditStatus, CountAudit
 from elliottlens.labels.goldset import discover_label_set
 from elliottlens.rules import RuleId
 
