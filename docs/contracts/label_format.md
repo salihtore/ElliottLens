@@ -383,12 +383,14 @@ yoktur.
 ## Etiket kontrolleri (`check_label`)
 
 İçe aktarma hataları (`LBL-SCHEMA`, `LBL-CANDLES`, `LBL-LOWER`, `LBL-KIND`, `LBL-TIME`, …)
-dosyayı geçersiz kılar. İçe aktarılan dosyada ayrıca şu **etiketleme yönergesi** denetlenir
-(Elliott kuralı değildir; `docs/elliott_rules.md`'de ve kural kimliklerinde yer almaz):
+dosyayı geçersiz kılar. İçe aktarılan dosyada ayrıca şu **etiketleme uyarıları** verilir
+(Elliott kuralı değildir; `docs/elliott_rules.md`'de ve kural kimliklerinde yer almaz). Hiçbiri
+kaydı engellemez ve `ok`'u etkilemez:
 
 | Kod | Önem | Ne zaman |
 | --- | --- | --- |
-| `LBL-SHORT-LEG` | hata | Bacak **8 mumdan** kısa (iki uç mum dahil: bitiş barı − başlangıç barı + 1 < 8) **ve** alt zaman dilimi CSV'si yok, bacağın her mumunu kapsamıyor ya da bacak alt zaman diliminde de 8 mumdan kısa. |
+| `LBL-PIVOT-SCALE` | uyarı | (P35) Pivot, aracın oto N ölçeklerinin (N, 2N, 4N, N/2, N/4) hiçbirinde aynı mumda ve aynı `kind` ile pivot değil; mesaj pivotu adıyla yazar. Araç bu sayımı o ölçeklerde aynı pivotlarla üretemez. Sayımı geçersiz yapmaz. |
+| `LBL-SHORT-LEG` | uyarı | (P35 öncesi hataydı) Bacak **8 mumdan** kısa (iki uç mum dahil: bitiş barı − başlangıç barı + 1 < 8) **ve** alt zaman dilimi CSV'si yok, bacağın her mumunu kapsamıyor ya da bacak alt zaman diliminde de 8 mumdan kısa. |
 | `LBL-LOWER-TICK` | uyarı | (P27.2) Bir üst mumun high/low'u alt mumlarının uç değerinden 1 tick farklı ([Alt zaman dilimi CSV'si](#alt-zaman-dilimi-csvsi-v21)); içe aktarmayı engellemez. |
 
 - **Eşik: 8 mum.** İstemci eşiği koda gömmez; `POST /labels/check` yanıtındaki

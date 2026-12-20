@@ -131,8 +131,9 @@ def test_schema_version_constant_matches_the_api() -> None:
     # -> 1.8 (P31.1: possible_role R-DIA-8, four complex structure names, triangle_ended)
     # -> 1.9 (P32.3: /labels/check legs[], inner count audit)
     # -> 1.10 (P33.4: /labels/check counts[], candles_csvs, severity info)
-    # -> 1.11 (P35.2: /labels/check strict, leg source user, leg_summary).
-    assert m.group(1) == API_SCHEMA_VERSION == "1.11"
+    # -> 1.11 (P35.2: /labels/check strict, leg source user, leg_summary)
+    # -> 1.12 (P35 gate: LBL-SHORT-LEG is a warning, new warning LBL-PIVOT-SCALE).
+    assert m.group(1) == API_SCHEMA_VERSION == "1.12"
 
 
 def test_wave_node_carries_the_optional_lower_timeframe_fields() -> None:

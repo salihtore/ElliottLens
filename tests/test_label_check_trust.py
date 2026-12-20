@@ -41,7 +41,9 @@ def test_the_check_trusts_by_default() -> None:
     assert {(i.count_id, i.code) for i in check.items if i.severity == "warning"} == {
         ("r3", "R-FRC-3"),
         ("d3", "R-DIA-7"),
+        ("w1", "LBL-SHORT-LEG"),  # P35 gate (human decision): a warning, an error before
     }
+    assert check.ok
 
 
 def test_the_summary_counts_each_leg_once() -> None:
@@ -104,9 +106,9 @@ def test_the_script_has_both_conditions(capsys: pytest.CaptureFixture[str]) -> N
 
 
 def test_the_contracts_describe_1_11() -> None:
-    assert API_SCHEMA_VERSION == "1.11"
+    assert API_SCHEMA_VERSION == "1.12"  # P35 gate: LBL-* severities, test_label_pivot_scale.py
     assert "1.10 → 1.11" in CONTRACT
     for term in ('`"user"`', "`leg_summary`", "`strict`", "`rejected`"):
         assert term in CONTRACT, term
     assert "kaynak `user`" in LABEL_CONTRACT and "`--strict`" in LABEL_CONTRACT
-    assert json.loads(json.dumps(_post()))["api_schema_version"] == "1.11"
+    assert json.loads(json.dumps(_post()))["api_schema_version"] == "1.12"

@@ -39,8 +39,9 @@ from elliottlens.scoring.ranking import DEFAULT_TOP_K, PossibleRole
 # severity ``info`` (``LBL-PRICE``). 1.10 comes after 1.9: compare the parts as numbers.
 # 1.11 (P35.2): ``POST /labels/check`` trusts the user on the legs without an inner count
 # (``legs[].source`` ``user``, no R-FRC-3); request ``strict`` is the check of 1.10; response
-# ``strict`` and ``leg_summary``.
-API_SCHEMA_VERSION: str = "1.11"
+# ``strict`` and ``leg_summary``. 1.12 (P35 gate): ``LBL-SHORT-LEG`` is a warning (no effect on
+# ``ok``); new warning ``LBL-PIVOT-SCALE``.
+API_SCHEMA_VERSION: str = "1.12"
 
 
 class CandleIn(BaseModel):
@@ -397,7 +398,8 @@ class LabelCheckIssueOut(BaseModel):
     """One finding of ``POST /labels/check``.
 
     ``severity`` "error" blocks the import (label contract ``LBL-*`` codes); "warning" does
-    not (v1 conversion notes, Elliott rule findings ``R-*`` of the audit); "info" (1.10) needs no
+    not (v1 conversion notes, ``LBL-SHORT-LEG`` and ``LBL-PIVOT-SCALE`` since 1.12, Elliott rule
+    findings ``R-*`` of the audit); "info" (1.10) needs no
     change (``LBL-PRICE``: a pivot drawn off its candle's wick, free price). ``label`` is the
     pivot label, ``leg_index`` the 0-based leg of the count ending at that pivot (the first
     leg for the count's first pivot); ``None`` when the finding has no place in a count.
@@ -472,9 +474,9 @@ class LabelCheckCountOut(BaseModel):
 
 
 class LabelCheckResponse(BaseModel):
-    """Output payload for ``POST /labels/check``: ``ok`` = no error (import succeeds and no
-    ``LBL-SHORT-LEG``). ``short_leg_min_candles`` is the ``LBL-SHORT-LEG`` threshold used
-    (P25.4; clients read it from here). ``legs`` (1.9): every leg's source per audit; ``counts``
+    """Output payload for ``POST /labels/check``: ``ok`` = no error, i.e. the import succeeds
+    (1.12: ``LBL-SHORT-LEG`` is a warning). ``short_leg_min_candles`` is the ``LBL-SHORT-LEG``
+    threshold used (P25.4; clients read it from here). ``legs`` (1.9): every leg's source per audit; ``counts``
     (1.10): every checked count's timeframe and normalized pivots, in file order. A count left out
     because it reaches past the last candle (``LBL-BEYOND-LAST`` warning) is in neither. Both are
     empty when the file is not imported. ``strict`` (1.11) is the request's; ``leg_summary``

@@ -2,7 +2,7 @@ export type PivotKind = "H" | "L";
 export type ReviewDecision = "approve" | "reject" | "correct";
 
 /** API schema version these types describe (P23.4, P24.6, P25.3, P27.2, P31.1, P32.3, P33.4; `api_schema_version` in responses). */
-export const API_SCHEMA_VERSION = "1.11";
+export const API_SCHEMA_VERSION = "1.12";
 
 export interface CandleDto {
   timestamp: string;
@@ -374,7 +374,10 @@ export interface LabelCheckIssueDto {
   base_scale: number | null;
 }
 
-/** 1.6: response of `POST /labels/check`; ok = no error-severity issue. */
+/**
+ * 1.6: response of `POST /labels/check`; ok = no error-severity issue. 1.12: LBL-SHORT-LEG is a
+ * warning, and LBL-PIVOT-SCALE (warning) names a pivot on none of the tool's scales.
+ */
 export interface LabelCheckResponseDto {
   api_schema_version: string;
   ok: boolean;

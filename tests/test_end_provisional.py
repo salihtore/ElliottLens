@@ -157,9 +157,9 @@ def test_api_schema_version_is_bumped_and_exposed() -> None:
     # structure_changed, close endpoint) and 1.6 (P25.3, lower candles + verified_timeframe,
     # /health version, /labels/check) and 1.7 (P27.2, one-tick lower_warnings) and
     # 1.8 (P31.1, possible_role + the four complex structures) and 1.9 (P32.3, leg sources of
-    # /labels/check), 1.10 (P33.4, its counts[]) and 1.11 (P35.2, its strict) keep
+    # /labels/check), 1.10 (P33.4, its counts[]), 1.11 and 1.12 (P35) keep
     # end_provisional.
-    assert API_SCHEMA_VERSION == "1.11"
+    assert API_SCHEMA_VERSION == "1.12"
     assert AnalyzeResponse.model_fields["api_schema_version"].default == API_SCHEMA_VERSION
     client = TestClient(create_app())
     assert client.get("/openapi.json").json()["info"]["version"] == API_SCHEMA_VERSION

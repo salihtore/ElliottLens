@@ -14,8 +14,10 @@ file's lower timeframe CSV (v2.1) in the audit (R-FRC-5).
 P35: the user is trusted on the inner structure of the legs without an inner count; ``--strict``
 has the engine verify it (R-FRC-3/4/5), as before P35.
 
-Exit codes: 0 imported without check errors, 1 import issues or ``LBL-SHORT-LEG`` errors,
-2 file not found.
+P35 gate: ``LBL-SHORT-LEG`` is a warning; ``LBL-PIVOT-SCALE`` (warning) names the pivots that are
+a pivot on none of the tool's scales.
+
+Exit codes: 0 imported (warnings do not count), 1 import issues, 2 file not found.
 """
 
 from __future__ import annotations
@@ -44,7 +46,12 @@ from elliottlens.labels.audit import (
     CountAudit,
     audit_label_counts,
 )
-from elliottlens.labels.check import CheckLegSummary, leg_summary
+from elliottlens.labels.check import (
+    LBL_PIVOT_SCALE,
+    CheckLegSummary,
+    leg_summary,
+    pivot_scale_items,
+)
 from elliottlens.labels.compare import (
     BAR_TOLERANCE,
     Comparison,
@@ -173,7 +180,7 @@ def check_label(json_path: Path, *, strict: bool = False) -> tuple[str, bool]:
             )
     many = len({label_file.interval_of(c) for c in label_file.counts}) > 1
     candles = label_file.count_candles()
-    short_errors = 0
+    warned = {LBL_SHORT_LEG: 0, LBL_PIVOT_SCALE: 0}
     scales = label_scales(gold)
     cache = shared_comparison_cache()
     auto_rows = {row.key: row for row in compare_gold_set(gold, scales=(None,), cache=cache)}
@@ -209,12 +216,18 @@ def check_label(json_path: Path, *, strict: bool = False) -> tuple[str, bool]:
             f"pivotlar {pivots}"
         )
         short = short_legs(label_file, count)
-        short_errors += len(short)
+        warned[LBL_SHORT_LEG] += len(short)
         lines.append(
             f"  {LBL_SHORT_LEG} (en az {SHORT_LEG_MIN_CANDLES} mum): "
-            + ("; ".join(f"HATA {leg.message}" for leg in short) or "yok")
+            + ("; ".join(f"UYARI {leg.message}" for leg in short) or "yok")
         )
         auto_audit = auto_audits[count.id]
+        off_scale = pivot_scale_items(count, auto_audit)
+        warned[LBL_PIVOT_SCALE] += len(off_scale)
+        lines.append(
+            f"  {LBL_PIVOT_SCALE}: "
+            + ("; ".join(f"UYARI {item.message}" for item in off_scale) or "yok")
+        )
         lines.append(f"  Oto N: {auto_audit.base_scale}")
         lines.append(f"    {_audit_line(auto_audit, strict)}")
         lines.append(f"    {_legs_line(auto_audit)}")
@@ -234,10 +247,9 @@ def check_label(json_path: Path, *, strict: bool = False) -> tuple[str, bool]:
         )
         lines.append(f"    {_compare_line(fit_rows.get(key))}")
     lines.append("")
-    lines.append(
-        f"Etiket kontrolü: {'OK' if not short_errors else f'HATA ({short_errors} kısa bacak)'}"
-    )
-    return "\n".join(lines) + "\n", not short_errors
+    notes = ", ".join(f"{code} {n}" for code, n in warned.items() if n)
+    lines.append("Etiket kontrolü: OK" + (f" (uyarı: {notes})" if notes else ""))
+    return "\n".join(lines) + "\n", True
 
 
 def main(argv: Sequence[str] | None = None) -> int:

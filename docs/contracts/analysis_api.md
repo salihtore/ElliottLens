@@ -40,7 +40,7 @@ crypto-chart isteği 8. `version` paket sürümüdür (`elliottlens.__version__`
 
 <!-- example: HealthResponse -->
 ```json
-{"status": "ok", "version": "0.0.1", "api_schema_version": "1.11"}
+{"status": "ok", "version": "0.0.1", "api_schema_version": "1.12"}
 ```
 
 ### `POST /labels/check` (1.6)
@@ -72,8 +72,8 @@ crypto-chart isteği 9. Bir etiket dosyasını (`docs/contracts/label_format.md`
 }
 ```
 
-Yanıt her zaman `200`'dür (dosyadaki sorunlar HTTP hatası değildir). `ok`: hata yok (dosya içe aktarılır ve `LBL-SHORT-LEG` yok). `short_leg_min_candles`: `LBL-SHORT-LEG` eşiği (8 mum; tanım `docs/contracts/label_format.md` "Etiket kontrolleri"); istemci eşiği buradan okur. `issues[]`:
-- `severity`: `error` kaydı engeller: içe aktarma hataları (etiket sözleşmesi kodları `LBL-*`) ve içe aktarılan dosyada `LBL-SHORT-LEG` (etiketleme yönergesi, kural değil; alt zaman dilimi CSV'si varsa bacak orada da kısaysa). `warning` engellemez: v1 dönüşüm notları (`LBL-V1-*`), son mumun ötesine uzandığı için denetlenmeyen sayımlar (`LBL-BEYOND-LAST`, 1.10) ve kural denetimi bulguları (`R-*`, `docs/elliott_rules.md` kimlikleri). Kural bulguları oto N (R-PIV-5) ve N_label (P19.2) için ayrı ayrı verilir; hangisi olduğu `base_scale`'dadır. `info` (1.10) düzeltme istemez, `ok`'u etkilemez: `LBL-PRICE`, yani mumun fitilinden uzakta çizilmiş pivot (serbest fiyat, etiket formatı v2.4).
+Yanıt her zaman `200`'dür (dosyadaki sorunlar HTTP hatası değildir). `ok`: hata yok, yani dosya içe aktarılır (1.12: uyarılar, `LBL-SHORT-LEG` dahil, etkilemez). `short_leg_min_candles`: `LBL-SHORT-LEG` eşiği (8 mum; tanım `docs/contracts/label_format.md` "Etiket kontrolleri"); istemci eşiği buradan okur. `issues[]`:
+- `severity`: `error` kaydı engeller: içe aktarma hataları (etiket sözleşmesi kodları `LBL-*`). `warning` engellemez: v1 dönüşüm notları (`LBL-V1-*`), `LBL-SHORT-LEG` (1.12'ye kadar hataydı; etiketleme yönergesi, kural değil; alt zaman dilimi CSV'si varsa bacak orada da kısaysa), `LBL-PIVOT-SCALE` (1.12: pivot aracın oto N ölçeklerinin hiçbirinde pivot değil; pivot başına bir uyarı, `label` o pivottur ve mesajda adı, zamanı ve türü yazar; sayımı geçersiz yapmaz), son mumun ötesine uzandığı için denetlenmeyen sayımlar (`LBL-BEYOND-LAST`, 1.10) ve kural denetimi bulguları (`R-*`, `docs/elliott_rules.md` kimlikleri). Kural bulguları oto N (R-PIV-5) ve N_label (P19.2) için ayrı ayrı verilir; hangisi olduğu `base_scale`'dadır. `info` (1.10) düzeltme istemez, `ok`'u etkilemez: `LBL-PRICE`, yani mumun fitilinden uzakta çizilmiş pivot (serbest fiyat, etiket formatı v2.4).
 - `count_id`, `label` (pivot etiketi), `leg_index`: bulgunun yeri. `leg_index`, sayımın o pivotta biten bacağıdır (0'dan); sayımın ilk pivotu (`0`) için ilk bacak (0). Sayıma bağlı olmayan bulguda üçü de `null`.
 - `code`, `message`: makinece okunur kod ve insan okunur açıklama.
 
@@ -91,7 +91,7 @@ Bacak kaynağı ve `strict` (1.11, Faz 35):
 | `"label"` | Birincil iç sayımı olan bacak (iki koşulda da). | iç sayım geçerli mi |
 | `"engine"` | Birincil iç sayımı olmayan bacak, yalnızca `"strict": true` ile (R-FRC-3/4/5). | motor doğruladı mı |
 
-- İstekte `strict` (isteğe bağlı boolean, varsayılan `false`): `true` ise 1.10'un denetimi yapılır. Yanıttaki `strict` isteğin koşuludur.
+- İstekte `strict` (isteğe bağlı boolean, varsayılan `false`): `true` ise 1.10'un kural denetimi yapılır (`LBL-*` kodlarının önemi iki koşulda aynıdır). Yanıttaki `strict` isteğin koşuludur.
 - `strict` yokken fiyat ve konum kuralları (R-IMP-1..3, R-DIA-1/6/7/9, R-ZZ-2, R-FLT-2/3, R-TRI, R-WXY/R-MZZ/R-CMB fiyat koşulları) aynen uygulanır. Bacağın türüne dayanan kurallar (R-DIA-3, R-IMP-4, R-FLT-1, R-ZZ-1, R-WXY-2 …) yalnızca türü geçerli bir iç sayımdan bilinen bacaklara uygulanır; türü bilinmeyen bacakta atlanır.
 - `leg_summary`: dosyadaki bacakların kaynağa göre sayısı. `user`, `label`, `engine` ve `rejected` (`verified: false` olan bacaklar, kaynağı ne olursa olsun). Her bacak bir kez sayılır (`audit: "auto"` satırları); `legs[]` ise N_label'ı olan sayımda bacak başına iki satır taşır. Dosya içe aktarılmadıysa hepsi `0`.
 - `strict` yokken bir sayımın oto N ve N_label bulguları aynıdır (iç yapı aranmadığı için N sonucu değiştirmez); iki denetim de listelenmeye devam eder.
@@ -114,7 +114,7 @@ Gerçek yanıt (`tests/fixtures/labels/invalid/` dosyası):
 <!-- example: LabelCheckResponse -->
 ```json
 {
-  "api_schema_version": "1.11",
+  "api_schema_version": "1.12",
   "ok": false,
   "strict": false,
   "short_leg_min_candles": 8,
@@ -201,7 +201,7 @@ Yanıt (`201 Created`):
 <!-- example: SessionOut -->
 ```json
 {
-  "api_schema_version": "1.11",
+  "api_schema_version": "1.12",
   "session_id": "6f1c2d0a9b8e4f3a8c7d6e5f4a3b2c1d",
   "symbol": "XRPUSDT",
   "interval": "5m",
@@ -276,7 +276,7 @@ Kısaltılmış örnek: gerçek bir yanıttan alındı (XRPUSDT 5m, 1000 mum, `p
 <!-- example-partial: AnalyzeResponse -->
 ```json
 {
-  "api_schema_version": "1.11",
+  "api_schema_version": "1.12",
   "count_id": "0f07f8278968fec5",
   "symbol": "XRPUSDT",
   "timeframe": "5m",
@@ -368,7 +368,7 @@ Oturum hataları tek biçimdedir. `issues[].index`, gönderilen `candles` (alt m
 
 ## Sürümleme
 
-- Yanıt şeması sürümü: `api_schema_version` = `1.11`. Sürüm `büyük.küçük` iki tam sayıdır: `1.10`, `1.9`'dan sonradır; metin ya da ondalık sayı olarak karşılaştırılmaz. Aynı değer OpenAPI `info.version` alanındadır (`GET /openapi.json`) ve `GET /health` yanıtındadır.
+- Yanıt şeması sürümü: `api_schema_version` = `1.12`. Sürüm `büyük.küçük` iki tam sayıdır: `1.10`, `1.9`'dan sonradır; metin ya da ondalık sayı olarak karşılaştırılmaz. Aynı değer OpenAPI `info.version` alanındadır (`GET /openapi.json`) ve `GET /health` yanıtındadır.
 - Yeni alan eklemek küçük sürüm artışıdır. İstemci bilmediği alanları yok saymalıdır.
   - 1.2 → 1.3: `in_progress.tentative_extreme`.
   - 1.3 → 1.4: `in_progress.overshoot_extreme` ve isteğe bağlı `include_candles` sorgu parametresi (varsayılan `true`; göndermeyen istemci için yanıt değişmez).
@@ -379,6 +379,7 @@ Oturum hataları tek biçimdedir. `issues[].index`, gönderilen `candles` (alt m
   - 1.8 → 1.9 (iç içe etiket, Faz 32): `LabelCheckResponse.legs[]` (`LabelCheckLegOut`: bacak kaynağı `label`/`engine`, `inner_count_id`, `verified`, `audit`, `base_scale`); etiket formatı v2.3'ün iç sayımları `POST /labels/check`'te özyinelemeli denetlenir ve üst bacağı belirler; yeni içe aktarma kodları `LBL-INNER-ENDS`, `LBL-INNER-DEGREE`, `LBL-INNER-DEGREE-UNKNOWN` (uyarı), `LBL-INNER-DUPLICATE`, `LBL-INNER-STRUCTURE`; `LBL-ALIGN` kalktı. Analiz uç noktalarının (`/analyze`, `/sessions`) yanıtı değişmez (`api_schema_version` dışında).
   - 1.9 → 1.10 (serbest etiket ve çoklu zaman dilimi, Faz 33): `LabelCheckResponse.counts[]` (`LabelCheckCountOut`, `LabelCheckPivotOut`: sayım başına `interval`, pivot başına çizilen ve normalize nokta); istekte isteğe bağlı `candles_csvs`; `severity`'ye `info` eklendi ve `LBL-PRICE` hatadan `info`'ya indi; yeni hata kodları `LBL-INTERVAL`, `LBL-INNER-INTERVAL`; yeni uyarı `LBL-BEYOND-LAST` (son mumun ötesindeki pivot artık `LBL-TIME` hatası değil, sayım atlanır); `LBL-INNER-ENDS` zaman aralığıyla karşılaştırır. v2.4 alanları taşımayan ve fiyatları fitilde olan bir dosyanın bulguları değişmez. Analiz uç noktalarının yanıtı değişmez (`api_schema_version` dışında).
   - 1.10 → 1.11 (kullanıcıya güvenen etiket denetimi, Faz 35): `POST /labels/check` iç sayımı olmayan bacağın iç yapısını varsayılan olarak aramaz; `legs[].source`'a `"user"` eklendi. İstekte isteğe bağlı `strict` (varsayılan `false`; `true` = 1.10'un denetimi), yanıtta `strict` ve `leg_summary` (`LabelCheckLegSummaryOut`). Varsayılan istekte daha az `R-*` uyarısı gelir ve `"engine"` kaynağı görülmez; hata kodları ve `ok` değişmez. Analiz uç noktalarının yanıtı değişmez (`api_schema_version` dışında).
+  - 1.11 → 1.12 (Faz 35 kapanışı): `POST /labels/check`'te `LBL-SHORT-LEG` hatadan uyarıya indi, `ok`'u artık etkilemez; yeni uyarı kodu `LBL-PIVOT-SCALE`. İkisi de `strict`'ten bağımsızdır. Alanlar ve analiz uç noktalarının yanıtı değişmez (`api_schema_version` dışında).
 - Alan kaldırmak ya da bir alanın anlamını değiştirmek büyük sürüm artışıdır (2.0).
 - Oturum uç noktaları (`/sessions`) 1.3 ile eklendi.
 

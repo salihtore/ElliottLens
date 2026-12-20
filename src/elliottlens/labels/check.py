@@ -1,12 +1,13 @@
 """Structured check of one label file (P25.3): ``POST /labels/check`` and ``check_label.py``.
 
-Errors are label contract findings (``LBL-*``, ``docs/contracts/label_format.md``): import
-errors (the file is not imported) and, for an imported file, ``LBL-SHORT-LEG`` (P25.4, a
-labeling guideline, not an Elliott rule: a leg below ``SHORT_LEG_MIN_CANDLES`` candles without
-enough lower timeframe candles). Warnings never block: v1 conversion notes (``LBL-V1-*``), the
-counts left out because they reach past the last candle (``LBL-BEYOND-LAST``, P33.6) and
-Elliott rule findings of the audit (``R-*`` ids of ``docs/elliott_rules.md``) at the automatic
-N (R-PIV-5) and at N_label (P19.2), with the file's lower timeframe candles (R-FRC-5) when it
+Errors are the import errors of the label contract (``LBL-*``,
+``docs/contracts/label_format.md``): the file is not imported. Warnings never block: v1
+conversion notes (``LBL-V1-*``), the counts left out because they reach past the last candle
+(``LBL-BEYOND-LAST``, P33.6), ``LBL-SHORT-LEG`` (P25.4, a labeling guideline, not an Elliott
+rule: a leg below ``SHORT_LEG_MIN_CANDLES`` candles without enough lower timeframe candles; an
+error until the P35 gate), ``LBL-PIVOT-SCALE`` (P35 gate: a pivot on none of the tool's scales
+at the automatic N) and Elliott rule findings of the audit (``R-*`` ids of
+``docs/elliott_rules.md``) at the automatic N (R-PIV-5) and at N_label (P19.2), with the file's lower timeframe candles (R-FRC-5) when it
 has them. P32.3 (label format v2.3): a leg with a primary inner count is judged by that inner
 count (recursively, source ``label``). P35 (human decision): the user is trusted on the inner
 structure of every other leg (source ``user``, no R-FRC-3); ``strict`` has the engine verify it
@@ -39,7 +40,11 @@ from elliottlens.labels.goldset import label_set_of_file
 from elliottlens.labels.label_scale import label_scales
 from elliottlens.labels.short_leg import LBL_SHORT_LEG, SHORT_LEG_MIN_CANDLES, short_legs
 from elliottlens.labels.types import LabelCount, LabelFile, LabelIssue, PivotKind
+from elliottlens.pivots.multiscale import MIN_FINE_SCALE
 
+#: P35 gate (human decision): a hand-made pivot that is no detector pivot on any of the tool's
+#: scales. Information about the tool, no rule: the count's result does not depend on it.
+LBL_PIVOT_SCALE = "LBL-PIVOT-SCALE"
 #: ``info`` (v2.4): nothing to fix, e.g. ``LBL-PRICE``, a pivot drawn off its candle's wick.
 Severity = Literal["error", "warning", "info"]
 
@@ -129,7 +134,7 @@ class CheckCount:
 
 @dataclass(frozen=True, slots=True)
 class LabelCheck:
-    """Findings of one label file; ``ok`` = no error (imports, no ``LBL-SHORT-LEG``).
+    """Findings of one label file; ``ok`` = no error, i.e. the file imports.
 
     ``short_leg_min_candles`` is the ``LBL-SHORT-LEG`` threshold the check used (clients read
     it from here, P25.4). ``legs`` (P32.3): every leg's source in each audit. ``counts`` (P33.4):
@@ -185,6 +190,39 @@ def _audit_items(count: LabelCount, audit: CountAudit) -> list[CheckItem]:
     return items
 
 
+def pivot_scale_items(count: LabelCount, audit: CountAudit) -> tuple[CheckItem, ...]:
+    """``LBL-PIVOT-SCALE``: the pivots of ``count`` on none of the scales of ``audit``.
+
+    ``audit`` is the automatic N audit (R-PIV-5), i.e. the scales the tool itself analyzes. A
+    pivot with fewer than ``MIN_FINE_SCALE`` candles after it cannot be one yet (R-PIV-1); the
+    message says so.
+    """
+    scales = ", ".join(map(str, audit.scales))
+    items: list[CheckItem] = []
+    for index, (pivot, found) in enumerate(zip(count.pivots, audit.pivots, strict=True)):
+        if found.scales:
+            continue
+        time = pivot.time if pivot.drawn_time is None else pivot.drawn_time
+        message = (
+            f"pivot {pivot.label} ({time:%Y-%m-%dT%H:%M:%SZ}, {pivot.kind}) aracın hiçbir "
+            f"ölçeğinde ({scales}) pivot değil"
+        )
+        after = audit.candle_count - 1 - found.bar
+        if after < MIN_FINE_SCALE:
+            message += f"; veri sonuna {after} mum var"
+        items.append(
+            CheckItem(
+                severity="warning",
+                code=LBL_PIVOT_SCALE,
+                message=message,
+                count_id=count.id,
+                label=pivot.label,
+                leg_index=leg_index_of(index),
+            )
+        )
+    return tuple(items)
+
+
 def check_label_file(json_path: str | Path, *, strict: bool = False) -> LabelCheck:
     """Findings of the label file ``json_path`` (its CSV next to it); deterministic.
 
@@ -221,7 +259,7 @@ def check_label_file(json_path: str | Path, *, strict: bool = False) -> LabelChe
     for _, _, count in gold.gold_counts():
         items.extend(
             CheckItem(
-                severity="error",
+                severity="warning",
                 code=LBL_SHORT_LEG,
                 message=leg.message,
                 count_id=count.id,
@@ -230,6 +268,7 @@ def check_label_file(json_path: str | Path, *, strict: bool = False) -> LabelChe
             )
             for leg in short_legs(label_file, count)
         )
+        items.extend(pivot_scale_items(count, auto[count.id]))
         items.extend(_audit_items(count, auto[count.id]))
         legs.extend(_check_legs(count, auto[count.id], "auto"))
         if n_label[count.id] is not None:
@@ -286,6 +325,7 @@ def errors(items: Sequence[CheckItem]) -> tuple[CheckItem, ...]:
 
 
 __all__ = [
+    "LBL_PIVOT_SCALE",
     "AuditMode",
     "CheckCount",
     "CheckItem",
@@ -298,4 +338,5 @@ __all__ = [
     "errors",
     "leg_index_of",
     "leg_summary",
+    "pivot_scale_items",
 ]
