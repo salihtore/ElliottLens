@@ -36,6 +36,7 @@ APPROVED: P31
 APPROVED: P32
 APPROVED: P33
 APPROVED: P34
+APPROVED: P35
 ## Güncel görev
 ## Engeller
 - [x] P32.1 (2026-12-18): `scripts/verify.py --full` kırmızı, P32 değişikliğinden bağımsız. Kırık test: `tests/test_gold_regression.py::test_gold_ranks_do_not_get_worse[data/labels]` → `AVAXUSDT_1h…#c1` ve `SOLUSDT_15m…#c1` için `N_label değişti None → 6`. Neden: `data/labels`'taki CSV'ler bugün 20:15'te başka bir ajan tarafından yeniden yazıldı (ör. AVAX 1h 93 → 142 mum; JSON'lar P31 snapshot'ıyla aynı). Kanıt: P32.1 değişiklikleri `git stash` ile çıkarılıp temiz `HEAD` (5aeed27) üzerinde aynı test koşuldu, aynı iki satırla kırıldı. P32.1 uygulandı, varsayılan `verify` yeşil (1507 geçti), `--full` yalnızca bu testte kırık (1539 geçti, 1 kaldı); `--full` kuralı gereği commit atılmadı, değişiklikler çalışma ağacında. Öneri (koşul sabitleme, gevşetme değil): bu test de P31'de sabitlenen dört test gibi `data/labels_snapshots/P31`'den koşsun; baseline zaten tam o 9 sayımı kapsıyor (`test_baseline_is_recorded_in_the_primary_full_mode`), beklenen değerler değişmez. Onay?
@@ -376,3 +377,4 @@ GATE: P34 insan onayı bekliyor
 - 2026-12-20 | P35.3 | `gold_report.py` varsayılan olarak kullanıcıya güvenir (R-FRC-3 neden bölümleri yok, iç sayım tablosu her zaman var); `--strict` P35 öncesi raporları birebir üretir, metindeki komut satırı değişmez. Yeniden üretim testleri `strict=True` ile sabitlendi, beklenen metinler aynı. Yeni `tests/test_gold_report_trust.py`; ilgili 12 dosya yeşil (yavaş yeniden üretim testleri kapı öncesi `--full`'da). | feat(P35.3)
 - 2026-12-20 | P35.4 | Kapı taslağı `docs/gates/P35.md`: altın küme etkisi (salt okunur; `data/labels` 0/18 → 18/18, P31 snapshot 0/9 → 9/9 geçerli, engelleyen kural kalmadı, dosyaların `ok` değeri aynı), "crypto-chart'ın bilmesi gerekenler", iki açık soru (`LBL-SHORT-LEG` önemi, ölçekte olmayan pivot). `--full` 1928 geçti (153,5 sn). | docs(P35.4)
 GATE: P35 insan onayı bekliyor
+- 2026-12-20 | P35 onay | `APPROVED: P35` (insan). Kararlar kapı raporunda: (1) `LBL-SHORT-LEG` uyarıdır, `ok`'u etkilemez; (2) aracın hiçbir oto N ölçeğinde bulunmayan pivot için yeni uyarı `LBL-PIVOT-SCALE` (mesajda pivotun adı), sayımı geçersiz yapmaz. Şema 1.12; sözleşmeler güncel. `data/labels`'ta `ok` dosya 5/7 → 7/7. Yeni `tests/test_label_pivot_scale.py`. `scripts/freeze_reports.py --phase P35`. Dondurma sonrası `--full` 1935 geçti (158,2 sn); varsayılan `verify` commit hook'unda koşar. Dal `feat/p35-label-trust`, main'e PR (merge edilmedi). | feat(P35), chore(P35)
