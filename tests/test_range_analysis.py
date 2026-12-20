@@ -230,15 +230,15 @@ def test_selection_errors_are_coded(tmp_path: Path) -> None:
 
 
 def test_the_smallest_selection_can_hold_a_five_leg_count() -> None:
-    """6 pivots on N = 2 fit in ``MIN_SELECTION_CANDLES`` candles, not in one less."""
+    """20 candles (human decision P36) are enough: 6 pivots on N = 2 already fit in 8."""
     highs, lows = [0, 3, 6], [1, 4, 7]
-    assert max(lows) + 1 == MIN_SELECTION_CANDLES
+    assert max(lows) + 1 == 8 <= MIN_SELECTION_CANDLES == 20
     from elliottlens.data.schema import Candle, OHLCVSeries
 
     rows = [
         Candle(T0 + timedelta(hours=i), 10.0, 12.0 if i - 2 in highs else 11.0,
                8.0 if i - 2 in lows else 9.0, 10.0, 1.0)
-        for i in range(MIN_SELECTION_CANDLES + 4)
+        for i in range(12)
     ]
     level = extract_multiscale_pivots(OHLCVSeries(candles=tuple(rows)), (2,)).at_scale(2)
     assert [(p.index - 2, p.kind) for p in level] == [

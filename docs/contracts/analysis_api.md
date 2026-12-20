@@ -167,13 +167,13 @@ Bir `counts[]` satırı (1.10; örnek: 5m'lik bir sayımın 1m'lik iç sayımı,
 - Pay mumları: `candles`, seçimin iki yanında fazladan mum içerir. Pivotun iki yanında N mum gerekir (R-PIV-1); pay gönderilmezse seçimin ilk ve son mumları pivot olamaz, uçtan uca sayım bulunmaz. **Her yanda 20 mum** her seçim için yeter (en büyük ölçek 4N, N en çok 5). Seçim son mumlara kadar uzanıyorsa sağda ne kadar varsa o kadar gönderilir.
 - Pay mumları yalnızca pivot doğrulamak içindir. Sayımlar seçimin içinde başlar ve biter; `invalidated_by_price`, `end_provisional` ve `in_progress` yalnızca seçimin mumlarına bakar.
 - N: `pivot_scale` verilmezse seçimin mum sayısından hesaplanır: `max(2, ⌊mum / 25⌋)`, en çok 5 (R-PIV-5). Pay mumları sayılmaz. Verilirse verilen değer kullanılır.
-- En kısa seçim **8 mum**: 5 bacaklı bir sayımın 6 pivotu N=2'de daha kısa bir aralığa sığmaz. Üst sınır yoktur.
+- En kısa seçim **20 mum** (pay mumları sayılmaz); daha kısası `SELECTION_TOO_SHORT`. Üst sınır yoktur.
 - Bar numaraları seçime göredir: bar 0 = seçimin ilk mumu. `candles`, `candle_count`, `first_timestamp` ve `last_timestamp` seçimi tanımlar (pay mumları dönmez).
 - Yanıttaki `selection`: `start`, `end`, `margin_before` ve `margin_after` (gönderilen pay mumu sayısı), `margin_full` (bu N'de her yanda kullanılabilen en çok pay, 4N). Pay `margin_full`'dan azsa o uçta kaba ölçeklerin pivotları eksik kalabilir.
 - Kökte üçgen yalnızca burada geçerlidir (R-TRI-2) ve `possible_role`: `triangle_4bx` taşır. İstemci onu "olası 4/B/X" olarak işaretlemelidir. Üçgenle biten kombo kökte yine yasaktır (R-CMB-4).
 - `lower_candles` / `lower_interval` aynen kullanılır; seçimin dışındaki alt mumlar yok sayılır. N=2'de alt veri ölçeği de 2'dir (R-FRC-5).
 - `count_id` seçimi de kapsar.
-- Hatalar `422`, `detail.code` ile: `SELECTION_INVALID` (uç bir mumun açılış zamanı değil ya da `end`, `start`'tan önce), `SELECTION_TOO_SHORT` (8 mumdan kısa). `POST /analysis-jobs`'ta iş `failed` olur ve mesaj `error` alanındadır.
+- Hatalar `422`, `detail.code` ile: `SELECTION_INVALID` (uç bir mumun açılış zamanı değil ya da `end`, `start`'tan önce), `SELECTION_TOO_SHORT` (20 mumdan kısa). `POST /analysis-jobs`'ta iş `failed` olur ve mesaj `error` alanındadır.
 
 ### `POST /sessions/{session_id}/close` (1.5)
 

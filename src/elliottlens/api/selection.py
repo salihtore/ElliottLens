@@ -15,10 +15,9 @@ from elliottlens.pivots.multiscale import PivotMargin
 
 SELECTION_INVALID = "SELECTION_INVALID"
 SELECTION_TOO_SHORT = "SELECTION_TOO_SHORT"
-# Shortest selection that can hold a 5-leg count on the smallest scale N=2 (R-PIV-5): its 6
-# pivots are 3 highs and 3 lows; two pivots of one kind are at least 3 candles apart (R-PIV-1),
-# a high and a low at least 1 (R-PIV-6), so 3 + 3 + 1 bars lie between the first and the last.
-MIN_SELECTION_CANDLES: int = 8
+# Shortest selection of a range analysis (human decision P36, with the R-PIV-5 exception). The
+# geometric floor is lower: 6 pivots on N=2 (R-PIV-1) already fit in 8 candles.
+MIN_SELECTION_CANDLES: int = 20
 
 
 class SelectionError(ValueError):
@@ -59,8 +58,8 @@ def select_range(series: OHLCVSeries, start: datetime, end: datetime) -> Selecte
     if count < MIN_SELECTION_CANDLES:
         raise SelectionError(
             SELECTION_TOO_SHORT,
-            f"the selection has {count} candles, at least {MIN_SELECTION_CANDLES} are needed "
-            "to hold a 5-leg count (R-PIV-1, R-PIV-5: N=2)",
+            f"the selection has {count} candles, a range analysis needs at least "
+            f"{MIN_SELECTION_CANDLES} (R-PIV-5)",
         )
     candles = series.candles
     return SelectedRange(
