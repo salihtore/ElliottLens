@@ -4,14 +4,19 @@ from __future__ import annotations
 
 import time
 from itertools import pairwise
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 from fractal_fixtures import fractal_prices, major_positions, pivots_from_prices
 
-from elliottlens.api import create_app
+from elliottlens.api import create_app, service
 from elliottlens.api.models import API_SCHEMA_VERSION, AnalyzeRequest
+from elliottlens.api.service import UNVERIFIED_LIST_SIZE
 from elliottlens.data import generate_synthetic_ohlcv
+from elliottlens.data.loader import load_csv
 from elliottlens.parser.invalidation import invalidation_breached_by_own_legs
 from elliottlens.parser.near_miss import _groupings, _ScaleSearch
 from elliottlens.parser.recursive import RecursiveParser, WaveNode
@@ -27,8 +32,10 @@ from elliottlens.parser.unverified import (
 )
 from elliottlens.pivots.types import Pivot
 from elliottlens.rules import RuleId, Violation
+from elliottlens.validators.types import StructureKind
 
 MAX_DEPTH = 2
+SOL_1M = Path(__file__).parent / "fixtures/outside_bars/SOLUSDT_1m_20261206T1545Z_20261206T1952Z.csv"
 
 FIXTURES: dict[str, tuple[tuple[float, ...], str]] = {
     "impulse_with_straight_third": ((100.0, 120.0, 110.0, 150.0, 130.0, 160.0), "53135"),
@@ -201,9 +208,65 @@ def _body(**extra: object) -> dict[str, object]:
     return {"pivot_scale": 4, "candles": candles, **extra}
 
 
-def test_request_field_defaults_to_false_and_schema_is_1_14() -> None:
-    assert API_SCHEMA_VERSION == "1.14"
+def test_request_field_defaults_to_false_and_schema_is_1_15() -> None:
+    assert API_SCHEMA_VERSION == "1.15"
     assert AnalyzeRequest.model_validate(_body()).include_unverified is False
+
+
+def test_list_keeps_the_best_per_ends_and_structure_then_ten(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """P38: F5 (best of every first pivot, last pivot, structure), then the first 10."""
+    captured: dict[str, Any] = {}
+    assemble = service.assemble_analysis
+
+    def spy(request: Any, series: Any, levels: Any, structure: Any) -> Any:
+        captured.update(series=series, levels=levels, structure=structure)
+        return assemble(request, series, levels, structure)
+
+    monkeypatch.setattr(service, "assemble_analysis", spy)
+    rows = [
+        {"timestamp": c.timestamp.isoformat(), "open": c.open, "high": c.high, "low": c.low,
+         "close": c.close, "volume": c.volume}
+        for c in load_csv(SOL_1M).candles
+    ]
+    body = {"timeframe": "1m", "candles": rows, "include_unverified": True,
+            "selection": {"start": rows[40]["timestamp"], "end": rows[140]["timestamp"]}}
+    resp = service.run_analysis(AnalyzeRequest.model_validate(body))
+    structure = captured["structure"]
+    ranked = service.rank_unverified(
+        captured["series"], captured["levels"], structure, top_k=None
+    )
+    best: dict[tuple[int, int, str], list[int]] = {}
+    for rc, _ in ranked:
+        bars = rc.count.pivot_indices
+        best.setdefault((bars[0], bars[-1], rc.count.structure.value), list(bars))
+    assert len(ranked) > len(best) > UNVERIFIED_LIST_SIZE == 10
+    assert resp.total_unverified_counts == len(best)
+    items = resp.unverified_counts
+    assert items is not None
+    assert [(i.structure, i.pivot_indices) for i in items] == [
+        (key[2], bars) for key, bars in list(best.items())[:10]
+    ]
+    assert [i.rank for i in items] == list(range(1, 11))
+    ends = {(c.pivot_indices[0], c.pivot_indices[-1]) for c in structure.outcome.counts}
+    flags = [i.verified_same_endpoints for i in items]
+    assert flags == [(i.pivot_indices[0], i.pivot_indices[-1]) in ends for i in items]
+    assert set(flags) == {True, False}  # a warning, not a filter: flagged ones stay listed
+
+
+def test_best_per_endpoints_keeps_the_first_of_each_group() -> None:
+    def ranked(structure: StructureKind, bars: tuple[int, ...]) -> Any:
+        return SimpleNamespace(count=SimpleNamespace(structure=structure, pivot_indices=bars))
+
+    zz, imp = StructureKind.ZIGZAG, StructureKind.IMPULSE
+    rows = [
+        (ranked(zz, (0, 3, 5, 9)), "a"),
+        (ranked(zz, (0, 4, 6, 9)), "b"),  # same ends and structure as "a": dropped
+        (ranked(imp, (0, 1, 2, 3, 4, 9)), "c"),  # same ends, other structure: kept
+        (ranked(zz, (1, 3, 5, 9)), "d"),  # other start: kept
+    ]
+    assert [item for _, item in service.best_per_endpoints(rows)] == ["a", "c", "d"]
 
 
 def test_default_response_is_unchanged_and_flag_adds_only_the_list() -> None:

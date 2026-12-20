@@ -46,7 +46,11 @@ from elliottlens.scoring.ranking import DEFAULT_TOP_K, PossibleRole
 # ``ranked_counts[].possible_role`` ``triangle_4bx`` for a root triangle (R-TRI-2), only there.
 # 1.14 (P37.1): optional ``include_unverified`` on ``/analyze`` (response ``unverified_counts``,
 # ``total_unverified_counts``, ``unverified_truncated``); without it they are null.
-API_SCHEMA_VERSION: str = "1.14"
+# 1.15 (P38): ``variants_truncated`` (R-PIV-2 equal-wick variant limit, always present);
+# ``unverified_counts[].verified_same_endpoints``; the unverified list keeps the best candidate
+# per (first pivot, last pivot, structure), at most 10, and ``total_unverified_counts`` counts
+# those groups.
+API_SCHEMA_VERSION: str = "1.15"
 
 
 class CandleIn(BaseModel):
@@ -283,6 +287,9 @@ class UnverifiedCountOut(BaseModel):
     possible_role: PossibleRole | None = None
     unverified_leg_count: int = Field(ge=1)
     legs: list[UnverifiedLegOut]
+    # 1.15 (P38): a verified count (any of ``total_valid_counts``) has the same first and last
+    # pivot. A warning, not a filter: the candidate stays in the list.
+    verified_same_endpoints: bool = False
 
 
 class AnalysisDiagnostics(BaseModel):
@@ -368,12 +375,17 @@ class AnalyzeResponse(BaseModel):
     lower_warnings: list[LowerWarningOut] = []
     # P36.2 (1.13): set only for a range analysis; bar 0 is then ``selection.start``.
     selection: SelectionOut | None = None
-    # P37.1 (1.14): candidates whose only violation is R-FRC-3, best ``top_k``; no counts, apart
-    # from ``ranked_counts``. All three are null unless ``include_unverified`` was true.
+    # P37.1 (1.14): candidates whose only violation is R-FRC-3; no counts, apart from
+    # ``ranked_counts``. All three are null unless ``include_unverified`` was true.
+    # P38 (1.15): the best candidate of every (first pivot, last pivot, structure), at most 10;
+    # ``total_unverified_counts`` is the number of those groups.
     unverified_counts: list[UnverifiedCountOut] | None = None
     total_unverified_counts: int | None = None
     # True: the search bound was reached; narrower ranges were not searched, the total is a minimum.
     unverified_truncated: bool | None = None
+    # P38 (1.15), R-PIV-2: a count scale had more than 1024 equal-wick choices, so only the first
+    # candle of every equal-wick group was used. Always present; false otherwise.
+    variants_truncated: bool = False
 
     @model_validator(mode="before")
     @classmethod

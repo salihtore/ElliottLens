@@ -107,9 +107,9 @@ def test_the_script_has_both_conditions(capsys: pytest.CaptureFixture[str]) -> N
 
 def test_the_contracts_describe_1_11() -> None:
     # 1.12 (P35 gate): LBL-* severities, test_label_pivot_scale.py; 1.13 (P36): range analysis.
-    assert API_SCHEMA_VERSION == "1.14"  # 1.14 (P37.1) keeps it
+    assert API_SCHEMA_VERSION == "1.15"  # 1.15 (P38) keeps it
     assert "1.10 → 1.11" in CONTRACT
     for term in ('`"user"`', "`leg_summary`", "`strict`", "`rejected`"):
         assert term in CONTRACT, term
     assert "kaynak `user`" in LABEL_CONTRACT and "`--strict`" in LABEL_CONTRACT
-    assert json.loads(json.dumps(_post()))["api_schema_version"] == "1.14"
+    assert json.loads(json.dumps(_post()))["api_schema_version"] == "1.15"

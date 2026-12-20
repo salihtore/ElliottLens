@@ -40,7 +40,7 @@ crypto-chart isteği 8. `version` paket sürümüdür (`elliottlens.__version__`
 
 <!-- example: HealthResponse -->
 ```json
-{"status": "ok", "version": "0.0.1", "api_schema_version": "1.14"}
+{"status": "ok", "version": "0.0.1", "api_schema_version": "1.15"}
 ```
 
 ### `POST /labels/check` (1.6)
@@ -115,7 +115,7 @@ Gerçek yanıt (`tests/fixtures/labels/invalid/` dosyası):
 <!-- example: LabelCheckResponse -->
 ```json
 {
-  "api_schema_version": "1.14",
+  "api_schema_version": "1.15",
   "ok": false,
   "strict": false,
   "short_leg_min_candles": 8,
@@ -176,12 +176,19 @@ Bir `counts[]` satırı (1.10; örnek: 5m'lik bir sayımın 1m'lik iç sayımı,
 - `count_id` seçimi de kapsar.
 - Hatalar `422`, `detail.code` ile: `SELECTION_INVALID` (uç bir mumun açılış zamanı değil ya da `end`, `start`'tan önce), `SELECTION_TOO_SHORT` (20 mumdan kısa). `POST /analysis-jobs`'ta iş `failed` olur ve mesaj `error` alanındadır.
 
+### Eşit fitil varyantları (1.15, R-PIV-2)
+
+Fitilleri tam eşit tepe ya da dipler (`tie_group`) sayım katmanında seçenektir; bir sayım ölçeğindeki seçenekler gruplarının çarpımı kadar varyant verir. Çarpım en çok 1024 ise her varyant çözülür (eskisi gibi). 1024'ü aşarsa yalnızca her grubun ilk mumu alınır ve yanıtta `variants_truncated: true` döner; aksi halde `false`. Alan her yanıtta (oturumlar dahil) vardır.
+
+- `variants_truncated: true` iken sayımlar yalnızca o seçimle bulunmuştur; başka bir eşit tepe ya da dip seçilseydi sayımlar farklı olabilirdi. İstemci bunu "varyantlar kesildi" notuyla göstermelidir.
+- Fiyat adımı kaba ve çok eşit fitilli verilerde (ör. 5 saniyelik mumlar) görülür; 1024'ü aşmayan verinin sonucu değişmez.
+
 ### Doğrulanamayan adaylar (1.14)
 
 `POST /analyze` (ve `POST /analysis-jobs`) isteğinde `"include_unverified": true` gönderilirse yanıta ayrı bir liste eklenir: bütün fiyat kurallarını geçen, tek engeli R-FRC-3 olan adaylar (en az bir bacağın iç yapısı doğrulanamıyor). Alan yoksa ya da `false` ise yanıt 1.13 ile aynıdır (`api_schema_version` ve üç `null` alan dışında). Oturumlarda bu liste yoktur.
 
 - **Bunlar sayım değildir** (R-DEC-2, R-FRC-3). `ranked_counts`, `total_valid_counts`, `status`, puanlar ve sıra bayraktan bağımsızdır. İstemci bu adayları sayım gibi çizmemeli, "iç yapısı doğrulanamadı" diye ayrı göstermelidir; doğrulanamayan bacağa 5'li ya da 3'lü etiketi koymamalıdır.
-- `unverified_counts`: en iyi `top_k` aday. `rank` yalnızca bu listeyi sıralar (sayımlarla aynı ölçüt: R-DEC-5, R-DEC-6, puan). `score` kılavuz puanıdır; `confidence` yoktur. `scale`, sınırların bulunduğu ölçektir. `invalidation`, `invalidated_by_price`, `possible_role` sayımlardaki anlamı taşır.
+- `unverified_counts` (1.15): adaylar sayımlarla aynı ölçütle sıralanır; aynı ilk pivot, aynı son pivot ve aynı yapıdaki adaylardan yalnızca en iyisi kalır; bunların ilk 10'u listelenir (`top_k`'dan bağımsız). `rank` yalnızca bu listeyi sıralar (sayımlarla aynı ölçüt: R-DEC-5, R-DEC-6, puan). `score` kılavuz puanıdır; `confidence` yoktur. `scale`, sınırların bulunduğu ölçektir. `invalidation`, `invalidated_by_price`, `possible_role` sayımlardaki anlamı taşır.
 - Ana listede zaten bulunan yapı (aynı yapı, aynı pivotlar) burada tekrar edilmez. Aynı yapı ve pivotlar birden çok ölçekte bulunursa doğrulanamayan bacağı az olan kalır.
 - `legs[]`: her bacak için `label`, `start_bar`, `end_bar`, `wanted` (`"motive"` = 5 gerekir, `"corrective"` = 3 gerekir), `verified`. Doğrulanmış bacakta `structure` doludur, neden alanları `null`'dır. Doğrulanamayan bacakta `structure` `null`'dır ve `reason`, `rule_id`, `message` nedenini söyler:
 
@@ -193,7 +200,8 @@ Bir `counts[]` satırı (1.10; örnek: 5m'lik bir sayımın 1m'lik iç sayımı,
 | `INNER_COUNT_NOT_VERIFIED` | `R-FRC-3` (alt veride `R-PIV-3` olabilir) | İçinde pivot var, ama hiçbir ölçekte iç sayımı doğrulanmadı. |
 
 - `unverified_leg_count`: doğrulanamayan bacak sayısı (en az 1).
-- `total_unverified_counts`: bulunan bütün adaylar. `unverified_truncated: true` ise arama sınırına ulaşıldı (geniş aralıklar önce aranır, dar aralıklar aranmadı); toplam o zaman bir alt sınırdır.
+- `verified_same_endpoints` (1.15): analizin geçerli sayımlarından biri (yalnızca gösterilen `top_k` değil, `total_valid_counts`'un hepsi) aynı ilk ve son pivottadır. Bir uyarıdır, aday listede kalır. İstemci bu adayı "aynı uçlarda doğrulanmış sayım var" notuyla göstermelidir.
+- `total_unverified_counts` (1.15): bulunan (ilk pivot, son pivot, yapı) gruplarının sayısı. `unverified_truncated: true` ise arama sınırına ulaşıldı (geniş aralıklar önce aranır, dar aralıklar aranmadı); toplam o zaman bir alt sınırdır.
 - Aday sayısı yüksek olabilir (kısa bir seçimde yüzlerce). Liste sayım kalitesi için değil, "neden sayım yok" sorusu için bir tanı aracıdır.
 - `count_id` bayrak `true` iken farklıdır (istek farklı); `false` iken 1.13 ile aynıdır.
 
@@ -239,7 +247,7 @@ Yanıt (`201 Created`):
 <!-- example: SessionOut -->
 ```json
 {
-  "api_schema_version": "1.14",
+  "api_schema_version": "1.15",
   "session_id": "6f1c2d0a9b8e4f3a8c7d6e5f4a3b2c1d",
   "symbol": "XRPUSDT",
   "interval": "5m",
@@ -314,7 +322,7 @@ Kısaltılmış örnek: gerçek bir yanıttan alındı (XRPUSDT 5m, 1000 mum, `p
 <!-- example-partial: AnalyzeResponse -->
 ```json
 {
-  "api_schema_version": "1.14",
+  "api_schema_version": "1.15",
   "count_id": "0f07f8278968fec5",
   "symbol": "XRPUSDT",
   "timeframe": "5m",
@@ -360,6 +368,7 @@ Kısaltılmış örnek: gerçek bir yanıttan alındı (XRPUSDT 5m, 1000 mum, `p
   "near_misses": [],
   "near_misses_truncated": false,
   "near_misses_truncated_reason": null,
+  "variants_truncated": false,
   "candles": [],
   "candle_count": 1000,
   "first_timestamp": "2026-12-01T12:30:00Z",
@@ -406,7 +415,7 @@ Oturum hataları tek biçimdedir. `issues[].index`, gönderilen `candles` (alt m
 
 ## Sürümleme
 
-- Yanıt şeması sürümü: `api_schema_version` = `1.14`. Sürüm `büyük.küçük` iki tam sayıdır: `1.10`, `1.9`'dan sonradır; metin ya da ondalık sayı olarak karşılaştırılmaz. Aynı değer OpenAPI `info.version` alanındadır (`GET /openapi.json`) ve `GET /health` yanıtındadır.
+- Yanıt şeması sürümü: `api_schema_version` = `1.15`. Sürüm `büyük.küçük` iki tam sayıdır: `1.10`, `1.9`'dan sonradır; metin ya da ondalık sayı olarak karşılaştırılmaz. Aynı değer OpenAPI `info.version` alanındadır (`GET /openapi.json`) ve `GET /health` yanıtındadır.
 - Yeni alan eklemek küçük sürüm artışıdır. İstemci bilmediği alanları yok saymalıdır.
   - 1.2 → 1.3: `in_progress.tentative_extreme`.
   - 1.3 → 1.4: `in_progress.overshoot_extreme` ve isteğe bağlı `include_candles` sorgu parametresi (varsayılan `true`; göndermeyen istemci için yanıt değişmez).
@@ -420,6 +429,7 @@ Oturum hataları tek biçimdedir. `issues[].index`, gönderilen `candles` (alt m
   - 1.11 → 1.12 (Faz 35 kapanışı): `POST /labels/check`'te `LBL-SHORT-LEG` hatadan uyarıya indi, `ok`'u artık etkilemez; yeni uyarı kodu `LBL-PIVOT-SCALE`. İkisi de `strict`'ten bağımsızdır. Alanlar ve analiz uç noktalarının yanıtı değişmez (`api_schema_version` dışında).
   - 1.12 → 1.13 (aralık analizi, Faz 36): `POST /analyze` ve `POST /analysis-jobs` isteğinde isteğe bağlı `selection`, yanıtta `AnalyzeResponse.selection` (`SelectionOut`; `selection` gönderilmediyse `null`); `possible_role` değeri `"triangle_4bx"` (yalnızca aralık analizinde); hata kodları `SELECTION_INVALID`, `SELECTION_TOO_SHORT`. `POST /labels/check` kökteki üçgen etiketini artık R-TRI-2 ihlali saymaz. `selection` göndermeyen istemcinin ve oturumların sayımları değişmez.
   - 1.13 → 1.14 (doğrulanamayan adaylar, Faz 37): `POST /analyze` ve `POST /analysis-jobs` isteğinde isteğe bağlı `include_unverified` (varsayılan `false`); yanıtta `unverified_counts` (`UnverifiedCountOut`, `UnverifiedLegOut`), `total_unverified_counts`, `unverified_truncated`. Alan gönderilmezse üçü `null`'dır; diğer her alan, sayımlar, puanlar ve sıra değişmez.
+  - 1.14 → 1.15 (eşit fitil varyant sınırı ve unverified listesi, Faz 38): yanıtta her zaman `variants_truncated` (R-PIV-2: bir sayım ölçeğinde eşit fitil seçeneklerinin çarpımı 1024'ü aşarsa her grubun ilk mumu alınır ve alan `true` olur; aksi halde `false`). `unverified_counts[]` her (ilk pivot, son pivot, yapı) için yalnızca en iyi adayı taşır, en çok 10; `total_unverified_counts` bu grupların sayısıdır; adaylarda `verified_same_endpoints` (aynı uçlarda doğrulanmış sayım var; uyarı, filtre değil). 1024 seçeneği aşmayan isteklerin sayımları, puanları ve sırası değişmez.
 - Alan kaldırmak ya da bir alanın anlamını değiştirmek büyük sürüm artışıdır (2.0).
 - Oturum uç noktaları (`/sessions`) 1.3 ile eklendi.
 

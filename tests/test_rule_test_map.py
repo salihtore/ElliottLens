@@ -134,6 +134,11 @@ RULE_TESTS: dict[str, dict[str, str]] = {
         "negative": "test_wxy_constraints::test_r_tri_2_root_triangle_requires_known_position",
         "boundary": "test_rules_p36_text::test_root_triangle_needs_the_explicit_permission",
     },
+    "R-PIV-2": {  # P38: equal-wick variant limit (1024)
+        "positive": "test_variant_limit::test_at_most_the_limit_every_choice_is_kept",
+        "negative": "test_variant_limit::test_huge_products_return_at_once_with_the_first_members",
+        "boundary": "test_variant_limit::test_exactly_the_limit_is_not_truncated_one_more_choice_is",
+    },
     "R-PIV-5": {  # P36: range analysis exception
         "positive": "test_rules_p36_text::test_range_scale_follows_the_selection_length",
         "negative": "test_rules_p36_text::test_range_scale_rejects_an_empty_selection",
@@ -247,7 +252,6 @@ RULE_TESTS: dict[str, dict[str, str]] = {
 UNCHANGED: dict[str, str] = {
     "R-MEAS-1": "3fa836ff04a36449",
     "R-PIV-1": "076b5df4d946d304",
-    "R-PIV-2": "0c5753a647ad0f12",
     "R-PIV-3": "45dc7d78337a1c6e",
     "R-PIV-4": "0e7f915ff78b5038",
     "R-PIV-6": "4e3f2695184d7107",
@@ -266,7 +270,7 @@ UNCHANGED: dict[str, str] = {
 # Rules whose text names an equality or an exact limit.
 NEEDS_BOUNDARY = frozenset(
     {
-        "R-DIA-7", "R-DIA-9", "R-FLT-2", "R-FLT-3", "R-WXY-6", "R-MZZ-2", "R-CMB-3",
+        "R-PIV-2", "R-DIA-7", "R-DIA-9", "R-FLT-2", "R-FLT-3", "R-WXY-6", "R-MZZ-2", "R-CMB-3",
         "G-FLT-2", "G-FLT-4",
     }
 )

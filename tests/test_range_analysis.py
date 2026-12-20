@@ -255,7 +255,7 @@ def test_count_id_covers_the_selection() -> None:
 
 def test_the_contract_describes_1_13() -> None:
     text = (Path(__file__).parent.parent / "docs/contracts/analysis_api.md").read_text("utf-8")
-    assert API_SCHEMA_VERSION == "1.14" and "1.12 → 1.13" in text  # 1.14 (P37.1) keeps it
+    assert API_SCHEMA_VERSION == "1.15" and "1.12 → 1.13" in text  # 1.15 (P38) keeps it
     section = text.split("### Aralık analizi (1.13)", 1)[1].split("\n### ", 1)[0]
     terms = ["selection", "SELECTION_INVALID", "SELECTION_TOO_SHORT", "triangle_4bx"]
     for term in (*terms, *SelectionOut.model_fields):

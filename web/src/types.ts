@@ -1,8 +1,8 @@
 export type PivotKind = "H" | "L";
 export type ReviewDecision = "approve" | "reject" | "correct";
 
-/** API schema version these types describe (P23.4, P24.6, P25.3, P27.2, P31.1, P32.3, P33.4, P36.2, P37.1; `api_schema_version` in responses). */
-export const API_SCHEMA_VERSION = "1.14";
+/** API schema version these types describe (P23.4, P24.6, P25.3, P27.2, P31.1, P32.3, P33.4, P36.2, P37.1, P38; `api_schema_version` in responses). */
+export const API_SCHEMA_VERSION = "1.15";
 
 export interface CandleDto {
   timestamp: string;
@@ -166,14 +166,23 @@ export interface AnalyzeResponseDto {
   selection?: SelectionDto | null;
   /**
    * P37.1 (1.14): candidates whose only obstacle is R-FRC-3 (a leg's inner structure is not
-   * verified), best top_k; null unless the request had include_unverified: true. NOT counts:
-   * never draw them as a count; ranked_counts, scores and order do not depend on them.
+   * verified); null unless the request had include_unverified: true. NOT counts: never draw
+   * them as a count; ranked_counts, scores and order do not depend on them.
+   * P38 (1.15): the best candidate of every (first pivot, last pivot, structure), at most 10.
    */
   unverified_counts?: UnverifiedCountDto[] | null;
-  /** P37.1 (1.14): all candidates found (a minimum when unverified_truncated); else null. */
+  /**
+   * P37.1 (1.14) / P38 (1.15): number of (first pivot, last pivot, structure) groups found (a
+   * minimum when unverified_truncated); else null.
+   */
   total_unverified_counts?: number | null;
   /** P37.1 (1.14): true = the search bound was reached (narrower ranges not searched). */
   unverified_truncated?: boolean | null;
+  /**
+   * P38 (1.15), R-PIV-2: a count scale had more than 1024 equal-wick choices; only the first
+   * candle of every equal-wick group was used ("varyantlar kesildi"). Always present.
+   */
+  variants_truncated?: boolean;
 }
 
 /**
@@ -216,6 +225,11 @@ export interface UnverifiedCountDto {
   possible_role?: "diagonal_wave_1" | "triangle_4bx" | null;
   unverified_leg_count: number;
   legs: UnverifiedLegDto[];
+  /**
+   * P38 (1.15): a verified count has the same first and last pivot. A warning shown with the
+   * candidate, not a filter.
+   */
+  verified_same_endpoints?: boolean;
 }
 
 /** P36.2 (1.13): analyzed range and the margin candles sent around it (margin_full = 4N). */

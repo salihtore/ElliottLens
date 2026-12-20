@@ -155,9 +155,9 @@ def test_api_schema_version_and_openapi_list_the_overshoot_field() -> None:
     """P22.3: adding the field was a minor version step (1.3 -> 1.4); 1.5 (P24.6), 1.6
     (P25.3), 1.7 (P27.2), 1.8 (P31.1), 1.9 (P32.3), 1.10 (P33.4), 1.11 and 1.12 (P35),
     1.13 (P36) keep it."""
-    assert API_SCHEMA_VERSION == "1.14"  # 1.14 (P37.1) keeps it
+    assert API_SCHEMA_VERSION == "1.15"  # 1.15 (P38) keeps it
     spec = TestClient(create_app()).get("/openapi.json").json()
-    assert spec["info"]["version"] == "1.14"
+    assert spec["info"]["version"] == "1.15"
     props = spec["components"]["schemas"]["InProgressWaveOut"]["properties"]
     assert "overshoot_extreme" in props
     assert set(spec["components"]["schemas"]["OvershootExtremeOut"]["properties"]) == {

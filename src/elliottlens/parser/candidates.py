@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from itertools import pairwise, product
 
@@ -45,15 +45,47 @@ def resolve_tie_variants(pivots: Sequence[Pivot]) -> tuple[tuple[Pivot, ...], ..
     """
     if not pivots:
         return ()
+    return tuple(tuple(choice) for choice in product(*_tie_runs(pivots)))
 
-    runs: list[list[Pivot]] = [[pivots[0]]]
-    for pivot in pivots[1:]:
-        if pivot.kind == runs[-1][0].kind:
+
+def _tie_runs(pivots: Sequence[Pivot]) -> list[list[Pivot]]:
+    """Contiguous runs of consecutive same-kind pivots (R-PIV-2 equal-wick groups), in bar order."""
+    runs: list[list[Pivot]] = []
+    for pivot in pivots:
+        if runs and pivot.kind == runs[-1][0].kind:
             runs[-1].append(pivot)
         else:
             runs.append([pivot])
+    return runs
 
-    return tuple(tuple(choice) for choice in product(*runs))
+
+def variant_count_exceeds(run_lengths: Iterable[int], limit: int) -> bool:
+    """True when the product of ``run_lengths`` exceeds ``limit`` (R-PIV-2 variant limit).
+
+    Reads the lengths only until the running product passes ``limit``: the full product of a
+    long equal-wick sequence is never formed.
+    """
+    total = 1
+    for length in run_lengths:
+        total *= length
+        if total > limit:
+            return True
+    return False
+
+
+def limit_tie_variants(
+    pivots: Sequence[Pivot], limit: int
+) -> tuple[tuple[tuple[Pivot, ...], ...], bool]:
+    """The equal-wick variants of ``pivots`` under the R-PIV-2 limit, and whether it cut them.
+
+    At most ``limit`` choices: every choice, exactly ``resolve_tie_variants``. More: one variant
+    made of the first (earliest) pivot of every tie run, and ``True``. Pivots are never modified
+    (R-DEC-3).
+    """
+    runs = _tie_runs(pivots)
+    if not variant_count_exceeds((len(run) for run in runs), limit):
+        return resolve_tie_variants(pivots), False
+    return (tuple(run[0] for run in runs),), True
 
 
 def _leg_direction(start: Pivot, end: Pivot) -> int:
@@ -150,5 +182,7 @@ __all__ = [
     "LegGrouping",
     "generate_candidate_groupings",
     "generate_leg_groupings",
+    "limit_tie_variants",
     "resolve_tie_variants",
+    "variant_count_exceeds",
 ]

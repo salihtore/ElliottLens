@@ -7,7 +7,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Literal
 
-from elliottlens.parser.candidates import resolve_tie_variants
+from elliottlens.parser.candidates import limit_tie_variants
 from elliottlens.parser.recursive import (
     DEFAULT_MAX_COUNTS_PER_SPAN,
     DEFAULT_MAX_DEPTH,
@@ -37,6 +37,9 @@ MIN_CHILDREN_FOR_ALTERNATION: int = 5
 # P36.4: share work between the R-PIV-2 variants; ``False`` only reproduces the unshared search
 # for the before/after equality proof.
 VARIANT_SHARING: bool = True
+# R-PIV-2 (P38): above this many equal-wick choices on one count scale only the first candle of
+# every group is taken and the outcome says ``variants_truncated``.
+VARIANT_LIMIT: int = 1024
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,6 +55,8 @@ class ParseOutcome:
         tentative: True when input data has a truncated start (``R-DEC-4``).
         partial_counts: Validated multi-leg substructures when no full recent count exists.
         rules_applied: Canonical ``RuleId`` tuple applied by the decision procedure.
+        variants_truncated: R-PIV-2 (P38): more than ``VARIANT_LIMIT`` equal-wick choices, so
+            only the first candle of every group was parsed.
     """
 
     status: CountStatus
@@ -62,6 +67,7 @@ class ParseOutcome:
     attempted_groupings: int = field(default=0, compare=False)
     rejected_by_rule: tuple[RuleRejectionStat, ...] = field(default=(), compare=False)
     partial_counts: tuple[WaveNode, ...] = ()
+    variants_truncated: bool = field(default=False, compare=False)
 
 
 def _has_alternation(node: WaveNode) -> bool:
@@ -118,7 +124,9 @@ def analyze_pivots(
         - ``R-DEC-2``: Never forces an impulse when no count satisfies the rules; returns
           ``status="corrective_or_uncertain"`` with ``fallback_label="düzeltici/belirsiz"``.
         - ``R-DEC-3``: Pivots are never mutated; equal-wick ``tie_group`` candidates are
-          expanded immutably via ``resolve_tie_variants``.
+          expanded immutably via ``limit_tie_variants``.
+        - ``R-PIV-2``: at most ``VARIANT_LIMIT`` choices are parsed, all of them; above it only
+          the first candle of every group, and ``variants_truncated`` is set.
         - ``R-DEC-4``: Marks counts ``tentative=True`` ("olası") when ``truncated_start=True``.
 
     Args:
@@ -145,7 +153,7 @@ def analyze_pivots(
 
     # R-PIV-6: an outside bar is no count boundary on this scale; its high and low would
     # otherwise become a zero-length leg inside a tie variant.
-    variants = resolve_tie_variants(without_outside_bars(pivots))
+    variants, variants_truncated = limit_tie_variants(without_outside_bars(pivots), VARIANT_LIMIT)
     parser = RecursiveParser(
         max_depth=max_depth,
         max_counts_per_span=max_counts_per_span,
@@ -206,6 +214,7 @@ def analyze_pivots(
                     ),
                 )
             ),
+            variants_truncated=variants_truncated,
         )
 
     ordered = tuple(sorted(unique_counts.values(), key=_decision_sort_key))
@@ -217,6 +226,7 @@ def analyze_pivots(
         rules_applied=APPLIED_RULES,
         attempted_groupings=attempted_groupings,
         rejected_by_rule=rejected_by_rule,
+        variants_truncated=variants_truncated,
     )
 
 
