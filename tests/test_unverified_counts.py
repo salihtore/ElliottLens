@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from datetime import UTC, datetime, timedelta
 from itertools import pairwise
 from pathlib import Path
 from types import SimpleNamespace
@@ -17,6 +18,8 @@ from elliottlens.api.models import API_SCHEMA_VERSION, AnalyzeRequest
 from elliottlens.api.service import UNVERIFIED_LIST_SIZE
 from elliottlens.data import generate_synthetic_ohlcv
 from elliottlens.data.loader import load_csv
+from elliottlens.data.schema import Candle
+from elliottlens.parser.decision import ParseOutcome
 from elliottlens.parser.invalidation import invalidation_breached_by_own_legs
 from elliottlens.parser.near_miss import _groupings, _ScaleSearch
 from elliottlens.parser.recursive import RecursiveParser, WaveNode
@@ -32,9 +35,11 @@ from elliottlens.parser.unverified import (
 )
 from elliottlens.pivots.types import Pivot
 from elliottlens.rules import RuleId, Violation
+from elliottlens.scoring.ranking import rank_counts
 from elliottlens.validators.types import StructureKind
 
 MAX_DEPTH = 2
+T0 = datetime(2026, 1, 1, tzinfo=UTC)
 SOL_1M = Path(__file__).parent / "fixtures/outside_bars/SOLUSDT_1m_20261206T1545Z_20261206T1952Z.csv"
 
 FIXTURES: dict[str, tuple[tuple[float, ...], str]] = {
@@ -280,6 +285,20 @@ def test_list_keeps_the_best_per_ends_and_structure_then_ten(
     flags = [i.verified_same_endpoints for i in items]
     assert flags == [(i.pivot_indices[0], i.pivot_indices[-1]) in ends for i in items]
     assert set(flags) == {True, False}  # a warning, not a filter: flagged ones stay listed
+    # R-DEC-2a: a selected candidate may be drawn with draft labels ("W?", "3?"), so every leg
+    # names its wave in order and spans its own two boundary pivots.
+    names = {
+        "impulse": ["1", "2", "3", "4", "5"], "diagonal": ["1", "2", "3", "4", "5"],
+        "zigzag": ["A", "B", "C"], "flat": ["A", "B", "C"],
+        "triangle": ["A", "B", "C", "D", "E"],
+        "double_zigzag": ["W", "X", "Y"], "double_combo": ["W", "X", "Y"],
+        "triple_zigzag": ["W", "X", "Y", "XX", "Z"], "triple_combo": ["W", "X", "Y", "XX", "Z"],
+    }
+    for item in items:
+        assert [leg.label for leg in item.legs] == names[item.structure]
+        assert [(leg.start_bar, leg.end_bar) for leg in item.legs] == list(
+            pairwise(item.pivot_indices)
+        )
 
 
 def test_best_per_endpoints_keeps_the_first_of_each_group() -> None:
@@ -294,6 +313,51 @@ def test_best_per_endpoints_keeps_the_first_of_each_group() -> None:
         (ranked(zz, (1, 3, 5, 9)), "d"),  # other start: kept
     ]
     assert [item for _, item in service.best_per_endpoints(rows)] == ["a", "c", "d"]
+
+
+def test_same_ends_flats_keep_the_first_in_count_order_not_the_highest_score() -> None:
+    """R-DEC-2a: of two flats with the same ends, the higher-scored one is invalidated by price
+    (R-DEC-5: ranked last), so the valid lower-scored one is kept and listed.
+
+    Down flat, A = 200 -> 136. Regular: B/A 0.9, level = A start 200 (R-FLT-4). Expanded: B/A
+    1.5 (G-FLT-2 lowers its score), level = B end 232. Later price reaches 210: only the
+    regular flat's level is passed."""
+    prices = {0: 200.0, 10: 136.0, 20: 193.6, 25: 150.0, 30: 232.0, 40: 130.0}
+    kinds = {0: "H", 10: "L", 20: "H", 25: "L", 30: "H", 40: "L"}
+    pivots = [
+        Pivot(index=bar, timestamp=T0 + timedelta(minutes=bar), price=price, kind=kinds[bar],
+              scale=5)
+        for bar, price in prices.items()
+    ]
+
+    def flat(b_end: int) -> WaveNode:
+        bars = (0, 10, b_end, 40)
+        legs = (StructureKind.ZIGZAG, StructureKind.ZIGZAG, StructureKind.IMPULSE)
+        children = tuple(
+            WaveNode(structure=leg, degree=1, label=label, start_pivot_index=a,
+                     end_pivot_index=b, pivot_indices=(a, b), rules_used=())
+            for leg, label, (a, b) in zip(legs, "ABC", pairwise(bars), strict=True)
+        )
+        return WaveNode(structure=StructureKind.FLAT, degree=0, label="unverified",
+                        start_pivot_index=0, end_pivot_index=40, pivot_indices=bars,
+                        rules_used=(), children=children)
+
+    regular, expanded = flat(20), flat(30)
+    candles = [Candle(T0 + timedelta(minutes=i), 170.0, 171.0, 169.0, 170.0, 1.0)
+               for i in range(46)]
+    candles[44] = Candle(T0 + timedelta(minutes=44), 170.0, 210.0, 169.0, 205.0, 1.0)
+    outcome = ParseOutcome(status="counted", counts=(regular, expanded), fallback_label=None,
+                           tentative=False)
+
+    ranked = rank_counts(outcome, pivots, top_k=2, candles=candles).ranked_counts
+    by_bars = {rc.count.pivot_indices: rc for rc in ranked}
+    assert (by_bars[regular.pivot_indices].score_breakdown.total
+            > by_bars[expanded.pivot_indices].score_breakdown.total)
+    assert by_bars[regular.pivot_indices].invalidated_by_price is True
+    assert by_bars[expanded.pivot_indices].invalidated_by_price is False
+
+    kept = service.best_per_endpoints([(rc, rc.count.pivot_indices) for rc in ranked])
+    assert [item for _, item in kept] == [expanded.pivot_indices]
 
 
 def test_default_response_is_unchanged_and_flag_adds_only_the_list() -> None:
