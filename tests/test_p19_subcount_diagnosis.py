@@ -15,6 +15,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from labels_snapshot import label_snapshot
 from strict_audit import audit_count
 
 from elliottlens.api.service import analysis_levels, rank_levels
@@ -24,19 +25,21 @@ from elliottlens.parser.near_miss import diagnose_leg
 from elliottlens.parser.recursive import WaveNode
 
 ROOT = Path(__file__).resolve().parent.parent
-GOLD = ROOT / "data" / "labels"
+# P40 (human decision) moved every SOL label out of data/labels. Condition pinning: the facts
+# are read from the P37 snapshot (same SOL 5m file, sha256 checked by ``label_snapshot``).
+GOLD = ROOT / "data" / "labels_snapshots" / "P37"
 STEM = "SOLUSDT_5m_20261205T1535Z_20261206T2320Z"
 NOTE = ROOT / "docs" / "quality" / "P19_subcount_diagnosis.md"
 TOL = 2
 
 pytestmark = pytest.mark.skipif(
-    not (GOLD / f"{STEM}.json").is_file(), reason="data/labels/ not present (git-ignored)."
+    not (GOLD / f"{STEM}.json").is_file(), reason="data/ not present (git-ignored)."
 )
 
 
 @pytest.fixture(scope="module")
 def sol5m():  # type: ignore[no-untyped-def]
-    gold = discover_label_set(GOLD)
+    gold = discover_label_set(label_snapshot("P37"))
     counts = {c.id: (key, lf, c) for key, lf, c in gold.gold_counts() if key.startswith(STEM)}
     return counts
 
