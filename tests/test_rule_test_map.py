@@ -17,7 +17,8 @@ import pytest
 
 TESTS = Path(__file__).resolve().parent
 RULES_DOC = TESTS.parent / "docs" / "elliott_rules.md"
-DEFINITION_RE = re.compile(r"^-\s+\*\*([RG]-[A-Z]+-\d+)\*\*\s+\S")
+# An optional lowercase suffix names a sub-rule (R-DEC-2a, P38).
+DEFINITION_RE = re.compile(r"^-\s+\*\*([RG]-[A-Z]+-\d+[a-z]?)\*\*\s+\S")
 DIGEST_LENGTH = 16
 
 V = "test_rules_p31_validators"
@@ -30,6 +31,7 @@ ZZ = "test_validator_zigzag"
 TRI = "test_validator_triangle"
 MERGE = "test_diagonal_merge_wxyxz"
 ROLE = "test_possible_role"
+UNV = "test_unverified_counts"
 
 # id -> {"positive" | "negative" | "boundary": "module::function"}. One parametrized function
 # may hold both sides of a rule.
@@ -132,6 +134,17 @@ RULE_TESTS: dict[str, dict[str, str]] = {
     "R-TRI-2": {
         "positive": f"{TRI}::test_r_tri_2_only_allowed_in_wave_4_b_or_x",
         "negative": "test_wxy_constraints::test_r_tri_2_root_triangle_requires_known_position",
+        "boundary": "test_rules_p36_text::test_root_triangle_needs_the_explicit_permission",
+    },
+    "R-PIV-2": {  # P38: equal-wick variant limit (1024)
+        "positive": "test_variant_limit::test_at_most_the_limit_every_choice_is_kept",
+        "negative": "test_variant_limit::test_huge_products_return_at_once_with_the_first_members",
+        "boundary": "test_variant_limit::test_exactly_the_limit_is_not_truncated_one_more_choice_is",
+    },
+    "R-PIV-5": {  # P36: range analysis exception
+        "positive": "test_rules_p36_text::test_range_scale_follows_the_selection_length",
+        "negative": "test_rules_p36_text::test_range_scale_rejects_an_empty_selection",
+        "boundary": "test_rules_p36_text::test_range_scale_follows_the_selection_length",
     },
     "R-WXY-1": {
         "positive": f"{C}::test_r_wxy_1_x_may_be_any_correction",
@@ -188,6 +201,11 @@ RULE_TESTS: dict[str, dict[str, str]] = {
         "positive": f"{S}::test_g_alt_1_classes_in_an_impulse",
         "negative": f"{S}::test_alternation_is_not_applied_outside_the_impulse",
     },
+    "R-DEC-2a": {  # P38: unverified list (P37.1 search, P38.3 grouping and top 10)
+        "positive": f"{UNV}::test_only_r_frc_3_candidates_with_unverified_legs_are_listed",
+        "negative": f"{UNV}::test_a_leg_verified_as_the_other_kind_keeps_the_candidate_out",
+        "boundary": f"{UNV}::test_list_keeps_the_best_per_ends_and_structure_then_ten",
+    },
     "R-DEC-5": {
         "positive": f"{ROLE}::test_r_dia_8_without_an_opposite_pivot_the_end_is_provisional",
         "negative": f"{ROLE}::test_r_dia_8_passed_end_after_an_opposite_pivot",
@@ -241,10 +259,8 @@ RULE_TESTS: dict[str, dict[str, str]] = {
 UNCHANGED: dict[str, str] = {
     "R-MEAS-1": "3fa836ff04a36449",
     "R-PIV-1": "076b5df4d946d304",
-    "R-PIV-2": "0c5753a647ad0f12",
     "R-PIV-3": "45dc7d78337a1c6e",
     "R-PIV-4": "0e7f915ff78b5038",
-    "R-PIV-5": "ae7cd56d734852f6",
     "R-PIV-6": "4e3f2695184d7107",
     "R-FRC-1": "5f2af1f126d7f527",
     "R-FRC-2": "76ebd92eb2433be6",
@@ -261,8 +277,8 @@ UNCHANGED: dict[str, str] = {
 # Rules whose text names an equality or an exact limit.
 NEEDS_BOUNDARY = frozenset(
     {
-        "R-DIA-7", "R-DIA-9", "R-FLT-2", "R-FLT-3", "R-WXY-6", "R-MZZ-2", "R-CMB-3",
-        "G-FLT-2", "G-FLT-4",
+        "R-PIV-2", "R-DIA-7", "R-DIA-9", "R-FLT-2", "R-FLT-3", "R-WXY-6", "R-MZZ-2", "R-CMB-3",
+        "G-FLT-2", "G-FLT-4", "R-DEC-2a",
     }
 )
 

@@ -37,7 +37,9 @@ ALLOWED_TRIANGLE_POSITIONS: frozenset[WavePosition] = frozenset(
 )
 
 
-def is_triangle(wave: Wave, *, position: WavePosition | None = None) -> Result:
+def is_triangle(
+    wave: Wave, *, position: WavePosition | None = None, allow_root: bool = False
+) -> Result:
     """Validate whether a candidate 5-leg wave satisfies Elliott triangle rules.
 
     Implements:
@@ -55,6 +57,9 @@ def is_triangle(wave: Wave, *, position: WavePosition | None = None) -> Result:
     Args:
         wave: Candidate ``Wave`` to validate.
         position: Optional override for ``wave.position``.
+        allow_root: R-TRI-2 exceptions (P36): a wave of unknown position may be a triangle.
+            Only range analysis (the count is marked "possible 4/B/X") and the label audit
+            pass ``True``; a known forbidden position stays forbidden.
 
     Returns:
         ``Result.ok()`` if valid, otherwise ``Result.fail(...)`` with every violation.
@@ -63,13 +68,14 @@ def is_triangle(wave: Wave, *, position: WavePosition | None = None) -> Result:
 
     effective_pos = position if position is not None else wave.position
     if effective_pos is None:
-        violations.append(
-            Violation(
-                RuleId.R_TRI_2,
-                "Triangle is not permitted where the wave position is unknown "
-                "(only Wave 4, B, X, or final Y/Z)",
+        if not allow_root:
+            violations.append(
+                Violation(
+                    RuleId.R_TRI_2,
+                    "Triangle is not permitted where the wave position is unknown "
+                    "(only Wave 4, B, X, or final Y/Z)",
+                )
             )
-        )
     elif effective_pos not in ALLOWED_TRIANGLE_POSITIONS:
         violations.append(
             Violation(

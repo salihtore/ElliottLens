@@ -1,6 +1,6 @@
 {
-  "note": "P31: the gold label set the rule set v2 impact report was made from (data/labels as of 2026-12-17 without .bak files; byte for byte the P29 set). Copied once to data/labels_snapshots/P31 (git-ignored); the reproduction test runs from it and fails if a file is missing, extra or changed. Not edited to make a test pass.",
-  "directory": "data/labels_snapshots/P31",
+  "note": "P31: the gold label set the rule set v2 impact report was made from (data/labels as of 2026-12-17 without .bak files; byte for byte the P29 set). Copied once to data/labels_snapshots/P31 (git-ignored); the reproduction test runs from it and fails if a file is missing, extra or changed. Not edited to make a test pass. P37.0 (human decision, 2026-12-20): SOL 15m c1 was removed from data/labels_snapshots/P31; the reports made before that are reproduced from P31_tam, the byte for byte copy taken before the removal (the sha256 values below are unchanged).",
+  "directory": "data/labels_snapshots/P31_tam",
   "reports": ["docs/quality/P31_rules_impact.md"],
   "files": {
     "AVAXUSDT_1h_20261202T2100Z_20261206T1700Z.csv": "9a54f44c5bfbbb7ef7a38f65b94eb7e05c64b20338c6dfb0a8fc5fbc97b94034",

@@ -34,6 +34,7 @@ from elliottlens.api.models import (
     SessionCreateRequest,
     SessionOut,
 )
+from elliottlens.api.selection import SelectionError
 from elliottlens.api.service import run_analysis
 from elliottlens.api.sessions import SessionConfig, SessionError, SessionStore
 from elliottlens.api.store import CountStore, InMemoryCountStore, JsonFileCountStore
@@ -245,8 +246,9 @@ def create_app(
     def analyze(request: AnalyzeRequest, include_candles: IncludeCandles = True) -> AnalyzeResponse:
         try:
             result = run_analysis(request)
-        except LowerTimeframeError as exc:
+        except (LowerTimeframeError, SelectionError) as exc:
             # R-FRC-5 (P25.3): unusable lower candles, same detail shape as session errors.
+            # P36.2: likewise a selection that cannot be analyzed.
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail={"code": exc.code, "message": exc.message, "issues": []},

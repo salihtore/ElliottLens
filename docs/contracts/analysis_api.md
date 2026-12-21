@@ -40,7 +40,7 @@ crypto-chart isteği 8. `version` paket sürümüdür (`elliottlens.__version__`
 
 <!-- example: HealthResponse -->
 ```json
-{"status": "ok", "version": "0.0.1", "api_schema_version": "1.12"}
+{"status": "ok", "version": "0.0.1", "api_schema_version": "1.15"}
 ```
 
 ### `POST /labels/check` (1.6)
@@ -93,6 +93,7 @@ Bacak kaynağı ve `strict` (1.11, Faz 35):
 
 - İstekte `strict` (isteğe bağlı boolean, varsayılan `false`): `true` ise 1.10'un kural denetimi yapılır (`LBL-*` kodlarının önemi iki koşulda aynıdır). Yanıttaki `strict` isteğin koşuludur.
 - `strict` yokken fiyat ve konum kuralları (R-IMP-1..3, R-DIA-1/6/7/9, R-ZZ-2, R-FLT-2/3, R-TRI, R-WXY/R-MZZ/R-CMB fiyat koşulları) aynen uygulanır. Bacağın türüne dayanan kurallar (R-DIA-3, R-IMP-4, R-FLT-1, R-ZZ-1, R-WXY-2 …) yalnızca türü geçerli bir iç sayımdan bilinen bacaklara uygulanır; türü bilinmeyen bacakta atlanır.
+- Kökteki (konumu bilinmeyen) üçgen etiketi R-TRI-2 ihlali değildir (1.13, `strict`'ten bağımsız). Konumu bilinen bir iç sayımda R-TRI-2 aynen uygulanır; kökte üçgenle biten kombo yasak kalır (R-CMB-4).
 - `leg_summary`: dosyadaki bacakların kaynağa göre sayısı. `user`, `label`, `engine` ve `rejected` (`verified: false` olan bacaklar, kaynağı ne olursa olsun). Her bacak bir kez sayılır (`audit: "auto"` satırları); `legs[]` ise N_label'ı olan sayımda bacak başına iki satır taşır. Dosya içe aktarılmadıysa hepsi `0`.
 - `strict` yokken bir sayımın oto N ve N_label bulguları aynıdır (iç yapı aranmadığı için N sonucu değiştirmez); iki denetim de listelenmeye devam eder.
 
@@ -114,7 +115,7 @@ Gerçek yanıt (`tests/fixtures/labels/invalid/` dosyası):
 <!-- example: LabelCheckResponse -->
 ```json
 {
-  "api_schema_version": "1.12",
+  "api_schema_version": "1.15",
   "ok": false,
   "strict": false,
   "short_leg_min_candles": 8,
@@ -159,6 +160,51 @@ Bir `counts[]` satırı (1.10; örnek: 5m'lik bir sayımın 1m'lik iç sayımı,
 - `count_id`, alt veri gönderildiyse onu da kapsar.
 - Hatalar `422`, oturum hatalarıyla aynı biçimde (`detail.code`): `LOWER_INTERVAL_INVALID`, `LOWER_INTERVAL_NOT_DIVISOR`, `LOWER_CANDLES_MISALIGNED`, `LOWER_CANDLES_INCONSISTENT` (tablo aşağıda). Mesaj `R-FRC-5:` ile başlar.
 
+### Aralık analizi (1.13)
+
+`POST /analyze` (ve `POST /analysis-jobs`) isteğe bağlı `selection` alanıyla yalnızca seçilen mumları analiz eder. Alan yoksa yanıt 1.12 ile aynıdır (`api_schema_version` ve `"selection": null` dışında). Oturumlarda (`/sessions`) aralık analizi yoktur.
+
+- İstek: `"selection": {"start": "…", "end": "…"}`. İkisi de `candles` içindeki bir mumun açılış zamanıdır; iki uç da seçime dahildir.
+- Pay mumları: `candles`, seçimin iki yanında fazladan mum içerir. Pivotun iki yanında N mum gerekir (R-PIV-1); pay gönderilmezse seçimin ilk ve son mumları pivot olamaz, uçtan uca sayım bulunmaz. **Her yanda 20 mum** her seçim için yeter (en büyük ölçek 4N, N en çok 5). Seçim son mumlara kadar uzanıyorsa sağda ne kadar varsa o kadar gönderilir.
+- Pay mumları yalnızca pivot doğrulamak içindir. Sayımlar seçimin içinde başlar ve biter; `invalidated_by_price`, `end_provisional` ve `in_progress` yalnızca seçimin mumlarına bakar.
+- N: `pivot_scale` verilmezse seçimin mum sayısından hesaplanır: `max(2, ⌊mum / 25⌋)`, en çok 5 (R-PIV-5). Pay mumları sayılmaz. Verilirse verilen değer kullanılır.
+- En kısa seçim **20 mum** (pay mumları sayılmaz); daha kısası `SELECTION_TOO_SHORT`. Üst sınır yoktur.
+- Bar numaraları seçime göredir: bar 0 = seçimin ilk mumu. `candles`, `candle_count`, `first_timestamp` ve `last_timestamp` seçimi tanımlar (pay mumları dönmez).
+- Yanıttaki `selection`: `start`, `end`, `margin_before` ve `margin_after` (gönderilen pay mumu sayısı), `margin_full` (bu N'de her yanda kullanılabilen en çok pay, 4N). Pay `margin_full`'dan azsa o uçta kaba ölçeklerin pivotları eksik kalabilir.
+- Kökte üçgen yalnızca burada geçerlidir (R-TRI-2) ve `possible_role`: `triangle_4bx` taşır. İstemci onu "olası 4/B/X" olarak işaretlemelidir. Üçgenle biten kombo kökte yine yasaktır (R-CMB-4).
+- `lower_candles` / `lower_interval` aynen kullanılır; seçimin dışındaki alt mumlar yok sayılır. N=2'de alt veri ölçeği de 2'dir (R-FRC-5).
+- `count_id` seçimi de kapsar.
+- Hatalar `422`, `detail.code` ile: `SELECTION_INVALID` (uç bir mumun açılış zamanı değil ya da `end`, `start`'tan önce), `SELECTION_TOO_SHORT` (20 mumdan kısa). `POST /analysis-jobs`'ta iş `failed` olur ve mesaj `error` alanındadır.
+
+### Eşit fitil varyantları (1.15, R-PIV-2)
+
+Fitilleri tam eşit tepe ya da dipler (`tie_group`) sayım katmanında seçenektir; bir sayım ölçeğindeki seçenekler gruplarının çarpımı kadar varyant verir. Çarpım en çok 1024 ise her varyant çözülür (eskisi gibi). 1024'ü aşarsa yalnızca her grubun ilk mumu alınır ve yanıtta `variants_truncated: true` döner; aksi halde `false`. Alan her yanıtta (oturumlar dahil) vardır.
+
+- `variants_truncated: true` iken sayımlar yalnızca o seçimle bulunmuştur; başka bir eşit tepe ya da dip seçilseydi sayımlar farklı olabilirdi. İstemci bunu "varyantlar kesildi" notuyla göstermelidir.
+- Fiyat adımı kaba ve çok eşit fitilli verilerde (ör. 5 saniyelik mumlar) görülür; 1024'ü aşmayan verinin sonucu değişmez.
+
+### Doğrulanamayan adaylar (1.14)
+
+`POST /analyze` (ve `POST /analysis-jobs`) isteğinde `"include_unverified": true` gönderilirse yanıta ayrı bir liste eklenir: bütün fiyat kurallarını geçen, tek engeli R-FRC-3 olan adaylar (en az bir bacağın iç yapısı doğrulanamıyor). Alan yoksa ya da `false` ise yanıt 1.13 ile aynıdır (`api_schema_version` ve üç `null` alan dışında). Oturumlarda bu liste yoktur.
+
+- **Bunlar sayım değildir** (R-DEC-2, R-DEC-2a, R-FRC-3). `ranked_counts`, `total_valid_counts`, `status`, puanlar ve sıra bayraktan bağımsızdır. İstemci bu adayları sayım gibi çizmemeli, "iç yapısı doğrulanamadı" diye ayrı göstermelidir; doğrulanamayan bacağa 5'li ya da 3'lü etiketi koymamalıdır.
+- `unverified_counts` (1.15): adaylar sayımlarla aynı ölçütle sıralanır; aynı ilk pivot, aynı son pivot ve aynı yapıdaki adaylardan yalnızca en iyisi kalır; bunların ilk 10'u listelenir (`top_k`'dan bağımsız). `rank` yalnızca bu listeyi sıralar (sayımlarla aynı ölçüt: R-DEC-5, R-DEC-6, puan). `score` kılavuz puanıdır; `confidence` yoktur. `scale`, sınırların bulunduğu ölçektir. `invalidation`, `invalidated_by_price`, `possible_role` sayımlardaki anlamı taşır.
+- Ana listede zaten bulunan yapı (aynı yapı, aynı pivotlar) burada tekrar edilmez. Aynı yapı ve pivotlar birden çok ölçekte bulunursa doğrulanamayan bacağı az olan kalır.
+- `legs[]`: her bacak için `label`, `start_bar`, `end_bar`, `wanted` (`"motive"` = 5 gerekir, `"corrective"` = 3 gerekir), `verified`. Doğrulanmış bacakta `structure` doludur, neden alanları `null`'dır. Doğrulanamayan bacakta `structure` `null`'dır ve `reason`, `rule_id`, `message` nedenini söyler:
+
+| `reason` | `rule_id` | Anlam |
+| --- | --- | --- |
+| `LEG_TOO_SHORT` | `R-FRC-4` | Bacak en ince zaman diliminde 4 mumdan kısa; üç alt dalga sığmaz. |
+| `NO_INNER_PIVOT` | `R-FRC-4` | Hiçbir doğrulama ölçeğinde bacağın içinde pivot yok. |
+| `OUTSIDE_BAR` | `R-PIV-6` | Pivotu olan ölçeklerde bacak hem tepe hem dip olan bir mumda başlıyor ya da bitiyor; mumun iç sırası bilinmiyor. |
+| `INNER_COUNT_NOT_VERIFIED` | `R-FRC-3` (alt veride `R-PIV-3` olabilir) | İçinde pivot var, ama hiçbir ölçekte iç sayımı doğrulanmadı. |
+
+- `unverified_leg_count`: doğrulanamayan bacak sayısı (en az 1).
+- `verified_same_endpoints` (1.15): analizin geçerli sayımlarından biri (yalnızca gösterilen `top_k` değil, `total_valid_counts`'un hepsi) aynı ilk ve son pivottadır. Bir uyarıdır, aday listede kalır. İstemci bu adayı "aynı uçlarda doğrulanmış sayım var" notuyla göstermelidir.
+- `total_unverified_counts` (1.15): bulunan (ilk pivot, son pivot, yapı) gruplarının sayısı. `unverified_truncated: true` ise arama sınırına ulaşıldı (geniş aralıklar önce aranır, dar aralıklar aranmadı); toplam o zaman bir alt sınırdır.
+- Aday sayısı yüksek olabilir (kısa bir seçimde yüzlerce). Liste sayım kalitesi için değil, "neden sayım yok" sorusu için bir tanı aracıdır.
+- `count_id` bayrak `true` iken farklıdır (istek farklı); `false` iken 1.13 ile aynıdır.
+
 ### `POST /sessions/{session_id}/close` (1.5)
 
 Sekme kapanırken güvenilir tek istek `navigator.sendBeacon`'dır ve yalnızca `POST` gönderebilir; `DELETE` gönderemez. Bu uç nokta oturumu kapatır:
@@ -201,7 +247,7 @@ Yanıt (`201 Created`):
 <!-- example: SessionOut -->
 ```json
 {
-  "api_schema_version": "1.12",
+  "api_schema_version": "1.15",
   "session_id": "6f1c2d0a9b8e4f3a8c7d6e5f4a3b2c1d",
   "symbol": "XRPUSDT",
   "interval": "5m",
@@ -259,7 +305,7 @@ Grafik için önemli alanlar:
   - `invalidation`: geçersizleşme seviyesi ve kural kimliği.
   - `invalidated_by_price`: R-DEC-5'e göre fiyat bu seviyeyi zaten geçmişse `true`; bu sayım sona sıralanır.
   - `end_provisional`: R-DEC-5 geçici bitiş; son dalga açıktır ("5?", "C?" gibi çizilir).
-  - `possible_role` (1.8, R-DIA-8): `"diagonal_wave_1"` ya da `null`. Dolu ise kök `triple_zigzag` ya da `triple_combo`'dur, fiyat onun bitişini sonradan aynı yönde aşmıştır ve arada karşı yönde en az bir pivot oluşmuştur. Bu sayım düzeltme değildir: 3-3-3-3-3 diyagonalin olası 1. dalgasıdır. İstemci onu düzeltme olarak göstermemeli, "olası diyagonal 1. dalgası" olarak işaretlemelidir; 2–5. dalgalar dönmez. `structure` değişmez, `end_provisional` bu sayımda `false`'tur (`overshoot_extreme` da `null`). Arada pivot yoksa alan `null` kalır ve R-DEC-5 geçici bitişi geçerlidir. Yalnızca `analysis_mode: "recent"` iken dolabilir; sıralamayı etkilemez.
+  - `possible_role` (1.8, R-DIA-8): `"diagonal_wave_1"` ya da `null`. Dolu ise kök `triple_zigzag` ya da `triple_combo`'dur, fiyat onun bitişini sonradan aynı yönde aşmıştır ve arada karşı yönde en az bir pivot oluşmuştur. Bu sayım düzeltme değildir: 3-3-3-3-3 diyagonalin olası 1. dalgasıdır. İstemci onu düzeltme olarak göstermemeli, "olası diyagonal 1. dalgası" olarak işaretlemelidir; 2–5. dalgalar dönmez. `structure` değişmez, `end_provisional` bu sayımda `false`'tur (`overshoot_extreme` da `null`). Arada pivot yoksa alan `null` kalır ve R-DEC-5 geçici bitişi geçerlidir. Yalnızca `analysis_mode: "recent"` iken dolabilir; sıralamayı etkilemez. 1.13'ten beri üçüncü değer `"triangle_4bx"` (R-TRI-2): yalnızca aralık analizinde, kökü `triangle` olan sayımda; olası 4, B ya da X dalgası. Bu değer `end_provisional`'ı değiştirmez.
   - `tie_group`: aynı pivotlara ve aynı puanlara sahip sayımların ortak kimliği.
 - `ranked_counts[].in_progress`: sayım sonundan son muma kadar süren kuyruk. Kesikli ve etiketsiz çizilir.
   - `tentative_extreme`: bu kuyruğun henüz onaylanmamış ucu, yani bir sonraki pivotun adayı. Sayımın son pivotunun karşı türündedir: H'den sonra en düşük low, L'den sonra en yüksek high. Eşit fiyatta en erken bar seçilir. Sonraki bar yoksa `null`.
@@ -276,7 +322,7 @@ Kısaltılmış örnek: gerçek bir yanıttan alındı (XRPUSDT 5m, 1000 mum, `p
 <!-- example-partial: AnalyzeResponse -->
 ```json
 {
-  "api_schema_version": "1.12",
+  "api_schema_version": "1.15",
   "count_id": "0f07f8278968fec5",
   "symbol": "XRPUSDT",
   "timeframe": "5m",
@@ -322,6 +368,7 @@ Kısaltılmış örnek: gerçek bir yanıttan alındı (XRPUSDT 5m, 1000 mum, `p
   "near_misses": [],
   "near_misses_truncated": false,
   "near_misses_truncated_reason": null,
+  "variants_truncated": false,
   "candles": [],
   "candle_count": 1000,
   "first_timestamp": "2026-12-01T12:30:00Z",
@@ -368,7 +415,7 @@ Oturum hataları tek biçimdedir. `issues[].index`, gönderilen `candles` (alt m
 
 ## Sürümleme
 
-- Yanıt şeması sürümü: `api_schema_version` = `1.12`. Sürüm `büyük.küçük` iki tam sayıdır: `1.10`, `1.9`'dan sonradır; metin ya da ondalık sayı olarak karşılaştırılmaz. Aynı değer OpenAPI `info.version` alanındadır (`GET /openapi.json`) ve `GET /health` yanıtındadır.
+- Yanıt şeması sürümü: `api_schema_version` = `1.15`. Sürüm `büyük.küçük` iki tam sayıdır: `1.10`, `1.9`'dan sonradır; metin ya da ondalık sayı olarak karşılaştırılmaz. Aynı değer OpenAPI `info.version` alanındadır (`GET /openapi.json`) ve `GET /health` yanıtındadır.
 - Yeni alan eklemek küçük sürüm artışıdır. İstemci bilmediği alanları yok saymalıdır.
   - 1.2 → 1.3: `in_progress.tentative_extreme`.
   - 1.3 → 1.4: `in_progress.overshoot_extreme` ve isteğe bağlı `include_candles` sorgu parametresi (varsayılan `true`; göndermeyen istemci için yanıt değişmez).
@@ -380,6 +427,9 @@ Oturum hataları tek biçimdedir. `issues[].index`, gönderilen `candles` (alt m
   - 1.9 → 1.10 (serbest etiket ve çoklu zaman dilimi, Faz 33): `LabelCheckResponse.counts[]` (`LabelCheckCountOut`, `LabelCheckPivotOut`: sayım başına `interval`, pivot başına çizilen ve normalize nokta); istekte isteğe bağlı `candles_csvs`; `severity`'ye `info` eklendi ve `LBL-PRICE` hatadan `info`'ya indi; yeni hata kodları `LBL-INTERVAL`, `LBL-INNER-INTERVAL`; yeni uyarı `LBL-BEYOND-LAST` (son mumun ötesindeki pivot artık `LBL-TIME` hatası değil, sayım atlanır); `LBL-INNER-ENDS` zaman aralığıyla karşılaştırır. v2.4 alanları taşımayan ve fiyatları fitilde olan bir dosyanın bulguları değişmez. Analiz uç noktalarının yanıtı değişmez (`api_schema_version` dışında).
   - 1.10 → 1.11 (kullanıcıya güvenen etiket denetimi, Faz 35): `POST /labels/check` iç sayımı olmayan bacağın iç yapısını varsayılan olarak aramaz; `legs[].source`'a `"user"` eklendi. İstekte isteğe bağlı `strict` (varsayılan `false`; `true` = 1.10'un denetimi), yanıtta `strict` ve `leg_summary` (`LabelCheckLegSummaryOut`). Varsayılan istekte daha az `R-*` uyarısı gelir ve `"engine"` kaynağı görülmez; hata kodları ve `ok` değişmez. Analiz uç noktalarının yanıtı değişmez (`api_schema_version` dışında).
   - 1.11 → 1.12 (Faz 35 kapanışı): `POST /labels/check`'te `LBL-SHORT-LEG` hatadan uyarıya indi, `ok`'u artık etkilemez; yeni uyarı kodu `LBL-PIVOT-SCALE`. İkisi de `strict`'ten bağımsızdır. Alanlar ve analiz uç noktalarının yanıtı değişmez (`api_schema_version` dışında).
+  - 1.12 → 1.13 (aralık analizi, Faz 36): `POST /analyze` ve `POST /analysis-jobs` isteğinde isteğe bağlı `selection`, yanıtta `AnalyzeResponse.selection` (`SelectionOut`; `selection` gönderilmediyse `null`); `possible_role` değeri `"triangle_4bx"` (yalnızca aralık analizinde); hata kodları `SELECTION_INVALID`, `SELECTION_TOO_SHORT`. `POST /labels/check` kökteki üçgen etiketini artık R-TRI-2 ihlali saymaz. `selection` göndermeyen istemcinin ve oturumların sayımları değişmez.
+  - 1.13 → 1.14 (doğrulanamayan adaylar, Faz 37): `POST /analyze` ve `POST /analysis-jobs` isteğinde isteğe bağlı `include_unverified` (varsayılan `false`); yanıtta `unverified_counts` (`UnverifiedCountOut`, `UnverifiedLegOut`), `total_unverified_counts`, `unverified_truncated`. Alan gönderilmezse üçü `null`'dır; diğer her alan, sayımlar, puanlar ve sıra değişmez.
+  - 1.14 → 1.15 (eşit fitil varyant sınırı ve unverified listesi, Faz 38): yanıtta her zaman `variants_truncated` (R-PIV-2: bir sayım ölçeğinde eşit fitil seçeneklerinin çarpımı 1024'ü aşarsa her grubun ilk mumu alınır ve alan `true` olur; aksi halde `false`). `unverified_counts[]` her (ilk pivot, son pivot, yapı) için yalnızca en iyi adayı taşır, en çok 10; `total_unverified_counts` bu grupların sayısıdır; adaylarda `verified_same_endpoints` (aynı uçlarda doğrulanmış sayım var; uyarı, filtre değil). 1024 seçeneği aşmayan isteklerin sayımları, puanları ve sırası değişmez.
 - Alan kaldırmak ya da bir alanın anlamını değiştirmek büyük sürüm artışıdır (2.0).
 - Oturum uç noktaları (`/sessions`) 1.3 ile eklendi.
 

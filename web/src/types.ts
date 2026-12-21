@@ -1,8 +1,8 @@
 export type PivotKind = "H" | "L";
 export type ReviewDecision = "approve" | "reject" | "correct";
 
-/** API schema version these types describe (P23.4, P24.6, P25.3, P27.2, P31.1, P32.3, P33.4; `api_schema_version` in responses). */
-export const API_SCHEMA_VERSION = "1.12";
+/** API schema version these types describe (P23.4, P24.6, P25.3, P27.2, P31.1, P32.3, P33.4, P36.2, P37.1, P38; `api_schema_version` in responses). */
+export const API_SCHEMA_VERSION = "1.15";
 
 export interface CandleDto {
   timestamp: string;
@@ -80,8 +80,11 @@ export interface RankedCountDto {
   tie_group?: number | null;
   /** R-DEC-5 geçici bitiş (P16.3): end pivot passed later in the count's direction; last wave open. */
   end_provisional?: boolean;
-  /** R-DIA-8 (1.8): not a correction but possibly wave 1 of a 3-3-3-3-3 diagonal. */
-  possible_role?: "diagonal_wave_1" | null;
+  /**
+   * "diagonal_wave_1" (R-DIA-8, 1.8): not a correction but possibly wave 1 of a 3-3-3-3-3 diagonal.
+   * "triangle_4bx" (R-TRI-2, 1.13): root triangle of a range analysis, possibly wave 4, B or X.
+   */
+  possible_role?: "diagonal_wave_1" | "triangle_4bx" | null;
 }
 
 /** R-DEC-5 in_progress tail after the count end: dashed, unlabeled, never verified. */
@@ -159,6 +162,83 @@ export interface AnalyzeResponseDto {
   last_timestamp?: string;
   /** P27.2 (1.7): one-tick lower candle differences (information only), in bar order. */
   lower_warnings?: LowerWarningDto[];
+  /** P36.2 (1.13): the analyzed range of a range analysis (bar 0 = its start); else null. */
+  selection?: SelectionDto | null;
+  /**
+   * P37.1 (1.14): candidates whose only obstacle is R-FRC-3 (a leg's inner structure is not
+   * verified); null unless the request had include_unverified: true. NOT counts: never draw
+   * them as a count; ranked_counts, scores and order do not depend on them.
+   * P38 (1.15): the best candidate of every (first pivot, last pivot, structure), at most 10.
+   */
+  unverified_counts?: UnverifiedCountDto[] | null;
+  /**
+   * P37.1 (1.14) / P38 (1.15): number of (first pivot, last pivot, structure) groups found (a
+   * minimum when unverified_truncated); else null.
+   */
+  total_unverified_counts?: number | null;
+  /** P37.1 (1.14): true = the search bound was reached (narrower ranges not searched). */
+  unverified_truncated?: boolean | null;
+  /**
+   * P38 (1.15), R-PIV-2: a count scale had more than 1024 equal-wick choices; only the first
+   * candle of every equal-wick group was used ("varyantlar kesildi"). Always present.
+   */
+  variants_truncated?: boolean;
+}
+
+/**
+ * P37.1 (1.14): body field of `POST /analyze` and `POST /analysis-jobs` (default false).
+ * true adds unverified_counts to the response; every other field stays the same.
+ */
+export interface AnalyzeUnverifiedOptionDto {
+  include_unverified?: boolean;
+}
+
+/** P37.1 (1.14): why a leg is unverified (see docs/contracts/analysis_api.md). */
+export type UnverifiedReason =
+  | "LEG_TOO_SHORT"
+  | "NO_INNER_PIVOT"
+  | "OUTSIDE_BAR"
+  | "INNER_COUNT_NOT_VERIFIED";
+
+/** P37.1 (1.14): one leg of an unverified candidate; reason fields are null when verified. */
+export interface UnverifiedLegDto {
+  label: string;
+  start_bar: number;
+  end_bar: number;
+  wanted: "motive" | "corrective";
+  verified: boolean;
+  structure: string | null;
+  reason: UnverifiedReason | null;
+  rule_id: string | null;
+  message: string | null;
+}
+
+/** P37.1 (1.14): "inner structure not verified" candidate; rank orders this list only. */
+export interface UnverifiedCountDto {
+  rank: number;
+  structure: string;
+  scale: number;
+  pivot_indices: number[];
+  score: number;
+  invalidation: InvalidationDto;
+  invalidated_by_price: boolean;
+  possible_role?: "diagonal_wave_1" | "triangle_4bx" | null;
+  unverified_leg_count: number;
+  legs: UnverifiedLegDto[];
+  /**
+   * P38 (1.15): a verified count has the same first and last pivot. A warning shown with the
+   * candidate, not a filter.
+   */
+  verified_same_endpoints?: boolean;
+}
+
+/** P36.2 (1.13): analyzed range and the margin candles sent around it (margin_full = 4N). */
+export interface SelectionDto {
+  start: string;
+  end: string;
+  margin_before: number;
+  margin_after: number;
+  margin_full: number;
 }
 
 /**

@@ -419,6 +419,15 @@ export function App() {
                             Olası diyagonal 1. dalgası
                           </span>
                         )}
+                        {count.possible_role === "triangle_4bx" && (
+                          <span
+                            className="provisional-badge"
+                            data-testid={`possible-role-badge-${count.rank}`}
+                            title="R-TRI-2: aralık analizinde kökteki üçgen; olası 4, B ya da X dalgası"
+                          >
+                            Olası 4/B/X
+                          </span>
+                        )}
                         {count.tie_group != null && (
                           <span
                             className="tie-badge"

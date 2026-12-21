@@ -26,8 +26,12 @@ from elliottlens.api.models import (
     RankedCountOut,
     RuleRejectionDiagnostic,
     ScoreBreakdownOut,
+    SelectionOut,
     TentativeExtremeOut,
+    UnverifiedCountOut,
+    UnverifiedLegOut,
 )
+from elliottlens.api.selection import select_range
 from elliottlens.data.schema import Candle, OHLCVSeries
 from elliottlens.data.validation import validate_ohlcv
 from elliottlens.parser.decision import FALLBACK_LABEL, ParseOutcome, analyze_pivots
@@ -44,24 +48,36 @@ from elliottlens.parser.lower_tf import (
 )
 from elliottlens.parser.near_miss import NearMiss, TruncatedReason, search_near_misses
 from elliottlens.parser.recursive import (
+    RecursiveParser,
     RuleRejectionStat,
     WaveNode,
     same_bar_high_low_bars,
     without_outside_bars,
 )
 from elliottlens.parser.schema import wave_node_to_dict
+from elliottlens.parser.unverified import (
+    ParsedScale,
+    UnverifiedCount,
+    UnverifiedSearch,
+    explain_legs,
+    search_unverified,
+)
 from elliottlens.pivots.multiscale import (
     PivotHierarchy,
+    PivotMargin,
     extract_multiscale_pivots,
     fine_verification_scales,
 )
-from elliottlens.pivots.scale_selection import select_pivot_scale
+from elliottlens.pivots.scale_selection import select_pivot_scale, select_range_scale
 from elliottlens.pivots.types import Pivot, PivotKind
 from elliottlens.quality.report import verification_summary
 from elliottlens.rules import RuleId
-from elliottlens.scoring.ranking import RankingOutcome, rank_counts
+from elliottlens.scoring.ranking import RankedCount, RankingOutcome, rank_counts
+from elliottlens.validators.types import MOTIVE_STRUCTURES, StructureKind
 
 RECENT_SCALE_MULTIPLIERS: tuple[int, ...] = (1, 2, 4)
+# P38 (human decision, no Elliott rule): the unverified list shows at most this many groups.
+UNVERIFIED_LIST_SIZE: int = 10
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,6 +92,7 @@ class AnalysisLevels:
         fine_levels: Pivots of each fine scale (unfiltered, like the base N).
         lower: R-FRC-5 lower timeframe candles aligned to the analyzed ones; ``None``
             without lower candles (behaviour unchanged).
+        range_analysis: P36 range analysis: a root triangle is valid (R-TRI-2).
     """
 
     base_scale: int
@@ -84,6 +101,7 @@ class AnalysisLevels:
     fine_scales: tuple[int, ...]
     fine_levels: Mapping[int, tuple[Pivot, ...]]
     lower: LowerTimeframe | None = None
+    range_analysis: bool = False
 
     def lower_verifier(self, max_depth: int) -> LowerTimeframeVerifier | None:
         """R-FRC-5 verifier for these levels (R-PIV-6 scope: outside bars of every scale)."""
@@ -135,6 +153,7 @@ def analysis_levels(
     significance_filter: bool = True,
     fine_verification: bool = True,
     lower: LowerTimeframeInput | None = None,
+    margin: PivotMargin | None = None,
 ) -> AnalysisLevels:
     """Extract the pivot levels ``run_analysis`` uses for base scale ``base_scale``.
 
@@ -143,25 +162,38 @@ def analysis_levels(
     (unfiltered, like the base N) so the count levels above stay untouched.
     R-FRC-5: ``lower`` (validated lower candles and their interval) is aligned to ``series``
     and pivoted with the R-FRC-4 numbers of ``base_scale`` (``align_lower_timeframe``).
+    P36: ``margin`` (possibly empty) makes this a range analysis of ``series``; its candles
+    only confirm pivots at the edges (R-PIV-1).
 
     Raises:
         LowerTimeframeError: unusable lower candles (coded).
     """
+    range_analysis = margin is not None
     lower_tf = (
         None
         if lower is None
-        else align_lower_timeframe(series, lower.series, lower.interval, base_scale=base_scale)
+        else align_lower_timeframe(
+            series,
+            lower.series,
+            lower.interval,
+            base_scale=base_scale,
+            range_analysis=range_analysis,
+        )
     )
     scales = tuple(base_scale * multiplier for multiplier in RECENT_SCALE_MULTIPLIERS)
     hierarchy = extract_multiscale_pivots(
-        series, scales, significance_filter=significance_filter
+        series, scales, significance_filter=significance_filter, margin=margin
     )
     fine_scales = fine_verification_scales(base_scale) if fine_verification else ()
     fine_levels: dict[int, tuple[Pivot, ...]] = {}
     if fine_scales:
-        fine_hierarchy = extract_multiscale_pivots(series, (*fine_scales, base_scale))
+        fine_hierarchy = extract_multiscale_pivots(
+            series, (*fine_scales, base_scale), margin=margin
+        )
         fine_levels = {scale: fine_hierarchy.at_scale(scale) for scale in fine_scales}
-    return AnalysisLevels(base_scale, scales, hierarchy, fine_scales, fine_levels, lower_tf)
+    return AnalysisLevels(
+        base_scale, scales, hierarchy, fine_scales, fine_levels, lower_tf, range_analysis
+    )
 
 
 def parse_levels(
@@ -170,12 +202,20 @@ def parse_levels(
     mode: Literal["recent", "full"],
     max_depth: int,
     truncated_start: bool = False,
+    parsed: list[ParsedScale] | None = None,
 ) -> ParseOutcome:
     """Parse every count scale of ``levels`` (pivots only; no candle is read).
 
     R-FRC-4: legs atomic on one scale are verified with the finer scales, down to the fine
     verification scales; count levels stay N, 2N, 4N. Reads ``levels.structural()``.
+    P37: ``parsed`` collects each scale's parser after its parse (the outcome is the same).
     """
+
+    def keep(scale: int) -> Callable[[RecursiveParser, tuple[Pivot, ...]], None] | None:
+        if parsed is None:
+            return None
+        return lambda parser, pivots: parsed.append(ParsedScale(scale, pivots, parser))
+
     levels = levels.structural()
     scales, hierarchy = levels.count_scales, levels.hierarchy
     fine_descending = tuple(levels.fine_levels[s] for s in reversed(levels.fine_scales))
@@ -192,6 +232,8 @@ def parse_levels(
                 *fine_descending,
             ),
             lower_verifier=lower_verifier,
+            allow_root_triangle=levels.range_analysis,
+            on_parsed=keep(scale),
         )
         for position, scale in enumerate(scales)
     ]
@@ -298,6 +340,8 @@ class StructuralAnalysis:
     near_misses: tuple[NearMiss, ...]
     near_misses_truncated: bool
     near_misses_truncated_reason: TruncatedReason | None
+    # P37: candidates whose only violation is R-FRC-3; ``None`` when not asked for.
+    unverified: UnverifiedSearch | None = None
     # Memo of ``deepen`` (pure in the node and the levels), keyed by ``id`` of a node of
     # ``outcome.counts`` (kept alive by ``outcome``; hashing a whole tree per lookup is slow).
     _deepened: dict[int, WaveNode] = field(default_factory=dict)
@@ -327,14 +371,22 @@ def structural_analysis(
     mode: Literal["recent", "full"],
     max_depth: int,
     truncated_start: bool = False,
+    include_unverified: bool = False,
 ) -> StructuralAnalysis:
     """Parse ``levels`` and, without a valid count, search the near misses (P13.2, R-DEC-2).
 
     Reads only ``levels.structural()`` (kept as ``StructuralAnalysis.levels``).
+    ``include_unverified`` (P37) also searches the candidates whose only violation is R-FRC-3;
+    nothing else of the result changes.
     """
     levels = levels.structural()
+    parsed: list[ParsedScale] | None = [] if include_unverified else None
     outcome = parse_levels(
-        levels, mode=mode, max_depth=max_depth, truncated_start=truncated_start
+        levels,
+        mode=mode,
+        max_depth=max_depth,
+        truncated_start=truncated_start,
+        parsed=parsed,
     )
     near_misses: tuple[NearMiss, ...] = ()
     truncated = False
@@ -346,6 +398,7 @@ def structural_analysis(
             levels.pivots_by_scale,
             max_depth=max_depth,
             count_scales=scales,
+            allow_root_triangle=levels.range_analysis,
             start_bars=(
                 None
                 if mode == "recent"
@@ -353,8 +406,27 @@ def structural_analysis(
             ),
         )
         near_misses, truncated, reason = search.candidates, search.truncated, search.truncated_reason
+    unverified = (
+        None
+        if parsed is None
+        else search_unverified(
+            parsed,
+            mode=mode,
+            max_depth=max_depth,
+            allow_root_triangle=levels.range_analysis,
+            known=outcome.counts,
+        )
+    )
     return StructuralAnalysis(
-        levels, mode, max_depth, truncated_start, outcome, near_misses, truncated, reason
+        levels,
+        mode,
+        max_depth,
+        truncated_start,
+        outcome,
+        near_misses,
+        truncated,
+        reason,
+        unverified,
     )
 
 
@@ -421,8 +493,15 @@ def prepare_lower(
 
 
 def base_scale_for(request: AnalyzeRequest, series: OHLCVSeries) -> int:
-    """R-PIV-5: the automatic base scale only when the user gave no N."""
-    return select_pivot_scale(series) if request.pivot_scale is None else request.pivot_scale
+    """R-PIV-5: the automatic base scale only when the user gave no N.
+
+    For a range analysis ``series`` is the selection and N follows its length (P36).
+    """
+    if request.pivot_scale is not None:
+        return request.pivot_scale
+    if request.selection is not None:
+        return select_range_scale(len(series))
+    return select_pivot_scale(series)
 
 
 def _ensure_utc(ts: datetime) -> datetime:
@@ -448,9 +527,26 @@ def _deterministic_count_id(request: AnalyzeRequest) -> str:
             "lower_candles": _candle_rows(request.lower_candles),
         }
     )
+    # P36.2: likewise the selection.
+    selection: dict[str, object] = (
+        {}
+        if request.selection is None
+        else {
+            "selection": [
+                _ensure_utc(request.selection.start).isoformat(),
+                _ensure_utc(request.selection.end).isoformat(),
+            ]
+        }
+    )
+    # P37.1: likewise the flag (the stored response differs).
+    unverified: dict[str, object] = (
+        {"include_unverified": True} if request.include_unverified else {}
+    )
     canonical = json.dumps(
         {
             **lower,
+            **selection,
+            **unverified,
             "symbol": request.symbol,
             "timeframe": request.timeframe,
             "analysis_mode": request.analysis_mode,
@@ -490,8 +586,21 @@ def run_analysis(
     P20.2: ``prepare_series`` -> ``analysis_levels`` -> ``structural_analysis`` (pivots only)
     -> ``assemble_analysis`` (candles); the live sessions reuse the structural part while no
     new pivot is confirmed.
+
+    P36.2 (range analysis): with ``request.selection`` only the selected candles are analyzed
+    (bar 0 = its first candle). N is ``select_range_scale`` of the selection (R-PIV-5) unless
+    given, and a root triangle is valid (R-TRI-2). Raises ``SelectionError`` (coded).
     """
     series = prepare_series(request)
+    selected = (
+        None
+        if request.selection is None
+        else select_range(
+            series, _ensure_utc(request.selection.start), _ensure_utc(request.selection.end)
+        )
+    )
+    if selected is not None:
+        series = selected.series
     if lower_candles is None and lower_interval is None:
         lower_candles, lower_interval = request.lower_candles, request.lower_interval
     lower = prepare_lower(
@@ -505,6 +614,7 @@ def run_analysis(
         significance_filter=significance_filter,
         fine_verification=fine_verification,
         lower=lower,
+        margin=None if selected is None else selected.margin,
     )
     if progress_callback is not None:
         progress_callback(len(series), len(series), "mumları_tarama")
@@ -514,8 +624,142 @@ def run_analysis(
         mode=request.analysis_mode,
         max_depth=request.max_depth,
         truncated_start=request.truncated_start,
+        include_unverified=request.include_unverified,
     )
-    return assemble_analysis(request, series, levels, structure)
+    response = assemble_analysis(request, series, levels, structure)
+    if structure.unverified is not None:
+        listed, groups = unverified_counts(series, levels, structure)
+        response = response.model_copy(
+            update={
+                "unverified_counts": listed,
+                "total_unverified_counts": groups,
+                "unverified_truncated": structure.unverified.truncated,
+            }
+        )
+    if selected is None:
+        return response
+    return response.model_copy(
+        update={
+            "selection": SelectionOut(
+                start=series.candles[0].timestamp,
+                end=series.candles[-1].timestamp,
+                margin_before=len(selected.margin.before),
+                margin_after=len(selected.margin.after),
+                margin_full=max(levels.count_scales),
+            )
+        }
+    )
+
+
+def rank_unverified(
+    series: OHLCVSeries,
+    levels: AnalysisLevels,
+    structure: StructuralAnalysis,
+    *,
+    top_k: int | None,
+) -> list[tuple[RankedCount, UnverifiedCount]]:
+    """P37: ``structure``'s unverified candidates in the order of the counts (``rank_parsed``).
+
+    Their own ranking: the counts and their ranks are not touched. ``top_k`` ``None`` = all.
+    """
+    found = () if structure.unverified is None else structure.unverified.candidates
+    if not found:
+        return []
+    by_key = {(item.node.structure, item.node.pivot_indices): item for item in found}
+    ranking = rank_parsed(
+        series,
+        levels,
+        ParseOutcome(
+            status="counted",
+            counts=tuple(item.node for item in found),
+            fallback_label=None,
+            tentative=False,
+        ),
+        mode=structure.mode,
+        top_k=top_k,
+    )
+    return [(rc, by_key[rc.count.structure, rc.count.pivot_indices]) for rc in ranking.ranked_counts]
+
+
+def best_per_endpoints(
+    ranked: Sequence[tuple[RankedCount, UnverifiedCount]],
+) -> list[tuple[RankedCount, UnverifiedCount]]:
+    """P38: the first (best ranked) candidate of every (first pivot, last pivot, structure).
+
+    Order is kept: ``ranked`` is in the order of the counts, so the first of a group is its best.
+    """
+    seen: set[tuple[int, int, StructureKind]] = set()
+    out = []
+    for rc, item in ranked:
+        bars = rc.count.pivot_indices
+        key = (bars[0], bars[-1], rc.count.structure)
+        if key not in seen:
+            seen.add(key)
+            out.append((rc, item))
+    return out
+
+
+def unverified_counts(
+    series: OHLCVSeries,
+    levels: AnalysisLevels,
+    structure: StructuralAnalysis,
+) -> tuple[list[UnverifiedCountOut], int]:
+    """P37.1/P38: the listed unverified candidates and the number of their groups.
+
+    Every candidate is ranked, the best of each (first pivot, last pivot, structure) is kept
+    (``best_per_endpoints``) and the first ``UNVERIFIED_LIST_SIZE`` of those are listed with the
+    reason of each unverified leg. ``verified_same_endpoints``: a valid count of the analysis
+    has the same first and last pivot (a warning; nothing is dropped for it).
+    """
+    groups = best_per_endpoints(rank_unverified(series, levels, structure, top_k=None))
+    verified_ends = {
+        (count.pivot_indices[0], count.pivot_indices[-1]) for count in structure.outcome.counts
+    }
+    verifier = structure.levels.lower_verifier(structure.max_depth)
+    out = []
+    for rank, (rc, item) in enumerate(groups[:UNVERIFIED_LIST_SIZE], start=1):
+        reasons = {
+            leg.start_bar: leg
+            for leg in explain_legs(item, structure.pivots_by_scale, verifier)
+        }
+        legs = []
+        for leg in item.candidate.legs:
+            why = reasons.get(leg.start_bar)
+            legs.append(
+                UnverifiedLegOut(
+                    label=leg.label,
+                    start_bar=leg.start_bar,
+                    end_bar=leg.end_bar,
+                    wanted="motive" if leg.structure in MOTIVE_STRUCTURES else "corrective",
+                    verified=leg.verified,
+                    structure=leg.structure.value if leg.verified else None,
+                    reason=None if why is None else why.reason,
+                    rule_id=None if why is None else why.rule_id.value,
+                    message=None if why is None else why.message,
+                )
+            )
+        out.append(
+            UnverifiedCountOut(
+                rank=rank,
+                structure=rc.count.structure.value,
+                scale=item.scale,
+                pivot_indices=list(rc.count.pivot_indices),
+                score=rc.score_breakdown.total,
+                invalidation=InvalidationOut(
+                    price=rc.invalidation.price,
+                    rule_id=rc.invalidation.rule_id.value,
+                    reason=rc.invalidation.reason,
+                ),
+                invalidated_by_price=rc.invalidated_by_price,
+                possible_role=rc.possible_role,
+                unverified_leg_count=item.unverified_legs,
+                legs=legs,
+                verified_same_endpoints=(
+                    (rc.count.pivot_indices[0], rc.count.pivot_indices[-1]) in verified_ends
+                ),
+            )
+        )
+    return out, len(groups)
 
 
 def assemble_analysis(
@@ -637,6 +881,7 @@ def assemble_analysis(
         near_misses=[_near_miss_out(item) for item in near_misses],
         near_misses_truncated=near_misses_truncated,
         near_misses_truncated_reason=near_misses_truncated_reason,
+        variants_truncated=outcome.variants_truncated,
         candles=[
             CandleIn(
                 timestamp=c.timestamp,
@@ -894,23 +1139,28 @@ def _combine_outcomes(outcomes: list[ParseOutcome]) -> ParseOutcome:
         partial_counts=(
             tuple(partial_counts_by_json.values()) if not counts else ()
         ),
+        variants_truncated=any(outcome.variants_truncated for outcome in outcomes),
     )
 
 
 __all__ = [
     "RECENT_SCALE_MULTIPLIERS",
+    "UNVERIFIED_LIST_SIZE",
     "AnalysisLevels",
     "StructuralAnalysis",
     "analysis_levels",
     "assemble_analysis",
     "base_scale_for",
+    "best_per_endpoints",
     "levels_signature",
     "overshoot_extreme",
     "parse_levels",
     "prepare_series",
     "rank_levels",
     "rank_parsed",
+    "rank_unverified",
     "run_analysis",
     "structural_analysis",
     "tentative_extreme",
+    "unverified_counts",
 ]

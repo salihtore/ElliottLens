@@ -347,6 +347,41 @@ Kısıtlar (insan): dal `feat/p35-label-trust`, push/PR yok; GATE P35'te dur. Do
 - [x] P35.4 Altın küme etkisi (eski/yeni geçerli sayım, engelleyen kurallar) ve "crypto-chart'ın bilmesi gerekenler" ile kapı taslağı `docs/gates/P35.md` — kabul: taslak + `--full` yeşil.
 Kabul testi (insan): `docs/gates/P35.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.
 
+## Faz 36 — Aralık analizi (P21'den önce)
+Amaç: kullanıcının grafikte seçtiği aralık, kendi uzunluğuna uygun küçük N ile analiz edilsin; seçimin uçları pay mumlarıyla pivot olabilsin.
+Sıra (insan): Faz 35'in ardından, P21'den önce yürütülür; dosya sırası iş sırasıdır.
+Kararlar (insan, 2026-12-20): 1) Aralık analizinde ölçek N1'dir: N = max(2, ⌊seçimin mum sayısı / 25⌋), en çok 5. Yalnızca aralık analizi; Canlı Elliott ve oturumlar değişmez. 2) Aralık analizinde kökteki üçgen geçerlidir ve "olası 4/B/X" olarak işaretlenir. `/labels/check` ve altın küme denetiminde kullanıcının kökteki üçgen etiketi R-TRI-2 ihlali sayılmaz. Canlı Elliott ve oturumlar değişmez. Üçgenle biten kombo kökte her yerde yasaktır (R-CMB-4).
+Kısıtlar (insan): dal `feat/p36-range`, push/PR yok; GATE P36'da dur. Dosya düzenlemesi yalnızca Edit/Write ile. Görev içinde yalnızca ilgili test dosyaları; `scripts/verify.py --full` yalnızca kapıdan önce bir kez; ek galeri/rapor yok. Aynı test 3 kez kalırsa dur. Kural belgesinde yalnızca R-PIV-5 ve R-TRI-2, koruma prosedürüyle.
+
+- [x] P36.1 Kural belgesi (R-PIV-5 aralık istisnası, R-TRI-2 kök üçgen maddesi), N1 ölçek seçimi ve doğrulayıcıda açık izinle kök üçgen — kabul: metin ve sınır testleri; izin verilmeyen çağrılar eskisi gibi.
+- [x] P36.2 `POST /analyze` aralık modu: `selection: {start, end}`, pay mumları yalnızca pivot doğrulaması için, alt zaman dilimi mumları, en küçük seçim sınırı, `possible_role: "triangle_4bx"`, API şema sürümü 1.12 → 1.13, `analysis_api.md`, `web/src/types.ts` — kabul: test; seçimsiz analiz ve oturumlar aynı.
+- [x] P36.3 Etiket denetimi: kökteki üçgen etiketi R-TRI-2 ihlali değildir (`/labels/check`, altın küme denetimi) — kabul: test.
+- [x] P36.4 Eşit fitil (R-PIV-2) varyantlarında aynı gruplamanın tekrar değerlendirilmemesi — kabul: önce/sonra sayım, puan ve sıra birebir aynı (karşılaştırma testi).
+- [x] P36.5 Aralık modunun ölçümü (güncel ve P31 etiketleri, alt veriyle ve alt verisiz; 13 fikstür) ve "crypto-chart'ın bilmesi gerekenler" ile kapı taslağı `docs/gates/P36.md` — kabul: taslak + `--full` yeşil.
+Kabul testi (insan): `docs/gates/P36.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.
+
+## Faz 37 — "İç yapısı doğrulanamadı" listesi (P12'den önce)
+Amaç: fiyat kurallarının hepsine uyan, ama bacaklarının iç yapısı doğrulanamadığı için (R-FRC-3) reddedilen adaylar, istek üzerine ayrı bir listede gösterilsin; listenin ne kadar güvenilir olduğu ölçülsün.
+Sıra (insan): Faz 36'nın ucundan ayrı dalda, Faz 36 onayı beklerken yürütülür.
+Kısıtlar (insan, 2026-12-20): dal `feat/p37-unverified` (`feat/p36-range` ucundan), push/PR yok; GATE P37'de dur. Varsayılan davranış değişmez: ana liste, puan ve sıra birebir aynı. Kural belgesine dokunulmaz; gereken kural metni raporda `TODO(user)` olarak önerilir. Görev içinde yalnızca ilgili testler; `scripts/verify.py --full` yalnızca kapıda bir kez. Aynı test 3 kez kalırsa dur. Kapsam dışı (yalnızca raporlanır): eşit fitil varyant üst sınırı, alt TF ölçek zinciri, R-PIV-6.
+
+- [x] P37.0 SOL 15m c1 etiketini güncel kümeden ve P31 kümesinden çıkar (insan kararı: R-DIA-3 ile çelişiyor); eski raporların koşulu anlık görüntü ve sha256 ile sabit — kabul: eski yeniden üretim testleri aynı beklentiyle geçer.
+- [x] P37.1 `/analyze` ve `/analysis-jobs`: isteğe bağlı `include_unverified` (varsayılan false); true ise yanıtta ayrı `unverified_counts` listesi (tek engeli R-FRC-3 olan adaylar, takılan bacaklar ve nedenleri). API şema sürümü 1.13 → 1.14, `analysis_api.md`, `web/src/types.ts` — kabul: test; P36'daki 49 istekte ana sonuç birebir aynı.
+- [x] P37.2 Ölçüm (sahte pozitif, bulma, gürültü, süre) ve kapı taslağı `docs/gates/P37.md`; betik `exp/p37-measure` dalında — kabul: taslak + `--full` yeşil.
+Kabul testi (insan): `docs/gates/P37.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.
+
+## Faz 38 — Eşit fitil varyant sınırı ve unverified listesinin daraltılması (P12'den önce)
+Amaç: eşit fitil (R-PIV-2) varyantlarının sayısı bir sayım ölçeğinde sınırlansın, istek her veride bitsin; P37'nin unverified listesi okunur boya insin ve yasak adlı adaylar uyarıyla gösterilsin.
+Ölçüm (yapıldı, 2026-12-21): `docs/gates/P38_olcum.md` (dal `feat/p38-variants`, betikler `exp/p37-filters`, `exp/p38-variants`).
+Kararlar (insan, 2026-12-21): 1) Unverified listesi: aynı ilk ve son pivotta, aynı yapıda yalnızca en yüksek puanlı aday (F5), ardından ilk 10; `total_unverified_counts` F5 sonrası toplam. 2) Yasak adlı adaylar uyarıyla kalır: her adayda `verified_same_endpoints` (filtre değil). 3) V6: sayım ölçeğinde varyant çarpımı ≤ 1024 ise hepsi; aşarsa her grubun ilk mumu ve `variants_truncated: true`; çarpım erken durdurmayla, tek sabit `VARIANT_LIMIT = 1024`. 4) Unverified arama bütçesi 2M adımda kalır.
+Kısıtlar (insan): dal `feat/p38-limits` (`feat/p38-variants` ucundan), push/PR yok; GATE P38'de dur. Kural belgesinde tek seferlik izinle yalnızca R-PIV-2 cümlesi, koruma prosedürüyle; R-DEC-2a TODO(user) kalır. Dosya değişikliği yalnızca Edit/Write ile. Görev içinde yalnızca ilgili testler; `verify --full` kapıda bir kez. Aynı test 3 kez kalırsa dur.
+
+- [x] P38.1 Kural belgesi: R-PIV-2'nin sonuna insanın cümlesi (koruma kaldır → ekle → geri koy, sha256'lar, deneme Edit'i reddedilir); metin testi — kabul: metin testi.
+- [x] P38.2 V6: varyant çarpımı erken durdurmayla, `VARIANT_LIMIT = 1024`, eşik üstünde grubun ilk mumu, `variants_truncated` — kabul: eşik altı/üstü, taşma yok, bayrak, deterministik sonuç testleri.
+- [x] P38.3 Unverified listesi: F5, ardından ilk 10; `total_unverified_counts` F5 sonrası; `verified_same_endpoints` — kabul: test.
+- [x] P38.4 API şema sürümü 1.14 → 1.15 (`variants_truncated`, `verified_same_endpoints`), `analysis_api.md`, `web/src/types.ts`, `test_web_types`; kabul ölçümleri ve kapı taslağı `docs/gates/P38.md` — kabul: test + taslak + `--full` yeşil.
+Kabul testi (insan): `docs/gates/P38.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.
+
 ## Faz 12 — Profesyonel arayüz
 
 Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başlamadan önce dosyayı tamamen oku.
@@ -359,7 +394,7 @@ Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başla
 - [x] P12.6 Responsive, erişilebilirlik ve görsel regresyon (Playwright ekran görüntüleri) — kabul: CI'da ekran görüntüsü testi geçer. (P16.5: CI `e2e` işi Playwright imajında; push yapılmadığı için GitHub'da çalıştırılmadı, aynı imajla yerelde geçti) Kabul testi (insan): uygulamayı aç ve şartnamedeki "kabul kontrol listesi"ni tek tek işaretle.
 - [x] P12.7 Arayüze 'Oto N' seçeneği (R-PIV-5) (P16.5)
 
-Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 12, 9, 8.
+Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 12, 9, 8.
 ## Faz 9 — Yayın
 - [ ] P9.1 Tüm altın testler CI'da regresyon olarak çalışır — kabul: CI yeşil.
 - [ ] P9.2 Dockerfile — kabul: container ayağa kalkar.

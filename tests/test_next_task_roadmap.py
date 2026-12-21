@@ -65,14 +65,39 @@ def test_roadmap_phase_order_is_preserved() -> None:
     # timeframe verification) follows Faz 24; Faz 26-30 (maintenance, label upkeep, R-FRC-5
     # diagnosis, R-PIV-6 on the lower data, coarser lower data for 1m labels) and Faz 31
     # (rule set v2), Faz 32 (nested labels), Faz 33 (free labels, several timeframes), Faz 34
-    # (flat B limit) and Faz 35 (label audit trusts the user) follow.
+    # (flat B limit), Faz 35 (label audit trusts the user), Faz 36 (range analysis), Faz 37
+    # (list of counts with an unverified inner structure) and Faz 38 (measurement: unverified
+    # filters and an equal-wick variant bound) follow.
     # All precede P21 (rule tuning, not yet in the file); number 21 is reserved for it.
     order = [pid for pid, _ in nt.parse_roadmap(ROADMAP)]
     assert order == [
         "P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P10", "P11", "P13", "P14", "P15",
         "P16", "P17", "P18", "P19", "P20", "P22", "P23", "P24", "P25", "P26", "P27", "P28",
-        "P29", "P30", "P31", "P32", "P33", "P34", "P35", "P12", "P9", "P8",
+        "P29", "P30", "P31", "P32", "P33", "P34", "P35", "P36", "P37", "P38", "P12",
+        "P9", "P8",
     ]
+
+
+def test_roadmap_phase_38_tasks_are_parseable() -> None:
+    assert [tid for _, tid, _ in _phases()["P38"]] == ["P38.1", "P38.2", "P38.3", "P38.4"]
+
+
+def test_roadmap_phase_37_tasks_are_parseable() -> None:
+    assert [tid for _, tid, _ in _phases()["P37"]] == ["P37.0", "P37.1", "P37.2"]
+
+
+def test_roadmap_phase_36_tasks_are_parseable() -> None:
+    assert [tid for _, tid, _ in _phases()["P36"]] == [f"P36.{i}" for i in range(1, 6)]
+
+
+def test_after_p35_approval_next_step_is_in_p36() -> None:
+    out, code = nt.decide(ROADMAP, _approvals_before("P36"))
+    open_p36 = [tid for done, tid, _ in _phases()["P36"] if not done]
+    if open_p36:
+        assert code == 0
+        assert out.startswith(f"TASK {open_p36[0]} ")
+    else:
+        assert (out, code) == ("GATE P36", 2)
 
 
 def test_roadmap_phase_35_tasks_are_parseable() -> None:

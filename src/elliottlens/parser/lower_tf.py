@@ -51,7 +51,11 @@ from elliottlens.parser.recursive import (
     WaveNode,
     same_bar_high_low_bars,
 )
-from elliottlens.pivots.multiscale import extract_multiscale_pivots, fine_verification_scales
+from elliottlens.pivots.multiscale import (
+    MIN_FINE_SCALE,
+    extract_multiscale_pivots,
+    fine_verification_scales,
+)
 from elliottlens.pivots.types import Pivot
 from elliottlens.rules import RuleId, Violation
 from elliottlens.validators.types import WavePosition
@@ -254,6 +258,7 @@ def align_lower_timeframe(
     lower_interval: str,
     *,
     base_scale: int,
+    range_analysis: bool = False,
 ) -> LowerTimeframe:
     """Align validated ``lower`` candles to the analyzed ``upper`` candles (R-FRC-5).
 
@@ -266,6 +271,8 @@ def align_lower_timeframe(
         lower: Lower candles (validated: sorted, no duplicate).
         lower_interval: Interval of ``lower``.
         base_scale: Count scale N; the lower scales are its R-FRC-4 numbers.
+        range_analysis: P36: with N = 2 the lower scale is 2 (R-FRC-5: N/2, at least 2).
+            Elsewhere N = 2 has no lower scale, as before P36.
 
     Raises:
         LowerTimeframeError: ``LOWER_INTERVAL_INVALID``, ``LOWER_INTERVAL_NOT_DIVISOR``,
@@ -277,6 +284,8 @@ def align_lower_timeframe(
     check = check_lower_candles(upper, lower, lower_interval)
     kept, ranges = check.candles, check.bar_ranges
     scales = tuple(sorted(fine_verification_scales(base_scale), reverse=True))
+    if range_analysis and not scales:
+        scales = (MIN_FINE_SCALE,)
     levels: tuple[tuple[Pivot, ...], ...] = ()
     if scales and kept:
         hierarchy = extract_multiscale_pivots(
@@ -517,6 +526,20 @@ class LowerTimeframeVerifier:
                 f"end of leg {start.index}->{end.index} goes beyond that end (R-FRC-3 holds)",
             )
         return first, last, anchored
+
+    def inner_levels(
+        self, start: Pivot, end: Pivot
+    ) -> tuple[int, tuple[tuple[Pivot, ...], ...]] | Violation:
+        """What the leg ``start -> end`` looks like on the lower candles (P37, reporting only).
+
+        The number of lower candles between its ends and its anchored pivots on every usable
+        lower scale; a violation when the lower data cannot be used for it (``_prepare``).
+        """
+        prepared = self._prepare(start, end)
+        if isinstance(prepared, Violation):
+            return prepared
+        first, last, anchored = prepared
+        return last - first + 1, tuple(v for v in anchored.values() if v is not None)
 
     def diagnose(
         self,

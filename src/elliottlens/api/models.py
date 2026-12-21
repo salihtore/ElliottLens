@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from elliottlens.labeling.reasons import REJECTION_REASON_CODES
 from elliottlens.parser.decision import CountStatus
+from elliottlens.parser.unverified import UnverifiedReason
 from elliottlens.pivots.types import PivotKind
 from elliottlens.scoring.ranking import DEFAULT_TOP_K, PossibleRole
 
@@ -41,7 +42,15 @@ from elliottlens.scoring.ranking import DEFAULT_TOP_K, PossibleRole
 # (``legs[].source`` ``user``, no R-FRC-3); request ``strict`` is the check of 1.10; response
 # ``strict`` and ``leg_summary``. 1.12 (P35 gate): ``LBL-SHORT-LEG`` is a warning (no effect on
 # ``ok``); new warning ``LBL-PIVOT-SCALE``.
-API_SCHEMA_VERSION: str = "1.12"
+# 1.13 (P36.2): range analysis: optional ``selection`` on ``/analyze`` (response ``selection``);
+# ``ranked_counts[].possible_role`` ``triangle_4bx`` for a root triangle (R-TRI-2), only there.
+# 1.14 (P37.1): optional ``include_unverified`` on ``/analyze`` (response ``unverified_counts``,
+# ``total_unverified_counts``, ``unverified_truncated``); without it they are null.
+# 1.15 (P38): ``variants_truncated`` (R-PIV-2 equal-wick variant limit, always present);
+# ``unverified_counts[].verified_same_endpoints``; the unverified list keeps the best candidate
+# per (first pivot, last pivot, structure), at most 10, and ``total_unverified_counts`` counts
+# those groups.
+API_SCHEMA_VERSION: str = "1.15"
 
 
 class CandleIn(BaseModel):
@@ -53,6 +62,13 @@ class CandleIn(BaseModel):
     low: float
     close: float
     volume: float = Field(ge=0.0, default=0.0)
+
+
+class SelectionIn(BaseModel):
+    """P36.2 (1.13): open times of the first and last selected candle (both in ``candles``)."""
+
+    start: datetime
+    end: datetime
 
 
 class AnalyzeRequest(BaseModel):
@@ -72,6 +88,12 @@ class AnalyzeRequest(BaseModel):
     # that verify legs no R-FRC-4 scale verifies; both or neither.
     lower_candles: list[CandleIn] | None = None
     lower_interval: str | None = None
+    # P36.2 (1.13): analyze only this range; the other ``candles`` are margin that confirms
+    # pivots at its edges (R-PIV-1). ``None`` -> every candle is analyzed (no range analysis).
+    selection: SelectionIn | None = None
+    # P37.1 (1.14): also list the candidates whose only violation is R-FRC-3
+    # (``unverified_counts``). The counts, scores and order do not depend on it.
+    include_unverified: bool = False
 
 
 class PivotOut(BaseModel):
@@ -180,6 +202,8 @@ class RankedCountOut(BaseModel):
     # R-DIA-8 (P31.1): a finished triple zigzag/combo whose end price later passed, with an
     # opposite pivot in between, is no correction: possibly wave 1 of a 3-3-3-3-3 diagonal.
     # Recent mode only; ``end_provisional`` is then false and waves 2-5 are not labeled.
+    # R-TRI-2 (P36.2): ``triangle_4bx``: a root triangle (range analysis only) is possibly a
+    # wave 4, B or X; ``end_provisional`` keeps its own meaning.
     possible_role: PossibleRole | None = None
 
 
@@ -225,6 +249,49 @@ class NearMissOut(BaseModel):
     variant_count: int = 1
 
 
+class UnverifiedLegOut(BaseModel):
+    """One leg of an unverified count (1.14, P37.1).
+
+    ``wanted``: the inner structure the pattern needs, ``motive`` (5) or ``corrective`` (3).
+    ``structure``: the verified structure; ``None`` for an unverified leg, which is never
+    labeled as a 5 or a 3 (R-FRC-3). ``reason``, ``rule_id`` and ``message`` say why it is
+    unverified and are ``None`` for a verified leg.
+    """
+
+    label: str
+    start_bar: int
+    end_bar: int
+    wanted: Literal["motive", "corrective"]
+    verified: bool
+    structure: str | None
+    reason: UnverifiedReason | None
+    rule_id: str | None
+    message: str | None
+
+
+class UnverifiedCountOut(BaseModel):
+    """A candidate that breaks no rule but R-FRC-3: the inner structure of at least one leg is
+    not verified (1.14, P37.1). It is NOT a count and must not be drawn as one.
+
+    ``rank`` orders this list only (same order as the counts: R-DEC-5, R-DEC-6, score);
+    ``score`` is the guideline score of the boundaries, no confidence.
+    """
+
+    rank: int
+    structure: str
+    scale: int
+    pivot_indices: list[int]
+    score: float
+    invalidation: InvalidationOut
+    invalidated_by_price: bool
+    possible_role: PossibleRole | None = None
+    unverified_leg_count: int = Field(ge=1)
+    legs: list[UnverifiedLegOut]
+    # 1.15 (P38): a verified count (any of ``total_valid_counts``) has the same first and last
+    # pivot. A warning, not a filter: the candidate stays in the list.
+    verified_same_endpoints: bool = False
+
+
 class AnalysisDiagnostics(BaseModel):
     """Explain pivot extraction and candidate rejection for one analysis request."""
 
@@ -251,6 +318,20 @@ class LowerWarningOut(BaseModel):
     lower_price: float
     tick: float
     message: str
+
+
+class SelectionOut(BaseModel):
+    """P36.2 (1.13): the analyzed range and the margin candles given around it.
+
+    ``margin_full`` is the number of margin candles per side every count scale can use
+    (R-PIV-1 on 4N); with fewer, pivots near that edge may be missing on the coarser scales.
+    """
+
+    start: datetime
+    end: datetime
+    margin_before: int = Field(ge=0)
+    margin_after: int = Field(ge=0)
+    margin_full: int = Field(ge=1)
 
 
 class AnalyzeResponse(BaseModel):
@@ -292,6 +373,19 @@ class AnalyzeResponse(BaseModel):
     # P27.2 (1.7): one-tick lower candle differences, in bar order (empty without lower
     # candles or when they match exactly). Information only; the analysis is unchanged.
     lower_warnings: list[LowerWarningOut] = []
+    # P36.2 (1.13): set only for a range analysis; bar 0 is then ``selection.start``.
+    selection: SelectionOut | None = None
+    # P37.1 (1.14): candidates whose only violation is R-FRC-3; no counts, apart from
+    # ``ranked_counts``. All three are null unless ``include_unverified`` was true.
+    # P38 (1.15): the best candidate of every (first pivot, last pivot, structure), at most 10;
+    # ``total_unverified_counts`` is the number of those groups.
+    unverified_counts: list[UnverifiedCountOut] | None = None
+    total_unverified_counts: int | None = None
+    # True: the search bound was reached; narrower ranges were not searched, the total is a minimum.
+    unverified_truncated: bool | None = None
+    # P38 (1.15), R-PIV-2: a count scale had more than 1024 equal-wick choices, so only the first
+    # candle of every equal-wick group was used. Always present; false otherwise.
+    variants_truncated: bool = False
 
     @model_validator(mode="before")
     @classmethod
@@ -538,4 +632,6 @@ __all__ = [
     "SessionCreateRequest",
     "SessionOut",
     "TentativeExtremeOut",
+    "UnverifiedCountOut",
+    "UnverifiedLegOut",
 ]

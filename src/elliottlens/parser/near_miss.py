@@ -23,6 +23,7 @@ import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from enum import StrEnum
+from functools import partial
 from itertools import pairwise, product
 from typing import Literal
 
@@ -185,6 +186,20 @@ _FAMILIES: tuple[_Family, ...] = (
     _Family(StructureKind.DOUBLE_COMBO, DOUBLE_LABELS, DOUBLE_POSITIONS, ("C",) * 3,
             is_double_combo),
 )
+
+
+def _families(allow_root_triangle: bool) -> tuple[_Family, ...]:
+    """``_FAMILIES``; R-TRI-2 exceptions (P36): a triangle of unknown position is allowed."""
+    if not allow_root_triangle:
+        return _FAMILIES
+    return tuple(
+        replace(f, validate=partial(is_triangle, allow_root=True))
+        if f.structure is StructureKind.TRIANGLE
+        else f
+        for f in _FAMILIES
+    )
+
+
 _FAMILY_ORDER: dict[StructureKind, int] = {
     StructureKind.IMPULSE: 0,
     StructureKind.DIAGONAL: 1,
@@ -349,21 +364,27 @@ class _ScaleSearch:
         finer: tuple[tuple[Pivot, ...], ...],
         max_depth: int,
         lower_verifier: LegVerifier | None = None,
+        allow_root_triangle: bool = False,
+        parser: RecursiveParser | None = None,
     ) -> None:
+        """``parser`` (P37): one that already parsed ``pivots`` (its memo is reused)."""
+        self.families = _families(allow_root_triangle)
         self.scale = scale
         self.pivots = pivots
         self.max_depth = max_depth
-        self.parser = RecursiveParser(
-            max_depth=max_depth, sub_scales=finer, lower_verifier=lower_verifier
-        )
-        self.parser.prepare(pivots)
+        if parser is None:
+            parser = RecursiveParser(
+                max_depth=max_depth, sub_scales=finer, lower_verifier=lower_verifier
+            )
+            parser.prepare(pivots)
+        self.parser = parser
         self.by_bar = self.parser.pivots_by_bar
         self.by_bar.update({p.index: p for p in pivots})
 
     def candidates(
         self, start: int, end: int, wave_position: WavePosition | None = None
     ) -> Iterator[NearMiss]:
-        for family in _FAMILIES:
+        for family in self.families:
             for bounds in _groupings(self.pivots, start, end, len(family.labels)):
                 yield self._evaluate(family, bounds, wave_position)
 
@@ -374,6 +395,17 @@ class _ScaleSearch:
         wave_position: WavePosition | None = None,
         fixed_legs: Mapping[int, WaveNode | None] | None = None,
     ) -> NearMiss:
+        return self.evaluate(family, bounds, wave_position, fixed_legs)[0]
+
+    def evaluate(
+        self,
+        family: _Family,
+        bounds: tuple[int, ...],
+        wave_position: WavePosition | None = None,
+        fixed_legs: Mapping[int, WaveNode | None] | None = None,
+    ) -> tuple[NearMiss, tuple[WaveNode, ...]]:
+        """One candidate with every violation, and the node of each leg as it was judged (an
+        unverified leg is a base leaf)."""
         violations: list[NearMissViolation] = []
         children: list[WaveNode] = []
         out_legs: list[NearMissLeg] = []
@@ -451,7 +483,7 @@ class _ScaleSearch:
         unique: dict[tuple[RuleId, str | None, str], NearMissViolation] = {}
         for violation in violations:
             unique.setdefault((violation.rule_id, violation.leg, violation.message), violation)
-        return NearMiss(
+        item = NearMiss(
             structure=family.structure,
             scale=self.scale,
             start_bar=bars[0],
@@ -460,6 +492,7 @@ class _ScaleSearch:
             legs=tuple(out_legs),
             violations=tuple(unique.values()),
         )
+        return item, tuple(children)
 
     @staticmethod
     def _from_result(result: Result, labels: tuple[str, ...]) -> list[NearMissViolation]:
@@ -518,6 +551,7 @@ def search_near_misses(
     clock_ceiling_s: float | None = NEAR_MISS_CLOCK_CEILING_S,
     clock: Callable[[], float] = time.perf_counter,
     max_range_pivots: int = MAX_NEAR_MISS_PIVOTS,
+    allow_root_triangle: bool = False,
 ) -> NearMissSearch:
     """Return the best rejected candidates ending at each count scale's last pivot.
 
@@ -539,6 +573,8 @@ def search_near_misses(
             output never depends on machine speed.
         clock: Monotonic clock in seconds (injectable for tests).
         max_range_pivots: Largest range searched on one scale (search bound).
+        allow_root_triangle: R-TRI-2 range analysis exception (P36): a triangle candidate's
+            unknown position is no violation.
 
     Returns:
         Candidates with at least one violation, and whether the budget truncated the search.
@@ -565,7 +601,9 @@ def search_near_misses(
             if len(pivots) < MIN_RANGE_PIVOTS:
                 continue
             finer = tuple(tuple(pivots_by_scale[s]) for s in reversed(scales) if s < scale)
-            search = _ScaleSearch(scale, pivots, finer, max_depth)
+            search = _ScaleSearch(
+                scale, pivots, finer, max_depth, allow_root_triangle=allow_root_triangle
+            )
             end = len(pivots) - 1
             wanted = None if start_bars is None else set(start_bars)
             starts = [
@@ -623,6 +661,21 @@ def find_near_misses(
     ).candidates
 
 
+def _label_families(structure: StructureKind, leg_count: int) -> list[_Family]:
+    """Families of a hand-made count (label audit).
+
+    R-TRI-2 label audit exception (P36): the user's triangle of unknown position is allowed.
+    """
+    families = [
+        f
+        for f in _families(allow_root_triangle=True)
+        if f.structure is structure and len(f.labels) == leg_count
+    ]
+    if not families:
+        raise ValueError(f"no {structure.value} family with {leg_count} legs")
+    return families
+
+
 def evaluate_pattern(
     pivots_by_scale: Mapping[int, Sequence[Pivot]],
     *,
@@ -672,11 +725,7 @@ def evaluate_pattern(
     missing = [bar for bar in bars if bar not in positions]
     if missing:
         raise ValueError(f"bars {missing} are not pivots on scale {scale}")
-    families = [
-        f for f in _FAMILIES if f.structure is structure and len(f.labels) == len(bars) - 1
-    ]
-    if not families:
-        raise ValueError(f"no {structure.value} family with {len(bars) - 1} legs")
+    families = _label_families(structure, len(bars) - 1)
     scales = sorted(pivots_by_scale)
     finer = tuple(tuple(pivots_by_scale[s]) for s in reversed(scales) if s < scale)
     search = _ScaleSearch(scale, pivots, finer, max_depth, lower_verifier)
@@ -702,11 +751,7 @@ def evaluate_prices(
     Raises:
         ValueError: No family of ``structure`` has ``len(pivots) - 1`` legs.
     """
-    families = [
-        f for f in _FAMILIES if f.structure is structure and len(f.labels) == len(pivots) - 1
-    ]
-    if not families:
-        raise ValueError(f"no {structure.value} family with {len(pivots) - 1} legs")
+    families = _label_families(structure, len(pivots) - 1)
     best: tuple[NearMissViolation, ...] | None = None
     for family in families:
         choices = [_choices((), family, index) for index in range(len(family.labels))]
@@ -766,11 +811,7 @@ def evaluate_trusted(
     Raises:
         ValueError: No family of ``structure`` has ``len(pivots) - 1`` legs.
     """
-    families = [
-        f for f in _FAMILIES if f.structure is structure and len(f.labels) == len(pivots) - 1
-    ]
-    if not families:
-        raise ValueError(f"no {structure.value} family with {len(pivots) - 1} legs")
+    families = _label_families(structure, len(pivots) - 1)
     ends = tuple(pairwise(pivots))
 
     def evaluate(family: _Family) -> tuple[int, tuple[NearMissViolation, ...]]:
