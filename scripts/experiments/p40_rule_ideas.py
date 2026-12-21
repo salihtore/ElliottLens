@@ -613,8 +613,8 @@ def table_c() -> None:
 
 def table_d() -> None:
     base = {r["case"]: r for r in load("V0")["eq"]}
-    print("| Deneme | İstek | Sonucu değişen | Sayım kümesi değişen | Yalnız sıra değişen | Sayım (V0 → deneme, toplam) | MONO bacaklı istek |")
-    print("| --- | --- | --- | --- | --- | --- | --- |")
+    print("| Deneme | İstek | Sonucu değişen | Sayım kümesi değişen | Yalnız sıra değişen | Sayım (V0 → deneme, toplam) | MONO bacaklı istek | V6 sınırına çarpan |")
+    print("| --- | --- | --- | --- | --- | --- | --- | --- |")
     examples: dict[str, list[str]] = {}
     for v in VARIANTS:
         rows = load(v)["eq"]
@@ -638,7 +638,8 @@ def table_d() -> None:
                     examples[v].append(f"{r['case']}: {len(b['counts'])} → {len(r['counts'])}; "
                                        f"ilk 10'dan çıkan {gone or '–'}; ilk 10'a giren {new or '–'}")
         print(f"| {v} | {len(rows)} | {changed} | {sets} | {order} | {b_total} → {v_total} | "
-              f"{sum(1 for r in rows if r.get('mono'))} |")
+              f"{sum(1 for r in rows if r.get('mono'))} | "
+              f"{[r['case'] for r in rows if r.get('variants_truncated')] or 0} |")
     for v, lines in examples.items():
         for line in lines:
             print(f"- {v}: {line}")
