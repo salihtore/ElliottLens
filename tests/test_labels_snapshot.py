@@ -82,6 +82,41 @@ def test_sol_15m_c1_is_out_of_the_p31_and_current_sets() -> None:
         assert snapshot_problems(manifest, ROOT / manifest["directory"]) == []
 
 
+SOL_LABELS = (  # P40 (human decision, 2026-12-21): every SOL count is faulty
+    "SOLUSDT_1m_20261206T1545Z_20261206T1952Z (1).json",
+    "SOLUSDT_1m_20261206T1830Z_20261206T1952Z.json",
+    "SOLUSDT_5m_20261205T1535Z_20261206T2320Z.json",
+    "SOLUSDT_5m_20261205T1535Z_20261207T0515Z.json",
+)
+
+
+def test_sol_labels_are_out_of_the_current_set() -> None:
+    """P40: the SOL label files left data/labels for data/labels_archive/sol (moved, not
+    deleted). The P37 snapshot keeps them; P40 is P37 without them, nothing else changed."""
+    p37, p40 = (
+        json.loads((MANIFESTS / f"labels_snapshot_{phase}.json").read_text(encoding="utf-8"))
+        for phase in ("P37", "P40")
+    )
+    assert p40["directory"] == "data/labels_snapshots/P40"
+    assert set(SOL_LABELS) <= set(p37["files"])
+    assert not [name for name in p40["files"] if name.startswith("SOL") and name.endswith(".json")]
+    assert {n: d for n, d in p37["files"].items() if n not in SOL_LABELS} == p40["files"]
+    if not (ROOT / "data" / "labels").is_dir():
+        pytest.skip("data/ not present (git-ignored); the label snapshots live there.")
+    assert not list((ROOT / "data" / "labels").glob("SOL*.json"))
+    archive = ROOT / "data" / "labels_archive" / "sol"
+    for name in SOL_LABELS:
+        assert hashlib.sha256((archive / name).read_bytes()).hexdigest() == p37["files"][name]
+    live = {
+        p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+        for p in (ROOT / "data" / "labels").iterdir()
+        if p.is_file() and ".bak" not in p.name
+    }
+    assert live == p40["files"]
+    for manifest in (p37, p40):
+        assert snapshot_problems(manifest, ROOT / manifest["directory"]) == []
+
+
 def test_p28_manifest_shape() -> None:
     manifest = json.loads((MANIFESTS / "labels_snapshot_P28.json").read_text(encoding="utf-8"))
     assert manifest["directory"] == "data/labels_snapshots/P28"

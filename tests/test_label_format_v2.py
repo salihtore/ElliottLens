@@ -254,9 +254,16 @@ def test_real_gold_set_is_all_v2_and_valid() -> None:
     # pinned on the P28 snapshot below.
     assert not [w for _, w in _file_warnings(gold) if w.code != LBL_LOWER_TICK]
     structures = {c.root_structure for f in files for c in f.counts}
-    assert "wxyxz" in structures
     assert not structures & {"leading_diagonal", "ending_diagonal"}
     assert not (ROOT / "data" / "labels_v2").exists()
+    # The upgraded wxyxz label was a SOL count; P40 (human decision) moved every SOL label to
+    # data/labels_archive/sol. Condition pinning: the upgrade is checked on the P37 snapshot,
+    # the last set that holds it, with the same expectation.
+    p37 = discover_label_set(label_snapshot("P37"))
+    assert p37.ok
+    assert "wxyxz" in {
+        c.root_structure for e in p37.entries if e.label_file is not None for c in e.label_file.counts
+    }
 
 
 def test_p28_snapshot_has_exactly_the_pinned_tick_warnings() -> None:
