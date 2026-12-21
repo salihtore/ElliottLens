@@ -382,6 +382,14 @@ Kısıtlar (insan): dal `feat/p38-limits` (`feat/p38-variants` ucundan), push/PR
 - [x] P38.4 API şema sürümü 1.14 → 1.15 (`variants_truncated`, `verified_same_endpoints`), `analysis_api.md`, `web/src/types.ts`, `test_web_types`; kabul ölçümleri ve kapı taslağı `docs/gates/P38.md` — kabul: test + taslak + `--full` yeşil.
 Kabul testi (insan): `docs/gates/P38.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.
 
+## Faz 40 — İki kural fikrinin ölçümü: ters pivot sınırı (PIV) ve düz bacak itkiseldir (MONO) (P12'den önce)
+Soru (insan, 2026-12-21): ETH 1m c1 bulunamıyor. 1) Tepe/dip karşılaştırma penceresi en yakın ters pivotun ötesine geçmesin (PIV). 2) Hiçbir doğrulama ölçeğinde iç pivotu olmayan bacak 5 gereken yerde itkisel sayılsın (M1; M2: ayrıca monoton). Denemeler: V0, PIV, M1, M2, PIV+M1, PIV+M2.
+Kısıtlar (insan): yalnızca ölçüm; kural belgesi ve ürün kodu değişmez, fikirler yalnızca betikte bayrakla. Dal `feat/p40-rule-ideas` (main'den, PR #22 sonrası), betikler `exp/p40-rule-ideas` dalında. Push/PR yok. `verify --full` yok; yalnızca betiğin testleri. Dosya değişikliği yalnızca Edit/Write ile. Paralel iş en çok 4.
+
+- [x] P40.1 Ölçüm betiği `scripts/experiments/p40_rule_ideas.py` (`exp/p40-rule-ideas`): ETH 1m c1, P40 etiketleri (alt mumlu/mumsuz, aralık yolu), 13 fikstür ve gerçek veride yasak yapı, P36'nın 49 isteğinde değişim, XRP 5m gürültü, süre — kabul: betiğin testleri.
+- [x] P40.2 Rapor `docs/gates/P40_olcum.md` ve önerilen kural metinleri (TODO(user)) — kabul: her tablo tek komutla yeniden üretilir.
+Kabul testi (insan): `docs/gates/P40_olcum.md`'yi oku; "İnsanın vereceği kararlar" listesinden seç.
+
 ## Faz 12 — Profesyonel arayüz
 
 Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başlamadan önce dosyayı tamamen oku.
@@ -394,7 +402,7 @@ Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başla
 - [x] P12.6 Responsive, erişilebilirlik ve görsel regresyon (Playwright ekran görüntüleri) — kabul: CI'da ekran görüntüsü testi geçer. (P16.5: CI `e2e` işi Playwright imajında; push yapılmadığı için GitHub'da çalıştırılmadı, aynı imajla yerelde geçti) Kabul testi (insan): uygulamayı aç ve şartnamedeki "kabul kontrol listesi"ni tek tek işaretle.
 - [x] P12.7 Arayüze 'Oto N' seçeneği (R-PIV-5) (P16.5)
 
-Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 12, 9, 8.
+Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 40, 12, 9, 8.
 ## Faz 9 — Yayın
 - [ ] P9.1 Tüm altın testler CI'da regresyon olarak çalışır — kabul: CI yeşil.
 - [ ] P9.2 Dockerfile — kabul: container ayağa kalkar.
