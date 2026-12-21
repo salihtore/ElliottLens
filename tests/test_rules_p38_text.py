@@ -1,6 +1,7 @@
 """P38.1: rule text of the R-PIV-2 equal-wick variant limit, and of R-DEC-2a (unverified list).
 
-The human decided both texts (2026-12-21). They are pinned so a silent edit is caught.
+The human decided both texts (2026-12-21; R-DEC-2a revised the same day: draft labels when
+selected, order of the counts within a group). They are pinned so a silent edit is caught.
 """
 
 from __future__ import annotations
@@ -20,10 +21,12 @@ R_PIV_2_BEFORE = (
 R_DEC_2A = (
     "- **R-DEC-2a** [KURAL] İsteğe bağlı tanı listesi: tek ihlali R-FRC-3 olan aday (bütün fiyat "
     "kurallarına uyar, en az bir bacağının iç yapısı doğrulanamaz) \"iç yapısı doğrulanamadı\" "
-    "listesinde ayrıca gösterilebilir. Bu aday sayım değildir: etiketlenmez; sayım listesine, "
-    "puanlara ve sıraya girmez. Doğrulanmış ama ters türde olan bacak (5 gereken yerde 3) eksik "
-    "doğrulama sayılmaz; o aday listeye girmez. Aynı ilk pivot, son pivot ve yapıda yalnızca en "
-    "yüksek puanlı aday kalır; liste en çok 10 adaydır. Aynı ilk ve son pivotta geçerli bir sayım "
+    "listesinde ayrıca gösterilebilir. Bu aday sayım değildir: kesin etiketle gösterilmez, etiket "
+    "kümesine kaydedilmez; sayım listesine, puanlara ve sıraya girmez. Seçildiğinde soluk ve soru "
+    "işaretli (ör. W?, 3?) taslak etiketle gösterilebilir. Doğrulanmış ama ters türde olan bacak "
+    "(5 gereken yerde 3) eksik doğrulama sayılmaz; o aday listeye girmez. Aynı ilk pivot, son "
+    "pivot ve yapıda yalnızca sayımlarla aynı sıralamada (R-DEC-5, R-DEC-6) ilk gelen aday kalır; "
+    "liste bu sırayla verilir ve en çok 10 adaydır. Aynı ilk ve son pivotta geçerli bir sayım "
     "varsa aday \"aynı uçlarda doğrulanmış sayım var\" uyarısını taşır. Her doğrulanamayan bacak "
     "nedenini taşır: bacak çok kısa (R-FRC-4), ölçekte iç pivot yok (R-FRC-4), dış mum "
     "(R-PIV-6), iç sayım doğrulanmadı (R-FRC-3)."
