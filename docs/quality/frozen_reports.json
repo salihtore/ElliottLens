@@ -71,6 +71,15 @@
     },
     "P35": {
       "docs/gates/P35.md": "7f5ca7dc7d6e5e68ffd7162dd2819c1c70fabd29c31ee717d573e4560d178a0e"
+    },
+    "P36": {
+      "docs/gates/P36.md": "b983b615e0307422ede9228eff8add33b9bcc03027ca3aa3d436b0f3229a94bd"
+    },
+    "P37": {
+      "docs/gates/P37.md": "2f2081084cdc7688be1c18fc62f6162e1af73f911e8ca727e5f75f6c471e48a5"
+    },
+    "P38": {
+      "docs/gates/P38.md": "5b4af6ce94ff4002a99f3f0731fc591b558d0239dc4d31ed52015e23fd39315b"
     }
   }
 }

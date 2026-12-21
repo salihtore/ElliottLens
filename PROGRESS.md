@@ -37,6 +37,9 @@ APPROVED: P32
 APPROVED: P33
 APPROVED: P34
 APPROVED: P35
+APPROVED: P36
+APPROVED: P37
+APPROVED: P38
 ## Güncel görev
 ## Engeller
 - [x] P32.1 (2026-12-18): `scripts/verify.py --full` kırmızı, P32 değişikliğinden bağımsız. Kırık test: `tests/test_gold_regression.py::test_gold_ranks_do_not_get_worse[data/labels]` → `AVAXUSDT_1h…#c1` ve `SOLUSDT_15m…#c1` için `N_label değişti None → 6`. Neden: `data/labels`'taki CSV'ler bugün 20:15'te başka bir ajan tarafından yeniden yazıldı (ör. AVAX 1h 93 → 142 mum; JSON'lar P31 snapshot'ıyla aynı). Kanıt: P32.1 değişiklikleri `git stash` ile çıkarılıp temiz `HEAD` (5aeed27) üzerinde aynı test koşuldu, aynı iki satırla kırıldı. P32.1 uygulandı, varsayılan `verify` yeşil (1507 geçti), `--full` yalnızca bu testte kırık (1539 geçti, 1 kaldı); `--full` kuralı gereği commit atılmadı, değişiklikler çalışma ağacında. Öneri (koşul sabitleme, gevşetme değil): bu test de P31'de sabitlenen dört test gibi `data/labels_snapshots/P31`'den koşsun; baseline zaten tam o 9 sayımı kapsıyor (`test_baseline_is_recorded_in_the_primary_full_mode`), beklenen değerler değişmez. Onay?
@@ -398,6 +401,7 @@ GATE: P35 insan onayı bekliyor
 - 2026-12-21 | P38.4 | API şema sürümü 1.14 → 1.15; `analysis_api.md` (yeni "Eşit fitil varyantları (1.15)" bölümü, unverified maddeleri, örnekler, sürüm geçmişi), `web/src/types.ts`, `test_web_types`; dokuz testte sürüm satırı (her dosyaya ayrı Edit). Kabul ölçümleri: 49/49 birebir; fikstürlerde ana yasak 0, listede aynı pivotta yasak 0; çizili sayımlar 5/15, 3/14, 1/6, 1/6 (P38 ölçümüyle aynı); SOL 5s'in üç seçimi 0,6–11,9 sn (`variants_truncated: true`). Betik `exp/p38-variants` `scripts/experiments/p38_accept.py`.
 - 2026-12-21 | P38 kapı | `docs/gates/P38.md`. `verify --full` 2009 geçti, 172 sn. XRP 5m 1000 mum + alt mum: 2 paralel 60,1 / 60,6 sn (60'ı aştı), tek başına 56,4 / 54,4 sn; aynı koşulda P37 kodu 55,8 / 64,6 sn (P38 süre eklemiyor).
 - 2026-12-21 | P38 R-DEC-2a | İnsanın ikinci tek seferlik izniyle R-DEC-2'nin altına R-DEC-2a maddesi eklendi (sha256 `720f7d58…` → `d1f9bca9…`); koruma dosyaları önce ve sonra aynı (`c051b6e4…`, `c6022dca…`), deneme Edit'i reddedildi. Kod değişmedi. Metin testi `tests/test_rules_p38_text.py`; kural haritasına R-DEC-2a (olumlu, yeni olumsuz test, sınır); harita deseni harf ekli kimlikleri görür. Kontratta kimlik eklendi. Kurallarda TODO(user) kalmadı.
+- 2026-12-21 | P36–P38 onay | `APPROVED: P36`, `P37`, `P38` (insan). `scripts/freeze_reports.py --phase P36/P37/P38` → her biri 1 dosya (`docs/gates/Pn.md`). Dal `feat/p38-limits`, main'e tek PR (merge edilmedi).
 GATE: P36 insan onayı bekliyor
 GATE: P37 insan onayı bekliyor
 GATE: P38 insan onayı bekliyor
