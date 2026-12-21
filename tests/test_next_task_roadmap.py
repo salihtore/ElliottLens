@@ -68,15 +68,20 @@ def test_roadmap_phase_order_is_preserved() -> None:
     # (flat B limit), Faz 35 (label audit trusts the user), Faz 36 (range analysis), Faz 37
     # (list of counts with an unverified inner structure) and Faz 38 (measurement: unverified
     # filters and an equal-wick variant bound) follow. Faz 40 (measurement of two rule ideas,
-    # PIV and MONO) follows Faz 38 and precedes Faz 12.
+    # PIV and MONO) follows Faz 38 and precedes Faz 12. Faz 41 (narrow variants of those
+    # ideas) follows Faz 40 and precedes Faz 12.
     # All precede P21 (rule tuning, not yet in the file); number 21 is reserved for it.
     order = [pid for pid, _ in nt.parse_roadmap(ROADMAP)]
     assert order == [
         "P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P10", "P11", "P13", "P14", "P15",
         "P16", "P17", "P18", "P19", "P20", "P22", "P23", "P24", "P25", "P26", "P27", "P28",
-        "P29", "P30", "P31", "P32", "P33", "P34", "P35", "P36", "P37", "P38", "P40", "P12",
-        "P9", "P8",
+        "P29", "P30", "P31", "P32", "P33", "P34", "P35", "P36", "P37", "P38", "P40", "P41",
+        "P12", "P9", "P8",
     ]
+
+
+def test_roadmap_phase_41_tasks_are_parseable() -> None:
+    assert [tid for _, tid, _ in _phases()["P41"]] == ["P41.1", "P41.2"]
 
 
 def test_roadmap_phase_40_tasks_are_parseable() -> None:
