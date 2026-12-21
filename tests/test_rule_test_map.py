@@ -17,7 +17,8 @@ import pytest
 
 TESTS = Path(__file__).resolve().parent
 RULES_DOC = TESTS.parent / "docs" / "elliott_rules.md"
-DEFINITION_RE = re.compile(r"^-\s+\*\*([RG]-[A-Z]+-\d+)\*\*\s+\S")
+# An optional lowercase suffix names a sub-rule (R-DEC-2a, P38).
+DEFINITION_RE = re.compile(r"^-\s+\*\*([RG]-[A-Z]+-\d+[a-z]?)\*\*\s+\S")
 DIGEST_LENGTH = 16
 
 V = "test_rules_p31_validators"
@@ -30,6 +31,7 @@ ZZ = "test_validator_zigzag"
 TRI = "test_validator_triangle"
 MERGE = "test_diagonal_merge_wxyxz"
 ROLE = "test_possible_role"
+UNV = "test_unverified_counts"
 
 # id -> {"positive" | "negative" | "boundary": "module::function"}. One parametrized function
 # may hold both sides of a rule.
@@ -199,6 +201,11 @@ RULE_TESTS: dict[str, dict[str, str]] = {
         "positive": f"{S}::test_g_alt_1_classes_in_an_impulse",
         "negative": f"{S}::test_alternation_is_not_applied_outside_the_impulse",
     },
+    "R-DEC-2a": {  # P38: unverified list (P37.1 search, P38.3 grouping and top 10)
+        "positive": f"{UNV}::test_only_r_frc_3_candidates_with_unverified_legs_are_listed",
+        "negative": f"{UNV}::test_a_leg_verified_as_the_other_kind_keeps_the_candidate_out",
+        "boundary": f"{UNV}::test_list_keeps_the_best_per_ends_and_structure_then_ten",
+    },
     "R-DEC-5": {
         "positive": f"{ROLE}::test_r_dia_8_without_an_opposite_pivot_the_end_is_provisional",
         "negative": f"{ROLE}::test_r_dia_8_passed_end_after_an_opposite_pivot",
@@ -271,7 +278,7 @@ UNCHANGED: dict[str, str] = {
 NEEDS_BOUNDARY = frozenset(
     {
         "R-PIV-2", "R-DIA-7", "R-DIA-9", "R-FLT-2", "R-FLT-3", "R-WXY-6", "R-MZZ-2", "R-CMB-3",
-        "G-FLT-2", "G-FLT-4",
+        "G-FLT-2", "G-FLT-4", "R-DEC-2a",
     }
 )
 

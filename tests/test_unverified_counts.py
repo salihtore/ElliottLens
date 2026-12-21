@@ -131,6 +131,33 @@ def test_only_r_frc_3_candidates_with_unverified_legs_are_listed() -> None:
     assert [leg.verified for leg in impulse[0].candidate.legs] == [True, True, False, True, True]
 
 
+@pytest.mark.parametrize(("kinds", "listed"), [("53531", True), ("53331", False)])
+def test_a_leg_verified_as_the_other_kind_keeps_the_candidate_out(kinds: str, listed: bool) -> None:
+    """R-DEC-2a: wave 5 is straight (unverified) in both; wave 3 is a verified 5 or a verified 3
+    (zigzag). Same prices, so the price rules pass in both. A verified 3 where a 5 is needed is
+    no missing verification but a contradiction (R-IMP-4), so that impulse is not listed."""
+    majors = (100.0, 120.0, 110.0, 150.0, 130.0, 160.0)
+    parsed = _parsed(pivots_from_prices(fractal_prices(majors, kinds)))
+    positions = major_positions(kinds)
+    bars = tuple(i * 5 for i in positions)
+    search = _ScaleSearch(5, parsed.pivots, (), MAX_DEPTH, parser=parsed.parser)
+    family = next(f for f in search.families if f.structure is StructureKind.IMPULSE)
+    item, nodes = search.evaluate(family, positions)
+    expected = {RuleId.R_FRC_3} if listed else {RuleId.R_FRC_3, RuleId.R_IMP_4}
+    assert {v.rule_id for v in item.violations} == expected
+    assert [node.verified for node in nodes] == [True] * 4 + [False]
+
+    result = search_unverified([parsed], mode="recent", max_depth=MAX_DEPTH)
+
+    impulses = [
+        c for c in result.candidates
+        if c.node.structure is StructureKind.IMPULSE and c.node.pivot_indices == bars
+    ]
+    assert bool(impulses) is listed
+    if listed:
+        assert [leg.verified for leg in impulses[0].candidate.legs] == [True] * 4 + [False]
+
+
 def test_known_counts_are_not_listed_again_and_search_is_deterministic() -> None:
     majors, kinds = FIXTURES["impulse_straight"]
     parsed = _parsed(pivots_from_prices(fractal_prices(majors, kinds)))
