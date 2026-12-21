@@ -379,7 +379,7 @@ Kısıtlar (insan): dal `feat/p38-limits` (`feat/p38-variants` ucundan), push/PR
 - [x] P38.1 Kural belgesi: R-PIV-2'nin sonuna insanın cümlesi (koruma kaldır → ekle → geri koy, sha256'lar, deneme Edit'i reddedilir); metin testi — kabul: metin testi.
 - [x] P38.2 V6: varyant çarpımı erken durdurmayla, `VARIANT_LIMIT = 1024`, eşik üstünde grubun ilk mumu, `variants_truncated` — kabul: eşik altı/üstü, taşma yok, bayrak, deterministik sonuç testleri.
 - [x] P38.3 Unverified listesi: F5, ardından ilk 10; `total_unverified_counts` F5 sonrası; `verified_same_endpoints` — kabul: test.
-- [ ] P38.4 API şema sürümü 1.14 → 1.15 (`variants_truncated`, `verified_same_endpoints`), `analysis_api.md`, `web/src/types.ts`, `test_web_types`; kabul ölçümleri ve kapı taslağı `docs/gates/P38.md` — kabul: test + taslak + `--full` yeşil.
+- [x] P38.4 API şema sürümü 1.14 → 1.15 (`variants_truncated`, `verified_same_endpoints`), `analysis_api.md`, `web/src/types.ts`, `test_web_types`; kabul ölçümleri ve kapı taslağı `docs/gates/P38.md` — kabul: test + taslak + `--full` yeşil.
 Kabul testi (insan): `docs/gates/P38.md`'yi oku; `scripts/verify.py` ve `scripts/verify.py --full` yeşil.
 
 ## Faz 12 — Profesyonel arayüz
