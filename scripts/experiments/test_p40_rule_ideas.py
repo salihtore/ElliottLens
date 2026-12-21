@@ -88,4 +88,60 @@ def test_v0_install_changes_nothing() -> None:
 def test_lists() -> None:
     assert len(set(p.EQ49)) == len(p.EQ49) == 49
     assert all("TODO(user)" in text for name, _, text in p.RULES if name != "M2")
-    assert p.VARIANTS == ("V0", "PIV", "M1", "M2", "PIV+M1", "PIV+M2")
+    assert all("TODO(user)" in text for _, _, text in p.RULES_P41)
+    assert p.P40_VARIANTS == ("V0", "PIV", "M1", "M2", "PIV+M1", "PIV+M2")
+    assert p.VARIANTS == p.P41_VARIANTS == ("V0", "PIV", "PIV-K", "PIV-S", "MONO-O", "PIV-K+MONO-O")
+    assert [p.piv_mode(v) for v in p.P41_VARIANTS] == [None, "full", "K", "S", None, "K"]
+    assert [p.uses_mono(v) for v in p.P41_VARIANTS] == [False, False, False, False, True, True]
+
+
+def candle(o: float, h: float, lo: float, c: float) -> Candle:
+    return Candle(timestamp=T0, open=o, high=h, low=lo, close=c, volume=1.0)
+
+
+def test_ohlc_order() -> None:
+    assert p.ohlc_order(candle(10, 10, 5, 6)) == "HL"  # opened at the high
+    assert p.ohlc_order(candle(7, 10, 5, 5)) == "HL"  # closed at the low
+    assert p.ohlc_order(candle(5, 10, 5, 8)) == "LH"
+    assert p.ohlc_order(candle(7, 10, 5, 10)) == "LH"
+    assert p.ohlc_order(candle(7, 10, 5, 8)) is None
+    assert p.ohlc_order(candle(10, 10, 5, 10)) is None  # high at both ends proves nothing
+
+
+def test_lower_order() -> None:
+    assert p.lower_order(series([(10, 9), (12, 8), (11, 7)]).candles) == "HL"
+    assert p.lower_order(series([(10, 7), (12, 8)]).candles) == "LH"
+    assert p.lower_order(series([(12, 7)]).candles) is None
+    assert p.lower_order(()) is None
+
+
+def test_piv_modes() -> None:
+    s = series(ETH)
+    raw = base(s, 2)
+    keys = {(x.index, x.kind) for x in raw}
+    # 17:28's left window is cut at 17:26 (open = high: high first, proven) -> K adds it like full PIV.
+    assert (6, "H") in {(x.index, x.kind) for x in p.piv_extrema(s, 2, raw, "K", lambda j: p.ohlc_order(s.candles[j]))}
+    # No proof anywhere: K is plain R-PIV-1.
+    assert {(x.index, x.kind) for x in p.piv_extrema(s, 2, raw, "K", lambda j: None)} == keys
+    # S cuts the left side only: 17:28 still qualifies (its blocker 17:26 is on the left).
+    assert (6, "H") in {(x.index, x.kind) for x in p.piv_extrema(s, 2, raw, "S")}
+    full = set(p.piv_extrema(s, 2, raw))
+    assert set(p.piv_extrema(s, 2, raw, "S")) <= full
+    assert set(p.piv_extrema(s, 2, raw, "K", lambda j: "HL")) <= full
+
+
+def test_possible_motive_legs() -> None:
+    from elliottlens.parser.recursive import WaveNode
+    from elliottlens.rules import RuleId
+    from elliottlens.validators.types import StructureKind
+
+    def leaf(label: str, mono: bool) -> WaveNode:
+        return WaveNode(structure=StructureKind.IMPULSE, degree=1, label=label, start_pivot_index=0,
+                        end_pivot_index=1, pivot_indices=(0, 1), rules_used=(RuleId.R_FRC_4,),
+                        lower_subwave_count=5 if mono else 0, verified_timeframe=None if mono else "1m")
+
+    inner = WaveNode(structure=StructureKind.ZIGZAG, degree=1, label="C", start_pivot_index=0, end_pivot_index=1,
+                     pivot_indices=(0, 1), rules_used=(), children=(leaf("A", True), leaf("B", False)))
+    root = WaveNode(structure=StructureKind.ZIGZAG, degree=0, label="root", start_pivot_index=0, end_pivot_index=1,
+                    pivot_indices=(0, 1), rules_used=(), children=(leaf("A", True), leaf("B", False), inner))
+    assert p.possible_motive_legs(root) == ["A", "C/A"]

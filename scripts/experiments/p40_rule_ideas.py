@@ -20,6 +20,20 @@ The ideas exist only in this process: ``install`` replaces two engine functions.
         candles) stays unverified. A 3-slot (2, 4, B, triangle legs, W/X/Y) never takes it.
   M2    M1, and every candle of the leg has a lower high and a lower low than the one before
         (down leg; up leg mirrored).
+
+P41 (narrow variants; ``run`` and the tables use ``VARIANTS`` = ``P41_VARIANTS``, P40's six
+are ``P40_VARIANTS``):
+
+  PIV-K   PIV, but a side of the window is cut at the opposite pivot's candle only when that
+          candle's intra-bar order is proven to put its other wick into the neighbouring wave
+          (``bar_order``): left side, the high of a low-pivot candle came before its low; right
+          side, after it (lows mirrored). Proof: open = high (high first) or close = high (high
+          last), open = low / close = low likewise, otherwise the lower candles of that bar
+          (first highest before first lowest). Without proof that side keeps R-PIV-1's N candles.
+  PIV-S   PIV on the left side only; the right side keeps R-PIV-1's N candles.
+  MONO-O  only when the request has no lower candles: a NO_INNER_PIVOT leg of at least 4 candles
+          is a possible impulse in a 5-slot; counts carrying one list it in
+          ``possible_motive_legs`` (script only). With lower candles nothing changes.
 """
 
 from __future__ import annotations
@@ -35,13 +49,19 @@ import time
 from collections import Counter
 from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "src"))
 
-VARIANTS = ("V0", "PIV", "M1", "M2", "PIV+M1", "PIV+M2")
+P40_VARIANTS = ("V0", "PIV", "M1", "M2", "PIV+M1", "PIV+M2")
+P41_VARIANTS = ("V0", "PIV", "PIV-K", "PIV-S", "MONO-O", "PIV-K+MONO-O")
+VARIANTS = P41_VARIANTS
+ETH_5M_C1 = ("ETHUSDT_5m_20261217T0140Z_20261219T0055Z", "c1")
+SOLO = "long__XRP5m__1000.off"
+SOLO_REPEATS = 2
 PAY = 20  # margin candles around a label range (same as the P36-P39 requests)
 SNAPSHOT = "data/labels_snapshots/P40"
 ETH_C1 = ("ETHUSDT_1m_20261219T1204Z_20261219T1820Z", "c1")
@@ -73,7 +93,32 @@ MOTIVE_LABELS = ("1", "3", "5", "A", "C")
 # --------------------------------------------------------------------------- the two ideas
 
 
-def piv_extrema(series: Any, n: int, base: Sequence[Any]) -> tuple[Any, ...]:
+def ohlc_order(candle: Any) -> str | None:
+    """Intra-bar order proven by the candle alone: ``"HL"`` (high first), ``"LH"`` or ``None``.
+
+    open = high or close = low puts the high first; open = low or close = high the low first.
+    Both at once (or neither) proves nothing.
+    """
+    high_first = candle.open == candle.high or candle.close == candle.low
+    low_first = candle.open == candle.low or candle.close == candle.high
+    if high_first == low_first:
+        return None
+    return "HL" if high_first else "LH"
+
+
+def lower_order(candles: Sequence[Any]) -> str | None:
+    """Order shown by the lower candles of one bar: first highest high vs first lowest low."""
+    if not candles:
+        return None
+    hi = max(range(len(candles)), key=lambda i: (candles[i].high, -i))
+    lo = min(range(len(candles)), key=lambda i: (candles[i].low, i))
+    if hi == lo:
+        return None
+    return "HL" if hi < lo else "LH"
+
+
+def piv_extrema(series: Any, n: int, base: Sequence[Any], mode: str = "full",
+                order: Any = None) -> tuple[Any, ...]:
     """PIV: R-PIV-1 pivots ``base`` of ``series`` at ``n`` plus the bounded-window ones.
 
     A candle ``i`` (N candles on each side, as R-PIV-1) is a high pivot when its high is the
@@ -81,6 +126,10 @@ def piv_extrema(series: Any, n: int, base: Sequence[Any]) -> tuple[Any, ...]:
     right, each searched at most ``n`` candles away (none found: the side stays ``n`` candles).
     The R-PIV-1 plateau rule is kept (the ``2n + 1`` candles are not all equal). Lows mirrored.
     Equal wicks both qualify (R-PIV-2 marks them later). Pure and deterministic.
+
+    ``mode``: ``"full"`` (P40), ``"S"`` (left side only) or ``"K"`` (a side is cut only when
+    ``order(j)``, the proven intra-bar order of the opposite pivot's candle ``j``, gives its
+    other wick to the neighbouring wave: left ``"HL"`` for a high candidate, right ``"LH"``).
     """
     from elliottlens.pivots.types import Pivot
 
@@ -98,8 +147,17 @@ def piv_extrema(series: Any, n: int, base: Sequence[Any]) -> tuple[Any, ...]:
             full = vals[idx - n: idx + n + 1]
             if max(full) == min(full):
                 continue
-            left = next((j + 1 for j in range(idx - 1, idx - n - 1, -1) if j in raw[opposite]), idx - n)
-            right = next((j - 1 for j in range(idx + 1, idx + n + 1) if j in raw[opposite]), idx + n)
+            lj = next((j for j in range(idx - 1, idx - n - 1, -1) if j in raw[opposite]), None)
+            rj = next((j for j in range(idx + 1, idx + n + 1) if j in raw[opposite]), None)
+            if mode == "S":
+                rj = None
+            elif mode == "K":
+                if lj is not None and order(lj) != kind + opposite:
+                    lj = None
+                if rj is not None and order(rj) != opposite + kind:
+                    rj = None
+            left = idx - n if lj is None else lj + 1
+            right = idx + n if rj is None else rj - 1
             window = vals[left: right + 1]
             if vals[idx] == (max(window) if kind == "H" else min(window)):
                 out.append(Pivot(index=idx, timestamp=candles[idx].timestamp, price=vals[idx], kind=kind, scale=n))
@@ -136,6 +194,26 @@ def is_mono(node: Any) -> bool:
     return not node.children and node.lower_subwave_count > 0 and node.verified_timeframe is None
 
 
+def piv_mode(variant: str) -> str | None:
+    """``"K"``, ``"S"``, ``"full"`` or ``None`` (no PIV) of a variant name."""
+    if "PIV-K" in variant:
+        return "K"
+    if "PIV-S" in variant:
+        return "S"
+    return "full" if "PIV" in variant else None
+
+
+def possible_motive_legs(node: Any, path: str = "") -> list[str]:
+    """MONO-O mark: labels of the possible-impulse legs of a count (``C`` or ``C/3`` nested)."""
+    out = []
+    for child in node.children:
+        label = f"{path}{child.label}"
+        if is_mono(child):
+            out.append(label)
+        out += possible_motive_legs(child, label + "/")
+    return out
+
+
 def install(variant: str) -> None:
     """Replace the engine functions the ideas touch, in this process only."""
     from elliottlens.api import service
@@ -145,7 +223,8 @@ def install(variant: str) -> None:
     from elliottlens.rules import RuleId, Violation
     from elliottlens.validators.types import StructureKind, WavePosition
 
-    STATE.update(variant=variant, piv="PIV" in variant, mono=next((m for m in ("M1", "M2") if m in variant), None))
+    STATE.update(variant=variant, piv=piv_mode(variant),
+                 mono=next((m for m in ("M1", "M2", "MONO-O") if m in variant), None))
     if getattr(service, "_p40", False):
         return
     service._p40 = True
@@ -153,7 +232,18 @@ def install(variant: str) -> None:
 
     def detect(series: Any, n: int) -> tuple[Any, ...]:
         base = original(series, n)
-        return piv_extrema(series, n, base) if STATE["piv"] else base
+        if not STATE["piv"]:
+            return base
+        candles = series.candles
+        counted = len(candles) > 1 and candles[1].timestamp - candles[0].timestamp == STATE.get("step")
+
+        def order(j: int) -> str | None:
+            found = ohlc_order(candles[j])
+            if found is None and counted:
+                found = STATE["lower_order"].get(candles[j].timestamp)
+            return found
+
+        return piv_extrema(series, n, base, STATE["piv"], order)
 
     detector.detect_extrema_pivots = detect
     multiscale.detect_extrema_pivots = detect
@@ -162,6 +252,16 @@ def install(variant: str) -> None:
 
     def analysis_levels(series: Any, *args: Any, **kw: Any) -> Any:
         STATE["base"] = series.candles
+        lower = kw.get("lower")
+        STATE["has_lower"] = lower is not None
+        candles = series.candles
+        STATE["step"] = candles[1].timestamp - candles[0].timestamp if len(candles) > 1 else None
+        groups: dict[Any, list[Any]] = {}
+        if lower is not None and STATE["step"]:
+            t0 = candles[0].timestamp
+            for c in lower.series.candles:
+                groups.setdefault(t0 + ((c.timestamp - t0) // STATE["step"]) * STATE["step"], []).append(c)
+        STATE["lower_order"] = {t: lower_order(g) for t, g in groups.items()}
         return levels_fn(series, *args, **kw)
 
     service.analysis_levels = analysis_levels
@@ -202,6 +302,8 @@ def install(variant: str) -> None:
         result = leg_fn(self, pivots, start_pos=start_pos, end_pos=end_pos, remaining_depth=remaining_depth,
                         position=position)
         if result or STATE["mono"] is None or position not in slots:
+            return result
+        if STATE["mono"] == "MONO-O" and STATE["has_lower"]:  # MONO-O: never with lower candles
             return result
         start, end = pivots[start_pos], pivots[end_pos]
         levels = [getattr(self, "_p40_raw", pivots), *self._raw_sub_scales]
@@ -386,7 +488,10 @@ def label_case(job: dict[str, Any]) -> dict[str, Any]:
     unv = [(u.structure, u.pivot_indices) for u in resp.unverified_counts or ()]
     row = {"meta": m, "n": resp.pivot_scale, "seconds": round(sec, 2), "main_total": len(main),
            "main": near_rank(main, m["gold"], names), "unv_total": resp.total_unverified_counts,
-           "unv": near_rank(unv, m["gold"], names), "mono": len(mono_legs(ranked))}
+           "unv": near_rank(unv, m["gold"], names), "mono": len(mono_legs(ranked)),
+           "flagged": sum(bool(possible_motive_legs(rc.count)) for rc in ranked)}
+    if row["main"] is not None:
+        row["main_flags"] = possible_motive_legs(ranked[row["main"] - 1].count)
     if row["unv"] is not None:
         item = resp.unverified_counts[row["unv"] - 1]
         row["unv_legs"] = [f"{leg.label}: {leg.reason}" for leg in item.legs if not leg.verified]
@@ -531,8 +636,8 @@ def run_variant(variant: str) -> dict[str, Any]:
 
 
 def uses_mono(variant: str) -> bool:
-    """Whether ``variant`` contains M1 or M2."""
-    return "M1" in variant or "M2" in variant
+    """Whether ``variant`` contains M1, M2 or MONO-O."""
+    return any(m in variant for m in ("M1", "M2", "MONO-O"))
 
 
 def load(variant: str) -> dict[str, Any]:
@@ -540,6 +645,27 @@ def load(variant: str) -> dict[str, Any]:
     if not path.exists():
         run_variant(variant)
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def solo_case(variant: str) -> float:
+    install(variant)
+    return timing_case((SOLO, False))["seconds"]
+
+
+def solo() -> list[dict[str, Any]]:
+    """j: XRP 5m 1000 candles, no lower candles, flag off; one run at a time, every variant twice."""
+    path = Path(os.environ["P40_WORK"]) / "solo.json"
+    if path.exists():
+        return json.loads(path.read_text(encoding="utf-8"))
+    rows = []
+    for v in VARIANTS:
+        times = []
+        for _ in range(SOLO_REPEATS):
+            with ProcessPoolExecutor(1) as ex:  # a fresh process each time, nothing else running
+                times.append(ex.submit(solo_case, v).result())
+        rows.append({"variant": v, "seconds": times})
+    path.write_text(json.dumps(rows), encoding="utf-8")
+    return rows
 
 
 # --------------------------------------------------------------------------- tables
@@ -673,13 +799,152 @@ def table_r() -> None:
         rows = load(v).get("judge", [])
         c = Counter(r["verdict"] for r in rows)
         print(f"| {v} | {len(rows)} | {c['5']} | {c['3']} | {c['doğrulanamadı']} |")
-    rows = load("M1").get("judge", [])
+    first = next(v for v in VARIANTS if uses_mono(v))
+    rows = load(first).get("judge", [])
     print()
-    print("| Bacak (M1) | Saat (UTC) | Fiyat | Mum | 1m sonucu |")
+    print(f"| Bacak ({first}) | Saat (UTC) | Fiyat | Mum | 1m sonucu |")
     print("| --- | --- | --- | --- | --- |")
     for r in [x for x in rows if x["verdict"] == "3"][:6]:
         print(f"| {r['sel'][0]}+{r['leg'][0]}→{r['leg'][1]} | {r['time'][0][5:16]} → {r['time'][1][11:16]} | "
               f"{r['price'][0]} → {r['price'][1]} | {r['candles']} | {', '.join(r['lower'])} |")
+
+
+def table_i() -> None:
+    """MONO-O: marked counts in the main lists and the 1m check of the marked legs (table r)."""
+    print("| Deneme | Gürültü: ana liste | işaretli sayım | Etiketler (alt mumsuz): ana liste | işaretli sayım | "
+          "Bulunan etiketlerden işaretli |")
+    print("| --- | --- | --- | --- | --- | --- |")
+    for v in VARIANTS:
+        doc = load(v)
+        labels = [r for r in doc["labels"] if "n" in r and not r["meta"]["lower"]]
+        found = [r for r in labels if r["main"]]
+        print(f"| {v} | {sum(r['main'] for r in doc['noise'])} | {sum(r['mono_counts'] for r in doc['noise'])} | "
+              f"{sum(r['main_total'] for r in labels)} | {sum(r.get('flagged', 0) for r in labels)} | "
+              f"{sum(bool(r.get('main_flags')) for r in found)} / {len(found)} |")
+    print()
+    table_r()
+
+
+def table_j() -> None:
+    print(f"| Deneme | {SOLO}, bayrak kapalı, tek başına: 1. koşu | 2. koşu |")
+    print("| --- | --- | --- |")
+    for row in solo():
+        print(f"| {row['variant']} | " + " | ".join(f"{s} sn" for s in row["seconds"]) + " |")
+
+
+def leg_types(levels: Any, gold: Sequence[int]) -> tuple[int, list[dict[str, Any]], list[str]]:
+    """Inner types of each leg of a 5-leg diagonal ``gold`` on the coarsest count scale holding it."""
+    from elliottlens.labels.types import label_structures
+    from elliottlens.parser.near_miss import evaluate_pattern
+    from elliottlens.parser.recursive import RecursiveParser, _sanitize_ties, same_bar_high_low_bars
+    from elliottlens.validators.types import WavePosition
+
+    by_scale = levels.pivots_by_scale
+    holding = [s for s in levels.count_scales
+               if set(gold) <= {p.index for p in by_scale[s]} - same_bar_high_low_bars(by_scale[s])]
+    if not holding:
+        return 0, [], ["pivot ölçekte yok"]
+    scale = holding[-1]
+    raw = tuple(by_scale[scale])
+    outside = same_bar_high_low_bars(raw)
+    pivots = _sanitize_ties(tuple(p for p in raw if p.index not in outside), frozenset(gold))
+    pos = {p.index: i for i, p in enumerate(pivots)}
+    finer = tuple(tuple(by_scale[s]) for s in sorted(by_scale, reverse=True) if s < scale)
+    lv = levels.lower_verifier(2)
+    parser = RecursiveParser(max_depth=2, sub_scales=finer, lower_verifier=lv)
+    parser.prepare(pivots)
+    positions = (WavePosition.WAVE_1, WavePosition.WAVE_2, WavePosition.WAVE_3, WavePosition.WAVE_4,
+                 WavePosition.WAVE_5)
+    legs = []
+    for k, (a, b) in enumerate(pairwise(gold)):
+        opts = parser.leg_options(pivots, start_pos=pos[a], end_pos=pos[b], remaining_depth=1, position=positions[k])
+        legs.append({"leg": str(k + 1), "bars": [a, b], "types": sorted({o.structure.value for o in opts}),
+                     "inner": sorted({tuple(o.pivot_indices) for o in opts})[:3]})
+    violations = evaluate_pattern(by_scale, scale=scale, structure=label_structures("diagonal")[0], bars=gold,
+                                  max_depth=2, lower_verifier=lv).violations
+    return scale, legs, [f"{v.rule_id.value}: {v.message}" for v in violations]
+
+
+def table_h() -> None:
+    """Why ETH 5m c1 (diagonal) leaves the main list under PIV: leg types and the new pivots."""
+    jobs = [j for j in label_jobs() if (j["meta"]["file"], j["meta"]["count"]) == ETH_5M_C1 and "request" in j]
+    for job in jobs:
+        gold = job["meta"]["gold"]
+        lower = job["meta"]["lower"]
+        print(f"\n**ETH 5m c1, alt mum {'var' if lower else 'yok'}; çizilen pivotlar {gold}**\n")
+        seen: dict[str, Any] = {}
+        print("| Deneme | Ölçek | Bacak iç tipleri (1..5) | İhlaller |")
+        print("| --- | --- | --- | --- |")
+        for v in ("V0", "PIV", "PIV-K", "PIV-S"):
+            install(v)
+            analyse(job["request"])
+            levels = _CAP["levels"]
+            seen[v] = ({(s, p.index, p.kind) for s, ps in levels.pivots_by_scale.items() for p in ps
+                        if gold[0] <= p.index <= gold[-1]}, _CAP["series"].candles, dict(STATE["lower_order"]))
+            scale, legs, viol = leg_types(levels, gold)
+            cells = "; ".join(f"{x['leg']} {x['bars'][0]}→{x['bars'][1]}: {'/'.join(x['types']) or 'yok'}"
+                              f" {x['inner'][:1] if x['inner'] else ''}" for x in legs)
+            print(f"| {v} | {scale} | {cells} | {'; '.join(viol) or '–'} |")
+        base, candles, orders = seen["V0"]
+        from elliottlens.data.schema import OHLCVSeries
+        from elliottlens.pivots.detector import iter_extrema_pivot_scan
+
+        def order(j: int, candles: Any = candles, orders: Any = orders) -> str:
+            c = candles[j]
+            return f"{ohlc_order(c) or '?'}/{orders.get(c.timestamp) or '?'}"
+
+        print()
+        print("Sıra: `HL` high önce, `LH` low önce, `?` kanıt yok; önce mumun OHLC'si, sonra alt mumlar. "
+              "Ters pivot: yeni pivotun penceresini kesen R-PIV-1 pivotu (mum, OHLC, sıra) ve o yanın kesilmesi için gereken sıra.\n")
+        print("| Deneme | Ölçek | Mum | Saat | Pivot | Fiyat | Açılış / High / Low / Kapanış | Sol ters pivot | Sağ ters pivot |")
+        print("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+        series = OHLCVSeries(candles=tuple(candles))
+        for v in ("PIV", "PIV-K", "PIV-S"):
+            for s, i, k in sorted(seen[v][0] ^ base):
+                c = candles[i]
+                sign = "+" if (s, i, k) in seen[v][0] else "−"
+                opp = "L" if k == "H" else "H"
+                raw = {pv.index for _, b in iter_extrema_pivot_scan(series, s) for pv in b if pv.kind == opp}
+                lj = next((j for j in range(i - 1, i - s - 1, -1) if j in raw), None)
+                rj = next((j for j in range(i + 1, i + s + 1) if j in raw), None)
+
+                def side(j: int | None, need: str, candles: Any = candles, order: Any = order) -> str:
+                    if j is None:
+                        return "–"
+                    d = candles[j]
+                    return (f"{j} {d.timestamp:%H:%M} ({d.open}/{d.high}/{d.low}/{d.close}) sıra {order(j)}, "
+                            f"gereken {need}")
+
+                print(f"| {v} | {s} | {i} | {c.timestamp:%m-%d %H:%M} | {sign}{k} | {c.high if k == 'H' else c.low} | "
+                      f"{c.open} / {c.high} / {c.low} / {c.close} | {side(lj, k + opp)} | {side(rj, opp + k)} |")
+    install("V0")
+
+
+RULES_P41 = (
+    ("PIV-K", "R-PIV-1, R-PIV-6 (mum içi sıra), R-FRC-5 (alt mum), R-PIV-3, R-PIV-2",
+     ("R-PIV-1 (ek, TODO(user)): Bir mum R-PIV-1'e göre tepe değilse de şu durumda tepedir: high'ı, solunda ve "
+      "sağında en çok N mum içindeki en yakın dip pivotlarının (R-PIV-1) arasındaki mumların en yükseğidir. Bir "
+      "dip mumu karşılaştırmadan ancak o mumun high'ının komşu dalgaya ait olduğu kanıtlıysa çıkarılır: soldaki "
+      "dipte high önce (açılış = high ya da kapanış = low, yoksa alt zaman dilimi mumlarında en yüksek, en "
+      "düşükten önce), sağdaki dipte high sonra (kapanış = high ya da açılış = low, yoksa alt mumlarda sonra). "
+      "Kanıt yoksa o yanda N mum karşılaştırılır. Dip için tersi. N mumun hepsi eşitse pivot yoktur.")),
+    ("PIV-S", "R-PIV-1, R-PIV-3, R-PIV-2",
+     ("R-PIV-1 (ek, TODO(user)): Bir mum R-PIV-1'e göre tepe değilse de, high'ı solundaki en yakın dip pivotundan "
+      "(en çok N mum, o mum hariç) kendisine kadar olan mumların ve sağındaki N mumun en yükseğiyse tepedir. Dip "
+      "için tersi.")),
+    ("MONO-O", "R-FRC-3, R-FRC-4, R-DEC-2a, R-DEC-7, AGENTS ilke 3",
+     ("R-FRC-4 (ek, TODO(user)): İstekte alt zaman dilimi mumu yoksa, hiçbir ölçekte içinde pivot olmayan ve en az "
+      "4 mumluk bacak, 5 gereken yerde (1, 3, 5, A, C) \"olası itki\" sayılır. Bu bacağı taşıyan sayım geçerli "
+      "listeye girer ama \"olası itki bacakları\" işaretini (bacak etiketleriyle) taşır. 3 gereken yerde ve alt "
+      "zaman dilimi mumu verildiğinde uygulanmaz.")),
+)
+
+
+def table_g41() -> None:
+    print("| Fikir | Etkilediği kurallar | Önerilen kural metni (TODO(user); kural belgesine yazılmadı) |")
+    print("| --- | --- | --- |")
+    for name, rules, text in RULES_P41:
+        print(f"| {name} | {rules} | {text} |")
 
 
 RULES = (
@@ -711,26 +976,27 @@ def table_ex() -> None:
     job = next(j for j in label_jobs()
                if (j["meta"]["file"], j["meta"]["count"]) == ETH_C1 and not j["meta"]["lower"])
     marks = {}
-    for v in ("V0", "PIV"):
+    for v in ("V0", "PIV", "PIV-K", "PIV-S"):
         install(v)
         analyse(job["request"])
         marks[v] = {(p.index, p.kind) for p in _CAP["levels"].hierarchy.at_scale(2)}
     candles = _CAP["series"].candles
-    print("| Mum | Saat | High | Low | Monoton (önceki muma göre) | Pivot V0 | Pivot PIV |")
-    print("| --- | --- | --- | --- | --- | --- | --- |")
+    print("| Mum | Saat | Açılış | High | Low | Kapanış | Monoton | Pivot V0 | PIV | PIV-K | PIV-S |")
+    print("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
     for i, c in enumerate(candles):
         if not "17:04" <= c.timestamp.strftime("%H:%M") <= "17:30":
             continue
         down = i > 0 and c.high < candles[i - 1].high and c.low < candles[i - 1].low
         up = i > 0 and c.high > candles[i - 1].high and c.low > candles[i - 1].low
         cell = {v: "/".join(k for k in "HL" if (i, k) in marks[v]) or "" for v in marks}
-        print(f"| {i} | {c.timestamp:%H:%M} | {c.high} | {c.low} | {'iniş' if down else 'çıkış' if up else ''} | "
-              f"{cell['V0']} | {cell['PIV']} |")
+        print(f"| {i} | {c.timestamp:%H:%M} | {c.open} | {c.high} | {c.low} | {c.close} | "
+              f"{'iniş' if down else 'çıkış' if up else ''} | "
+              + " | ".join(cell[v] for v in marks) + " |")
     install("V0")
 
 
 TABLES = {"ex": table_ex, "a": table_a, "b": table_b, "bd": table_b_detail, "c": table_c, "d": table_d, "e": table_e,
-          "f": table_f, "r": table_r, "g": table_g}
+          "f": table_f, "r": table_r, "g": table_g, "h": table_h, "i": table_i, "j": table_j, "g41": table_g41}
 
 
 def main(argv: Sequence[str]) -> None:
