@@ -194,7 +194,7 @@ export interface AnalyzeResponseDto {
    * R-UC-5. NOT a valid count: draw it with its warning, never track it. null otherwise.
    */
   fallback_count?: FallbackCountDto | null;
-  /** P53 (1.18), R-PIV-5: selected and used ends of a range analysis; else null. */
+  /** P53 (1.18), R-PIV-5: selected and used ends of a range analysis; null without two turns. */
   range_ends?: RangeEndsDto | null;
   /** P53 (1.18): valid counts from the same start that stop before the end, at most 10. */
   early_counts?: RankedCountDto[];

@@ -24,7 +24,8 @@ def _write(folder: Path, name: str, doc: object) -> Path:
 
 
 def test_an_answer_holds_the_response_and_what_is_behind_it(script: Any, tmp_path: Path) -> None:
-    request = {"symbol": "SOL", **CASES["range_n3"], "include_unverified": True}
+    # A case with a count (P54): without one the fallback search adds its own three scales.
+    request = {"symbol": "SOL", **CASES["recent_15m"], "include_unverified": True}
     path = _write(tmp_path, "a", {"kind": "analyze", "request": request})
     found = script.answer(str(path))
     assert json.loads(found["response"])["unverified_counts"]

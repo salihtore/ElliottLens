@@ -565,10 +565,11 @@ class VariantSearch:
                             family=family,
                         )
                         collected += [(part, node) for node in nodes]
-        return self._bounded(level, self._consistent(level, collected), mask)
+        leg = rules._is_leg(depth, position)
+        return self._bounded(level, self._consistent(level, collected, leg=leg), mask)
 
     def _consistent(
-        self, level: int, collected: list[tuple[int, WaveNode]]
+        self, level: int, collected: list[tuple[int, WaveNode]], *, leg: bool
     ) -> list[tuple[int, WaveNode]]:
         """R-UC-5, R-FRC-1..4 and the own-leg invalidation level: the candidates that hold them."""
         rules = self._rules[level]
@@ -577,7 +578,7 @@ class VariantSearch:
             self._rejections.variants = part
             by_bar = self._pivots_by_bar(level, low_bit(part))
             if (
-                rules._holds_wave_ends(node, by_bar)
+                rules._holds_wave_ends(node, by_bar, leg=leg)
                 and rules._is_valid(check_wave_fractal(wave_node_to_wave(node, by_bar)))
                 and rules._holds_own_invalidation(node, by_bar)
             ):

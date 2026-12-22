@@ -26,6 +26,11 @@ class CountSpan:
     start_kind: PivotKind
     to_end_only: bool = False
 
+    @classmethod
+    def nowhere(cls) -> CountSpan:
+        """The span of a selection without real ends: no pivot is its start, nothing is counted."""
+        return cls(-1, -1, "L")
+
     def _is_start(self, pivot: Pivot) -> bool:
         return pivot.index == self.start_bar and pivot.kind == self.start_kind
 

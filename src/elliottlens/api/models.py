@@ -59,8 +59,10 @@ from elliottlens.scoring.ranking import DEFAULT_TOP_K, PossibleRole
 # above the equal-wick limit the candle is chosen by the inner structure of its two legs.
 # 1.18 (P53): a range analysis counts from the range's real start to its real end (R-PIV-5).
 # ``range_ends`` (selected and used ends), ``early_counts`` and ``total_early_counts`` (counts
-# that stop before the end), ``range_message``. ``selection`` and bar 0 are the used range, which
-# may start and end outside the selected one. Other analyses: the defaults, nothing else changes.
+# that stop before the end), ``range_message``. ``selection`` and bar 0 are the used range. Other
+# analyses: the defaults, nothing else changes.
+# P54 keeps 1.18 (no field changes): the used range lies inside the selected one, ``range_ends``
+# may be null in a range analysis too, and R-UC-5 also holds for its three-wave legs.
 API_SCHEMA_VERSION: str = "1.18"
 
 
@@ -465,7 +467,8 @@ class AnalyzeResponse(BaseModel):
     # count breaks another rule too or is invalidated by price. Not a valid count: ``status`` and
     # ``total_valid_counts`` do not know it.
     fallback_count: FallbackCountOut | None = None
-    # P53 (1.18), R-PIV-5: set only for a range analysis: the selected and the used ends. Every
+    # P53 (1.18), R-PIV-5: set only for a range analysis: the selected and the used ends; null
+    # there too when the selection has no two usable turns (P54, see ``range_message``). Every
     # count starts at ``range_ends.start``; those in ``ranked_counts``, ``unverified_counts`` and
     # ``fallback_count`` end at ``range_ends.end``.
     range_ends: RangeEndsOut | None = None
@@ -474,6 +477,7 @@ class AnalyzeResponse(BaseModel):
     early_counts: list[RankedCountOut] = []
     total_early_counts: int = 0
     # "bu başlangıçtan sayım bulunamadı" when neither list has a count; no other start is tried.
+    # P54: another text when the selection has no two usable turns (every list is empty then).
     range_message: str | None = None
 
     @model_validator(mode="before")

@@ -1,6 +1,6 @@
 """P53: a range analysis counts from the range's real start to its real end (R-PIV-5), schema 1.18.
 
-The ends are looked for around the selected ones, every count starts at the found start, and a
+The ends are looked for inside the selection (P54), every count starts at the found start, and a
 count that stops before the end is listed on its own (``early_counts``).
 """
 
@@ -16,7 +16,7 @@ import pytest
 from fractal_fixtures import fractal_prices
 
 from elliottlens.api.models import AnalyzeRequest, RangeEndOut, RangeEndsOut
-from elliottlens.api.selection import MAX_OUTSIDE_CANDLES, find_range_ends
+from elliottlens.api.selection import MAX_TURN_REACH, find_range_ends
 from elliottlens.api.service import EARLY_LIST_SIZE, NO_COUNT_FROM_START, run_analysis
 from elliottlens.data.loader import load_csv
 from elliottlens.data.schema import Candle
@@ -91,12 +91,11 @@ def test_every_count_starts_at_the_end_the_price_left(
 
 
 @pytest.mark.parametrize(("prices"), [RISE, FALL])
-def test_the_real_ends_are_found_inside_and_outside_the_selection(
-    prices: tuple[float, ...],
-) -> None:
-    """Selected 5 candles too early and 3 too late, and the other way round: the same analysis."""
+def test_the_real_ends_are_found_inside_a_wider_selection(prices: tuple[float, ...]) -> None:
+    """Selected 5 candles too early and 3 too late, and 3 and 5: the same analysis (P54: a
+    selection that leaves a real end out is counted from another one)."""
     exact = _run(_body(prices))
-    for first, last in ((-5, 3), (3, -5)):
+    for first, last in ((-5, 3), (-3, 5)):
         body = _body(prices, first, last)
         answer = _run(body)
         start, end = answer["range_ends"]["start"], answer["range_ends"]["end"]
@@ -113,46 +112,55 @@ def _stamp(text: str) -> datetime:
     return datetime.fromisoformat(text)
 
 
-def _line(count: int, dips: dict[int, float]) -> list[Candle]:
-    """A rising line of ``count`` candles from 100, with single lows at ``dips``."""
+def _line(count: int, dips: dict[int, float], peaks: dict[int, float]) -> list[Candle]:
+    """A rising line of ``count`` candles from 100, with single lows and highs."""
     return [
-        Candle(T0 + i * timedelta(hours=1), p, p, dips.get(i, p), p, 1.0)
+        Candle(T0 + i * timedelta(hours=1), p, peaks.get(i, p), dips.get(i, p), p, 1.0)
         for i, p in ((i, 100.0 + i) for i in range(count))
     ]
 
 
 @pytest.mark.parametrize(
-    ("selected", "inside", "outside"),
-    [(100, 10, 10), (109, 10, 10), (500, 50, MAX_OUTSIDE_CANDLES), (20, 2, 2)],
+    ("selected", "tenth", "quarter"), [(100, 10, 25), (109, 10, 27), (500, 50, 125), (20, 2, 5)]
 )
-def test_no_candle_beyond_the_limits_is_an_end(selected: int, inside: int, outside: int) -> None:
-    """A tenth of the selection on both sides, at most 36 candles outside."""
-    assert MAX_OUTSIDE_CANDLES == 36
+def test_the_end_is_in_the_last_tenth_else_in_the_last_quarter(
+    selected: int, tenth: int, quarter: int
+) -> None:
+    """P54: a turn of the last tenth wins over a farther one before it."""
     first, last = 100, 100 + selected - 1
 
-    def start_with(dip: int) -> tuple[int, ...]:
-        found = find_range_ends(_line(last + 100, {dip: 1.0}), first, last)
-        assert found.rising
-        return found.starts
+    def ends_with(peaks: dict[int, float]) -> tuple[int, ...] | None:
+        found = find_range_ends(_line(last + 100, {first: 1.0}, peaks), first, last)
+        assert found is None or (found.rising, found.starts) == (True, (first,))
+        return None if found is None else found.ends
 
-    assert start_with(first + inside) == (first + inside,)
-    assert start_with(first - outside) == (first - outside,)
-    # One candle further the low is not seen: the lowest candle of the window is its first one.
-    assert start_with(first + inside + 1) == (first - outside,)
-    assert start_with(first - outside - 1) == (first - outside,)
-    assert find_range_ends(_line(last + 100, {}), first, last).ends == (last + outside,)
-
-
-def test_only_a_real_turn_is_an_end() -> None:
-    """A deeper low that is no turn loses to one that is; without any turn the deepest is taken."""
-    first, last = 100, 199  # ten candles are looked at on every side
-    no_turn = {first - 9: 50.0, first - 12: 40.0}  # the lower one is out of reach of the start
-    candles = _line(last + 100, no_turn | {first + 2: 60.0})
-    assert find_range_ends(candles, first, last).starts == (first + 2,)
-    assert find_range_ends(_line(last + 100, no_turn), first, last).starts == (first - 9,)
+    in_tenth, before_it = last - tenth + 1, last - tenth
+    assert ends_with({in_tenth: 5000.0}) == (in_tenth,)
+    assert ends_with({before_it: 5000.0}) == (before_it,)
+    assert ends_with({last - quarter + 1: 5000.0}) == (last - quarter + 1,)
+    # Nothing in the last quarter, and nothing outside the selection is an end.
+    assert ends_with({last - quarter: 5000.0}) is None
+    assert ends_with({last + 1: 5000.0}) is None
+    if selected == 500:  # here the reach of a turn (36) is less than a tenth
+        assert ends_with({before_it: 6000.0, last: 5000.0}) == (last,)
 
 
-def test_the_direction_is_the_one_with_two_real_turns() -> None:
+@pytest.mark.parametrize(("selected", "reach"), [(100, 10), (500, MAX_TURN_REACH)])
+def test_a_turn_is_judged_on_the_candles_within_reach(selected: int, reach: int) -> None:
+    """A tenth of the selection on both sides, at most 36 candles; also outside the selection."""
+    assert MAX_TURN_REACH == 36
+    first, last = 100, 100 + selected - 1
+
+    def starts_with(outside: int) -> tuple[int, ...] | None:
+        dips = {first: 50.0, first - outside: 40.0}
+        found = find_range_ends(_line(last + 100, dips, {last: 5000.0}), first, last)
+        return None if found is None else found.starts
+
+    assert starts_with(reach + 1) == (first,)  # the lower low is out of reach
+    assert starts_with(reach) is None  # refuted, and no other candle of the line is a turn
+
+
+def test_the_moves_around_the_selection_do_not_set_the_direction() -> None:
     """The selection starts and ends in the moves before and after the rise: its first price is
     above its last one, but only the low and the high are turning points."""
     body = _body(RISE, -10, 10)
@@ -193,7 +201,7 @@ def test_a_count_from_the_middle_is_in_no_list() -> None:
 
 
 def test_the_fallback_starts_and_ends_at_the_found_ends() -> None:
-    for seed in (6, 57, 251):
+    for seed in (190, 221, 282):  # P54: other seeds, fewer candidates are left
         request, _ = _range(seed)
         answer = run_analysis(request).model_dump(mode="json")
         assert _starts(answer) == {0}
