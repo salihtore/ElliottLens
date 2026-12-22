@@ -415,7 +415,7 @@ class StructuralAnalysis:
     # P37: candidates whose only violation is R-FRC-3; ``None`` when not asked for.
     unverified: UnverifiedSearch | None = None
     # R-DEC-8 (P48): the counts dropped only for R-UC-5 (``with_fallback``); ``None`` when not
-    # searched, as whenever a valid count exists.
+    # searched, as whenever ``outcome`` has a valid count.
     fallback: ParseOutcome | None = None
     # P53 (R-PIV-5): the counts of a range analysis that stop before the range's end; ``outcome``
     # then holds only those that reach it. ``None`` for every other analysis.
@@ -467,15 +467,17 @@ def structural_analysis(
     truncated_start: bool = False,
     include_unverified: bool = False,
     search_rejected: bool = True,
+    search_fallback: bool = True,
 ) -> StructuralAnalysis:
     """Parse ``levels`` and, without a valid count, search the rejected ones.
 
     Those are the near misses (P13.2, R-DEC-2) and the fallback counts (R-DEC-8).
     Reads only ``levels.structural()`` (kept as ``StructuralAnalysis.levels``).
     ``include_unverified`` (P37) also searches the candidates whose only violation is R-FRC-3;
-    nothing else of the result changes. ``search_rejected=False`` skips the rejected counts
-    (the range analysis has a count on its other N). P53: a range analysis has a valid count also
-    when that one stops before the range's end.
+    nothing else of the result changes. ``search_rejected=False`` skips the near misses and
+    ``search_fallback=False`` the fallback (the range analysis has a count on its other N).
+    P53: a valid count that stops before a range's end leaves no near misses, but R-DEC-8 still
+    gives the fallback.
     """
     levels = levels.structural()
     parsed: list[ParsedScale] | None = [] if include_unverified else None
@@ -534,7 +536,7 @@ def structural_analysis(
         unverified,
         early=early,
     )
-    return with_fallback(structure) if search_rejected else structure
+    return with_fallback(structure) if search_fallback else structure
 
 
 def _split_at_end(found: ParseOutcome, span: CountSpan) -> tuple[ParseOutcome, ParseOutcome]:
@@ -557,9 +559,10 @@ def with_fallback(structure: StructuralAnalysis) -> StructuralAnalysis:
     """R-DEC-8: ``structure`` with the counts dropped only for R-UC-5, when it has no valid one.
 
     The same search without R-UC-5. A count of it that broke no R-UC-5 would be valid, so with
-    an empty list every one of them was dropped for that rule alone.
+    an empty list every one of them was dropped for that rule alone. In a range analysis only the
+    counts that reach the range's end matter: a valid one that stops before it changes nothing.
     """
-    if structure.has_count or structure.levels.wicks is None:
+    if structure.outcome.counts or structure.levels.wicks is None:
         return structure
     fallback = parse_levels(
         structure.levels,
@@ -786,7 +789,9 @@ def run_analysis(
         progress_callback(len(series), len(series), "mumları_tarama")
         progress_callback(len(series), len(series), "dalga_sayımı")
 
-    def structure_of(levels: AnalysisLevels, *, search_rejected: bool) -> StructuralAnalysis:
+    def structure_of(
+        levels: AnalysisLevels, *, search_rejected: bool, search_fallback: bool
+    ) -> StructuralAnalysis:
         return structural_analysis(
             levels,
             mode=request.analysis_mode,
@@ -794,14 +799,19 @@ def run_analysis(
             truncated_start=request.truncated_start,
             include_unverified=request.include_unverified,
             search_rejected=search_rejected,
+            search_fallback=search_fallback,
         )
 
     extra = tuple(
-        ScaleRun(more, structure_of(more, search_rejected=False)) for more in extra_levels
+        ScaleRun(more, structure_of(more, search_rejected=False, search_fallback=False))
+        for more in extra_levels
     )
-    # Near misses and the fallback stand in for an empty list: only when no N has a count.
+    # Near misses and the fallback stand in for an empty list: only when no N has a count. For
+    # the fallback (R-DEC-8) only a count that reaches the range's end is one.
     structure = structure_of(
-        levels, search_rejected=not any(run.structure.has_count for run in extra)
+        levels,
+        search_rejected=not any(run.structure.has_count for run in extra),
+        search_fallback=not any(run.structure.outcome.counts for run in extra),
     )
     # R-DEC-8 (P48): likewise the fallback, decided for all N together.
     if structure.fallback is not None:
@@ -1188,9 +1198,7 @@ def assemble_analysis(
         ],
         total_early_counts=0 if early is None else early.total_valid_counts,
         fallback_count=(
-            None
-            if ranking.ranked_counts or early_listed
-            else _fallback_count(series, runs, harmony)
+            None if ranking.ranked_counts else _fallback_count(series, runs, harmony)
         ),
         verified_substructures=[
             wave_node_to_dict(node) for node in partial_counts

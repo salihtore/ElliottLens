@@ -188,7 +188,7 @@ Aralık analizi baştan sona sayar (R-PIV-5): fiyat 10'dan 20'ye çıktıysa her
   - `shift`: kullanılan mumun seçilenden kaç mum kaydığı; artı = daha geç, eksi = daha erken, 0 = aynı mum.
 - `ranked_counts`, `unverified_counts`, `near_misses` ve `fallback_count` yalnızca gerçek başlangıçtan gerçek bitişe uzanan sayım ve adayları taşır. `verified_substructures` boştur.
 - `early_counts`: aynı başlangıçtan başlayan ama bitişe varmadan biten geçerli sayımlar, en çok 10. Biçimi `ranked_counts` ile aynıdır, `rank` kendi içinde 1'den başlar. Ayrı bir bölümde gösterilmelidir. `total_early_counts`: hepsinin sayısı. `total_valid_counts` ve `status` bunları saymaz.
-- Başka yerden başlayan sayım hiçbir listede yoktur. `fallback_count` da aynı başlangıçtandır ve yalnızca `ranked_counts` ile `early_counts` ikisi de boşsa dolar.
+- Başka yerden başlayan sayım hiçbir listede yoktur. `fallback_count` da aynı başlangıçtan bitişe uzanır ve `ranked_counts` boşsa dolabilir; `early_counts` dolu olsa bile verilir (R-DEC-8). O zaman ikisi birlikte gelir: `early_counts` geçerli ama kısa sayımlar, `fallback_count` uyarılı yedektir.
 - `range_message`: iki liste de boşsa "bu başlangıçtan sayım bulunamadı", aksi halde `null`. Motor başka bir başlangıç denemez.
 
 ### Eşit fitil varyantları (1.15, R-PIV-2)
@@ -233,7 +233,7 @@ Kurallara uyan hiç sayım yoksa (`ranked_counts` boşsa) yanıttaki `fallback_c
   - `bar`, `timestamp`, `price`: noktanın mumu ve fiyatı. `extreme_bar`, `extreme_timestamp`, `extreme_price`: gerçek ucun mumu (eşit fitilde en erken) ve fiyatı.
   - `interval`: `null` ise saatler analiz edilen mumlarındır. Doluysa bacak alt mumlarda doğrulanmıştır (R-FRC-5) ve iki saat de o zaman dilimindendir; `bar` ve `extreme_bar` yine analiz edilen mumlardır.
   - `message`: aynı bilgi, okunur metin (UTC ve UTC+3).
-- Aralık analizinde otomatik N ve N = 9 birlikte değerlendirilir: ikisinden birinde uyan sayım varsa alan `null`'dır; yoksa ikisinin adayları tek sırada yarışır.
+- Aralık analizinde otomatik N ve N = 9 birlikte değerlendirilir: ikisinden birinde baştan sona uyan sayım varsa alan `null`'dır; yoksa ikisinin adayları tek sırada yarışır. Bitişe varmayan geçerli sayımlar (`early_counts`) yedeği engellemez.
 
 ### `POST /sessions/{session_id}/close` (1.5)
 

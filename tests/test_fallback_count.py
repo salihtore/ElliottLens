@@ -33,7 +33,8 @@ R_DEC_8 = (
     "- **R-DEC-8** Kurallara uyan hiç sayım yoksa, yalnızca R-UC-5 yüzünden elenen sayımların en "
     "iyisi yedek sayım olarak ayrıca verilir. En iyisi R-DEC-6 sırasıyla seçilir. Yedek sayım "
     "geçerli sayılmaz ve R-UC-5 uyarısıyla gösterilir. Canlı analizde ve aralık analizinde "
-    "uygulanır. Fiyatla geçersizleşmiş bir sayım yedek olamaz."
+    "uygulanır. Fiyatla geçersizleşmiş bir sayım yedek olamaz. Aralık analizinde baştan sona uyan "
+    "sayım yoksa, bitişe varmayan geçerli sayımlar olsa bile yedek sayım verilir."
 )
 
 
@@ -304,13 +305,20 @@ def test_a_count_found_with_nine_leaves_no_fallback() -> None:
     assert answer.ranked_counts and answer.fallback_count is None
 
 
-def test_a_count_that_stops_before_the_end_leaves_no_fallback_either() -> None:
-    """R-DEC-8 (P53): it is a valid count, only listed on its own."""
-    alone, _ = _range(323, pivot_scale=5)
-    assert run_analysis(alone).fallback_count is not None
-    both, _ = _range(323)
-    answer = run_analysis(both)
-    assert not answer.ranked_counts and answer.early_counts and answer.fallback_count is None
+def test_a_count_that_stops_before_the_end_does_not_replace_the_fallback() -> None:
+    """R-DEC-8 (P53, human decision): without a count to the end the fallback is given, and the
+    valid counts that stop before it stay in their own list."""
+    request, _ = _range(323)
+    answer = run_analysis(request)
+    last = len(answer.candles) - 1
+    assert not answer.ranked_counts and answer.early_counts
+    assert all(c.tree["end_pivot_index"] < last for c in answer.early_counts)
+    _check_warnings(answer, answer.candles)
+    assert answer.fallback_count is not None
+    count = answer.fallback_count.count
+    assert (count.tree["start_pivot_index"], count.tree["end_pivot_index"]) == (0, last)
+    assert not count.invalidated_by_price
+    assert answer.range_message is None and answer.near_misses == []
 
 
 def test_the_fallback_may_come_from_nine() -> None:
