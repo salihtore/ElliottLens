@@ -1,8 +1,8 @@
 export type PivotKind = "H" | "L";
 export type ReviewDecision = "approve" | "reject" | "correct";
 
-/** API schema version these types describe (P23.4, P24.6, P25.3, P27.2, P31.1, P32.3, P33.4, P36.2, P37.1, P38; `api_schema_version` in responses). */
-export const API_SCHEMA_VERSION = "1.17";
+/** API schema version these types describe (P23.4, P24.6, P25.3, P27.2, P31.1, P32.3, P33.4, P36.2, P37.1, P38, P48, P53; `api_schema_version` in responses). */
+export const API_SCHEMA_VERSION = "1.18";
 
 export interface CandleDto {
   timestamp: string;
@@ -173,7 +173,7 @@ export interface AnalyzeResponseDto {
    * P37.1 (1.14): candidates whose only obstacle is R-FRC-3 (a leg's inner structure is not
    * verified); null unless the request had include_unverified: true. NOT counts: never draw
    * them as a count; ranked_counts, scores and order do not depend on them.
-   * P38 (1.15): the best candidate of every (first pivot, last pivot, structure), at most 10.
+   * P38 (1.15), P52: the first three of every (first pivot, last pivot, structure), at most 10.
    */
   unverified_counts?: UnverifiedCountDto[] | null;
   /**
@@ -184,8 +184,9 @@ export interface AnalyzeResponseDto {
   /** P37.1 (1.14): true = the search bound was reached (narrower ranges not searched). */
   unverified_truncated?: boolean | null;
   /**
-   * P38 (1.15), R-PIV-2: a count scale had more than 1024 equal-wick choices; only the first
-   * candle of every equal-wick group was used ("varyantlar kesildi"). Always present.
+   * P38 (1.15), R-PIV-2: a count scale had more than 1024 equal-wick choices; only one
+   * candle of every equal-wick group was used ("varyantlar kesildi"; P52: the one with more of its
+   * two neighbouring legs verified inside). Always present.
    */
   variants_truncated?: boolean;
   /**
@@ -193,6 +194,31 @@ export interface AnalyzeResponseDto {
    * R-UC-5. NOT a valid count: draw it with its warning, never track it. null otherwise.
    */
   fallback_count?: FallbackCountDto | null;
+  /** P53 (1.18), R-PIV-5: selected and used ends of a range analysis; else null. */
+  range_ends?: RangeEndsDto | null;
+  /** P53 (1.18): valid counts from the same start that stop before the end, at most 10. */
+  early_counts?: RankedCountDto[];
+  /** P53 (1.18): number of all such counts (not part of total_valid_counts). */
+  total_early_counts?: number;
+  /** P53 (1.18): set when neither ranked_counts nor early_counts has a count. */
+  range_message?: string | null;
+}
+
+/** P53 (1.18), R-PIV-5: where the range really starts and ends. */
+export interface RangeEndsDto {
+  direction: "up" | "down";
+  start: RangeEndDto;
+  end: RangeEndDto;
+}
+
+/** P53 (1.18): one end as selected and as used; shift in candles, positive = later. */
+export interface RangeEndDto {
+  kind: PivotKind;
+  selected_timestamp: string;
+  selected_price: number;
+  timestamp: string;
+  price: number;
+  shift: number;
 }
 
 /** P48 (1.17), R-DEC-8: the fallback count, its pivots and its R-UC-5 breaches (at least one). */
@@ -271,7 +297,7 @@ export interface UnverifiedCountDto {
   verified_same_endpoints?: boolean;
 }
 
-/** P36.2 (1.13): analyzed range and the margin candles sent around it (margin_full = 4N). */
+/** P36.2 (1.13), P53: the used range (see range_ends) and the candles around it (margin_full = 4N). */
 export interface SelectionDto {
   start: string;
   end: string;

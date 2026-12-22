@@ -54,9 +54,10 @@ def _cases() -> dict[str, dict[str, Any]]:
 
     return {
         "range_n5": {"timeframe": "1m", **selected(sol, 40, 200)},
-        "range_n3": {"timeframe": "1m", "pivot_scale": 3, **selected(sol, 60, 150)},
+        # P53: ranges whose real start is a pivot (without one a range analysis parses nothing).
+        "range_n3": {"timeframe": "1m", "pivot_scale": 3, **selected(sol, 80, 170)},
         "range_lower": {
-            "timeframe": "3m", **selected(upper, 2, len(upper) - 3),
+            "timeframe": "3m", **selected(upper, 14, 69),
             "lower_interval": "1m", "lower_candles": _rows(sol),
         },
         "recent_15m": {"timeframe": "15m", "candles": _rows(quarter[:200]), "pivot_scale": 2},

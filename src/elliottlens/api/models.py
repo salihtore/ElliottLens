@@ -55,7 +55,13 @@ from elliottlens.scoring.ranking import DEFAULT_TOP_K, PossibleRole
 # automatic N of a range analysis (R-PIV-5); ``POST /labels/check`` has the error ``R-UC-5``.
 # 1.17 (P48): ``fallback_count`` (R-DEC-8): without a valid count, the best count dropped only
 # for R-UC-5, with its breaches; else null. Every older field is unchanged.
-API_SCHEMA_VERSION: str = "1.17"
+# P52 keeps 1.17 (no field changes): up to three candidates per group in ``unverified_counts``;
+# above the equal-wick limit the candle is chosen by the inner structure of its two legs.
+# 1.18 (P53): a range analysis counts from the range's real start to its real end (R-PIV-5).
+# ``range_ends`` (selected and used ends), ``early_counts`` and ``total_early_counts`` (counts
+# that stop before the end), ``range_message``. ``selection`` and bar 0 are the used range, which
+# may start and end outside the selected one. Other analyses: the defaults, nothing else changes.
+API_SCHEMA_VERSION: str = "1.18"
 
 
 class CandleIn(BaseModel):
@@ -366,6 +372,8 @@ class LowerWarningOut(BaseModel):
 class SelectionOut(BaseModel):
     """P36.2 (1.13): the analyzed range and the margin candles given around it.
 
+    1.18: the range between the used ends (``range_ends``), not the one of the request.
+
     ``margin_full`` is the number of margin candles per side every count scale can use
     (R-PIV-1 on 4N); with fewer, pivots near that edge may be missing on the coarser scales.
     """
@@ -375,6 +383,29 @@ class SelectionOut(BaseModel):
     margin_before: int = Field(ge=0)
     margin_after: int = Field(ge=0)
     margin_full: int = Field(ge=1)
+
+
+class RangeEndOut(BaseModel):
+    """P53 (1.18): one end of a range analysis, as selected and as used (R-PIV-5).
+
+    ``kind``: ``L`` = a low, ``H`` = a high; both prices are the candles' wicks of that kind.
+    ``shift``: candles from the selected end to the used one, positive = later.
+    """
+
+    kind: PivotKind
+    selected_timestamp: datetime
+    selected_price: float
+    timestamp: datetime
+    price: float
+    shift: int
+
+
+class RangeEndsOut(BaseModel):
+    """P53 (1.18): where the range really starts and ends (R-PIV-5)."""
+
+    direction: Literal["up", "down"]
+    start: RangeEndOut
+    end: RangeEndOut
 
 
 class AnalyzeResponse(BaseModel):
@@ -420,19 +451,30 @@ class AnalyzeResponse(BaseModel):
     selection: SelectionOut | None = None
     # P37.1 (1.14): candidates whose only violation is R-FRC-3; no counts, apart from
     # ``ranked_counts``. All three are null unless ``include_unverified`` was true.
-    # P38 (1.15): the best candidate of every (first pivot, last pivot, structure), at most 10;
-    # ``total_unverified_counts`` is the number of those groups.
+    # P38 (1.15), P52: the first three candidates of every (first pivot, last pivot, structure),
+    # at most 10; ``total_unverified_counts`` is the number of those groups.
     unverified_counts: list[UnverifiedCountOut] | None = None
     total_unverified_counts: int | None = None
     # True: the search bound was reached; narrower ranges were not searched, the total is a minimum.
     unverified_truncated: bool | None = None
-    # P38 (1.15), R-PIV-2: a count scale had more than 1024 equal-wick choices, so only the first
-    # candle of every equal-wick group was used. Always present; false otherwise.
+    # P38 (1.15), R-PIV-2: a count scale had more than 1024 equal-wick choices, so only one candle
+    # of every equal-wick group was used (P52: the one with more of its two neighbouring legs
+    # verified inside, the first one when equal). Always present; false otherwise.
     variants_truncated: bool = False
     # P48 (1.17), R-DEC-8: only when ``ranked_counts`` is empty, and null when every dropped
     # count breaks another rule too or is invalidated by price. Not a valid count: ``status`` and
     # ``total_valid_counts`` do not know it.
     fallback_count: FallbackCountOut | None = None
+    # P53 (1.18), R-PIV-5: set only for a range analysis: the selected and the used ends. Every
+    # count starts at ``range_ends.start``; those in ``ranked_counts``, ``unverified_counts`` and
+    # ``fallback_count`` end at ``range_ends.end``.
+    range_ends: RangeEndsOut | None = None
+    # The best valid counts that stop before the end, at most 10, ranked on their own (rank 1..),
+    # and how many there are. ``status`` and ``total_valid_counts`` do not know them.
+    early_counts: list[RankedCountOut] = []
+    total_early_counts: int = 0
+    # "bu başlangıçtan sayım bulunamadı" when neither list has a count; no other start is tried.
+    range_message: str | None = None
 
     @model_validator(mode="before")
     @classmethod
