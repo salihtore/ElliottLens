@@ -398,6 +398,14 @@ Kısıtlar (insan): yalnızca ölçüm; kural belgesi ve ürün kodu değişmez.
 - [x] P41.2 Rapor `docs/gates/P41_olcum.md` ve önerilen kural metinleri (TODO(user)) — kabul: her tablo tek komutla yeniden üretilir.
 Kabul testi (insan): `docs/gates/P41_olcum.md`'yi oku; "İnsanın vereceği kararlar" listesinden seç.
 
+## Faz 42 — PIV-K neden yavaş: teşhis ve hızlandırma denemesi (P12'den önce)
+Soru (insan, 2026-12-22, P41 kararları): PIV-K kabul edilmedi, önce yavaşlığı çözülecek. PIV-S reddedildi. ETH 5m c1 çizimi aynen kalır. MONO-O kararı bekliyor; bu fazda dokunulmaz.
+Kısıtlar (insan): kural belgesi ve ürün kodu değişmez. Dal `feat/p42-pivk-speed` (`feat/p41-rule-variants` ucundan), kod yalnızca `exp/p42-pivk-speed` dalında (`exp/p41-rule-variants` ucundan). En çok 3 hızlandırma denemesi; sonucu değiştirebilecek yöntem uygulanmaz, öneri olarak yazılır. Tek koşu en çok 20 dk. Süre ölçümleri tek başına koşar. Push/PR yok. `verify --full` yok; yalnızca betiğin testleri. Dosya değişikliği yalnızca Edit/Write ile.
+
+- [x] P42.1 Betikler `scripts/experiments/p42_pivk_speed.py` ve `p42_fast.py` (`exp/p42-pivk-speed`): V0, PIV, PIV-K yan yana teşhis; sonucu değiştirmeyen hızlandırma — kabul: P36'nın 49 isteği ve P40 etiketlerinde sayım, puan ve sıra P41'deki PIV-K ile birebir aynı; hedef 1000 mum + 1m alt mum en çok 60 sn.
+- [x] P42.2 Rapor `docs/gates/P42_olcum.md`: neden, denemeler, süreler ve P41'deki "90 → 70" gürültü iddiasının düzeltmesi — kabul: her sayı yazılı komutla yeniden üretilir.
+Kabul testi (insan): `docs/gates/P42_olcum.md`'yi oku; "İnsanın vereceği kararlar" listesinden seç.
+
 ## Faz 12 — Profesyonel arayüz
 
 Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başlamadan önce dosyayı tamamen oku.
@@ -410,7 +418,7 @@ Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başla
 - [x] P12.6 Responsive, erişilebilirlik ve görsel regresyon (Playwright ekran görüntüleri) — kabul: CI'da ekran görüntüsü testi geçer. (P16.5: CI `e2e` işi Playwright imajında; push yapılmadığı için GitHub'da çalıştırılmadı, aynı imajla yerelde geçti) Kabul testi (insan): uygulamayı aç ve şartnamedeki "kabul kontrol listesi"ni tek tek işaretle.
 - [x] P12.7 Arayüze 'Oto N' seçeneği (R-PIV-5) (P16.5)
 
-Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 40, 41, 12, 9, 8.
+Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 40, 41, 42, 12, 9, 8.
 ## Faz 9 — Yayın
 - [ ] P9.1 Tüm altın testler CI'da regresyon olarak çalışır — kabul: CI yeşil.
 - [ ] P9.2 Dockerfile — kabul: container ayağa kalkar.
