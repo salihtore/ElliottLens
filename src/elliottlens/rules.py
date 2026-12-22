@@ -75,6 +75,7 @@ class RuleId(StrEnum):
     R_DEC_5 = "R-DEC-5"
     R_DEC_6 = "R-DEC-6"
     R_DEC_7 = "R-DEC-7"
+    R_DEC_8 = "R-DEC-8"
 
 
 class GuidelineId(StrEnum):

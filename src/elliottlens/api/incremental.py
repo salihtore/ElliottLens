@@ -36,9 +36,14 @@ from elliottlens.scoring.ranking import DEFAULT_TOP_K
 
 
 def structure_size(structure: StructuralAnalysis) -> int:
-    """Estimated bytes of a cached structure (P20.4): parse outcome, near misses, pivots."""
+    """Estimated bytes of a cached structure (P20.4): counts, near misses, fallback, pivots."""
     return pickled_size(
-        (structure.outcome, structure.near_misses, levels_signature(structure.levels))
+        (
+            structure.outcome,
+            structure.near_misses,
+            structure.fallback,
+            levels_signature(structure.levels),
+        )
     )
 
 

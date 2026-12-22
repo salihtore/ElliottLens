@@ -40,7 +40,7 @@ crypto-chart isteği 8. `version` paket sürümüdür (`elliottlens.__version__`
 
 <!-- example: HealthResponse -->
 ```json
-{"status": "ok", "version": "0.0.1", "api_schema_version": "1.16"}
+{"status": "ok", "version": "0.0.1", "api_schema_version": "1.17"}
 ```
 
 ### `POST /labels/check` (1.6)
@@ -115,7 +115,7 @@ Gerçek yanıt (`tests/fixtures/labels/invalid/` dosyası):
 <!-- example: LabelCheckResponse -->
 ```json
 {
-  "api_schema_version": "1.16",
+  "api_schema_version": "1.17",
   "ok": false,
   "strict": false,
   "short_leg_min_candles": 8,
@@ -206,6 +206,21 @@ Fitilleri tam eşit tepe ya da dipler (`tie_group`) sayım katmanında seçenekt
 - Aday sayısı yüksek olabilir (kısa bir seçimde yüzlerce). Liste sayım kalitesi için değil, "neden sayım yok" sorusu için bir tanı aracıdır.
 - `count_id` bayrak `true` iken farklıdır (istek farklı); `false` iken 1.13 ile aynıdır.
 
+### Yedek sayım (1.17, R-DEC-8)
+
+Kurallara uyan hiç sayım yoksa (`ranked_counts` boşsa) yanıttaki `fallback_count`, yalnızca R-UC-5 yüzünden elenen sayımların en iyisini taşır. Oturumlarda, `POST /analyze`'da ve aralık analizinde aynıdır; istekte ayrı bir alan gerekmez. Uyan en az bir sayım varsa ya da elenen her sayım başka bir kuralı da bozuyorsa veya fiyatla geçersizleşmişse (R-DEC-5) alan `null`'dır.
+
+- **Geçerli bir sayım değildir.** `status` `corrective_or_uncertain`, `total_valid_counts` 0 kalır; `near_misses`, `verified_substructures`, `unverified_counts` ve diğer alanlar değişmez. İstemci onu her zaman R-UC-5 uyarısıyla göstermeli ve **canlı oturumda takip edilen sayımın yerine koymamalıdır**. Sonraki mumda uyan bir sayım çıkarsa alan yine `null` olur.
+- `count`: `ranked_counts[]` ögesiyle aynı alanlar (`tree`, `invalidation`, `in_progress`, …). `rank` hep 1, `tie_group` hep `null`, `invalidated_by_price` hep `false`'tur. Seçim R-DEC-6 sırasıyladır: önce kapsam, sonra puan. Fiyatla geçersizleşen aday yedek olmaz; yedek sonraki bir mumda geçersizleşirse yerine sıradaki aday gelir ya da alan `null` olur.
+- `pivots`: `count.tree` içindeki her bar, sırayla. Bu pivotlar `pivots` ve `verification_pivots` listelerinde bulunmayabilir; çizim için bu liste yeter.
+- `violations[]`: bütün R-UC-5 ihlalleri, en az bir tane.
+  - `leg`: kökten bacağa etiketler (`["C"]`, `["C", "5"]`); `[]` = 5 dalgalı sayımın kendisi. Son bacağın ucu kökün de ucuysa ikisi ayrı ayrı yazılır.
+  - `side`: `"start"` ya da `"end"`; `point`: o noktanın etiketi (`"0"` = ilk bacağın başlangıcı).
+  - `bar`, `timestamp`, `price`: noktanın mumu ve fiyatı. `extreme_bar`, `extreme_timestamp`, `extreme_price`: gerçek ucun mumu (eşit fitilde en erken) ve fiyatı.
+  - `interval`: `null` ise saatler analiz edilen mumlarındır. Doluysa bacak alt mumlarda doğrulanmıştır (R-FRC-5) ve iki saat de o zaman dilimindendir; `bar` ve `extreme_bar` yine analiz edilen mumlardır.
+  - `message`: aynı bilgi, okunur metin (UTC ve UTC+3).
+- Aralık analizinde otomatik N ve N = 9 birlikte değerlendirilir: ikisinden birinde uyan sayım varsa alan `null`'dır; yoksa ikisinin adayları tek sırada yarışır.
+
 ### `POST /sessions/{session_id}/close` (1.5)
 
 Sekme kapanırken güvenilir tek istek `navigator.sendBeacon`'dır ve yalnızca `POST` gönderebilir; `DELETE` gönderemez. Bu uç nokta oturumu kapatır:
@@ -248,7 +263,7 @@ Yanıt (`201 Created`):
 <!-- example: SessionOut -->
 ```json
 {
-  "api_schema_version": "1.16",
+  "api_schema_version": "1.17",
   "session_id": "6f1c2d0a9b8e4f3a8c7d6e5f4a3b2c1d",
   "symbol": "XRPUSDT",
   "interval": "5m",
@@ -313,7 +328,7 @@ Grafik için önemli alanlar:
   - `tentative_extreme`: bu kuyruğun henüz onaylanmamış ucu, yani bir sonraki pivotun adayı. Sayımın son pivotunun karşı türündedir: H'den sonra en düşük low, L'den sonra en yüksek high. Eşit fiyatta en erken bar seçilir. Sonraki bar yoksa `null`.
   - `overshoot_extreme` (1.4): yalnızca `end_provisional: true` iken dolu, aksi halde `null`. Sayımın son pivotundan sonra **sayım yönündeki** en uç fiyattır: son pivot H ise en yüksek high, L ise en düşük low. Eşit fiyatta en erken bar seçilir. Fiyatın son pivotu ne kadar aştığını gösterir (açık son dalganın şimdiye kadarki ucu).
   - İki alanın biçimi aynıdır: `bar`, `timestamp`, `price`, `kind`, `rule_id` (`R-DEC-5`). İkisi de yalnızca bilgidir: pivot değildir, etiketlenmez, sayıma girmez, sıralamayı etkilemez.
-- `status`: `counted` ya da `corrective_or_uncertain`. İkincisinde sayım yoktur ve `near_misses` en iyi reddedilen adayları kuralları ile açıklar; bunlar sayım olarak çizilmez.
+- `status`: `counted` ya da `corrective_or_uncertain`. İkincisinde sayım yoktur ve `near_misses` en iyi reddedilen adayları kuralları ile açıklar; bunlar sayım olarak çizilmez. `fallback_count` (1.17) dolu ise uyarıyla gösterilecek yedek sayımdır.
 - `pivots`, `verification_pivots`, `pivot_scale`, `pivot_scale_auto`, `diagnostics`.
   - **Garanti (1.5):** `ranked_counts[].tree` içindeki (tüm alt düğümler dahil) her `pivot_indices` barı `pivots` ya da `verification_pivots` içinde bulunur. İstemci `include_candles=false` ile de her ağaç pivotunun fiyatını ve türünü (`H`/`L`) bu iki listeden okuyabilir. Testle sınanır: sentetik veri ve XRP 5m üzerinde artımlı oynatmanın her adımında (`tests/test_incremental_analysis.py`, `tests/test_incremental_real_xrp.py`).
 - `candles`: analiz edilen mumların tamamı (sunucunun gördüğü haliyle). `include_candles=false` ise `[]`.
@@ -324,7 +339,7 @@ Kısaltılmış örnek: gerçek bir yanıttan alındı (XRPUSDT 5m, 1000 mum, `p
 <!-- example-partial: AnalyzeResponse -->
 ```json
 {
-  "api_schema_version": "1.16",
+  "api_schema_version": "1.17",
   "count_id": "bfe273a86747ae17",
   "symbol": "XRPUSDT",
   "timeframe": "5m",
@@ -418,7 +433,7 @@ Oturum hataları tek biçimdedir. `issues[].index`, gönderilen `candles` (alt m
 
 ## Sürümleme
 
-- Yanıt şeması sürümü: `api_schema_version` = `1.16`. Sürüm `büyük.küçük` iki tam sayıdır: `1.10`, `1.9`'dan sonradır; metin ya da ondalık sayı olarak karşılaştırılmaz. Aynı değer OpenAPI `info.version` alanındadır (`GET /openapi.json`) ve `GET /health` yanıtındadır.
+- Yanıt şeması sürümü: `api_schema_version` = `1.17`. Sürüm `büyük.küçük` iki tam sayıdır: `1.10`, `1.9`'dan sonradır; metin ya da ondalık sayı olarak karşılaştırılmaz. Aynı değer OpenAPI `info.version` alanındadır (`GET /openapi.json`) ve `GET /health` yanıtındadır.
 - Yeni alan eklemek küçük sürüm artışıdır. İstemci bilmediği alanları yok saymalıdır.
   - 1.2 → 1.3: `in_progress.tentative_extreme`.
   - 1.3 → 1.4: `in_progress.overshoot_extreme` ve isteğe bağlı `include_candles` sorgu parametresi (varsayılan `true`; göndermeyen istemci için yanıt değişmez).
@@ -434,6 +449,7 @@ Oturum hataları tek biçimdedir. `issues[].index`, gönderilen `candles` (alt m
   - 1.13 → 1.14 (doğrulanamayan adaylar, Faz 37): `POST /analyze` ve `POST /analysis-jobs` isteğinde isteğe bağlı `include_unverified` (varsayılan `false`); yanıtta `unverified_counts` (`UnverifiedCountOut`, `UnverifiedLegOut`), `total_unverified_counts`, `unverified_truncated`. Alan gönderilmezse üçü `null`'dır; diğer her alan, sayımlar, puanlar ve sıra değişmez.
   - 1.14 → 1.15 (eşit fitil varyant sınırı ve unverified listesi, Faz 38): yanıtta her zaman `variants_truncated` (R-PIV-2: bir sayım ölçeğinde eşit fitil seçeneklerinin çarpımı 1024'ü aşarsa her grubun ilk mumu alınır ve alan `true` olur; aksi halde `false`). `unverified_counts[]` her (ilk pivot, son pivot, yapı) için yalnızca en iyi adayı taşır, en çok 10; `total_unverified_counts` bu grupların sayısıdır; adaylarda `verified_same_endpoints` (aynı uçlarda doğrulanmış sayım var; uyarı, filtre değil). 1024 seçeneği aşmayan isteklerin sayımları, puanları ve sırası değişmez.
   - 1.15 → 1.16 (onaylanan kurallar, Faz 47): yeni alan `ranked_counts[].harmony_ratio` (G-HRM-1, yalnızca bilgi). Eski alanların adı ve biçimi değişmez, ama kurallar değiştiği için sayımlar değişebilir: R-UC-5 (5 dalgalı bacak uçta başlar ve biter) bütün analizlerde ve oturumlarda geçerlidir, `rejected_by_rule` ve `near_misses[].violations[]` `R-UC-5` taşıyabilir; aralık analizi, `pivot_scale` verilmediyse, otomatik N'ye ek olarak N = 9 ile de yapılır (R-PIV-5). `POST /labels/check`'te yeni hata kodu `R-UC-5`: `ok` `false` olur, çizim kaydedilmez.
+  - 1.16 → 1.17 (yedek sayım, Faz 48): yeni alan `AnalyzeResponse.fallback_count` (`FallbackCountOut`, `WaveEndViolationOut`; R-DEC-8). Yalnızca uyan sayım yokken dolabilir, aksi halde `null`. Eski alanların hiçbiri değişmez. Sayımı olmayan mumlarda analiz daha uzun sürer (ikinci arama).
 - Alan kaldırmak ya da bir alanın anlamını değiştirmek büyük sürüm artışıdır (2.0).
 - Oturum uç noktaları (`/sessions`) 1.3 ile eklendi.
 

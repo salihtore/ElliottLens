@@ -56,8 +56,12 @@ def _analyze(request: dict[str, Any]) -> dict[str, Any]:
     analyze, assemble = service.analyze_pivots, service.assemble_analysis
 
     def keep_outcome(*args: Any, **kwargs: Any) -> Any:
-        outcomes.append(analyze(*args, **kwargs))
-        return outcomes[-1]
+        found = analyze(*args, **kwargs)
+        # The fallback search (R-DEC-8, P48) runs without wicks and is no count scale of the
+        # answer; what it finds is in the response. Engines before P47 pass no ``wicks``.
+        if "wicks" not in kwargs or kwargs["wicks"] is not None:
+            outcomes.append(found)
+        return found
 
     def keep_structure(req: Any, series: Any, levels: Any, structure: Any, **more: Any) -> Any:
         ranked = service.rank_parsed(

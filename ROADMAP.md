@@ -450,6 +450,15 @@ Kısıtlar (insan): kural belgesine yalnızca insanın verdiği metinler eklenir
 - [x] P47.4 Kısa ölçüm ve kapı: `docs/gates/P47.md` — kabul: tablolar yazılı komutla yeniden üretilir.
 Kabul testi (insan): `docs/gates/P47.md`'yi oku; "Sana kalan kararlar" listesinden seç.
 
+## Faz 48 — Yedek sayım: kurallara uyan sayım yoksa elenen en iyisi (P12'den önce)
+Karar (insan, 2026-12-22): kurallara uyan hiç sayım yoksa, yalnızca R-UC-5 yüzünden elenen sayımların en iyisi (R-DEC-6 sırası) ayrı bir alanda, uyarısıyla verilir. Geçerli sayılmaz, ana listeye ve oturumda takip edilen sayıma karışmaz.
+Kısıtlar (insan): kural belgesine yalnızca insanın verdiği metin eklenir (tek seferlik izin). Uyan sayım varken çıktı aynı kalır, ek arama yapılmaz. Dal `feat/p48-fallback-count` (`main` ucundan). Push/PR yok. `verify --full` kapıda bir kez. Dosya değişikliği yalnızca Edit/Write ile.
+
+- [x] P48.1 Kural belgesi: R-DEC-8 — kabul: sha256'lar aynı; koruma geri konur, deneme düzenlemesi reddedilir.
+- [x] P48.2 Motor: `fallback_count`, bütün R-UC-5 ihlalleriyle, canlı ve aralık analizinde; şema 1.17 — kabul: istenen beş test başlığı.
+- [x] P48.3 Kısa ölçüm ve kapı: `docs/gates/P48.md` — kabul: tablo yazılı komutla yeniden üretilir; dolu 20 pencerenin çıktısı aynı.
+Kabul testi (insan): `docs/gates/P48.md`'yi oku; "Sana kalan kararlar" listesinden seç.
+
 ## Faz 12 — Profesyonel arayüz
 
 Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başlamadan önce dosyayı tamamen oku.
@@ -462,7 +471,7 @@ Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başla
 - [x] P12.6 Responsive, erişilebilirlik ve görsel regresyon (Playwright ekran görüntüleri) — kabul: CI'da ekran görüntüsü testi geçer. (P16.5: CI `e2e` işi Playwright imajında; push yapılmadığı için GitHub'da çalıştırılmadı, aynı imajla yerelde geçti) Kabul testi (insan): uygulamayı aç ve şartnamedeki "kabul kontrol listesi"ni tek tek işaretle.
 - [x] P12.7 Arayüze 'Oto N' seçeneği (R-PIV-5) (P16.5)
 
-Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 45, 46, 47, 12, 9, 8.
+Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 45, 46, 47, 48, 12, 9, 8.
 ## Faz 9 — Yayın
 - [ ] P9.1 Tüm altın testler CI'da regresyon olarak çalışır — kabul: CI yeşil.
 - [ ] P9.2 Dockerfile — kabul: container ayağa kalkar.

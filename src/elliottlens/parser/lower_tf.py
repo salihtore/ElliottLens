@@ -51,6 +51,7 @@ from elliottlens.parser.recursive import (
     WaveNode,
     same_bar_high_low_bars,
 )
+from elliottlens.parser.wave_end_report import tree_pivots, wave_end_warnings
 from elliottlens.pivots.multiscale import (
     MIN_FINE_SCALE,
     extract_multiscale_pivots,
@@ -59,7 +60,7 @@ from elliottlens.pivots.multiscale import (
 from elliottlens.pivots.types import Pivot
 from elliottlens.rules import RuleId, Violation
 from elliottlens.validators.types import StructureKind, WavePosition
-from elliottlens.validators.wave_ends import Wicks
+from elliottlens.validators.wave_ends import WaveEndWarning, Wicks
 
 #: Error codes of ``LowerTimeframeError`` (API: 422 with this code).
 LOWER_INTERVAL_INVALID = "LOWER_INTERVAL_INVALID"
@@ -474,6 +475,8 @@ class LowerTimeframeVerifier:
         max_counts_per_span: Parser bound per structure and span.
         wave_ends: R-UC-5 on the lower candles for every five-wave leg found there, the
             verified leg itself included.
+        note_wave_ends: R-DEC-8 (fallback search, ``wave_ends`` off): a leg is verified as
+            without R-UC-5 and carries its breaches (``WaveNode.lower_wave_ends``).
     """
 
     lower: LowerTimeframe
@@ -481,6 +484,8 @@ class LowerTimeframeVerifier:
     max_depth: int = DEFAULT_MAX_DEPTH
     max_counts_per_span: int = DEFAULT_MAX_COUNTS_PER_SPAN
     wave_ends: bool = False
+    note_wave_ends: bool = False
+    _noted: Wicks | None = field(init=False, default=None, repr=False)
     _wicks: Wicks | None = field(init=False, default=None, repr=False)
     _memo: dict[VerifyKey, tuple[tuple[WaveNode, ...], Violation | None]] = field(
         default_factory=dict
@@ -493,6 +498,8 @@ class LowerTimeframeVerifier:
         """Read the lower wicks once (shared by every leg's parser)."""
         if self.wave_ends:
             self._wicks = Wicks.of(self.lower.candles)
+        elif self.note_wave_ends:
+            self._noted = Wicks.of(self.lower.candles)
 
     def verify(
         self,
@@ -619,16 +626,45 @@ class LowerTimeframeVerifier:
                 f"R-FRC-5: leg {start.index}->{end.index} is not verified on the "
                 f"{interval} candles either (R-FRC-3 holds)",
             )
-        return tuple(
-            replace(_lifted(node, start, end, interval), lower_b_start=self._b_start(node))
+        lifted = [
+            replace(
+                _lifted(node, start, end, interval),
+                lower_b_start=self._b_start(node),
+                lower_wave_ends=self._breaches(node, leg),
+            )
             for node in nodes
-        ), None
+        ]
+        # Two readings of a leg may look the same once lifted: the one with fewer breaches
+        # first (nothing is noted outside the fallback search, so its order is unchanged).
+        lifted.sort(key=lambda node: len(node.lower_wave_ends))
+        return tuple(lifted), None
+
+    def _bar_of(self, index: int) -> int:
+        """The analyzed bar the lower candle ``index`` is in."""
+        return bisect_right(self.lower.bar_ranges, index, key=lambda r: r[0]) - 1
 
     def _b_start(self, node: WaveNode) -> int | None:
         """The analyzed bar a flat's wave B starts in (R-UC-5 exception); ``None`` otherwise."""
         if node.structure is not StructureKind.FLAT:
             return None
-        return bisect_right(self.lower.bar_ranges, node.pivot_indices[1], key=lambda r: r[0]) - 1
+        return self._bar_of(node.pivot_indices[1])
+
+    def _breaches(self, node: WaveNode, leg: _LowerLeg) -> tuple[WaveEndWarning, ...]:
+        """R-DEC-8: the R-UC-5 breaches of ``node`` on the lower candles (analyzed bars)."""
+        if self._noted is None:
+            return ()
+        candles = self.lower.candles
+        pivots = tree_pivots(node, candles, leg.start.kind)
+        pivots.update({pivot.index: pivot for pivot in (leg.start, leg.end)})
+        return tuple(
+            replace(
+                item,
+                bar=self._bar_of(item.bar),
+                extreme_bar=self._bar_of(item.extreme_bar),
+                interval=self.lower.interval,
+            )
+            for item in wave_end_warnings(node, pivots, candles, self._noted)
+        )
 
     def _lower_leg(self, start: Pivot, end: Pivot) -> _LowerLeg | Violation:
         """The leg ``start -> end`` on the lower candles, or why they cannot verify it."""

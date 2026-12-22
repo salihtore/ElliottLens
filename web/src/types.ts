@@ -2,7 +2,7 @@ export type PivotKind = "H" | "L";
 export type ReviewDecision = "approve" | "reject" | "correct";
 
 /** API schema version these types describe (P23.4, P24.6, P25.3, P27.2, P31.1, P32.3, P33.4, P36.2, P37.1, P38; `api_schema_version` in responses). */
-export const API_SCHEMA_VERSION = "1.16";
+export const API_SCHEMA_VERSION = "1.17";
 
 export interface CandleDto {
   timestamp: string;
@@ -188,6 +188,40 @@ export interface AnalyzeResponseDto {
    * candle of every equal-wick group was used ("varyantlar kesildi"). Always present.
    */
   variants_truncated?: boolean;
+  /**
+   * P48 (1.17), R-DEC-8: only when ranked_counts is empty: the best count dropped only for
+   * R-UC-5. NOT a valid count: draw it with its warning, never track it. null otherwise.
+   */
+  fallback_count?: FallbackCountDto | null;
+}
+
+/** P48 (1.17), R-DEC-8: the fallback count, its pivots and its R-UC-5 breaches (at least one). */
+export interface FallbackCountDto {
+  /** Same fields as a listed count; rank is 1, tie_group null, invalidated_by_price false. */
+  count: RankedCountDto;
+  /** Every pivot of count.tree, in bar order. */
+  pivots: PivotDto[];
+  violations: WaveEndViolationDto[];
+}
+
+/** P48 (1.17): a five-wave leg of the fallback count that is not at its extreme (R-UC-5). */
+export interface WaveEndViolationDto {
+  rule_id: "R-UC-5";
+  message: string;
+  /** Wave labels from the root to the leg (["C"], ["C", "5"]); [] = the whole count. */
+  leg: string[];
+  side: "start" | "end";
+  /** Label of the point; "0" = the start of a first leg. */
+  point: string;
+  bar: number;
+  timestamp: string;
+  price: number;
+  /** The real extreme inside the leg (earliest candle on equal wicks). */
+  extreme_bar: number;
+  extreme_timestamp: string;
+  extreme_price: number;
+  /** Lower timeframe whose candles both timestamps are (R-FRC-5); null = the analyzed ones. */
+  interval: string | null;
 }
 
 /**

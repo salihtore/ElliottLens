@@ -420,8 +420,10 @@ GATE: P35 insan onayı bekliyor
 - 2026-12-22 | P47 | Onaylanan değişiklikler motorda: R-UC-5 (5 dalgalı bacak uçta başlar ve biter; 4. dalga flat istisnası), aralık analizinde ek N = 9 (R-PIV-5), `harmony_ratio` (G-HRM-1, yalnızca bilgi), şema 1.16. Etiket kaydında R-UC-5 ihlali `error`. Kural belgesine yalnızca insanın verdiği metinler ve R-MEAS-2'ye kısa atıf eklendi (yeni sha256 `25020182…`). ETH 5m etiket dosyası `data/labels_archive/eth/` altında; anlık görüntü `tests/data/labels_snapshot_P47.json`. Ölçüm: gürültü 90 → 44, boş pencere 2 → 10 (30'da), istisna 0 sayım getirdi; 1000 mum + 1m yaklaşık 10 → 22 sn. `--full`: 2227 geçti, 1 kırıldı (P11 karşılaştırması; eski koşula sabitlendi). Rapor `docs/gates/P47.md`. | feat(P47)
 - 2026-12-22 | P47 onay ve kararlar | P47 onaylandı (insan). `harmony_ratio` 3 bacaklı yapılarda `null` kalır; 4. dalga flat istisnası büyük itkiyi kapsamaz (kod ve kural belgesi değişmez); süre artışı (1000 mum + 1m, yaklaşık 22 sn) kabul. `scripts/freeze_reports.py --phase P47`. Dal `feat/p47-apply`, main'e tek PR (P45 ve P46 raporlarıyla; merge edilmedi). | chore(P47)
 - Sıradaki iş (insan, 2026-12-22): Kurallara uyan sayım yoksa, elenen en iyi sayımı R-UC-5 uyarısıyla göster.
+- 2026-12-22 | P48 | Yukarıdaki iş yapıldı: `fallback_count` (R-DEC-8, şema 1.17), yalnızca R-UC-5 yüzünden elenen sayımların en iyisi ve bütün ihlalleri; canlı ve aralık analizinde. Uyan sayım varken `null`, ek arama yok. Kural belgesine yalnızca insanın verdiği metin eklendi (yeni sha256 `76fb92a2…`); koruma dosyaları aynı, deneme Edit'i reddedildi. İnsan kararı: fiyatla geçersizleşen aday yedek olmaz (kural belgesinde yazmıyor). Ölçüm: boş 10 pencerenin 7'sinde yedek, süre artışı %19 (yalnızca sayımsız mumlarda); 30 pencerede eski alanlar aynı. `--full`: 2241 geçti, 3 kırıldı (1'i `engine_compare.py`, düzeltildi; 2'si o sırada kaydedilen yeni etiketten, dokunulmadı). Rapor `docs/gates/P48.md`. Dal `feat/p48-fallback-count`. | feat(P48)
 GATE: P36 insan onayı bekliyor
 GATE: P37 insan onayı bekliyor
 GATE: P38 insan onayı bekliyor
 GATE: P43 insan onayı bekliyor
 GATE: P47 insan onayı bekliyor
+GATE: P48 insan onayı bekliyor
