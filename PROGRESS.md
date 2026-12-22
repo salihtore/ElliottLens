@@ -47,6 +47,8 @@ APPROVED: P42
 APPROVED: P43
 APPROVED: P47
 APPROVED: P48
+APPROVED: P52
+APPROVED: P53
 ## Güncel görev
 ## Engeller
 - [x] P32.1 (2026-12-18): `scripts/verify.py --full` kırmızı, P32 değişikliğinden bağımsız. Kırık test: `tests/test_gold_regression.py::test_gold_ranks_do_not_get_worse[data/labels]` → `AVAXUSDT_1h…#c1` ve `SOLUSDT_15m…#c1` için `N_label değişti None → 6`. Neden: `data/labels`'taki CSV'ler bugün 20:15'te başka bir ajan tarafından yeniden yazıldı (ör. AVAX 1h 93 → 142 mum; JSON'lar P31 snapshot'ıyla aynı). Kanıt: P32.1 değişiklikleri `git stash` ile çıkarılıp temiz `HEAD` (5aeed27) üzerinde aynı test koşuldu, aynı iki satırla kırıldı. P32.1 uygulandı, varsayılan `verify` yeşil (1507 geçti), `--full` yalnızca bu testte kırık (1539 geçti, 1 kaldı); `--full` kuralı gereği commit atılmadı, değişiklikler çalışma ağacında. Öneri (koşul sabitleme, gevşetme değil): bu test de P31'de sabitlenen dört test gibi `data/labels_snapshots/P31`'den koşsun; baseline zaten tam o 9 sayımı kapsıyor (`test_baseline_is_recorded_in_the_primary_full_mode`), beklenen değerler değişmez. Onay?
@@ -435,6 +437,8 @@ GATE: P35 insan onayı bekliyor
 - 2026-12-22 | P53 | Aralık analizi gerçek başlangıçtan gerçek bitişe sayıyor; başka yerden başlayan sayım hiçbir listede yok, arama baştan başlangıca sabit (`CountSpan`, `find_range_ends`). Bitişe varmayan sayımlar ayrı alanda (`early_counts`), sayım yoksa `range_message`, uçlar `range_ends`'te. Şema 1.18. Canlı analiz ve oturumlar aynı. R-PIV-5 insanın iki ayrı izniyle genişledi (sha256 `95fec53c…` → `9dace650…` → `2f0d3c38…`); koruma dosyaları aynı, deneme Edit'leri reddedildi. Ölçüm (12 çizim ve SOL 1h flat, dört seçim biçimi, 52 istek): uçlar 52/52 doğru; bulunan çizim 16 → 29; SOL 1h flat dördünde de ana listede 1.; ana listesi boş istek 30 → 42; süre 92 → 52 sn. `--full` bir kez: 2276 geçti, 1 kırıldı (182 sn); neden örnek seçimdi, düzeltildi, ilgili testler ve kısa `verify` yeşil, `--full` yinelenmedi. crypto-chart'ta zorunlu değişiklik var. Kararlar insanda. Rapor `docs/gates/P53.md`. Dal `feat/p53-range-span`, push yok. | feat(P53)
 - 2026-12-22 | P53 ek kararları | İnsan: (1) N seçilen aralıktan hesaplanır, değişiklik yok. (2) P53'te ajanın seçtiği ayrıntılar kalır, yalnızca yedek sayım kuralı değişir: ana listede baştan sona uyan sayım yoksa, ayrı bölümde geçerli kısa sayım olsa bile yedek verilir. | feat(P53)
 - 2026-12-22 | P53 ek | Yedek sayım koşulu motorda; `near_misses`, canlı analiz ve şema (1.18) aynı. R-DEC-8 insanın tek seferlik izniyle genişledi (sha256 `2f0d3c38…` → `271119c2…`); koruma dosyaları aynı, deneme Edit'i reddedildi. 52 seçim: ana liste 42'sinde boş, yedek 4 → 12, çizimle aynı olan yedek 0, süre +%12. İnsan kısa `verify` istedi; yavaş testler de yanlışlıkla koşuldu: 2277 geçti. Rapor `docs/gates/P53.md`, "Ek: yedek sayım". | feat(P53)
+- 2026-12-22 | P53 grafik kararı | İnsan: aralık analizinde ana liste boşsa grafikte kendiliğinden "doğrulanamadı" listesinin 1. sırası çizilir, yedek sayım panelde durur. crypto-chart tarafında yapılıyor; motor değişmez. | chore(P53)
+- 2026-12-22 | P52–P53 onay | `APPROVED: P52`, `P53` (insan). `scripts/freeze_reports.py --phase P52/P53` → her biri 1 dosya (`docs/gates/Pn.md`). Dal `feat/p53-range-span`, main'e tek PR (P49–P51 raporlarıyla; merge edilmedi). | chore(P53)
 GATE: P36 insan onayı bekliyor
 GATE: P37 insan onayı bekliyor
 GATE: P38 insan onayı bekliyor

@@ -101,6 +101,12 @@
     },
     "P48": {
       "docs/gates/P48.md": "e88b163f471f2a9956c0ba0df1ca22b69db3af218548806998f286fe9f22aad6"
+    },
+    "P52": {
+      "docs/gates/P52.md": "505fd1424141cc2bdd1c0be4f92f39cc02739697c14de242f85d0ff56c63bf44"
+    },
+    "P53": {
+      "docs/gates/P53.md": "d06fed2c7891c7e4532529cb8d6d0b764512e383bbd855d541761eba75dce22f"
     }
   }
 }
