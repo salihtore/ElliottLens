@@ -156,6 +156,13 @@ Joker ve eşit fitil hiçbir çizimi kaybettirmiyor. Joker'de bugünkü sayımla
    - a) **Bugünkü gibi ilk mum kalsın (önerilen).**
    - b) İç yapıya göre seçim eklensin. Zararı da yararı da görülmedi.
 
+### Kararlar (insan, 2026-12-22)
+
+1. **Süre ve bitiş ölçüsü** motora girmez.
+2. **PIV-K** rafta. 30 temiz çizim birikince yeniden bakılır.
+3. **Joker** bekler.
+4. **Eşit fitil:** 1024 sınırının üstünde de iç yapıya göre seçim onaylandı. Bir sonraki motor fazında uygulanacak, şimdi değil.
+
 ## Yeniden üretim
 
 Betikler, mumlar ve sonuçlar `data/p49/` altında, git dışı (P47 ve P48'deki gibi).
