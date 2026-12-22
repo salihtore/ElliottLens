@@ -259,6 +259,12 @@ RULE_TESTS: dict[str, dict[str, str]] = {
         "negative": "test_wave_ends::test_a_short_fifth_wave_is_invalid",
         "boundary": "test_wave_ends::test_a_leg_in_order_has_no_breach",
     },
+    "R-DEC-8": {  # P48
+        "positive": "test_fallback_count::"
+        "test_the_fallback_names_the_candle_and_the_price_of_the_real_extreme",
+        "negative": "test_fallback_count::"
+        "test_a_count_that_breaks_another_rule_too_is_no_fallback",
+    },
     "G-HRM-1": {  # P47: information only
         "positive": "test_range_nine_harmony::"
         "test_equal_corrections_score_higher_than_uneven_ones",

@@ -53,7 +53,9 @@ from elliottlens.scoring.ranking import DEFAULT_TOP_K, PossibleRole
 # 1.16 (P47): ``ranked_counts[].harmony_ratio`` (G-HRM-1, information only). Same fields, new
 # rules: R-UC-5 (a five-wave leg starts and ends at its extremes) and N = 9 besides the
 # automatic N of a range analysis (R-PIV-5); ``POST /labels/check`` has the error ``R-UC-5``.
-API_SCHEMA_VERSION: str = "1.16"
+# 1.17 (P48): ``fallback_count`` (R-DEC-8): without a valid count, the best count dropped only
+# for R-UC-5, with its breaches; else null. Every older field is unchanged.
+API_SCHEMA_VERSION: str = "1.17"
 
 
 class CandleIn(BaseModel):
@@ -212,6 +214,40 @@ class RankedCountOut(BaseModel):
     # higher timeframe). Information only: never in the order, the score or the validity. null
     # with fewer than two corrections (three legs) or without a known higher timeframe.
     harmony_ratio: float | None = None
+
+
+class WaveEndViolationOut(BaseModel):
+    """P48 (1.17): a five-wave leg of the fallback count that is not at its extreme (R-UC-5)."""
+
+    rule_id: Literal["R-UC-5"] = "R-UC-5"
+    message: str
+    # Wave labels from the root down to the leg (["3"], ["C", "5"]); [] = the whole count.
+    leg: list[str]
+    # Which end of the leg, and the label of that point ("0" = the start of a first leg).
+    side: Literal["start", "end"]
+    point: str
+    bar: int
+    timestamp: datetime
+    price: float
+    # The real extreme inside the leg: its candle (the earliest on equal wicks) and wick.
+    extreme_bar: int
+    extreme_timestamp: datetime
+    extreme_price: float
+    # The leg was judged on these lower timeframe candles (R-FRC-5) and both timestamps are
+    # theirs (the bars are the analyzed ones); null = on the analyzed candles.
+    interval: str | None = None
+
+
+class FallbackCountOut(BaseModel):
+    """P48 (1.17), R-DEC-8: the best count dropped only for R-UC-5. Not a valid count."""
+
+    # Same fields as a listed count; ``rank`` is always 1, ``tie_group`` null and
+    # ``invalidated_by_price`` false (such a count is no fallback).
+    count: RankedCountOut
+    # Every pivot of ``count.tree`` in bar order (they need not be in the response's lists).
+    pivots: list[PivotOut]
+    # At least one.
+    violations: list[WaveEndViolationOut]
 
 
 class RuleRejectionDiagnostic(BaseModel):
@@ -393,6 +429,10 @@ class AnalyzeResponse(BaseModel):
     # P38 (1.15), R-PIV-2: a count scale had more than 1024 equal-wick choices, so only the first
     # candle of every equal-wick group was used. Always present; false otherwise.
     variants_truncated: bool = False
+    # P48 (1.17), R-DEC-8: only when ``ranked_counts`` is empty, and null when every dropped
+    # count breaks another rule too or is invalidated by price. Not a valid count: ``status`` and
+    # ``total_valid_counts`` do not know it.
+    fallback_count: FallbackCountOut | None = None
 
     @model_validator(mode="before")
     @classmethod

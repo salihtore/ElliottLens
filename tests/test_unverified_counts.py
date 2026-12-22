@@ -241,7 +241,7 @@ def _body(**extra: object) -> dict[str, object]:
 
 
 def test_request_field_defaults_to_false_and_schema_is_1_15() -> None:
-    assert API_SCHEMA_VERSION == "1.16"
+    assert API_SCHEMA_VERSION == "1.17"
     assert AnalyzeRequest.model_validate(_body()).include_unverified is False
 
 

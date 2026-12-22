@@ -7,7 +7,7 @@ import json
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Literal
 
 from elliottlens.api.models import (
@@ -15,6 +15,7 @@ from elliottlens.api.models import (
     AnalyzeRequest,
     AnalyzeResponse,
     CandleIn,
+    FallbackCountOut,
     InProgressWaveOut,
     InvalidationOut,
     LowerWarningOut,
@@ -30,6 +31,7 @@ from elliottlens.api.models import (
     TentativeExtremeOut,
     UnverifiedCountOut,
     UnverifiedLegOut,
+    WaveEndViolationOut,
 )
 from elliottlens.api.selection import select_range
 from elliottlens.data.schema import Candle, OHLCVSeries
@@ -63,6 +65,7 @@ from elliottlens.parser.unverified import (
     explain_legs,
     search_unverified,
 )
+from elliottlens.parser.wave_end_report import tree_pivots, wave_end_warnings
 from elliottlens.pivots.multiscale import (
     PivotHierarchy,
     PivotMargin,
@@ -85,8 +88,10 @@ from elliottlens.scoring.ranking import (
     rank_counts,
 )
 from elliottlens.validators.types import MOTIVE_STRUCTURES, StructureKind
-from elliottlens.validators.wave_ends import Wicks
+from elliottlens.validators.wave_ends import WaveEndWarning, Wicks
 
+# Messages about a candle give the user's clock time besides UTC.
+LOCAL_TIME = timezone(timedelta(hours=3))
 RECENT_SCALE_MULTIPLIERS: tuple[int, ...] = (1, 2, 4)
 # P38 (human decision, no Elliott rule): the unverified list shows at most this many groups.
 UNVERIFIED_LIST_SIZE: int = 10
@@ -117,15 +122,21 @@ class AnalysisLevels:
     range_analysis: bool = False
     wicks: Wicks | None = None
 
-    def lower_verifier(self, max_depth: int) -> LowerTimeframeVerifier | None:
-        """R-FRC-5 verifier for these levels (R-PIV-6 scope: outside bars of every scale)."""
+    def lower_verifier(
+        self, max_depth: int, *, wave_ends: bool = True
+    ) -> LowerTimeframeVerifier | None:
+        """R-FRC-5 verifier for these levels (R-PIV-6 scope: outside bars of every scale).
+
+        ``wave_ends=False`` (R-DEC-8): R-UC-5 breaches are noted, not refused.
+        """
         if self.lower is None:
             return None
         return LowerTimeframeVerifier(
             self.lower,
             outside_bars=outside_bars_of(self.pivots_by_scale.values()),
             max_depth=max_depth,
-            wave_ends=self.wicks is not None,
+            wave_ends=wave_ends and self.wicks is not None,
+            note_wave_ends=not wave_ends,
         )
 
     @property
@@ -233,12 +244,14 @@ def parse_levels(
     max_depth: int,
     truncated_start: bool = False,
     parsed: list[ParsedScale] | None = None,
+    wave_ends: bool = True,
 ) -> ParseOutcome:
     """Parse every count scale of ``levels`` (pivots, and the wicks between them for R-UC-5).
 
     R-FRC-4: legs atomic on one scale are verified with the finer scales, down to the fine
     verification scales; count levels stay N, 2N, 4N. Reads ``levels.structural()``.
     P37: ``parsed`` collects each scale's parser after its parse (the outcome is the same).
+    ``wave_ends=False`` is the search of the fallback count (R-DEC-8): every rule but R-UC-5.
     """
 
     def keep(scale: int) -> Callable[[LegSource, tuple[Pivot, ...]], None] | None:
@@ -250,7 +263,7 @@ def parse_levels(
     scales, hierarchy = levels.count_scales, levels.hierarchy
     fine_descending = tuple(levels.fine_levels[s] for s in reversed(levels.fine_scales))
     # R-FRC-5: one lower timeframe verifier (memo) shared by every count scale.
-    lower_verifier = levels.lower_verifier(max_depth)
+    lower_verifier = levels.lower_verifier(max_depth, wave_ends=wave_ends)
     outcomes = [
         analyze_pivots(
             hierarchy.at_scale(scale),
@@ -264,7 +277,7 @@ def parse_levels(
             lower_verifier=lower_verifier,
             allow_root_triangle=levels.range_analysis,
             on_parsed=keep(scale),
-            wicks=levels.wicks,
+            wicks=levels.wicks if wave_ends else None,
         )
         for position, scale in enumerate(scales)
     ]
@@ -373,8 +386,12 @@ class StructuralAnalysis:
     near_misses_truncated_reason: TruncatedReason | None
     # P37: candidates whose only violation is R-FRC-3; ``None`` when not asked for.
     unverified: UnverifiedSearch | None = None
+    # R-DEC-8 (P48): the counts dropped only for R-UC-5 (``with_fallback``); ``None`` when not
+    # searched, as whenever a valid count exists.
+    fallback: ParseOutcome | None = None
     # Memo of ``deepen`` (pure in the node and the levels), keyed by ``id`` of a node of
-    # ``outcome.counts`` (kept alive by ``outcome``; hashing a whole tree per lookup is slow).
+    # ``outcome.counts`` or ``fallback.counts`` (kept alive by them; hashing a whole tree per
+    # lookup is slow).
     _deepened: dict[int, WaveNode] = field(default_factory=dict)
 
     @property
@@ -415,12 +432,13 @@ def structural_analysis(
     include_unverified: bool = False,
     search_rejected: bool = True,
 ) -> StructuralAnalysis:
-    """Parse ``levels`` and, without a valid count, search the near misses (P13.2, R-DEC-2).
+    """Parse ``levels`` and, without a valid count, search the rejected ones.
 
+    Those are the near misses (P13.2, R-DEC-2) and the fallback counts (R-DEC-8).
     Reads only ``levels.structural()`` (kept as ``StructuralAnalysis.levels``).
     ``include_unverified`` (P37) also searches the candidates whose only violation is R-FRC-3;
-    nothing else of the result changes. ``search_rejected=False`` skips the near misses (the
-    range analysis has a count on its other N).
+    nothing else of the result changes. ``search_rejected=False`` skips the rejected counts
+    (the range analysis has a count on its other N).
     """
     levels = levels.structural()
     parsed: list[ParsedScale] | None = [] if include_unverified else None
@@ -462,7 +480,7 @@ def structural_analysis(
             wicks=levels.wicks,
         )
     )
-    return StructuralAnalysis(
+    structure = StructuralAnalysis(
         levels,
         mode,
         max_depth,
@@ -473,6 +491,25 @@ def structural_analysis(
         reason,
         unverified,
     )
+    return with_fallback(structure) if search_rejected else structure
+
+
+def with_fallback(structure: StructuralAnalysis) -> StructuralAnalysis:
+    """R-DEC-8: ``structure`` with the counts dropped only for R-UC-5, when it has no valid one.
+
+    The same search without R-UC-5. A count of it that broke no R-UC-5 would be valid, so with
+    an empty list every one of them was dropped for that rule alone.
+    """
+    if structure.outcome.counts or structure.levels.wicks is None:
+        return structure
+    fallback = parse_levels(
+        structure.levels,
+        mode=structure.mode,
+        max_depth=structure.max_depth,
+        truncated_start=structure.truncated_start,
+        wave_ends=False,
+    )
+    return replace(structure, fallback=fallback)
 
 
 def prepare_series(request: AnalyzeRequest) -> OHLCVSeries:
@@ -690,10 +727,13 @@ def run_analysis(
     extra = tuple(
         ScaleRun(more, structure_of(more, search_rejected=False)) for more in extra_levels
     )
-    # Near misses explain an empty list, so they are searched only when no N has a count.
+    # Near misses and the fallback stand in for an empty list: only when no N has a count.
     structure = structure_of(
         levels, search_rejected=not any(run.structure.outcome.counts for run in extra)
     )
+    # R-DEC-8 (P48): likewise the fallback, decided for all N together.
+    if structure.fallback is not None:
+        extra = tuple(ScaleRun(run.levels, with_fallback(run.structure)) for run in extra)
     response = assemble_analysis(
         request,
         series,
@@ -973,11 +1013,6 @@ def assemble_analysis(
         interval_duration(request.timeframe),
         offset=len(before),
     )
-
-    summaries = {
-        rc.rank: verification_summary(rc.count, sources[rc.rank].structure.pivots_by_scale)
-        for rc in ranking.ranked_counts
-    }
     return AnalyzeResponse(
         count_id=_deterministic_count_id(request),
         symbol=request.symbol,
@@ -1003,40 +1038,14 @@ def assemble_analysis(
         verification_pivots=[_pivot_out(p) for p in verification_pivots],
         # P14.3: legs never attempted (depth budget) leave the verified_ratio denominator.
         ranked_counts=[
-            RankedCountOut(
-                rank=rc.rank,
-                confidence=rc.confidence,
-                score_breakdown=ScoreBreakdownOut(
-                    total=rc.score_breakdown.total,
-                    fibonacci=rc.score_breakdown.fibonacci,
-                    alternation=rc.score_breakdown.alternation,
-                    time_ratio=rc.score_breakdown.time_ratio,
-                    diagonal_shape=rc.score_breakdown.diagonal_shape,
-                ),
-                invalidation=InvalidationOut(
-                    price=rc.invalidation.price,
-                    rule_id=rc.invalidation.rule_id.value,
-                    reason=rc.invalidation.reason,
-                ),
-                tree=wave_node_to_dict(rc.count),
-                invalidated_by_price=rc.invalidated_by_price,
-                tie_group=rc.tie_group,
-                end_provisional=rc.end_provisional,
-                possible_role=rc.possible_role,
-                verified_ratio=summaries[rc.rank].ratio,
-                out_of_budget=summaries[rc.rank].out_of_budget_legs,
-                in_progress=_in_progress_wave(
-                    rc.count,
-                    candles[-1].close,
-                    len(candles) - 1,
-                    {**pivots_by_index, **drawn},
-                    candles=candles,
-                    end_provisional=rc.end_provisional,
-                ),
-                harmony_ratio=harmony.ratio(rc.count.pivot_indices),
+            _ranked_count_out(
+                rc, sources[rc.rank], candles, {**pivots_by_index, **drawn}, harmony
             )
             for rc in ranking.ranked_counts
         ],
+        fallback_count=(
+            None if ranking.ranked_counts else _fallback_count(series, runs, harmony)
+        ),
         verified_substructures=[
             wave_node_to_dict(node) for node in partial_counts
         ],
@@ -1089,6 +1098,144 @@ def assemble_analysis(
             verification_scales=list(fine_scales),
         ),
     )
+
+
+def _ranked_count_out(
+    rc: RankedCount,
+    run: ScaleRun,
+    candles: Sequence[Candle],
+    pivots_by_index: Mapping[int, Pivot],
+    harmony: HarmonyChart,
+) -> RankedCountOut:
+    """``rc``, found by ``run``, as the response shows it (listed and fallback counts alike)."""
+    summary = verification_summary(rc.count, run.structure.pivots_by_scale)
+    return RankedCountOut(
+        rank=rc.rank,
+        confidence=rc.confidence,
+        score_breakdown=ScoreBreakdownOut(
+            total=rc.score_breakdown.total,
+            fibonacci=rc.score_breakdown.fibonacci,
+            alternation=rc.score_breakdown.alternation,
+            time_ratio=rc.score_breakdown.time_ratio,
+            diagonal_shape=rc.score_breakdown.diagonal_shape,
+        ),
+        invalidation=InvalidationOut(
+            price=rc.invalidation.price,
+            rule_id=rc.invalidation.rule_id.value,
+            reason=rc.invalidation.reason,
+        ),
+        tree=wave_node_to_dict(rc.count),
+        invalidated_by_price=rc.invalidated_by_price,
+        tie_group=rc.tie_group,
+        end_provisional=rc.end_provisional,
+        possible_role=rc.possible_role,
+        verified_ratio=summary.ratio,
+        out_of_budget=summary.out_of_budget_legs,
+        in_progress=_in_progress_wave(
+            rc.count,
+            candles[-1].close,
+            len(candles) - 1,
+            pivots_by_index,
+            candles=candles,
+            end_provisional=rc.end_provisional,
+        ),
+        harmony_ratio=harmony.ratio(rc.count.pivot_indices),
+    )
+
+
+def _fallback_count(
+    series: OHLCVSeries, runs: Sequence[ScaleRun], harmony: HarmonyChart
+) -> FallbackCountOut | None:
+    """R-DEC-8: the first of the counts dropped only for R-UC-5, in the order of the counts.
+
+    The candidates of all ``runs`` are one list (R-PIV-5, R-DEC-6). ``None`` without one.
+    """
+    run_of = {
+        id(count): run
+        for run in runs
+        if run.structure.fallback is not None
+        for count in run.structure.fallback.counts
+    }
+    if not run_of:
+        return None
+    rankings = [
+        rank_parsed(
+            series, run.levels, run.structure.fallback, mode=run.structure.mode, top_k=None
+        )
+        for run in runs
+        if run.structure.fallback is not None
+    ]
+    best = _merged_ranking(rankings, runs, top_k=1).ranked_counts[0]
+    # Human decision (P48): a count invalidated by price (R-DEC-5) is no fallback. Those are
+    # ranked last, so when the first is one, all are.
+    if best.invalidated_by_price:
+        return None
+    run = run_of[id(best.count)]
+    count, pivots, warnings = _with_wave_ends(best.count, run.structure, series.candles)
+    # The pivots as their scales hold them, the coarsest first (scale and tie group).
+    known = {
+        (pivot.index, pivot.kind): pivot
+        for _, level in sorted(run.structure.pivots_by_scale.items())
+        for pivot in level
+    }
+    return FallbackCountOut(
+        count=_ranked_count_out(
+            replace(best, count=count, tie_group=None), run, series.candles, pivots, harmony
+        ),
+        pivots=[
+            _pivot_out(known.get((bar, pivots[bar].kind), pivots[bar])) for bar in sorted(pivots)
+        ],
+        violations=[_wave_end_violation_out(item) for item in warnings],
+    )
+
+
+def _with_wave_ends(
+    count: WaveNode, structure: StructuralAnalysis, candles: Sequence[Candle]
+) -> tuple[WaveNode, dict[int, Pivot], tuple[WaveEndWarning, ...]]:
+    """The fallback ``count`` as it is shown, its pivots and its R-UC-5 breaches.
+
+    Deepened like a listed count (R-DEC-7), unless a deeper reading of a leg would hide a breach
+    the count was dropped for: then the count stays as it was judged.
+    """
+    levels = structure.levels
+    assert levels.wicks is not None and count.verification_scale is not None
+    first = next(
+        pivot
+        for pivot in structure.pivots_by_scale[count.verification_scale]
+        if pivot.index == count.start_pivot_index
+    )
+    judged, deep = (
+        (node, pivots, wave_end_warnings(node, pivots, candles, levels.wicks))
+        for node in (count, structure.deepen(count))
+        for pivots in (tree_pivots(node, candles, first.kind),)
+    )
+    return deep if deep[2] == judged[2] else judged
+
+
+def _wave_end_violation_out(item: WaveEndWarning) -> WaveEndViolationOut:
+    leg = f"{'.'.join(item.path)} bacağı" if item.path else "5 dalgalı sayım"
+    frame = "" if item.interval is None else f" ({item.interval} mumlarında)"
+    return WaveEndViolationOut(
+        message=(
+            f"{RuleId.R_UC_5.value}: {leg} uçta {'bitmiyor' if item.end else 'başlamıyor'}: "
+            f"{item.point} noktası {_clock(item.time)} mumunda, fiyatı {item.price}; gerçek uç "
+            f"{_clock(item.extreme_time)} mumunda, fiyatı {item.extreme_price}{frame}"
+        ),
+        leg=list(item.path),
+        side="end" if item.end else "start",
+        point=item.point,
+        bar=item.bar,
+        timestamp=item.time,
+        price=item.price,
+        extreme_bar=item.extreme_bar,
+        extreme_timestamp=item.extreme_time,
+        extreme_price=item.extreme_price,
+        interval=item.interval,
+    )
+
+
+def _clock(time: datetime) -> str:
+    return f"{time:%Y-%m-%dT%H:%M:%SZ} (UTC+3 {time.astimezone(LOCAL_TIME):%d.%m.%Y %H:%M:%S})"
 
 
 def _near_miss_out(item: NearMiss) -> NearMissOut:

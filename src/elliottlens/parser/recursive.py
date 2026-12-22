@@ -51,7 +51,12 @@ from elliottlens.validators.types import (
     Wave,
     WavePosition,
 )
-from elliottlens.validators.wave_ends import WaveEndBreach, Wicks, wave_end_breaches
+from elliottlens.validators.wave_ends import (
+    WaveEndBreach,
+    WaveEndWarning,
+    Wicks,
+    wave_end_breaches,
+)
 from elliottlens.validators.zigzag import APPLIED_RULES as ZIGZAG_RULES
 from elliottlens.validators.zigzag import is_zigzag
 
@@ -166,6 +171,8 @@ class WaveNode:
             triangle (``is_triangle_ended`` reads both this flag and the children).
         lower_b_start: R-UC-5: such a childless leg is a flat: the analyzed bar its wave B
             starts in (its children stay in the lower candles). Not serialized.
+        lower_wave_ends: R-DEC-8: R-UC-5 breaches inside such a childless leg, kept only by the
+            fallback search (elsewhere a leg with one is not verified). Not serialized.
     """
 
     structure: StructureKind
@@ -184,6 +191,7 @@ class WaveNode:
     lower_subwave_count: int = 0
     triangle_ended: bool = False
     lower_b_start: int | None = field(default=None, compare=False)
+    lower_wave_ends: tuple[WaveEndWarning, ...] = field(default=(), compare=False)
 
     @property
     def is_triangle_ended(self) -> bool:

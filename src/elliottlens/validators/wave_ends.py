@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
 
 from elliottlens.data.schema import Candle
 
@@ -65,6 +66,36 @@ class WaveEndBreach:
     price: float
 
 
+@dataclass(frozen=True, slots=True)
+class WaveEndWarning:
+    """One R-UC-5 breach of a count tree, as the fallback count reports it (R-DEC-8).
+
+    Attributes:
+        path: Labels from the root down to the five-wave leg (empty: the whole count).
+        end: ``True`` when the leg's end is not its extreme, ``False`` for its start.
+        point: Label of that point (``"0"`` for the start of a structure's first leg).
+        bar: Analyzed bar of the point.
+        time: Open time of its candle.
+        price: Its wick.
+        extreme_bar: Analyzed bar of the leg's real extreme.
+        extreme_time: Open time of the candle of the real extreme.
+        extreme_price: Its wick.
+        interval: The leg was judged on these lower timeframe candles (R-FRC-5) and both times
+            are theirs; ``None``: on the analyzed candles.
+    """
+
+    path: tuple[str, ...]
+    end: bool
+    point: str
+    bar: int
+    time: datetime
+    price: float
+    extreme_bar: int
+    extreme_time: datetime
+    extreme_price: float
+    interval: str | None = None
+
+
 def wave_end_breaches(
     wicks: Wicks,
     start: tuple[int, float],
@@ -107,4 +138,4 @@ def wave_end_breaches(
     return tuple(found)
 
 
-__all__ = ["WaveEndBreach", "Wicks", "wave_end_breaches"]
+__all__ = ["WaveEndBreach", "WaveEndWarning", "Wicks", "wave_end_breaches"]
