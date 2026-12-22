@@ -111,6 +111,7 @@ UNVERIFIED_PER_ENDPOINTS: int = 3
 # R-PIV-5 (human decision P53): at most this many counts that stop before the end of the range.
 EARLY_LIST_SIZE: int = 10
 NO_COUNT_FROM_START: str = "bu başlangıçtan sayım bulunamadı"
+NO_RANGE_ENDS: str = "seçimde başlangıç ve bitiş olacak iki gerçek dönüş bulunamadı"
 
 
 @dataclass(frozen=True, slots=True)
@@ -145,7 +146,8 @@ class AnalysisLevels:
     ) -> LowerTimeframeVerifier | None:
         """R-FRC-5 verifier for these levels (R-PIV-6 scope: outside bars of every scale).
 
-        ``wave_ends=False`` (R-DEC-8): R-UC-5 breaches are noted, not refused.
+        ``wave_ends=False`` (R-DEC-8): R-UC-5 breaches are noted, not refused (in a range
+        analysis only those of the fives that are seen, ``Wicks.for_fallback``).
         """
         if self.lower is None:
             return None
@@ -155,6 +157,7 @@ class AnalysisLevels:
             max_depth=max_depth,
             wave_ends=wave_ends and self.wicks is not None,
             note_wave_ends=not wave_ends,
+            every_leg=self.wicks is not None and self.wicks.every_leg,
         )
 
     @property
@@ -252,7 +255,8 @@ def analysis_levels(
         fine_levels,
         lower_tf,
         range_analysis,
-        Wicks.of(series.candles) if wave_ends else None,
+        # R-UC-5: in a range analysis the three-wave and unseen legs are judged too (P54).
+        Wicks.of(series.candles, every_leg=range_analysis) if wave_ends else None,
         span,
     )
 
@@ -271,7 +275,8 @@ def parse_levels(
     R-FRC-4: legs atomic on one scale are verified with the finer scales, down to the fine
     verification scales; count levels stay N, 2N, 4N. Reads ``levels.structural()``.
     P37: ``parsed`` collects each scale's parser after its parse (the outcome is the same).
-    ``wave_ends=False`` is the search of the fallback count (R-DEC-8): every rule but R-UC-5.
+    ``wave_ends=False`` is the search of the fallback count (R-DEC-8): every rule but R-UC-5, of
+    which a range analysis forgives only a seen five (``Wicks.for_fallback``).
     P53: with ``levels.span`` every count starts at its start; the fallback also ends at its end.
     """
 
@@ -287,9 +292,10 @@ def parse_levels(
     lower_verifier = levels.lower_verifier(max_depth, wave_ends=wave_ends)
     # R-PIV-2 above the limit: the fallback search takes the equal-wick candles of the main one.
     tie_rules = None if wave_ends else (levels.lower_verifier(max_depth), levels.wicks)
-    span = levels.span
-    if span is not None and not wave_ends:
-        span = replace(span, to_end_only=True)
+    span, wicks = levels.span, levels.wicks
+    if not wave_ends:
+        wicks = None if wicks is None else wicks.for_fallback()
+        span = None if span is None else replace(span, to_end_only=True)
     outcomes = [
         analyze_pivots(
             hierarchy.at_scale(scale),
@@ -303,7 +309,7 @@ def parse_levels(
             lower_verifier=lower_verifier,
             allow_root_triangle=levels.range_analysis,
             on_parsed=keep(scale),
-            wicks=levels.wicks if wave_ends else None,
+            wicks=wicks,
             tie_rules=tie_rules,
             span=span,
         )
@@ -767,11 +773,16 @@ def run_analysis(
     ends_out: RangeEndsOut | None = None
     if bars is not None:
         ends = find_range_ends(series.candles, *bars)
-        first, last = _settled_ends(series, ends, base_scale, lower, max_depth=request.max_depth)
-        ends_out = _range_ends_out(series.candles, ends, bars, (first, last))
+        if ends is None:  # no start in the selection: nothing to count from (R-PIV-5)
+            (first, last), span = bars, CountSpan.nowhere()
+        else:
+            first, last = _settled_ends(
+                series, ends, base_scale, lower, max_depth=request.max_depth
+            )
+            ends_out = _range_ends_out(series.candles, ends, bars, (first, last))
+            span = CountSpan(0, last - first, ends.start_kind)
         selected = split_range(series, first, last)
         series = selected.series
-        span = CountSpan(0, last - first, ends.start_kind)
     # R-PIV-4 (2N, 4N filtered), R-FRC-4 fine scales, R-FRC-5 lower: see ``analysis_levels``.
     levels, *extra_levels = (
         analysis_levels(
@@ -840,10 +851,11 @@ def run_analysis(
     if selected is None:
         return response
     counted = response.ranked_counts or response.early_counts
+    nothing = NO_RANGE_ENDS if ends_out is None else NO_COUNT_FROM_START
     return response.model_copy(
         update={
             "range_ends": ends_out,
-            "range_message": None if counted else NO_COUNT_FROM_START,
+            "range_message": None if counted else nothing,
             "selection": SelectionOut(
                 start=series.candles[0].timestamp,
                 end=series.candles[-1].timestamp,

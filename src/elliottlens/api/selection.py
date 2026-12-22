@@ -1,8 +1,9 @@
-"""Range analysis (P36, P53): the real ends of the selection, and the candles between them.
+"""Range analysis (P36, P53, P54): the real ends of the selection, and the candles between them.
 
 ``POST /analyze`` with ``selection`` analyzes the candles from the range's real start to its real
-end, which are looked for around the selected ones (``find_range_ends``, R-PIV-5). The candles
-before and after them confirm pivots at the edges (R-PIV-1) and are read nowhere else.
+end, which are looked for inside the selection (``find_range_ends``, R-PIV-5). The candles before
+and after them confirm pivots at the edges (R-PIV-1), tell whether an end is a real turn, and are
+read nowhere else.
 """
 
 from __future__ import annotations
@@ -20,10 +21,12 @@ SELECTION_TOO_SHORT = "SELECTION_TOO_SHORT"
 # Shortest selection of a range analysis (human decision P36, with the R-PIV-5 exception). The
 # geometric floor is lower: 6 pivots on N=2 (R-PIV-1) already fit in 8 candles.
 MIN_SELECTION_CANDLES: int = 20
-# R-PIV-5 (P53): a real end is at most a tenth of the selection's candles away from the selected
-# one, and outside the selection at most this many.
-RANGE_END_DIVISOR: int = 10
-MAX_OUTSIDE_CANDLES: int = 36
+# R-PIV-5: a real turn is the lowest low or highest high of a tenth of the selection's candles on
+# each side of it, at most this many (P53; the candles outside the selection count here only).
+TURN_REACH_DIVISOR: int = 10
+MAX_TURN_REACH: int = 36
+# R-PIV-5 (P54): the end is looked for in the last tenth of the selection, then in the last quarter.
+END_WINDOW_DIVISORS: tuple[int, ...] = (10, 4)
 
 
 class SelectionError(ValueError):
@@ -100,55 +103,67 @@ def end_price(candle: Candle, kind: PivotKind) -> float:
     return candle.high if kind == "H" else candle.low
 
 
-def find_range_ends(candles: Sequence[Candle], first: int, last: int) -> RangeEnds:
-    """The real ends of the selection ``first..last`` (R-PIV-5, human decision P53).
+def find_range_ends(candles: Sequence[Candle], first: int, last: int) -> RangeEnds | None:
+    """The real ends of the selection ``first..last`` (R-PIV-5, human decisions P53, P54).
 
-    Both ends are looked for in a window around the selected candle: a tenth of the selection
-    on each side, outside it at most ``MAX_OUTSIDE_CANDLES``. A rising range starts at the
-    lowest low of the first window and ends at the highest high of the second one, a falling
-    range the other way round. Only real turns are candidates (no candle of a window's reach on
-    either side goes beyond them); a window without one gives its lowest low or highest high. The
-    direction is the one whose two ends are both real turns; when that holds for both or for
-    neither, the one with the larger price difference between its ends (rising when equal).
+    The start is the real turn nearest to ``first``, and never outside the selection; a low
+    counts up, a high counts down. The end is the farthest turn of the other kind in the last
+    tenth of the selection, without one there in its last quarter, on its side of the start
+    (higher when counting up). A start without such an end is passed over for the next turn;
+    ``None`` when no turn has one.
 
-    A turn needs the candles around it: with too few of them given, an end that none of the seen
-    ones refutes counts as a turn, but one they confirm on the whole reach goes before it.
+    A turn is a candle no other within reach (``TURN_REACH_DIVISOR``, ``MAX_TURN_REACH``) goes
+    beyond; only here candles outside the selection are read. With too few of them given it is
+    judged on those that are. Of two turns on one candle the one with the larger move to its end
+    is taken (the low when equal). Equal wicks within reach are given together (R-PIV-2).
     """
-    count = len(candles)
-    reach = (last - first + 1) // RANGE_END_DIVISOR
-    outside = min(reach, MAX_OUTSIDE_CANDLES)
-    windows = ((first - outside, first + reach), (last - reach, last + outside))
+    count = last - first + 1
+    reach = min(count // TURN_REACH_DIVISOR, MAX_TURN_REACH)
 
-    def extreme(window: tuple[int, int], sign: int) -> tuple[float, tuple[int, ...], int]:
-        """Highest signed wick of the turns of ``window``, its bars, and whether it is a turn.
+    def signed(bar: int, kind: PivotKind) -> float:
+        """The wick, larger = farther out for this kind."""
+        price = end_price(candles[bar], kind)
+        return price if kind == "H" else -price
 
-        The last: 0 = no turn, 1 = not refuted by the given candles, 2 = confirmed.
-        """
+    def is_turn(bar: int, kind: PivotKind) -> bool:
+        around = range(max(0, bar - reach), min(len(candles) - 1, bar + reach) + 1)
+        return all(signed(i, kind) <= signed(bar, kind) for i in around)
 
-        def price(bar: int) -> float:
-            return sign * end_price(candles[bar], "H" if sign > 0 else "L")
+    def ends_of(start: int, kind: PivotKind) -> tuple[int, ...]:
+        """The equal-wick bars of the end that belongs to ``start``."""
+        other: PivotKind = "H" if kind == "L" else "L"
+        origin = -signed(start, kind)  # the start's price, signed as an end's
+        for divisor in END_WINDOW_DIVISORS:
+            window = range(max(start, last - count // divisor) + 1, last + 1)
+            found = [i for i in window if signed(i, other) > origin and is_turn(i, other)]
+            if found:
+                best = max(signed(i, other) for i in found)
+                return tuple(i for i in found if signed(i, other) == best)
+        return ()
 
-        def turn(bar: int) -> int:
-            low, high = bar - outside, bar + outside
-            if any(price(i) > price(bar) for i in range(max(0, low), min(count - 1, high) + 1)):
-                return 0
-            return 2 if low >= 0 and high < count else 1
-
-        bars = range(max(0, window[0]), min(count - 1, window[1]) + 1)
-        candidates = [bar for bar in bars if turn(bar)] or list(bars)
-        best = max(map(price, candidates))
-        found = tuple(bar for bar in candidates if price(bar) == best)
-        return best, found, max(map(turn, found))
-
-    def ends(rising: bool) -> tuple[tuple[int, float], RangeEnds]:
-        sign = 1 if rising else -1
-        start, starts, start_turn = extreme(windows[0], -sign)
-        end, stops, end_turn = extreme(windows[1], sign)
-        turns = start_turn + end_turn if start_turn and end_turn else 0
-        return (turns, start + end), RangeEnds(rising, starts, stops)
-
-    up, down = ends(True), ends(False)
-    return up[1] if up[0] >= down[0] else down[1]
+    kinds: tuple[PivotKind, PivotKind] = ("L", "H")
+    for bar in range(first, last + 1):
+        turns = [
+            (kind, ends)
+            for kind in kinds
+            if is_turn(bar, kind) and (ends := ends_of(bar, kind))
+        ]
+        if not turns:
+            continue
+        kind, ends = max(
+            turns,
+            key=lambda t: abs(
+                end_price(candles[t[1][0]], "H" if t[0] == "L" else "L")
+                - end_price(candles[bar], t[0])
+            ),
+        )
+        starts = tuple(
+            i
+            for i in range(bar, min(bar + reach, ends[0] - 1) + 1)
+            if signed(i, kind) == signed(bar, kind) and is_turn(i, kind)
+        )
+        return RangeEnds(kind == "L", starts, ends)
+    return None
 
 
 def split_range(series: OHLCVSeries, first: int, last: int) -> SelectedRange:
@@ -163,11 +178,12 @@ def split_range(series: OHLCVSeries, first: int, last: int) -> SelectedRange:
 
 
 __all__ = [
-    "MAX_OUTSIDE_CANDLES",
+    "END_WINDOW_DIVISORS",
+    "MAX_TURN_REACH",
     "MIN_SELECTION_CANDLES",
-    "RANGE_END_DIVISOR",
     "SELECTION_INVALID",
     "SELECTION_TOO_SHORT",
+    "TURN_REACH_DIVISOR",
     "RangeEnds",
     "SelectedRange",
     "SelectionError",

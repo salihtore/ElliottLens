@@ -342,9 +342,9 @@ def test_best_per_endpoints_keeps_the_first_three_of_each_group() -> None:
     assert [item for _, item in service.best_per_endpoints(rows)] == ["a1", "a2", "c", "a3", "d"]
 
 
-def test_sol_8h_zigzag_is_third_in_the_list() -> None:
-    """P52: the drawn SOL 8h zigzag (06.06.2026 03:00 UTC+3) shares its ends and structure with
-    two candidates ranked before it; the first-of-a-group list of P38 did not show it."""
+def test_sol_8h_zigzag_is_first_in_the_list() -> None:
+    """The drawn SOL 8h zigzag (06.06.2026 03:00 UTC+3). It was third (P52); the two before it had
+    an unseen leg that hid a farther price, which no list of a range analysis shows (P54)."""
     path = label_snapshot("P49") / "SOLUSDT_8h_20260226T0000Z_20261014T0000Z.csv"
     candles = load_csv(path).candles
     first, last = (
@@ -361,7 +361,7 @@ def test_sol_8h_zigzag_is_third_in_the_list() -> None:
             "selection": {"start": rows[36]["timestamp"], "end": rows[-37]["timestamp"]}}
     items = service.run_analysis(AnalyzeRequest.model_validate(body)).unverified_counts
     assert items is not None and len(items) == UNVERIFIED_LIST_SIZE
-    assert (items[2].structure, items[2].pivot_indices) == ("zigzag", [0, 84, 170, 340])
+    assert (items[0].structure, items[0].pivot_indices) == ("zigzag", [0, 84, 170, 340])
 
 
 def test_same_ends_flats_keep_the_count_order_not_the_highest_score_first() -> None:

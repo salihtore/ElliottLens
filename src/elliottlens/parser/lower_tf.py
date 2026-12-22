@@ -477,6 +477,8 @@ class LowerTimeframeVerifier:
             verified leg itself included.
         note_wave_ends: R-DEC-8 (fallback search, ``wave_ends`` off): a leg is verified as
             without R-UC-5 and carries its breaches (``WaveNode.lower_wave_ends``).
+        every_leg: Range analysis (P54): the three-wave and unseen legs hold R-UC-5 there in both
+            searches; ``note_wave_ends`` then forgives only the fives that are seen.
     """
 
     lower: LowerTimeframe
@@ -485,6 +487,7 @@ class LowerTimeframeVerifier:
     max_counts_per_span: int = DEFAULT_MAX_COUNTS_PER_SPAN
     wave_ends: bool = False
     note_wave_ends: bool = False
+    every_leg: bool = False
     _noted: Wicks | None = field(init=False, default=None, repr=False)
     _wicks: Wicks | None = field(init=False, default=None, repr=False)
     _memo: dict[VerifyKey, tuple[tuple[WaveNode, ...], Violation | None]] = field(
@@ -496,9 +499,11 @@ class LowerTimeframeVerifier:
 
     def __post_init__(self) -> None:
         """Read the lower wicks once (shared by every leg's parser)."""
-        if self.wave_ends:
-            self._wicks = Wicks.of(self.lower.candles)
-        elif self.note_wave_ends:
+        if self.wave_ends or self.every_leg:
+            self._wicks = Wicks.of(
+                self.lower.candles, every_leg=self.every_leg, seen_fives=self.wave_ends
+            )
+        if self.note_wave_ends:
             self._noted = Wicks.of(self.lower.candles)
 
     def verify(
@@ -644,8 +649,8 @@ class LowerTimeframeVerifier:
         return bisect_right(self.lower.bar_ranges, index, key=lambda r: r[0]) - 1
 
     def _b_start(self, node: WaveNode) -> int | None:
-        """The analyzed bar a flat's wave B starts in (R-UC-5 exception); ``None`` otherwise."""
-        if node.structure is not StructureKind.FLAT:
+        """The analyzed bar a flat's wave B starts in (R-UC-5 exceptions); ``None`` otherwise."""
+        if node.structure not in (StructureKind.FLAT, StructureKind.CORRECTIVE):
             return None
         return self._bar_of(node.pivot_indices[1])
 

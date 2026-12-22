@@ -28,13 +28,13 @@ R_PIV_5_NINE = (  # P47 (human decision, 2026-12-22)
     " Aralık analizi otomatik N'ye ek olarak N = 9 ile de yapılır; aynı yapı ve noktalar tek "
     "sayımdır, liste R-DEC-6 ile sıralanır."
 )
-R_PIV_5_ENDS = (  # P53 (human decision, 2026-12-22)
-    " Aralık analizinde başlangıç ve bitiş, seçilen uçların en çok aralığın %10'u kadar içindeki "
-    "ya da dışındaki (dışarıda en çok 36 mum) gerçek uçlardır: fiyat yükseldiyse en düşük dip ve "
-    "en yüksek tepe, düştüyse tersi. Yalnızca gerçek dönüş olan dip ve tepeler adaydır; gerçek "
-    "dönüş yoksa en uç mum alınır. Yön, iki ucu da gerçek dönüş olan yöndür; eşitlikte iki uç "
-    "arasındaki fiyat farkı büyük olan yön alınır. Her sayım bu başlangıçtan başlamak zorundadır. "
-    "Bitişe varmadan biten sayımlar ayrı bölümde verilir. Başka yerden başlayan sayım verilmez."
+R_PIV_5_ENDS = (  # P54 (human decision, 2026-12-22), in place of the P53 sentences
+    " Aralık analizinde başlangıç ve bitiş seçimin dışına çıkmaz. Başlangıç, seçilen başa en yakın "
+    "gerçek dönüştür ve yönü belirler: dipse yukarı, tepeyse aşağı sayılır. Bitiş, seçimin son "
+    "%10'undaki ters uçtur; orada gerçek dönüş yoksa son %25'ine bakılır. Bitiş, yukarı sayımda "
+    "başlangıçtan yüksek, aşağı sayımda alçak olmalıdır; son %25'te böyle bir gerçek dönüş yoksa bu "
+    "başlangıç atlanır, sonraki gerçek dönüşe geçilir. Her sayım bu başlangıçtan başlamak "
+    "zorundadır. Bitişe varmadan biten sayımlar ayrı bölümde verilir."
 )
 R_TRI_2_ROOT = (
     " Konumu bilinmeyen kökte üçgene izin verilmez. İki istisna: (1) aralık analizinde kökteki "
@@ -54,6 +54,14 @@ def _bullet(rule_id: str) -> str:
 def test_the_two_bullets_end_with_the_decided_text() -> None:
     assert _bullet("R-PIV-5").endswith(R_PIV_5_RANGE + R_PIV_5_NINE + R_PIV_5_ENDS)
     assert _bullet("R-TRI-2").endswith(R_TRI_2_ROOT)
+
+
+def test_r_meas_2_names_the_legs_r_uc_5_judges() -> None:
+    """Human decision P54: three-wave legs too in a range analysis; the engine did so already."""
+    assert (
+        "Bacağın içindeki daha uç bir fiyat ihlal sayılmaz (5 dalgalı bacakta, aralık analizinde "
+        "3 dalgalı bacakta da, ayrıca R-UC-5 uygulanır)."
+    ) in _bullet("R-MEAS-2")
 
 
 @pytest.mark.parametrize(

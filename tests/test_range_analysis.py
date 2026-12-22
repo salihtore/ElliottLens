@@ -206,7 +206,8 @@ def _lower_body(**extra: Any) -> dict[str, Any]:
     upper = rows(aggregate(lower, 5))
     return {
         "symbol": "SYN", "timeframe": "5m", "candles": upper, "top_k": 10,
-        "selection": {"start": upper[10]["timestamp"], "end": upper[34]["timestamp"]},
+        # P54: the top of 156 is in candle 35, and no end is taken outside the selection.
+        "selection": {"start": upper[10]["timestamp"], "end": upper[35]["timestamp"]},
         "lower_interval": "1m", "lower_candles": rows(lower[: len(upper) * 5]),
         **extra,
     }

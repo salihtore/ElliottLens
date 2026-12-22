@@ -34,7 +34,8 @@ R_DEC_8 = (
     "iyisi yedek sayım olarak ayrıca verilir. En iyisi R-DEC-6 sırasıyla seçilir. Yedek sayım "
     "geçerli sayılmaz ve R-UC-5 uyarısıyla gösterilir. Canlı analizde ve aralık analizinde "
     "uygulanır. Fiyatla geçersizleşmiş bir sayım yedek olamaz. Aralık analizinde baştan sona uyan "
-    "sayım yoksa, bitişe varmayan geçerli sayımlar olsa bile yedek sayım verilir."
+    "sayım yoksa, bitişe varmayan geçerli sayımlar olsa bile yedek sayım verilir. Aralık "
+    "analizinde yedek sayımın 3 dalgalı bacakları R-UC-5'e uymak zorundadır."
 )
 
 
@@ -289,18 +290,18 @@ def _range(seed: int, **more: Any) -> tuple[AnalyzeRequest, list[CandleIn]]:
 
 
 def test_a_range_without_a_count_on_both_scales_has_a_fallback() -> None:
-    # P53: other seeds than before, a range's counts now start at its real start; the bars are
-    # those of the answer's candles (from the real start to the real end).
-    request, _ = _range(6)
+    # P54: other seeds than before, the ends stay inside the selection and three-wave legs hold
+    # R-UC-5; the bars are those of the answer's candles (from the real start to the real end).
+    request, _ = _range(190)
     answer = run_analysis(request)
     assert answer.pivot_scale == 5 and not answer.ranked_counts
     _check_warnings(answer, answer.candles)
 
 
 def test_a_count_found_with_nine_leaves_no_fallback() -> None:
-    alone, _ = _range(703, pivot_scale=5)  # the automatic N by itself
+    alone, _ = _range(2171, pivot_scale=5)  # the automatic N by itself
     assert run_analysis(alone).fallback_count is not None
-    both, _ = _range(703)
+    both, _ = _range(2171)
     answer = run_analysis(both)
     assert answer.ranked_counts and answer.fallback_count is None
 
@@ -308,7 +309,7 @@ def test_a_count_found_with_nine_leaves_no_fallback() -> None:
 def test_a_count_that_stops_before_the_end_does_not_replace_the_fallback() -> None:
     """R-DEC-8 (P53, human decision): without a count to the end the fallback is given, and the
     valid counts that stop before it stay in their own list."""
-    request, _ = _range(323)
+    request, _ = _range(125)
     answer = run_analysis(request)
     last = len(answer.candles) - 1
     assert not answer.ranked_counts and answer.early_counts
@@ -322,9 +323,9 @@ def test_a_count_that_stops_before_the_end_does_not_replace_the_fallback() -> No
 
 
 def test_the_fallback_may_come_from_nine() -> None:
-    alone, _ = _range(251, pivot_scale=5)
+    alone, _ = _range(221, pivot_scale=5)
     assert run_analysis(alone).fallback_count is None
-    both, _ = _range(251)
+    both, _ = _range(221)
     answer = run_analysis(both)
     assert not answer.ranked_counts
     _check_warnings(answer, answer.candles)
