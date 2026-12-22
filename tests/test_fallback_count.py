@@ -33,7 +33,7 @@ R_DEC_8 = (
     "- **R-DEC-8** Kurallara uyan hiç sayım yoksa, yalnızca R-UC-5 yüzünden elenen sayımların en "
     "iyisi yedek sayım olarak ayrıca verilir. En iyisi R-DEC-6 sırasıyla seçilir. Yedek sayım "
     "geçerli sayılmaz ve R-UC-5 uyarısıyla gösterilir. Canlı analizde ve aralık analizinde "
-    "uygulanır."
+    "uygulanır. Fiyatla geçersizleşmiş bir sayım yedek olamaz."
 )
 
 

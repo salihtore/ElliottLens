@@ -46,6 +46,7 @@ APPROVED: P41
 APPROVED: P42
 APPROVED: P43
 APPROVED: P47
+APPROVED: P48
 ## Güncel görev
 ## Engeller
 - [x] P32.1 (2026-12-18): `scripts/verify.py --full` kırmızı, P32 değişikliğinden bağımsız. Kırık test: `tests/test_gold_regression.py::test_gold_ranks_do_not_get_worse[data/labels]` → `AVAXUSDT_1h…#c1` ve `SOLUSDT_15m…#c1` için `N_label değişti None → 6`. Neden: `data/labels`'taki CSV'ler bugün 20:15'te başka bir ajan tarafından yeniden yazıldı (ör. AVAX 1h 93 → 142 mum; JSON'lar P31 snapshot'ıyla aynı). Kanıt: P32.1 değişiklikleri `git stash` ile çıkarılıp temiz `HEAD` (5aeed27) üzerinde aynı test koşuldu, aynı iki satırla kırıldı. P32.1 uygulandı, varsayılan `verify` yeşil (1507 geçti), `--full` yalnızca bu testte kırık (1539 geçti, 1 kaldı); `--full` kuralı gereği commit atılmadı, değişiklikler çalışma ağacında. Öneri (koşul sabitleme, gevşetme değil): bu test de P31'de sabitlenen dört test gibi `data/labels_snapshots/P31`'den koşsun; baseline zaten tam o 9 sayımı kapsıyor (`test_baseline_is_recorded_in_the_primary_full_mode`), beklenen değerler değişmez. Onay?
@@ -421,9 +422,9 @@ GATE: P35 insan onayı bekliyor
 - 2026-12-22 | P47 onay ve kararlar | P47 onaylandı (insan). `harmony_ratio` 3 bacaklı yapılarda `null` kalır; 4. dalga flat istisnası büyük itkiyi kapsamaz (kod ve kural belgesi değişmez); süre artışı (1000 mum + 1m, yaklaşık 22 sn) kabul. `scripts/freeze_reports.py --phase P47`. Dal `feat/p47-apply`, main'e tek PR (P45 ve P46 raporlarıyla; merge edilmedi). | chore(P47)
 - Sıradaki iş (insan, 2026-12-22): Kurallara uyan sayım yoksa, elenen en iyi sayımı R-UC-5 uyarısıyla göster.
 - 2026-12-22 | P48 | Yukarıdaki iş yapıldı: `fallback_count` (R-DEC-8, şema 1.17), yalnızca R-UC-5 yüzünden elenen sayımların en iyisi ve bütün ihlalleri; canlı ve aralık analizinde. Uyan sayım varken `null`, ek arama yok. Kural belgesine yalnızca insanın verdiği metin eklendi (yeni sha256 `76fb92a2…`); koruma dosyaları aynı, deneme Edit'i reddedildi. İnsan kararı: fiyatla geçersizleşen aday yedek olmaz (kural belgesinde yazmıyor). Ölçüm: boş 10 pencerenin 7'sinde yedek, süre artışı %19 (yalnızca sayımsız mumlarda); 30 pencerede eski alanlar aynı. `--full`: 2241 geçti, 3 kırıldı (1'i `engine_compare.py`, düzeltildi; 2'si o sırada kaydedilen yeni etiketten, dokunulmadı). Rapor `docs/gates/P48.md`. Dal `feat/p48-fallback-count`. | feat(P48)
+- 2026-12-22 | P48 onay ve kararlar | P48 onaylandı (insan). R-DEC-8'in sonuna insan izniyle yalnızca "Fiyatla geçersizleşmiş bir sayım yedek olamaz." eklendi (sha256 `76fb92a2…` → `4e6fba16…`); koruma dosyaları aynı, deneme Edit'i reddedildi, kod değişmedi. `scripts/freeze_reports.py --phase P48`. SOL 8h etiketi denetimden geçti ama commit'lenmedi: `data/` git dışı ve yalnızca bu dosyalar eklenince CI'da en az 6 test kırılıyor (temiz kopyada denendi); karar insanda. Dal `feat/p48-fallback-count`, main'e tek PR (merge edilmedi). | chore(P48)
 GATE: P36 insan onayı bekliyor
 GATE: P37 insan onayı bekliyor
 GATE: P38 insan onayı bekliyor
 GATE: P43 insan onayı bekliyor
 GATE: P47 insan onayı bekliyor
-GATE: P48 insan onayı bekliyor
