@@ -90,12 +90,17 @@ SOL_LABELS = (  # P40 (human decision, 2026-12-21): every SOL count is faulty
 )
 
 
+# P47 (human decision, 2026-12-22): moved to data/labels_archive/eth, its CSV stays.
+ETH_LABEL = "ETHUSDT_5m_20261217T0140Z_20261219T0055Z.json"
+
+
 def test_sol_labels_are_out_of_the_current_set() -> None:
     """P40: the SOL label files left data/labels for data/labels_archive/sol (moved, not
     deleted). The P37 snapshot keeps them; P40 is P37 without them, nothing else changed.
 
     Human decision 2026-12-22: this holds for those old files only. New labels, SOL included,
-    may be added to data/labels; the P40 files stay there unchanged."""
+    may be added to data/labels; the P40 files stay there unchanged, except ``ETH_LABEL``
+    (P47, next test)."""
     p37, p40 = (
         json.loads((MANIFESTS / f"labels_snapshot_{phase}.json").read_text(encoding="utf-8"))
         for phase in ("P37", "P40")
@@ -115,9 +120,30 @@ def test_sol_labels_are_out_of_the_current_set() -> None:
         if p.is_file() and ".bak" not in p.name
     }
     assert not set(SOL_LABELS) & set(live)
-    assert {name: live.get(name) for name in p40["files"]} == p40["files"]
+    kept = {name: digest for name, digest in p40["files"].items() if name != ETH_LABEL}
+    assert {name: live.get(name) for name in kept} == kept
     for manifest in (p37, p40):
         assert snapshot_problems(manifest, ROOT / manifest["directory"]) == []
+
+
+def test_the_eth_5m_label_is_archived_unchanged() -> None:
+    """P47: moved, not deleted; P47 is P40 without it plus the user's new SOL files."""
+    p40, p47 = (
+        json.loads((MANIFESTS / f"labels_snapshot_{phase}.json").read_text(encoding="utf-8"))
+        for phase in ("P40", "P47")
+    )
+    assert p47["directory"] == "data/labels_snapshots/P47"
+    assert ETH_LABEL in p40["files"] and ETH_LABEL not in p47["files"]
+    kept = {name: digest for name, digest in p40["files"].items() if name != ETH_LABEL}
+    assert {name: p47["files"].get(name) for name in kept} == kept
+    added = sorted(set(p47["files"]) - set(kept))
+    assert len(added) == 6 and all(name.startswith("SOLUSDT_") for name in added)
+    if not (ROOT / "data" / "labels").is_dir():
+        pytest.skip("data/ not present (git-ignored); the label snapshots live there.")
+    archived = ROOT / "data" / "labels_archive" / "eth" / ETH_LABEL
+    assert hashlib.sha256(archived.read_bytes()).hexdigest() == p40["files"][ETH_LABEL]
+    assert not (ROOT / "data" / "labels" / ETH_LABEL).exists()
+    assert snapshot_problems(p47, ROOT / p47["directory"]) == []
 
 
 def test_p28_manifest_shape() -> None:

@@ -51,6 +51,7 @@ from elliottlens.labels.check import (
     CheckLegSummary,
     leg_summary,
     pivot_scale_items,
+    wave_end_items,
 )
 from elliottlens.labels.compare import (
     BAR_TOLERANCE,
@@ -247,6 +248,12 @@ def check_label(json_path: Path, *, strict: bool = False) -> tuple[str, bool]:
         )
         lines.append(f"    {_compare_line(fit_rows.get(key))}")
     lines.append("")
+    # R-UC-5 (P47): the drawing is not saved with such a point.
+    blocking = wave_end_items(label_file)
+    if blocking:
+        lines.append(f"Etiket kontrolü: HATA ({len(blocking)} sorun)")
+        lines.extend(f"  {item.message}" for item in blocking)
+        return "\n".join(lines) + "\n", False
     notes = ", ".join(f"{code} {n}" for code, n in warned.items() if n)
     lines.append("Etiket kontrolü: OK" + (f" (uyarı: {notes})" if notes else ""))
     return "\n".join(lines) + "\n", True

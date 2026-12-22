@@ -144,7 +144,7 @@ def test_schema_version_constant_matches_the_api() -> None:
     # -> 1.13 (P36.2: range analysis selection, possible_role triangle_4bx).
     # -> 1.14 (P37.1: include_unverified, unverified_counts)
     # -> 1.15 (P38: variants_truncated, unverified_counts[].verified_same_endpoints).
-    assert m.group(1) == API_SCHEMA_VERSION == "1.15"
+    assert m.group(1) == API_SCHEMA_VERSION == "1.16"
 
 
 def test_unverified_option_and_reasons_match_the_api() -> None:

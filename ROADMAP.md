@@ -423,6 +423,33 @@ Kısıtlar (insan): sonuç, kural belgesi ve şema (1.15) değişmez; `VARIANT_L
 - [x] P43.3 Kaynak ve kapı: tek başına süre ve en yüksek bellek (XRP 5m 500/1000/2000, alt mumlu ve alt mumsuz), `docs/gates/P43.md` — kabul: tablolar yazılı komutla yeniden üretilir.
 Kabul testi (insan): `docs/gates/P43.md`'deki komutları çalıştır; süreyi ve bellek tablosunu oku.
 
+## Faz 45 — "İyi sayım" bulgularının ölçümü (P12'den önce)
+Soru (insan, 2026-12-22, `docs/gates/iyi_sayim_incelemesi.md` sonrası): dalga, içindeki en dip/en tepe noktada başlayıp bitmeli mi (UC-H, UC-5, UC-S); geçici bitişli sayımlar arkaya mı alınmalı; aralık analizine N = 4 ve 9 eklenmeli mi? Faz 44 yoktur.
+Kısıtlar (insan): kural belgesi ve ürün kodu değişmez. Dal `feat/p45-count-quality` (main'den), betik yalnızca `exp/p45-count-quality` dalında. Tek koşu en çok 10 dk; paralel iş en çok 4; süre ölçümleri tek başına koşar. Push/PR yok. `verify --full` yok. Dosya değişikliği yalnızca Edit/Write ile.
+
+- [x] P45.1 Betik `scripts/experiments/p45_quality.py` (`exp/p45-count-quality`): A) dalga ucu, B) geçici bitiş ve dayanıklılık (30 canlı pencere), C) aralık analizinde ek N'ler, D) birleşim — kabul: betiğin testleri; kural kapalıyken sayımlar motorunkiyle aynı.
+- [x] P45.2 Rapor `docs/gates/P45_olcum.md` ve önerilen kural metinleri (TODO(user)) — kabul: her tablo yazılı komutla yeniden üretilir.
+Kabul testi (insan): `docs/gates/P45_olcum.md`'yi oku; "İnsanın vereceği kararlar" listesinden seç.
+
+## Faz 46 — Geometrik uyum ve bitiş ölçüsü: iki fikrin ölçümü (P12'den önce)
+Karar (insan, 2026-12-22, P45 sonrası; uygulama ayrı fazda): UC-5 zorunlu; aralık analizine N = 9 eklenir; geçici bitişlilerin sırası bu fazın B ölçümünü bekler. Bu fazda taban = UC-5 + (+9).
+Soru (insan): doğru sayımın düzeltmeleri üst zaman dilimlerinde birlikte mi görünüp kayboluyor (G); bitişten sonra geçen süre sayımın bittiğini gösteriyor mu (GEÇİCİ, GÜÇLENİYOR, GÜÇLÜ, AŞILDI)?
+Kısıtlar (insan): kural belgesi, ürün kodu ve etiketler değişmez. Dal `feat/p46-harmony` (`feat/p45-count-quality` ucundan), betik yalnızca `exp/p46-harmony` dalında. Yeni veri indirilmez (P45'in 30 penceresi); G3 (motoru üst dilimde koşmak) atlanır; rastgele pivot kontrolü zorunlu. Tek koşu en çok 10 dk. Push/PR yok. `verify --full` yok. Dosya değişikliği yalnızca Edit/Write ile.
+
+- [x] P46.1 Betik `scripts/experiments/p46_harmony.py` (`exp/p46-harmony`): A) geometrik uyum, B) bitiş ölçüsü ve kontrolü, C) tabanla birlikte etki — kabul: betiğin testleri; tanım insanın iki örneğini ayırır.
+- [x] P46.2 Rapor `docs/gates/P46_olcum.md` ve önerilen kural metinleri (TODO(user)) — kabul: her tablo yazılı komutla yeniden üretilir.
+Kabul testi (insan): `docs/gates/P46_olcum.md`'yi oku; "İnsanın vereceği kararlar" listesinden seç.
+
+## Faz 47 — Onaylanan değişiklikler motorda: R-UC-5, N = 9, uyum bilgisi (P12'den önce)
+Karar (insan, 2026-12-22, P45 ve P46 sonrası): UC-5 zorunlu kural olur (4. dalga flat istisnasıyla); aralık analizi N = 9 ile de yapılır; geometrik uyum oranı yalnızca bilgi olarak verilir. Zaman ölçüsü, PIV-K ve joker bu faza girmez.
+Kısıtlar (insan): kural belgesine yalnızca insanın verdiği metinler eklenir (tek seferlik izin). Uç kuralına uymayan yeni çizim kaydı reddedilir; kayıtlı eski etiketler değişmez. Dal `feat/p47-apply` (`feat/p46-harmony` ucundan). Push/PR yok. Tam suite ve `verify --full` kapıda bir kez. Dosya değişikliği yalnızca Edit/Write ile.
+
+- [x] P47.1 Etiket arşivi ve kural belgesi: ETH 5m etiket dosyası (4 sayım) `data/labels_archive/eth/` altına; R-UC-5, R-PIV-5 eki, G-HRM-1 — kabul: sha256'lar aynı; koruma geri konur, deneme düzenlemesi reddedilir.
+- [x] P47.2 Motor: R-UC-5 zorunlu, aralık analizinde N = 9 (aynı sayım bir kez), `harmony_ratio`, şema 1.16 — kabul: istenen sentetik testler; SOL 1h flat 1. sayım; uyum alanı sırayı değiştirmez.
+- [x] P47.3 Etiket kaydı: R-UC-5 ihlali `error` — kabul: mesaj sayımı, noktayı, gerçek ucun mumunu ve fiyatını yazar; flat durumları ve eşit fitil kaydedilir.
+- [x] P47.4 Kısa ölçüm ve kapı: `docs/gates/P47.md` — kabul: tablolar yazılı komutla yeniden üretilir.
+Kabul testi (insan): `docs/gates/P47.md`'yi oku; "Sana kalan kararlar" listesinden seç.
+
 ## Faz 12 — Profesyonel arayüz
 
 Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başlamadan önce dosyayı tamamen oku.
@@ -435,7 +462,7 @@ Tasarım şartnamesi: docs/design/frontend_brief.md (tek kaynak). Bu faza başla
 - [x] P12.6 Responsive, erişilebilirlik ve görsel regresyon (Playwright ekran görüntüleri) — kabul: CI'da ekran görüntüsü testi geçer. (P16.5: CI `e2e` işi Playwright imajında; push yapılmadığı için GitHub'da çalıştırılmadı, aynı imajla yerelde geçti) Kabul testi (insan): uygulamayı aç ve şartnamedeki "kabul kontrol listesi"ni tek tek işaretle.
 - [x] P12.7 Arayüze 'Oto N' seçeneği (R-PIV-5) (P16.5)
 
-Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 12, 9, 8.
+Faz sırası dosyada şöyle kalmalı: 0..7, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 45, 46, 47, 12, 9, 8.
 ## Faz 9 — Yayın
 - [ ] P9.1 Tüm altın testler CI'da regresyon olarak çalışır — kabul: CI yeşil.
 - [ ] P9.2 Dockerfile — kabul: container ayağa kalkar.

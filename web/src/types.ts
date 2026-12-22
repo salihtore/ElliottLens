@@ -2,7 +2,7 @@ export type PivotKind = "H" | "L";
 export type ReviewDecision = "approve" | "reject" | "correct";
 
 /** API schema version these types describe (P23.4, P24.6, P25.3, P27.2, P31.1, P32.3, P33.4, P36.2, P37.1, P38; `api_schema_version` in responses). */
-export const API_SCHEMA_VERSION = "1.15";
+export const API_SCHEMA_VERSION = "1.16";
 
 export interface CandleDto {
   timestamp: string;
@@ -85,6 +85,11 @@ export interface RankedCountDto {
    * "triangle_4bx" (R-TRI-2, 1.13): root triangle of a range analysis, possibly wave 4, B or X.
    */
   possible_role?: "diagonal_wave_1" | "triangle_4bx" | null;
+  /**
+   * G-HRM-1 (1.16): how evenly the corrections are sized, 0-1. Information only (no effect on
+   * the order or the score); null with fewer than two corrections.
+   */
+  harmony_ratio?: number | null;
 }
 
 /** R-DEC-5 in_progress tail after the count end: dashed, unlabeled, never verified. */

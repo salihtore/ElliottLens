@@ -161,16 +161,22 @@ def test_post_analyze_returns_valid_substructures_without_labeling_the_tail(
         lambda _series, _scales, **_kwargs: hierarchy,
     )
     client = TestClient(create_app())
+    # The candles lie on the lines between the pivots: R-UC-5 reads their wicks (P47).
+    path = [
+        a + (b - a) * step / 5
+        for a, b in zip(prices, (*prices[1:], prices[-1]), strict=True)
+        for step in range(5)
+    ]
     candles = [
         {
             "timestamp": timestamp.isoformat(),
-            "open": 100.0,
-            "high": 100.0,
-            "low": 100.0,
-            "close": 100.0,
+            "open": price,
+            "high": price,
+            "low": price,
+            "close": price,
             "volume": 0.0,
         }
-        for timestamp in timestamps
+        for timestamp, price in zip(timestamps, (*path, prices[-1]), strict=True)
     ]
 
     response = client.post(

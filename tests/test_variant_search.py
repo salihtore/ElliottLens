@@ -26,9 +26,10 @@ T0 = datetime(2026, 12, 1, tzinfo=UTC)
 STEP = 5
 MAX_DEPTH = 2
 # Seeds whose series have valid counts on scales with equal-wick variants.
-COUNTED = (12, 15, 45, 65, 77, 103, 119, 141)
+COUNTED = (12, 15, 65, 77, 119, 146, 162, 174)
 PARTIAL = 87  # the series that has partial counts
-SEEDS = (*range(4), PARTIAL, *COUNTED)
+UC5_REJECTED = (45, 103, 141)  # had counts until R-UC-5 (P47); replaced in COUNTED, still compared
+SEEDS = (*range(4), PARTIAL, *UC5_REJECTED, *COUNTED)
 
 
 def walk(seed: int, bars: int) -> tuple[OHLCVSeries, OHLCVSeries]:

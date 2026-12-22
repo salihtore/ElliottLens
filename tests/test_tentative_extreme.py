@@ -106,8 +106,8 @@ def test_api_schema_version_and_openapi_list_the_field() -> None:
     # candles, /health version, /labels/check) and 1.7 (P27.2, one-tick lower_warnings) and
     # 1.8 (P31.1, possible_role), 1.9 (P32.3, leg sources of /labels/check), 1.10 (P33.4,
     # its counts[]), 1.11 and 1.12 (P35), 1.13 (P36) keep it unchanged (P20 gate decision).
-    assert API_SCHEMA_VERSION == "1.15"  # 1.15 (P38) keeps it
+    assert API_SCHEMA_VERSION == "1.16"  # 1.16 (P47) keeps it
     spec = TestClient(create_app()).get("/openapi.json").json()
-    assert spec["info"]["version"] == "1.15"
+    assert spec["info"]["version"] == "1.16"
     props = spec["components"]["schemas"]["InProgressWaveOut"]["properties"]
     assert "tentative_extreme" in props

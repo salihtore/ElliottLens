@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 from fractal_fixtures import fractal_prices, major_positions, pivots_from_prices
 
+from elliottlens.api import service
 from elliottlens.api.models import AnalyzeRequest, AnalyzeResponse, CandleIn
 from elliottlens.api.service import run_analysis
 from elliottlens.data import generate_synthetic_ohlcv
@@ -236,9 +237,23 @@ def test_real_xrp_fine_verification_only_verifies_and_keeps_invariants(
     _assert_tree_invariants(after)
 
 
-def test_real_xrp_n10_top_count_verified_ratio_increases(real_xrp: OHLCVSeries) -> None:
-    """P13.1 acceptance: #1 verified_ratio rises above the P11.4 report value (8/33)."""
-    after = run_analysis(_request(real_xrp, 10))
+def test_real_xrp_n10_top_count_verified_ratio_increases(
+    real_xrp: OHLCVSeries, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """P13.1 acceptance: #1 verified_ratio rises above the P11.4 report value (8/33).
+
+    P47: R-UC-5 rejects that #1 (a double combo), so the comparison with the P11.4 value keeps
+    the engine before the rule; today's #1 is compared with itself without the fine scales."""
+    request = _request(real_xrp, 10)
+    today, coarse = run_analysis(request), run_analysis(request, fine_verification=False)
+    new, old = today.ranked_counts[0], coarse.ranked_counts[0]
+    assert new.tree["pivot_indices"] == old.tree["pivot_indices"] == [99, 572, 682, 846]
+    assert new.verified_ratio > old.verified_ratio
+    levels_of = service.analysis_levels
+    monkeypatch.setattr(
+        service, "analysis_levels", lambda *a, **k: levels_of(*a, **(k | {"wave_ends": False}))
+    )
+    after = run_analysis(request)
     assert after.ranked_counts
     top = after.ranked_counts[0]
     # P11.4 definition (every leg in the denominator) for the P13.1 acceptance comparison.

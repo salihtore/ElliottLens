@@ -24,6 +24,10 @@ R_PIV_5_RANGE = (
     "yanındaki pay mumları bu sayıya girmez. Seçim en az 20 mumdur; daha kısa seçim analiz "
     "edilmez. Canlı analiz ve oturumlarda istisna uygulanmaz."
 )
+R_PIV_5_NINE = (  # P47 (human decision, 2026-12-22)
+    " Aralık analizi otomatik N'ye ek olarak N = 9 ile de yapılır; aynı yapı ve noktalar tek "
+    "sayımdır, liste R-DEC-6 ile sıralanır."
+)
 R_TRI_2_ROOT = (
     " Konumu bilinmeyen kökte üçgene izin verilmez. İki istisna: (1) aralık analizinde kökteki "
     "üçgen geçerlidir ve \"olası 4/B/X\" olarak işaretlenir; (2) etiket denetiminde kullanıcının "
@@ -40,7 +44,7 @@ def _bullet(rule_id: str) -> str:
 
 
 def test_the_two_bullets_end_with_the_decided_text() -> None:
-    assert _bullet("R-PIV-5").endswith(R_PIV_5_RANGE)
+    assert _bullet("R-PIV-5").endswith(R_PIV_5_RANGE + R_PIV_5_NINE)
     assert _bullet("R-TRI-2").endswith(R_TRI_2_ROOT)
 
 

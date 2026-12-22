@@ -394,6 +394,20 @@ kaydı engellemez ve `ok`'u etkilemez:
 | `LBL-SHORT-LEG` | uyarı | (P35 öncesi hataydı) Bacak **8 mumdan** kısa (iki uç mum dahil: bitiş barı − başlangıç barı + 1 < 8) **ve** alt zaman dilimi CSV'si yok, bacağın her mumunu kapsamıyor ya da bacak alt zaman diliminde de 8 mumdan kısa. |
 | `LBL-LOWER-TICK` | uyarı | (P27.2) Bir üst mumun high/low'u alt mumlarının uç değerinden 1 tick farklı ([Alt zaman dilimi CSV'si](#alt-zaman-dilimi-csvsi-v21)); içe aktarmayı engellemez. |
 
+**Kaydı engelleyen kural: `R-UC-5`** (P47, insan kararı). 5 dalgalı bir bacak uçta başlamıyor ya da
+bitmiyorsa `POST /labels/check` ve `scripts/check_label.py` **hata** verir (`ok: false`): çizim
+kaydedilmez. Dosyadaki tek bir uymayan sayım dosyanın kaydını engeller. Kuraldan önce kaydedilmiş
+dosyalar içe aktarılmaya devam eder.
+
+- Her sayım **kendi zaman diliminin** mumlarıyla denetlenir. Mesaj sayımın `id`'sini, noktayı,
+  gerçek ucun mumunu (UTC ve UTC+3) ve fiyatını yazar.
+- Bakılanlar: kökü `impulse` ya da `diagonal` olan sayımın tamamı (iç sayımlar dahil); birincil iç
+  sayımı olmayan itki 1, 3, 5, zigzag A, C ve flat C bacakları. Diyagonalin 1, 3, 5 bacaklarına
+  yalnızca içlerinden birinin iç sayımı 5 dalgalıysa bakılır (R-DIA-3).
+- Reddedilmeyenler: eşit fitil, 3 dalgalı bacaklar, 5. dalgadan sonraki flat'in B'si ve 4. dalgadaki
+  flat'in B'si. Sonuncusu için 5. dalga 3. dalganın ucunu geçmeli ve flat, 4. dalganın birincil iç
+  sayımı olarak çizilmiş olmalıdır.
+
 - **Eşik: 8 mum.** İstemci eşiği koda gömmez; `POST /labels/check` yanıtındaki
   `short_leg_min_candles` alanından okur.
 - Alt zaman diliminde bacak uzunluğu: her uç mumun içinde, uç fiyatı (H: en yüksek high, L: en

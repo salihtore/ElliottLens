@@ -21,6 +21,7 @@ from elliottlens.parser.variant_search import VariantSearch
 from elliottlens.pivots.types import Pivot
 from elliottlens.rules import RuleId
 from elliottlens.validators.types import StructureKind, WavePosition, structures_alternate
+from elliottlens.validators.wave_ends import Wicks
 
 CountStatus = Literal["counted", "corrective_or_uncertain"]
 
@@ -111,6 +112,7 @@ def analyze_pivots(
     lower_verifier: LegVerifier | None = None,
     allow_root_triangle: bool = False,
     on_parsed: Callable[[LegSource, tuple[Pivot, ...]], None] | None = None,
+    wicks: Wicks | None = None,
 ) -> ParseOutcome:
     """Run the full rule-based Elliott Wave decision procedure over ``pivots``.
 
@@ -140,6 +142,7 @@ def analyze_pivots(
         on_parsed: P37: called once, after everything of the outcome has been read, with the last
             equal-wick variant and its leg verifications (their memo is then reusable). The
             outcome does not depend on it.
+        wicks: R-UC-5: wicks of the candles ``pivots`` count; ``None``: the rule is not applied.
 
     Returns:
         An immutable ``ParseOutcome``.
@@ -158,6 +161,7 @@ def analyze_pivots(
         sub_scales=sub_scales,
         lower_verifier=lower_verifier,
         allow_root_triangle=allow_root_triangle,
+        wicks=wicks,
     )
 
     unique_counts: dict[tuple[object, ...], WaveNode] = {}

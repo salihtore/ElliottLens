@@ -38,12 +38,13 @@ def analyze_each_variant(
     lower_verifier: Any = None,
     allow_root_triangle: bool = False,
     on_parsed: Callable[[Any, tuple[Pivot, ...]], None] | None = None,
+    wicks: Any = None,
 ) -> decision.ParseOutcome:
     """``analyze_pivots`` as before the variants shared any work."""
     variants, truncated = limit_tie_variants(without_outside_bars(pivots), decision.VARIANT_LIMIT)
     parser = RecursiveParser(
         max_depth=max_depth, max_counts_per_span=max_counts_per_span, sub_scales=sub_scales,
-        lower_verifier=lower_verifier, allow_root_triangle=allow_root_triangle,
+        lower_verifier=lower_verifier, allow_root_triangle=allow_root_triangle, wicks=wicks,
     )
 
     def mark(node: WaveNode) -> WaveNode:

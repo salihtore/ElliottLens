@@ -178,7 +178,10 @@ def measure(gold: GoldSet) -> tuple[list[MeasuredLeg], int]:
         if label_file.lower is None:
             continue
         series = label_file.analysis_series()
-        analysis = analysis_levels(series, select_pivot_scale(series), lower=label_file.lower)
+        # The report was measured before R-UC-5 (P47).
+        analysis = analysis_levels(
+            series, select_pivot_scale(series), lower=label_file.lower, wave_ends=False
+        )
         verifier = analysis.lower_verifier(DEFAULT_MAX_DEPTH)
         lower = analysis.lower
         assert verifier is not None and lower is not None

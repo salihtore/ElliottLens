@@ -138,8 +138,11 @@ def test_committed_p19_report_is_reproducible() -> None:
     labels = label_snapshot("P19")
     report = load_script("gold_report")
     committed = (ROOT / "docs" / "quality" / "P19_gold_report.md").read_text(encoding="utf-8")
-    # P35: strict is the audit the frozen reports were made with (condition pinning).
-    rendered = report.render_report(labels, phase="P19", shown_dir="data/labels", strict=True)
+    # P35: strict is the audit the frozen reports were made with (condition pinning); P47: so is
+    # the engine without R-UC-5.
+    rendered = report.render_report(
+        labels, phase="P19", shown_dir="data/labels", strict=True, wave_ends=False
+    )
     # P31: the frozen text plus the listed line changes of rule set v2 (``rule_changes.py``).
     assert with_rule_changes("P19", committed) == rendered, P19_COMMAND
 
@@ -154,7 +157,9 @@ def test_committed_p28_report_is_reproducible() -> None:
     labels = label_snapshot("P28")
     report = load_script("gold_report")
     committed = (ROOT / "docs" / "quality" / "P28_gold_report.md").read_text(encoding="utf-8")
-    rendered = report.render_report(labels, phase="P28", shown_dir="data/labels", strict=True)
+    rendered = report.render_report(
+        labels, phase="P28", shown_dir="data/labels", strict=True, wave_ends=False
+    )
     # P31: the frozen text plus the listed line changes of rule set v2 (``rule_changes.py``).
     assert with_rule_changes("P28", committed) == rendered, P28_COMMAND
 

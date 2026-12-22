@@ -90,7 +90,10 @@ def test_committed_p18_report_is_reproducible(report) -> None:  # type: ignore[n
     # tests/data/labels_snapshot_P19.json); the expected text (the frozen file) is unchanged.
     labels = label_snapshot("P19")
     committed = (ROOT / "docs" / "quality" / "P18_gold_report.md").read_text(encoding="utf-8")
-    # P35: strict is the audit the frozen report was made with (condition pinning).
-    rendered = report.render_report(labels, phase="P18", shown_dir="data/labels", strict=True)
+    # P35: strict is the audit the frozen report was made with (condition pinning); P47: so is
+    # the engine without R-UC-5.
+    rendered = report.render_report(
+        labels, phase="P18", shown_dir="data/labels", strict=True, wave_ends=False
+    )
     # P31: the frozen text plus the listed line changes of rule set v2 (``rule_changes.py``).
     assert with_rule_changes("P18", committed) == rendered, COMMAND

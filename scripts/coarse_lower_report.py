@@ -402,7 +402,8 @@ def verifiers_of(label_file: LabelFile) -> dict[str, LowerTimeframeVerifier]:
     n = select_pivot_scale(series)
     out: dict[str, LowerTimeframeVerifier] = {}
     for lower in lower_inputs(label_file):
-        verifier = analysis_levels(series, n, lower=lower).lower_verifier(DEFAULT_MAX_DEPTH)
+        levels = analysis_levels(series, n, lower=lower, wave_ends=False)  # measured before R-UC-5
+        verifier = levels.lower_verifier(DEFAULT_MAX_DEPTH)
         assert verifier is not None
         out[lower.interval] = verifier
     return out

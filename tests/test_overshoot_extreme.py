@@ -155,9 +155,9 @@ def test_api_schema_version_and_openapi_list_the_overshoot_field() -> None:
     """P22.3: adding the field was a minor version step (1.3 -> 1.4); 1.5 (P24.6), 1.6
     (P25.3), 1.7 (P27.2), 1.8 (P31.1), 1.9 (P32.3), 1.10 (P33.4), 1.11 and 1.12 (P35),
     1.13 (P36) keep it."""
-    assert API_SCHEMA_VERSION == "1.15"  # 1.15 (P38) keeps it
+    assert API_SCHEMA_VERSION == "1.16"  # 1.16 (P47) keeps it
     spec = TestClient(create_app()).get("/openapi.json").json()
-    assert spec["info"]["version"] == "1.15"
+    assert spec["info"]["version"] == "1.16"
     props = spec["components"]["schemas"]["InProgressWaveOut"]["properties"]
     assert "overshoot_extreme" in props
     assert set(spec["components"]["schemas"]["OvershootExtremeOut"]["properties"]) == {
@@ -166,13 +166,17 @@ def test_api_schema_version_and_openapi_list_the_overshoot_field() -> None:
 
 
 def test_real_xrp_n10_rank1_overshoot(real_xrp_series: OHLCVSeries) -> None:
-    """XRP 5m, 1000 candles, N=10: #1 ends at the L 0.761 (bar 960); price fell below it."""
+    """XRP 5m, 1000 candles, N=10: the count ends at the L 0.761 (bar 960); price fell below it.
+
+    P47: the double combo that was #1 breaks R-UC-5 in an inner five-wave leg; the best count
+    with the same end is now #3."""
     candles = _in(real_xrp_series)
     assert len(candles) == 1000
     result = run_analysis(
         AnalyzeRequest(candles=candles, symbol="XRPUSDT", timeframe="5m", pivot_scale=10)
     )
-    top = result.ranked_counts[0]
+    top = next(c for c in result.ranked_counts if c.tree["end_pivot_index"] == 960)
+    assert (top.rank, top.tree["pivot_indices"]) == (3, [280, 360, 386, 418, 447, 960])
     assert top.end_provisional is True
     tail = top.in_progress
     assert tail is not None and (tail.start_bar, tail.start_price) == (960, 0.761)

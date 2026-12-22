@@ -57,6 +57,7 @@ from elliottlens.quality import verification_summary
 from elliottlens.scoring import rank_counts
 from elliottlens.scoring.ranking import RankedCount, RankingOutcome
 from elliottlens.validators.types import WavePosition
+from elliottlens.validators.wave_ends import Wicks
 
 sys.path.insert(0, str(ROOT / "scripts"))
 import run_summary
@@ -415,6 +416,7 @@ def _compute_ranking(series: OHLCVSeries, n: int) -> RankingOutcome:
     scales, levels = levels_for(series, n)
     fine = sorted(s for s in levels if s < n)
     counts: dict[str, WaveNode] = {}
+    wicks = Wicks.of(series.candles)  # R-UC-5
     for position, scale in enumerate(scales):
         outcome = analyze_pivots(
             levels[scale],
@@ -424,6 +426,7 @@ def _compute_ranking(series: OHLCVSeries, n: int) -> RankingOutcome:
                 *(levels[s] for s in reversed(scales[:position])),
                 *(levels[s] for s in reversed(fine)),
             ),
+            wicks=wicks,
         )
         for count in outcome.counts:
             counts.setdefault(json.dumps(wave_node_to_dict(count), sort_keys=True), count)
