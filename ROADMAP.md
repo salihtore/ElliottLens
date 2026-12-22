@@ -411,7 +411,7 @@ Karar (insan, 2026-12-22): P42'nin iki hızlandırması motora taşınır: 1m do
 Kısıtlar (insan): sonuç, kural belgesi ve şema (1.15) değişmez; `VARIANT_LIMIT = 1024` ve unverified 2M adım bütçesi aynen kalır. Üründe tek yol; eski yol yalnızca testlerde. Eşitlikte fark çıkarsa dur ve raporla. Dal `feat/p43-speed` (`feat/p42-pivk-speed` ucundan). Push/PR yok. `verify --full` kapıda bir kez. Paralel iş en çok 4; süre ölçümleri tek başına koşar.
 
 - [x] P43.1 Uygulama: `parser/variant_search.py` bütün eşit fitil varyantlarını tek aramada çözer (`variant_cache.py` kalkar); `LowerTimeframeVerifier` bacak başına hazırlığı saklar — kabul: her varyantı ayrı çözen başvuru yoluyla (`tests/variant_reference.py`) her alan aynı.
-- [ ] P43.2 Eşitlik: `scripts/engine_compare.py` ile önce/sonra: P36'nın 49 isteği, P40 etiketleri, 1024'ü aşan ve sınır altı seçimler, `/analyze`, `/sessions`, `/analysis-jobs`, 13 fikstür; `include_unverified` kapalı ve açık — kabul: cevabın tamamı birebir aynı.
+- [x] P43.2 Eşitlik: `scripts/engine_compare.py` ile önce/sonra: P36'nın 49 isteği, P40 etiketleri, 1024'ü aşan ve sınır altı seçimler, `/analyze`, `/sessions`, `/analysis-jobs`, 13 fikstür; `include_unverified` kapalı ve açık — kabul: cevabın tamamı birebir aynı.
 - [ ] P43.3 Kaynak ve kapı: tek başına süre ve en yüksek bellek (XRP 5m 500/1000/2000, alt mumlu ve alt mumsuz), `docs/gates/P43.md` — kabul: tablolar yazılı komutla yeniden üretilir.
 Kabul testi (insan): `docs/gates/P43.md`'deki komutları çalıştır; süreyi ve bellek tablosunu oku.
 
