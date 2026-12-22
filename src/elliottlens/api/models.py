@@ -55,6 +55,8 @@ from elliottlens.scoring.ranking import DEFAULT_TOP_K, PossibleRole
 # automatic N of a range analysis (R-PIV-5); ``POST /labels/check`` has the error ``R-UC-5``.
 # 1.17 (P48): ``fallback_count`` (R-DEC-8): without a valid count, the best count dropped only
 # for R-UC-5, with its breaches; else null. Every older field is unchanged.
+# P52 keeps 1.17 (no field changes): up to three candidates per group in ``unverified_counts``;
+# above the equal-wick limit the candle is chosen by the inner structure of its two legs.
 API_SCHEMA_VERSION: str = "1.17"
 
 
@@ -420,14 +422,15 @@ class AnalyzeResponse(BaseModel):
     selection: SelectionOut | None = None
     # P37.1 (1.14): candidates whose only violation is R-FRC-3; no counts, apart from
     # ``ranked_counts``. All three are null unless ``include_unverified`` was true.
-    # P38 (1.15): the best candidate of every (first pivot, last pivot, structure), at most 10;
-    # ``total_unverified_counts`` is the number of those groups.
+    # P38 (1.15), P52: the first three candidates of every (first pivot, last pivot, structure),
+    # at most 10; ``total_unverified_counts`` is the number of those groups.
     unverified_counts: list[UnverifiedCountOut] | None = None
     total_unverified_counts: int | None = None
     # True: the search bound was reached; narrower ranges were not searched, the total is a minimum.
     unverified_truncated: bool | None = None
-    # P38 (1.15), R-PIV-2: a count scale had more than 1024 equal-wick choices, so only the first
-    # candle of every equal-wick group was used. Always present; false otherwise.
+    # P38 (1.15), R-PIV-2: a count scale had more than 1024 equal-wick choices, so only one candle
+    # of every equal-wick group was used (P52: the one with more of its two neighbouring legs
+    # verified inside, the first one when equal). Always present; false otherwise.
     variants_truncated: bool = False
     # P48 (1.17), R-DEC-8: only when ``ranked_counts`` is empty, and null when every dropped
     # count breaks another rule too or is invalidated by price. Not a valid count: ``status`` and

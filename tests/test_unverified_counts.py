@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from fractal_fixtures import fractal_prices, major_positions, pivots_from_prices
+from labels_snapshot import label_snapshot
 
 from elliottlens.api import create_app, service
 from elliottlens.api.models import API_SCHEMA_VERSION, AnalyzeRequest
@@ -248,7 +249,7 @@ def test_request_field_defaults_to_false_and_schema_is_1_15() -> None:
 def test_list_keeps_the_best_per_ends_and_structure_then_ten(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """P38: F5 (best of every first pivot, last pivot, structure), then the first 10."""
+    """R-DEC-2a: the first 3 of every first pivot, last pivot, structure (P52); then 10."""
     captured: dict[str, Any] = {}
     assemble = service.assemble_analysis
 
@@ -276,22 +277,34 @@ def test_list_keeps_the_best_per_ends_and_structure_then_ten(
     ranked = service.rank_unverified(
         captured["series"], captured["levels"], structure, top_k=None
     )
-    best: dict[tuple[int, int, str], list[int]] = {}
+    groups: dict[tuple[int, int, str], int] = {}
+    first_three = []
     for rc, _ in ranked:
         bars = rc.count.pivot_indices
-        best.setdefault((bars[0], bars[-1], rc.count.structure.value), list(bars))
-    assert len(ranked) > len(best) > UNVERIFIED_LIST_SIZE == 10
-    assert resp.total_unverified_counts == len(best)
+        key = (bars[0], bars[-1], rc.count.structure.value)
+        groups[key] = groups.get(key, 0) + 1
+        if groups[key] <= 3:
+            first_three.append((key[2], list(bars)))
+    assert len(first_three) > len(groups) > UNVERIFIED_LIST_SIZE == 10
+    shown = {(bars[0], bars[-1], kind) for kind, bars in first_three[:10]}
+    assert len(shown) < 10  # some group shows more than one candidate
+    assert resp.total_unverified_counts == len(groups)  # still the number of groups
     items = resp.unverified_counts
     assert items is not None
-    assert [(i.structure, i.pivot_indices) for i in items] == [
-        (key[2], bars) for key, bars in list(best.items())[:10]
-    ]
+    assert [(i.structure, i.pivot_indices) for i in items] == first_three[:10]
     assert [i.rank for i in items] == list(range(1, 11))
     ends = {(c.pivot_indices[0], c.pivot_indices[-1]) for c in structure.outcome.counts}
     flags = [i.verified_same_endpoints for i in items]
     assert flags == [(i.pivot_indices[0], i.pivot_indices[-1]) in ends for i in items]
-    assert set(flags) == {True, False}  # a warning, not a filter: flagged ones stay listed
+    # A warning, not a filter: flagged ones stay listed. P52: with three per group they come after
+    # the tenth here, so the whole list is read (human decision, 2026-12-22).
+    monkeypatch.setattr(service, "UNVERIFIED_LIST_SIZE", len(first_three))
+    run = service.ScaleRun(captured["levels"], structure)
+    whole, _ = service.unverified_counts(captured["series"], [run])
+    assert [(i.structure, i.pivot_indices) for i in whole] == first_three
+    whole_flags = [i.verified_same_endpoints for i in whole]
+    assert whole_flags == [(i.pivot_indices[0], i.pivot_indices[-1]) in ends for i in whole]
+    assert set(whole_flags) == {True, False}
     # R-DEC-2a: a selected candidate may be drawn with draft labels ("W?", "3?"), so every leg
     # names its wave in order and spans its own two boundary pivots.
     names = {
@@ -308,23 +321,51 @@ def test_list_keeps_the_best_per_ends_and_structure_then_ten(
         )
 
 
-def test_best_per_endpoints_keeps_the_first_of_each_group() -> None:
+def test_best_per_endpoints_keeps_the_first_three_of_each_group() -> None:
+    """R-DEC-2a (P52): of five candidates with the same ends and structure the first three stay,
+    in the order of the whole list; other ends or another structure do not count against them."""
+
     def ranked(structure: StructureKind, bars: tuple[int, ...]) -> Any:
         return SimpleNamespace(count=SimpleNamespace(structure=structure, pivot_indices=bars))
 
     zz, imp = StructureKind.ZIGZAG, StructureKind.IMPULSE
     rows = [
-        (ranked(zz, (0, 3, 5, 9)), "a"),
-        (ranked(zz, (0, 4, 6, 9)), "b"),  # same ends and structure as "a": dropped
-        (ranked(imp, (0, 1, 2, 3, 4, 9)), "c"),  # same ends, other structure: kept
-        (ranked(zz, (1, 3, 5, 9)), "d"),  # other start: kept
+        (ranked(zz, (0, 3, 5, 9)), "a1"),
+        (ranked(zz, (0, 4, 6, 9)), "a2"),
+        (ranked(imp, (0, 1, 2, 3, 4, 9)), "c"),  # same ends, other structure
+        (ranked(zz, (0, 2, 6, 9)), "a3"),
+        (ranked(zz, (0, 2, 5, 9)), "a4"),  # the fourth: dropped
+        (ranked(zz, (1, 3, 5, 9)), "d"),  # other start
+        (ranked(zz, (0, 4, 5, 9)), "a5"),  # the fifth: dropped
     ]
-    assert [item for _, item in service.best_per_endpoints(rows)] == ["a", "c", "d"]
+    assert [item for _, item in service.best_per_endpoints(rows)] == ["a1", "a2", "c", "a3", "d"]
 
 
-def test_same_ends_flats_keep_the_first_in_count_order_not_the_highest_score() -> None:
+def test_sol_8h_zigzag_is_third_in_the_list() -> None:
+    """P52: the drawn SOL 8h zigzag (06.06.2026 03:00 UTC+3) shares its ends and structure with
+    two candidates ranked before it; the first-of-a-group list of P38 did not show it."""
+    path = label_snapshot("P49") / "SOLUSDT_8h_20260226T0000Z_20261014T0000Z.csv"
+    candles = load_csv(path).candles
+    first, last = (
+        next(i for i, c in enumerate(candles) if c.timestamp == at)
+        for at in (datetime(2026, 6, 6, tzinfo=UTC), datetime(2026, 9, 27, 8, tzinfo=UTC))
+    )
+    rows = [
+        {"timestamp": c.timestamp.isoformat(), "open": c.open, "high": c.high, "low": c.low,
+         "close": c.close, "volume": c.volume}
+        for c in candles[first - 36 : last + 37]
+    ]
+    body = {"symbol": "SOLUSDT", "timeframe": "8h", "candles": rows, "include_unverified": True,
+            "check_gaps": False,
+            "selection": {"start": rows[36]["timestamp"], "end": rows[-37]["timestamp"]}}
+    items = service.run_analysis(AnalyzeRequest.model_validate(body)).unverified_counts
+    assert items is not None and len(items) == UNVERIFIED_LIST_SIZE
+    assert (items[2].structure, items[2].pivot_indices) == ("zigzag", [0, 84, 170, 340])
+
+
+def test_same_ends_flats_keep_the_count_order_not_the_highest_score_first() -> None:
     """R-DEC-2a: of two flats with the same ends, the higher-scored one is invalidated by price
-    (R-DEC-5: ranked last), so the valid lower-scored one is kept and listed.
+    (R-DEC-5: ranked last), so the valid lower-scored one is listed before it.
 
     Down flat, A = 200 -> 136. Regular: B/A 0.9, level = A start 200 (R-FLT-4). Expanded: B/A
     1.5 (G-FLT-2 lowers its score), level = B end 232. Later price reaches 210: only the
@@ -364,7 +405,8 @@ def test_same_ends_flats_keep_the_first_in_count_order_not_the_highest_score() -
     assert by_bars[expanded.pivot_indices].invalidated_by_price is False
 
     kept = service.best_per_endpoints([(rc, rc.count.pivot_indices) for rc in ranked])
-    assert [item for _, item in kept] == [expanded.pivot_indices]
+    # Up to three of a group stay (P52): both, the valid one first.
+    assert [item for _, item in kept] == [expanded.pivot_indices, regular.pivot_indices]
 
 
 def test_default_response_is_unchanged_and_flag_adds_only_the_list() -> None:

@@ -39,9 +39,11 @@ def analyze_each_variant(
     allow_root_triangle: bool = False,
     on_parsed: Callable[[Any, tuple[Pivot, ...]], None] | None = None,
     wicks: Any = None,
+    tie_rules: Any = None,
 ) -> decision.ParseOutcome:
-    """``analyze_pivots`` as before the variants shared any work."""
+    """``analyze_pivots`` as before the variants shared any work (below the variant limit)."""
     variants, truncated = limit_tie_variants(without_outside_bars(pivots), decision.VARIANT_LIMIT)
+    assert not truncated, "P52: above the limit one candle of every group is chosen"
     parser = RecursiveParser(
         max_depth=max_depth, max_counts_per_span=max_counts_per_span, sub_scales=sub_scales,
         lower_verifier=lower_verifier, allow_root_triangle=allow_root_triangle, wicks=wicks,

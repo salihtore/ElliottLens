@@ -79,8 +79,8 @@ def limit_tie_variants(
     """The equal-wick variants of ``pivots`` under the R-PIV-2 limit, and whether it cut them.
 
     At most ``limit`` choices: every choice, exactly ``resolve_tie_variants``. More: one variant
-    made of the first (earliest) pivot of every tie run, and ``True``. Pivots are never modified
-    (R-DEC-3).
+    made of the first (earliest) pivot of every tie run, and ``True``; ``analyze_pivots`` then
+    replaces it with ``select_tied_pivots``. Pivots are never modified (R-DEC-3).
     """
     runs = _tie_runs(pivots)
     if not variant_count_exceeds((len(run) for run in runs), limit):

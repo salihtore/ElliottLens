@@ -17,7 +17,7 @@ from elliottlens.parser.recursive import (
     _node_sort_key,
     without_outside_bars,
 )
-from elliottlens.parser.variant_search import VariantSearch
+from elliottlens.parser.variant_search import VariantSearch, select_tied_pivots
 from elliottlens.pivots.types import Pivot
 from elliottlens.rules import RuleId
 from elliottlens.validators.types import StructureKind, WavePosition, structures_alternate
@@ -34,8 +34,8 @@ APPLIED_RULES: tuple[RuleId, ...] = (
 )
 FALLBACK_LABEL: str = "düzeltici/belirsiz"
 MIN_CHILDREN_FOR_ALTERNATION: int = 5
-# R-PIV-2 (P38): above this many equal-wick choices on one count scale only the first candle of
-# every group is taken and the outcome says ``variants_truncated``.
+# R-PIV-2 (P38): above this many equal-wick choices on one count scale only one candle of every
+# group is taken (P52: ``select_tied_pivots``) and the outcome says ``variants_truncated``.
 VARIANT_LIMIT: int = 1024
 
 
@@ -53,7 +53,7 @@ class ParseOutcome:
         partial_counts: Validated multi-leg substructures when no full recent count exists.
         rules_applied: Canonical ``RuleId`` tuple applied by the decision procedure.
         variants_truncated: R-PIV-2 (P38): more than ``VARIANT_LIMIT`` equal-wick choices, so
-            only the first candle of every group was parsed.
+            only one candle of every group was parsed (``select_tied_pivots``).
     """
 
     status: CountStatus
@@ -113,6 +113,7 @@ def analyze_pivots(
     allow_root_triangle: bool = False,
     on_parsed: Callable[[LegSource, tuple[Pivot, ...]], None] | None = None,
     wicks: Wicks | None = None,
+    tie_rules: tuple[LegVerifier | None, Wicks | None] | None = None,
 ) -> ParseOutcome:
     """Run the full rule-based Elliott Wave decision procedure over ``pivots``.
 
@@ -124,7 +125,8 @@ def analyze_pivots(
         - ``R-DEC-3``: Pivots are never mutated; equal-wick ``tie_group`` candidates are
           expanded immutably via ``limit_tie_variants``.
         - ``R-PIV-2``: at most ``VARIANT_LIMIT`` choices are parsed, all of them; above it only
-          the first candle of every group, and ``variants_truncated`` is set.
+          one candle of every group: the one with more of its two neighbouring legs verified
+          inside, the first one when equal; ``variants_truncated`` is set.
         - ``R-DEC-4``: Marks counts ``tentative=True`` ("olası") when ``truncated_start=True``.
 
     Args:
@@ -143,6 +145,9 @@ def analyze_pivots(
             equal-wick variant and its leg verifications (their memo is then reusable). The
             outcome does not depend on it.
         wicks: R-UC-5: wicks of the candles ``pivots`` count; ``None``: the rule is not applied.
+        tie_rules: ``(lower_verifier, wicks)`` that judge the legs of the R-PIV-2 choice above
+            the limit; ``None``: those of the parse. The fallback search (R-DEC-8) gives the
+            ones of the main search, so both count the same pivots.
 
     Returns:
         An immutable ``ParseOutcome``.
@@ -152,7 +157,19 @@ def analyze_pivots(
 
     # R-PIV-6: an outside bar is no count boundary on this scale; its high and low would
     # otherwise become a zero-length leg inside a tie variant.
-    variants, variants_truncated = limit_tie_variants(without_outside_bars(pivots), VARIANT_LIMIT)
+    countable = without_outside_bars(pivots)
+    variants, variants_truncated = limit_tie_variants(countable, VARIANT_LIMIT)
+    if variants_truncated:
+        tie_verifier, tie_wicks = (lower_verifier, wicks) if tie_rules is None else tie_rules
+        chosen = select_tied_pivots(
+            countable,
+            max_depth=max_depth,
+            max_counts_per_span=max_counts_per_span,
+            sub_scales=sub_scales,
+            lower_verifier=tie_verifier,
+            wicks=tie_wicks,
+        )
+        variants = (chosen,)
     # P43: one search for all variants (no pivot at all: the empty sequence).
     search = VariantSearch(
         variants or ((),),

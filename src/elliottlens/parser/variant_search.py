@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from elliottlens.parser import recursive
+from elliottlens.parser.candidates import _tie_runs
 from elliottlens.parser.recursive import (
     ABC_FAMILY,
     ABC_POSITIONS,
@@ -681,6 +682,57 @@ class ParsedVariant:
         return found[0][1] if found else ()
 
 
+def select_tied_pivots(
+    pivots: Sequence[Pivot],
+    *,
+    max_depth: int,
+    max_counts_per_span: int,
+    sub_scales: Sequence[Sequence[Pivot]] = (),
+    lower_verifier: LegVerifier | None = None,
+    wicks: Wicks | None = None,
+) -> tuple[Pivot, ...]:
+    """One pivot of every equal-wick group, for more than ``VARIANT_LIMIT`` choices (R-PIV-2).
+
+    Group by group in bar order: the candle with more of its two neighbouring legs verified
+    inside (R-FRC-4, R-FRC-5), the first one when equal. The leg before starts at the pivot
+    already taken from the group before; the leg after ends at the first pivot of the next one.
+    Pivots are never modified (R-DEC-3). Arguments as for ``VariantSearch``; ``pivots`` without
+    outside bars.
+    """
+    verified: dict[tuple[int, int], bool] = {}
+
+    def is_verified(start: Pivot | None, end: Pivot | None) -> bool:
+        if start is None or end is None:
+            return False
+        bars = (start.index, end.index)
+        if bars not in verified:
+            # The leg alone as a count scale: the finer scales resolve their ties towards it.
+            leg = VariantSearch(
+                ((start, end),),
+                max_depth=max_depth,
+                max_counts_per_span=max_counts_per_span,
+                sub_scales=[
+                    [p for p in scale if bars[0] <= p.index <= bars[1]] for scale in sub_scales
+                ],
+                lower_verifier=lower_verifier,
+                wicks=wicks,
+            )
+            verified[bars] = bool(leg.leg(0, 0, 1, max_depth - 1, None, 1))
+        return verified[bars]
+
+    runs = _tie_runs(pivots)
+    chosen: list[Pivot] = []
+    for position, run in enumerate(runs):
+        before = chosen[-1] if chosen else None
+        after = runs[position + 1][0] if position + 1 < len(runs) else None
+        if len(run) == 1:
+            chosen.append(run[0])
+            continue
+        # ``max`` keeps the first of equals, and a run is in bar order.
+        chosen.append(max(run, key=lambda p: is_verified(before, p) + is_verified(p, after)))
+    return tuple(chosen)
+
+
 def _without(mask: int, found: _Found) -> int:
     """The variants of ``mask`` that have no parse in ``found``."""
     for part, _ in found:
@@ -709,4 +761,4 @@ def _sanitized(
     return out
 
 
-__all__ = ["ParsedVariant", "VariantSearch"]
+__all__ = ["ParsedVariant", "VariantSearch", "select_tied_pivots"]

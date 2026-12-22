@@ -136,9 +136,10 @@ RULE_TESTS: dict[str, dict[str, str]] = {
         "negative": "test_wxy_constraints::test_r_tri_2_root_triangle_requires_known_position",
         "boundary": "test_rules_p36_text::test_root_triangle_needs_the_explicit_permission",
     },
-    "R-PIV-2": {  # P38: equal-wick variant limit (1024)
-        "positive": "test_variant_limit::test_at_most_the_limit_every_choice_is_kept",
-        "negative": "test_variant_limit::test_huge_products_return_at_once_with_the_first_members",
+    "R-PIV-2": {  # P38: equal-wick variant limit (1024); P52: the candle taken above it
+        "positive": "test_variant_limit::"
+        "test_above_the_limit_the_candle_with_more_verified_legs_is_taken",
+        "negative": "test_variant_limit::test_above_the_limit_the_first_candle_is_taken_when_equal",
         "boundary": "test_variant_limit::test_exactly_the_limit_is_not_truncated_one_more_choice_is",
     },
     "R-PIV-5": {  # P36: range analysis exception

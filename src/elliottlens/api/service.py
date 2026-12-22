@@ -93,8 +93,10 @@ from elliottlens.validators.wave_ends import WaveEndWarning, Wicks
 # Messages about a candle give the user's clock time besides UTC.
 LOCAL_TIME = timezone(timedelta(hours=3))
 RECENT_SCALE_MULTIPLIERS: tuple[int, ...] = (1, 2, 4)
-# P38 (human decision, no Elliott rule): the unverified list shows at most this many groups.
+# R-DEC-2a (human decisions P38, P52): the unverified list shows at most this many candidates, and
+# at most this many with the same first pivot, last pivot and structure.
 UNVERIFIED_LIST_SIZE: int = 10
+UNVERIFIED_PER_ENDPOINTS: int = 3
 
 
 @dataclass(frozen=True, slots=True)
@@ -264,6 +266,8 @@ def parse_levels(
     fine_descending = tuple(levels.fine_levels[s] for s in reversed(levels.fine_scales))
     # R-FRC-5: one lower timeframe verifier (memo) shared by every count scale.
     lower_verifier = levels.lower_verifier(max_depth, wave_ends=wave_ends)
+    # R-PIV-2 above the limit: the fallback search takes the equal-wick candles of the main one.
+    tie_rules = None if wave_ends else (levels.lower_verifier(max_depth), levels.wicks)
     outcomes = [
         analyze_pivots(
             hierarchy.at_scale(scale),
@@ -278,6 +282,7 @@ def parse_levels(
             allow_root_triangle=levels.range_analysis,
             on_parsed=keep(scale),
             wicks=levels.wicks if wave_ends else None,
+            tie_rules=tie_rules,
         )
         for position, scale in enumerate(scales)
     ]
@@ -803,19 +808,25 @@ def rank_unverified(
 def best_per_endpoints(
     ranked: Sequence[tuple[RankedCount, UnverifiedCount]],
 ) -> list[tuple[RankedCount, UnverifiedCount]]:
-    """P38: the first (best ranked) candidate of every (first pivot, last pivot, structure).
+    """R-DEC-2a: the first three candidates of every (first pivot, last pivot, structure).
 
-    Order is kept: ``ranked`` is in the order of the counts, so the first of a group is its best.
+    ``UNVERIFIED_PER_ENDPOINTS`` of each group. Order is kept: ``ranked`` is in the order of the
+    counts, so the first ones of a group are its best.
     """
-    seen: set[tuple[int, int, StructureKind]] = set()
+    seen: Counter[tuple[int, int, StructureKind]] = Counter()
     out = []
     for rc, item in ranked:
-        bars = rc.count.pivot_indices
-        key = (bars[0], bars[-1], rc.count.structure)
-        if key not in seen:
-            seen.add(key)
+        key = _endpoints(rc)
+        seen[key] += 1
+        if seen[key] <= UNVERIFIED_PER_ENDPOINTS:
             out.append((rc, item))
     return out
+
+
+def _endpoints(ranked: RankedCount) -> tuple[int, int, StructureKind]:
+    """First pivot, last pivot and structure: the group of an unverified candidate (R-DEC-2a)."""
+    bars = ranked.count.pivot_indices
+    return bars[0], bars[-1], ranked.count.structure
 
 
 def _merged_ranking(
@@ -867,14 +878,15 @@ def unverified_counts(
 ) -> tuple[list[UnverifiedCountOut], int]:
     """P37.1/P38: the listed unverified candidates and the number of their groups.
 
-    Every candidate is ranked, the best of each (first pivot, last pivot, structure) is kept
-    (``best_per_endpoints``) and the first ``UNVERIFIED_LIST_SIZE`` of those are listed with the
-    reason of each unverified leg. ``verified_same_endpoints``: a valid count of the analysis
-    has the same first and last pivot (a warning; nothing is dropped for it).
+    Every candidate is ranked, the first three of each (first pivot, last pivot, structure) are
+    kept (``best_per_endpoints``) and the first ``UNVERIFIED_LIST_SIZE`` of those are listed with
+    the reason of each unverified leg. The number is that of the groups, not of the kept ones.
+    ``verified_same_endpoints``: a valid count of the analysis has the same first and last pivot
+    (a warning; nothing is dropped for it).
     """
     ranked = _ranked_unverified(series, runs)
     run_of = {id(item): run for _, item, run in ranked}
-    groups = best_per_endpoints([(rc, item) for rc, item, _ in ranked])
+    kept = best_per_endpoints([(rc, item) for rc, item, _ in ranked])
     verified_ends = {
         (count.pivot_indices[0], count.pivot_indices[-1])
         for run in runs
@@ -884,7 +896,7 @@ def unverified_counts(
         id(run): run.structure.levels.lower_verifier(run.structure.max_depth) for run in runs
     }
     out = []
-    for rank, (rc, item) in enumerate(groups[:UNVERIFIED_LIST_SIZE], start=1):
+    for rank, (rc, item) in enumerate(kept[:UNVERIFIED_LIST_SIZE], start=1):
         run = run_of[id(item)]
         reasons = {
             leg.start_bar: leg
@@ -927,7 +939,7 @@ def unverified_counts(
                 ),
             )
         )
-    return out, len(groups)
+    return out, len({_endpoints(rc) for rc, _ in kept})
 
 
 def assemble_analysis(
@@ -1455,6 +1467,7 @@ def _combine_outcomes(outcomes: list[ParseOutcome]) -> ParseOutcome:
 __all__ = [
     "RECENT_SCALE_MULTIPLIERS",
     "UNVERIFIED_LIST_SIZE",
+    "UNVERIFIED_PER_ENDPOINTS",
     "AnalysisLevels",
     "ScaleRun",
     "StructuralAnalysis",

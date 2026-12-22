@@ -173,7 +173,7 @@ export interface AnalyzeResponseDto {
    * P37.1 (1.14): candidates whose only obstacle is R-FRC-3 (a leg's inner structure is not
    * verified); null unless the request had include_unverified: true. NOT counts: never draw
    * them as a count; ranked_counts, scores and order do not depend on them.
-   * P38 (1.15): the best candidate of every (first pivot, last pivot, structure), at most 10.
+   * P38 (1.15), P52: the first three of every (first pivot, last pivot, structure), at most 10.
    */
   unverified_counts?: UnverifiedCountDto[] | null;
   /**
@@ -184,8 +184,9 @@ export interface AnalyzeResponseDto {
   /** P37.1 (1.14): true = the search bound was reached (narrower ranges not searched). */
   unverified_truncated?: boolean | null;
   /**
-   * P38 (1.15), R-PIV-2: a count scale had more than 1024 equal-wick choices; only the first
-   * candle of every equal-wick group was used ("varyantlar kesildi"). Always present.
+   * P38 (1.15), R-PIV-2: a count scale had more than 1024 equal-wick choices; only one
+   * candle of every equal-wick group was used ("varyantlar kesildi"; P52: the one with more of its
+   * two neighbouring legs verified inside). Always present.
    */
   variants_truncated?: boolean;
   /**
