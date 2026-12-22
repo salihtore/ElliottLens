@@ -144,6 +144,7 @@ ELSEWHERE = {
     "LBL-SHORT-LEG": "test_label_lower_tf.py",
     "LBL-LOWER-TICK": "test_lower_tick.py",
     "LBL-PIVOT-SCALE": "test_label_pivot_scale.py",
+    "LBL-DATES": "test_label_mixed_dates.py",
 }
 
 

@@ -26,6 +26,7 @@ from elliottlens.labels.checks import (
     skip_beyond_last,
 )
 from elliottlens.labels.intervals import (
+    date_conflicts,
     divides,
     interval_files,
     name_conflicts,
@@ -66,6 +67,8 @@ LBL_LOWER = "LBL-LOWER"
 # Contract "Alt zaman dilimi CSV'si" (P27.2): a bar's high/low within one price tick of its
 # lower candles' extreme (warning; data consistency, not an Elliott rule).
 LBL_LOWER_TICK = "LBL-LOWER-TICK"
+# Contract "Çoklu zaman dilimi" (v2.4): a timeframe's candles share no moment with the file's.
+LBL_DATES = "LBL-DATES"
 
 
 @lru_cache(maxsize=len(SCHEMA_PATHS))
@@ -290,6 +293,9 @@ def _load_intervals(
         )
         if other is not None:
             loaded[interval] = replace(other, timeframe=interval)
+    errors.extend(
+        LabelIssue(file_name, LBL_DATES, text) for text in date_conflicts(doc, series, loaded)
+    )
     if errors or ignore_lower:
         others = tuple(IntervalCandles(i, s, None, files[i]) for i, s in loaded.items())
         return _Intervals(others, None, errors, warnings)
@@ -436,6 +442,7 @@ def load_label_file(path: str | Path) -> LabelFile:
 
 __all__ = [
     "CANDLES_HEADER",
+    "LBL_DATES",
     "LBL_LOWER",
     "LBL_LOWER_TICK",
     "SCHEMA_PATH",

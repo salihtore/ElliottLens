@@ -92,7 +92,10 @@ SOL_LABELS = (  # P40 (human decision, 2026-12-21): every SOL count is faulty
 
 def test_sol_labels_are_out_of_the_current_set() -> None:
     """P40: the SOL label files left data/labels for data/labels_archive/sol (moved, not
-    deleted). The P37 snapshot keeps them; P40 is P37 without them, nothing else changed."""
+    deleted). The P37 snapshot keeps them; P40 is P37 without them, nothing else changed.
+
+    Human decision 2026-12-22: this holds for those old files only. New labels, SOL included,
+    may be added to data/labels; the P40 files stay there unchanged."""
     p37, p40 = (
         json.loads((MANIFESTS / f"labels_snapshot_{phase}.json").read_text(encoding="utf-8"))
         for phase in ("P37", "P40")
@@ -103,7 +106,6 @@ def test_sol_labels_are_out_of_the_current_set() -> None:
     assert {n: d for n, d in p37["files"].items() if n not in SOL_LABELS} == p40["files"]
     if not (ROOT / "data" / "labels").is_dir():
         pytest.skip("data/ not present (git-ignored); the label snapshots live there.")
-    assert not list((ROOT / "data" / "labels").glob("SOL*.json"))
     archive = ROOT / "data" / "labels_archive" / "sol"
     for name in SOL_LABELS:
         assert hashlib.sha256((archive / name).read_bytes()).hexdigest() == p37["files"][name]
@@ -112,7 +114,8 @@ def test_sol_labels_are_out_of_the_current_set() -> None:
         for p in (ROOT / "data" / "labels").iterdir()
         if p.is_file() and ".bak" not in p.name
     }
-    assert live == p40["files"]
+    assert not set(SOL_LABELS) & set(live)
+    assert {name: live.get(name) for name in p40["files"]} == p40["files"]
     for manifest in (p37, p40):
         assert snapshot_problems(manifest, ROOT / manifest["directory"]) == []
 

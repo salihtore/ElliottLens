@@ -246,6 +246,7 @@ taşımayan dosyalar aynen geçerlidir. v1 dosyalarında bu alanlar yoktur.
 | --- | --- | --- |
 | `LBL-INTERVAL` | hata | Sayımın zaman dilimi için mum CSV'si yok. |
 | `LBL-CANDLES` | hata | `candles_files`'taki bir CSV bulunamıyor ya da okunamıyor; adındaki zaman dilimi anahtarıyla aynı değil; `candles_file` / `lower_candles_file` ile çelişiyor. |
+| `LBL-DATES` | hata | Bir zaman diliminin mumları dosyanın `interval` mumlarıyla hiç örtüşmüyor: dosyaya başka tarihten kalmış çizimler karışmış. Mesaj tarihleri ve o zaman dilimindeki sayımları yazar. |
 
 ### Pivot (`pivots[]`)
 
