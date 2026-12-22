@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from elliottlens.data.schema import Candle
@@ -207,6 +207,44 @@ def rank_counts(
     )
 
 
+def merge_rankings(
+    rankings: Sequence[RankingOutcome],
+    *,
+    top_k: int,
+    last_pivot_bars: frozenset[int] = frozenset(),
+) -> RankingOutcome:
+    """One list from the complete rankings of the same candles on several base scales (R-PIV-5).
+
+    The same structure on the same pivots is one count: its best ranked reading is kept (the
+    earlier ranking on full equality). The order is ``rank_counts``' own (R-DEC-5, R-DEC-6);
+    ``last_pivot_bars`` are those of every ranking together.
+    """
+    found: dict[tuple[StructureKind, tuple[int, ...]], RankedCount] = {}
+    for rc in sorted(
+        (rc for ranking in rankings for rc in ranking.ranked_counts),
+        key=lambda rc: _ranking_sort_key(_scored(rc), last_pivot_bars),
+    ):
+        found.setdefault((rc.count.structure, rc.count.pivot_indices), rc)
+    if not found:
+        return rankings[0]
+    ordered = list(found.values())
+    tie_groups = _tie_groups([_scored(rc) for rc in ordered])
+    return RankingOutcome(
+        status="counted",
+        ranked_counts=tuple(
+            replace(rc, rank=rank, tie_group=tie_groups[rank - 1])
+            for rank, rc in enumerate(ordered[:top_k], start=1)
+        ),
+        total_valid_counts=len(ordered),
+        fallback_label=None,
+        tentative=any(ranking.tentative for ranking in rankings),
+    )
+
+
+def _scored(rc: RankedCount) -> tuple[WaveNode, ScoreBreakdown, bool]:
+    return rc.count, rc.score_breakdown, rc.invalidated_by_price
+
+
 __all__ = [
     "DEFAULT_TOP_K",
     "DIAGONAL_WAVE_1",
@@ -215,5 +253,6 @@ __all__ = [
     "RankedCount",
     "RankingOutcome",
     "compute_invalidation_level",
+    "merge_rankings",
     "rank_counts",
 ]

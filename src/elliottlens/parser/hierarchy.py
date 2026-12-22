@@ -51,6 +51,7 @@ from elliottlens.validators.types import (
     Wave,
     WavePosition,
 )
+from elliottlens.validators.wave_ends import Wicks
 from elliottlens.validators.zigzag import is_zigzag
 
 APPLIED_RULES: tuple[RuleId, ...] = (RuleId.R_DEC_7, RuleId.R_FRC_3, RuleId.R_FRC_4)
@@ -122,9 +123,11 @@ class _Deepener:
         self,
         pivots_by_scale: Mapping[int, Sequence[Pivot]],
         max_depth: int,
+        wicks: Wicks | None = None,
     ) -> None:
         self._scales = {scale: tuple(p) for scale, p in pivots_by_scale.items()}
         self._max_depth = max_depth
+        self._wicks = wicks
         self._outside_bars = {
             scale: same_bar_high_low_bars(pivots) for scale, pivots in self._scales.items()
         }
@@ -156,7 +159,9 @@ class _Deepener:
         if (span[0].index, span[-1].index) != (leg.start_pivot_index, leg.end_pivot_index):
             return ()
         finer = tuple(self._scales[s] for s in sorted(self._scales, reverse=True) if s < scale)
-        parser = RecursiveParser(max_depth=self._max_depth, sub_scales=finer)
+        parser = RecursiveParser(
+            max_depth=self._max_depth, sub_scales=finer, wicks=self._wicks
+        )
         allowed = (
             CORRECTIVE_KINDS
             if leg.structure is StructureKind.CORRECTIVE
@@ -200,6 +205,7 @@ def deepen_count(
     *,
     max_depth: int,
     position: WavePosition | None = None,
+    wicks: Wicks | None = None,
 ) -> WaveNode:
     """Return ``node`` with each geometric leg replaced by its verified lower-degree count.
 
@@ -209,11 +215,13 @@ def deepen_count(
             finer ones (multi-scale hierarchy).
         max_depth: Depth budget for re-parsing each leg.
         position: Position of ``node`` itself (``None`` for an unanchored root).
+        wicks: R-UC-5 for the re-parsed legs (``RecursiveParser``); a leg keeps its ends and
+            structure class, so the count itself needs no second check.
 
     Returns:
         The deepened count, or ``node`` unchanged when nothing deeper can be verified.
     """
-    deepener = _Deepener(pivots_by_scale, max_depth)
+    deepener = _Deepener(pivots_by_scale, max_depth, wicks)
     deep = deepener.deepen(node, position)
     if deep == node:
         return node

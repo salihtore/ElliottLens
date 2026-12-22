@@ -12,6 +12,7 @@ class RuleId(StrEnum):
     # 1. Measurement and pivots
     R_MEAS_1 = "R-MEAS-1"
     R_MEAS_2 = "R-MEAS-2"
+    R_UC_5 = "R-UC-5"
     R_PIV_1 = "R-PIV-1"
     R_PIV_2 = "R-PIV-2"
     R_PIV_3 = "R-PIV-3"
@@ -88,6 +89,7 @@ class GuidelineId(StrEnum):
     G_FLT_2 = "G-FLT-2"
     G_FLT_3 = "G-FLT-3"
     G_FLT_4 = "G-FLT-4"
+    G_HRM_1 = "G-HRM-1"
 
 
 @dataclass(frozen=True, slots=True)

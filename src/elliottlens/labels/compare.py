@@ -284,6 +284,7 @@ class _Analysis:
     total_valid_counts: int
     error: str | None
     lower: LowerTimeframeInput | None = None
+    wave_ends: bool = True  # R-UC-5; one value per ``ComparisonCache``
 
     @property
     def key(self) -> AnalysisKey:
@@ -299,7 +300,7 @@ class _Analysis:
 
         The near-miss search does not use lower timeframe candles (P25 scope, as ``/analyze``).
         """
-        levels = analysis_levels(self.series, self.base)
+        levels = analysis_levels(self.series, self.base, wave_ends=self.wave_ends)
         scales = levels.count_scales
         start_bars = (
             None
@@ -314,6 +315,7 @@ class _Analysis:
             count_scales=scales,
             start_bars=start_bars,
             limit=None,
+            wicks=levels.wicks,
         )
         return tuple(search.candidates)
 
@@ -324,14 +326,18 @@ def _analyze(
     mode: CompareMode,
     max_depth: int,
     lower: LowerTimeframeInput | None = None,
+    wave_ends: bool = True,
 ) -> _Analysis:
     base = select_pivot_scale(series) if pivot_scale is None else pivot_scale
-    levels = analysis_levels(series, base, lower=lower)  # lower checked on import (LBL-LOWER)
+    # lower checked on import (LBL-LOWER)
+    levels = analysis_levels(series, base, lower=lower, wave_ends=wave_ends)
     try:
         _, ranking = rank_levels(series, levels, mode=mode, max_depth=max_depth, top_k=None)
     except ValueError as exc:
         error = f"{type(exc).__name__}: {exc}"
-        return _Analysis(series, pivot_scale, mode, max_depth, base, (), 0, error, lower)
+        return _Analysis(
+            series, pivot_scale, mode, max_depth, base, (), 0, error, lower, wave_ends
+        )
     return _Analysis(
         series,
         pivot_scale,
@@ -342,6 +348,7 @@ def _analyze(
         ranking.total_valid_counts,
         None,
         lower,
+        wave_ends,
     )
 
 
@@ -454,8 +461,12 @@ class ComparisonCache:
     set and every other caller in the process run each analysis once. An analysis is a pure
     function of that key, so a hit is identical to a recomputation. The near-miss search of
     an empty analysis is cached as well (keyed by the cached analysis, which stays alive here).
+
+    ``wave_ends=False`` (P47) analyses without R-UC-5: the condition of the reports made before
+    that rule.
     """
 
+    wave_ends: bool = True
     analyses: dict[AnalysisKey, _Analysis] = field(default_factory=dict)
     rejected: dict[AnalysisKey, tuple[NearMiss, ...]] = field(default_factory=dict)
 
@@ -476,16 +487,22 @@ class ComparisonCache:
             cache_key = (*cache_key, lower)
         found = self.analyses.get(cache_key)
         if found is None:
-            found = self.analyses[cache_key] = _analyze(series, n, mode, max_depth, lower)
+            found = self.analyses[cache_key] = _analyze(
+                series, n, mode, max_depth, lower, self.wave_ends
+            )
         return found
 
 
 _SHARED_CACHE = ComparisonCache()
+_SHARED_CACHE_BEFORE_P47 = ComparisonCache(wave_ends=False)
 
 
-def shared_comparison_cache() -> ComparisonCache:
-    """The process-wide cache used when no ``cache`` is passed (P19.6)."""
-    return _SHARED_CACHE
+def shared_comparison_cache(*, wave_ends: bool = True) -> ComparisonCache:
+    """The process-wide cache used when no ``cache`` is passed (P19.6).
+
+    ``wave_ends=False``: the one of the reports made before R-UC-5 (P47).
+    """
+    return _SHARED_CACHE if wave_ends else _SHARED_CACHE_BEFORE_P47
 
 
 def _parent(

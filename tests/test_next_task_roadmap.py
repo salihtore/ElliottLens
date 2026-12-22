@@ -75,14 +75,19 @@ def test_roadmap_phase_order_is_preserved() -> None:
     # Faz 42 and precedes Faz 12. Faz 45 (measurement of the "good count" findings) follows
     # Faz 43 and precedes Faz 12; there is no Faz 44. Faz 46 (measurement of balanced
     # corrections and of the state of a count's end) follows Faz 45 and precedes Faz 12.
+    # Faz 47 (the approved ones in the engine) follows Faz 46 and precedes Faz 12.
     # All precede P21 (rule tuning, not yet in the file); number 21 is reserved for it.
     order = [pid for pid, _ in nt.parse_roadmap(ROADMAP)]
     assert order == [
         "P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P10", "P11", "P13", "P14", "P15",
         "P16", "P17", "P18", "P19", "P20", "P22", "P23", "P24", "P25", "P26", "P27", "P28",
         "P29", "P30", "P31", "P32", "P33", "P34", "P35", "P36", "P37", "P38", "P39", "P40",
-        "P41", "P42", "P43", "P45", "P46", "P12", "P9", "P8",
+        "P41", "P42", "P43", "P45", "P46", "P47", "P12", "P9", "P8",
     ]
+
+
+def test_roadmap_phase_47_tasks_are_parseable() -> None:
+    assert [tid for _, tid, _ in _phases()["P47"]] == ["P47.1", "P47.2", "P47.3", "P47.4"]
 
 
 def test_roadmap_phase_46_tasks_are_parseable() -> None:

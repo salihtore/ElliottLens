@@ -40,7 +40,7 @@ crypto-chart isteği 8. `version` paket sürümüdür (`elliottlens.__version__`
 
 <!-- example: HealthResponse -->
 ```json
-{"status": "ok", "version": "0.0.1", "api_schema_version": "1.15"}
+{"status": "ok", "version": "0.0.1", "api_schema_version": "1.16"}
 ```
 
 ### `POST /labels/check` (1.6)
@@ -72,8 +72,8 @@ crypto-chart isteği 9. Bir etiket dosyasını (`docs/contracts/label_format.md`
 }
 ```
 
-Yanıt her zaman `200`'dür (dosyadaki sorunlar HTTP hatası değildir). `ok`: hata yok, yani dosya içe aktarılır (1.12: uyarılar, `LBL-SHORT-LEG` dahil, etkilemez). `short_leg_min_candles`: `LBL-SHORT-LEG` eşiği (8 mum; tanım `docs/contracts/label_format.md` "Etiket kontrolleri"); istemci eşiği buradan okur. `issues[]`:
-- `severity`: `error` kaydı engeller: içe aktarma hataları (etiket sözleşmesi kodları `LBL-*`). `warning` engellemez: v1 dönüşüm notları (`LBL-V1-*`), `LBL-SHORT-LEG` (1.12'ye kadar hataydı; etiketleme yönergesi, kural değil; alt zaman dilimi CSV'si varsa bacak orada da kısaysa), `LBL-PIVOT-SCALE` (1.12: pivot aracın oto N ölçeklerinin hiçbirinde pivot değil; pivot başına bir uyarı, `label` o pivottur ve mesajda adı, zamanı ve türü yazar; sayımı geçersiz yapmaz), son mumun ötesine uzandığı için denetlenmeyen sayımlar (`LBL-BEYOND-LAST`, 1.10) ve kural denetimi bulguları (`R-*`, `docs/elliott_rules.md` kimlikleri). Kural bulguları oto N (R-PIV-5) ve N_label (P19.2) için ayrı ayrı verilir; hangisi olduğu `base_scale`'dadır. `info` (1.10) düzeltme istemez, `ok`'u etkilemez: `LBL-PRICE`, yani mumun fitilinden uzakta çizilmiş pivot (serbest fiyat, etiket formatı v2.4).
+Yanıt her zaman `200`'dür (dosyadaki sorunlar HTTP hatası değildir). `ok`: hata yok, yani dosya içe aktarılır ve kaydedilebilir (1.12: uyarılar, `LBL-SHORT-LEG` dahil, etkilemez). `short_leg_min_candles`: `LBL-SHORT-LEG` eşiği (8 mum; tanım `docs/contracts/label_format.md` "Etiket kontrolleri"); istemci eşiği buradan okur. `issues[]`:
+- `severity`: `error` kaydı engeller: içe aktarma hataları (etiket sözleşmesi kodları `LBL-*`) ve `R-UC-5` (1.16: 5 dalgalı bir bacak uçta başlamıyor ya da bitmiyor; mesaj sayımı, noktayı, gerçek ucun mumunu ve fiyatını yazar; ayrıntı `docs/contracts/label_format.md` "Etiket kontrolleri"). `warning` engellemez: v1 dönüşüm notları (`LBL-V1-*`), `LBL-SHORT-LEG` (1.12'ye kadar hataydı; etiketleme yönergesi, kural değil; alt zaman dilimi CSV'si varsa bacak orada da kısaysa), `LBL-PIVOT-SCALE` (1.12: pivot aracın oto N ölçeklerinin hiçbirinde pivot değil; pivot başına bir uyarı, `label` o pivottur ve mesajda adı, zamanı ve türü yazar; sayımı geçersiz yapmaz), son mumun ötesine uzandığı için denetlenmeyen sayımlar (`LBL-BEYOND-LAST`, 1.10) ve kural denetimi bulguları (`R-*`, `docs/elliott_rules.md` kimlikleri). Kural bulguları oto N (R-PIV-5) ve N_label (P19.2) için ayrı ayrı verilir; hangisi olduğu `base_scale`'dadır. `info` (1.10) düzeltme istemez, `ok`'u etkilemez: `LBL-PRICE`, yani mumun fitilinden uzakta çizilmiş pivot (serbest fiyat, etiket formatı v2.4).
 - `count_id`, `label` (pivot etiketi), `leg_index`: bulgunun yeri. `leg_index`, sayımın o pivotta biten bacağıdır (0'dan); sayımın ilk pivotu (`0`) için ilk bacak (0). Sayıma bağlı olmayan bulguda üçü de `null`.
 - `code`, `message`: makinece okunur kod ve insan okunur açıklama.
 
@@ -115,7 +115,7 @@ Gerçek yanıt (`tests/fixtures/labels/invalid/` dosyası):
 <!-- example: LabelCheckResponse -->
 ```json
 {
-  "api_schema_version": "1.15",
+  "api_schema_version": "1.16",
   "ok": false,
   "strict": false,
   "short_leg_min_candles": 8,
@@ -165,9 +165,10 @@ Bir `counts[]` satırı (1.10; örnek: 5m'lik bir sayımın 1m'lik iç sayımı,
 `POST /analyze` (ve `POST /analysis-jobs`) isteğe bağlı `selection` alanıyla yalnızca seçilen mumları analiz eder. Alan yoksa yanıt 1.12 ile aynıdır (`api_schema_version` ve `"selection": null` dışında). Oturumlarda (`/sessions`) aralık analizi yoktur.
 
 - İstek: `"selection": {"start": "…", "end": "…"}`. İkisi de `candles` içindeki bir mumun açılış zamanıdır; iki uç da seçime dahildir.
-- Pay mumları: `candles`, seçimin iki yanında fazladan mum içerir. Pivotun iki yanında N mum gerekir (R-PIV-1); pay gönderilmezse seçimin ilk ve son mumları pivot olamaz, uçtan uca sayım bulunmaz. **Her yanda 20 mum** her seçim için yeter (en büyük ölçek 4N, N en çok 5). Seçim son mumlara kadar uzanıyorsa sağda ne kadar varsa o kadar gönderilir.
+- Pay mumları: `candles`, seçimin iki yanında fazladan mum içerir. Pivotun iki yanında N mum gerekir (R-PIV-1); pay gönderilmezse seçimin ilk ve son mumları pivot olamaz, uçtan uca sayım bulunmaz. **Her yanda 36 mum** her seçim için yeter (1.16: N = 9'un en büyük ölçeği 36; önceden 20). 20 mum gönderen istemci de çalışır, yalnızca N = 9'un en kaba ölçeğinin uç pivotları eksik kalabilir. Seçim son mumlara kadar uzanıyorsa sağda ne kadar varsa o kadar gönderilir.
 - Pay mumları yalnızca pivot doğrulamak içindir. Sayımlar seçimin içinde başlar ve biter; `invalidated_by_price`, `end_provisional` ve `in_progress` yalnızca seçimin mumlarına bakar.
 - N: `pivot_scale` verilmezse seçimin mum sayısından hesaplanır: `max(2, ⌊mum / 25⌋)`, en çok 5 (R-PIV-5). Pay mumları sayılmaz. Verilirse verilen değer kullanılır.
+- N = 9 (1.16): `pivot_scale` verilmediyse seçim N = 9 ile de analiz edilir. İki analizin sayımları tek listededir: aynı yapı ve aynı noktalar tek sayımdır (iyi sıradaki kalır), sıra R-DEC-6'dır; `total_valid_counts` bu birleşik listeyi sayar. Doğrulanamayan adaylar da aynı biçimde birleşir. `pivot_scale`, `pivots`, `diagnostics` ve `margin_full` otomatik N'yi anlatır; N = 9 sayımlarının o ölçeklerde bulunmayan pivotları `verification_pivots`'tadır.
 - En kısa seçim **20 mum** (pay mumları sayılmaz); daha kısası `SELECTION_TOO_SHORT`. Üst sınır yoktur.
 - Bar numaraları seçime göredir: bar 0 = seçimin ilk mumu. `candles`, `candle_count`, `first_timestamp` ve `last_timestamp` seçimi tanımlar (pay mumları dönmez).
 - Yanıttaki `selection`: `start`, `end`, `margin_before` ve `margin_after` (gönderilen pay mumu sayısı), `margin_full` (bu N'de her yanda kullanılabilen en çok pay, 4N). Pay `margin_full`'dan azsa o uçta kaba ölçeklerin pivotları eksik kalabilir.
@@ -247,7 +248,7 @@ Yanıt (`201 Created`):
 <!-- example: SessionOut -->
 ```json
 {
-  "api_schema_version": "1.15",
+  "api_schema_version": "1.16",
   "session_id": "6f1c2d0a9b8e4f3a8c7d6e5f4a3b2c1d",
   "symbol": "XRPUSDT",
   "interval": "5m",
@@ -306,6 +307,7 @@ Grafik için önemli alanlar:
   - `invalidated_by_price`: R-DEC-5'e göre fiyat bu seviyeyi zaten geçmişse `true`; bu sayım sona sıralanır.
   - `end_provisional`: R-DEC-5 geçici bitiş; son dalga açıktır ("5?", "C?" gibi çizilir).
   - `possible_role` (1.8, R-DIA-8): `"diagonal_wave_1"` ya da `null`. Dolu ise kök `triple_zigzag` ya da `triple_combo`'dur, fiyat onun bitişini sonradan aynı yönde aşmıştır ve arada karşı yönde en az bir pivot oluşmuştur. Bu sayım düzeltme değildir: 3-3-3-3-3 diyagonalin olası 1. dalgasıdır. İstemci onu düzeltme olarak göstermemeli, "olası diyagonal 1. dalgası" olarak işaretlemelidir; 2–5. dalgalar dönmez. `structure` değişmez, `end_provisional` bu sayımda `false`'tur (`overshoot_extreme` da `null`). Arada pivot yoksa alan `null` kalır ve R-DEC-5 geçici bitişi geçerlidir. Yalnızca `analysis_mode: "recent"` iken dolabilir; sıralamayı etkilemez. 1.13'ten beri üçüncü değer `"triangle_4bx"` (R-TRI-2): yalnızca aralık analizinde, kökü `triangle` olan sayımda; olası 4, B ya da X dalgası. Bu değer `end_provisional`'ı değiştirmez.
+  - `harmony_ratio` (1.16, G-HRM-1): geometrik uyum oranı, 0 ile 1 arası sayı ya da `null`. Bir düzeltme (her ikinci bacak) üst zaman diliminde şu durumda görünür sayılır: iki ucunun mumları arasında en az bir tam mum vardır ya da derinliği, sayımı kapsayan mumların ortanca boyu kadardır. Oran = ilk kaybolan düzeltmenin zaman dilimi / son kaybolanın zaman dilimi; 1 = düzeltmeler birlikte kaybolur. **Yalnızca bilgidir:** sıraya, puana ve elemeye girmez. İkiden az düzeltmede (3 bacaklı yapılar), `timeframe` bilinmiyorsa ya da daha büyük zaman dilimi yoksa `null`.
   - `tie_group`: aynı pivotlara ve aynı puanlara sahip sayımların ortak kimliği.
 - `ranked_counts[].in_progress`: sayım sonundan son muma kadar süren kuyruk. Kesikli ve etiketsiz çizilir.
   - `tentative_extreme`: bu kuyruğun henüz onaylanmamış ucu, yani bir sonraki pivotun adayı. Sayımın son pivotunun karşı türündedir: H'den sonra en düşük low, L'den sonra en yüksek high. Eşit fiyatta en erken bar seçilir. Sonraki bar yoksa `null`.
@@ -317,13 +319,13 @@ Grafik için önemli alanlar:
 - `candles`: analiz edilen mumların tamamı (sunucunun gördüğü haliyle). `include_candles=false` ise `[]`.
 - `candle_count`, `first_timestamp`, `last_timestamp` (1.5): analiz edilen mum dizisinin uzunluğu ve ilk/son mumun açılış zamanı (UTC). `include_candles`'tan bağımsızdır; `/analyze` ve oturum analizinde aynıdır. Bar n, bu dizinin n'inci mumudur (0'dan). İstemci her analizde kendi kopyasıyla eşlemeyi doğrulayabilir: `candle_count` ve `last_timestamp`, mum ekleme yanıtındaki (`SessionOut`) değerlerle aynıdır.
 
-Kısaltılmış örnek: gerçek bir yanıttan alındı (XRPUSDT 5m, 1000 mum, `pivot_scale` 10, `GET /sessions/{id}/analysis?include_candles=false`). `pivots`, `ranked_counts` ve `tree.children` kısaltıldı. #1 sayım bar 960'taki L (0,761) pivotunda bitiyor. Fiyat sonra bu dibin altına indi, bu yüzden `end_provisional: true`. `overshoot_extreme` en düşük low'u gösteriyor (bar 991, 0,6461). `tentative_extreme` ise sonraki pivot adayı olan en yüksek high'ı gösteriyor (bar 967, 0,7828). `candles` boş olsa da `candle_count`, `first_timestamp` ve `last_timestamp` analiz edilen 1000 mumu tanımlıyor.
+Kısaltılmış örnek: gerçek bir yanıttan alındı (XRPUSDT 5m, 1000 mum, `pivot_scale` 10, `GET /sessions/{id}/analysis?include_candles=false`). `pivots`, `ranked_counts` ve `tree.children` kısaltıldı: listeden yalnızca #3 sayım gösteriliyor (1.16). #3 sayım bar 960'taki L (0,761) pivotunda bitiyor. Fiyat sonra bu dibin altına indi, bu yüzden `end_provisional: true`. `overshoot_extreme` en düşük low'u gösteriyor (bar 991, 0,6461). `tentative_extreme` ise sonraki pivot adayı olan en yüksek high'ı gösteriyor (bar 967, 0,7828). `candles` boş olsa da `candle_count`, `first_timestamp` ve `last_timestamp` analiz edilen 1000 mumu tanımlıyor.
 
 <!-- example-partial: AnalyzeResponse -->
 ```json
 {
-  "api_schema_version": "1.15",
-  "count_id": "0f07f8278968fec5",
+  "api_schema_version": "1.16",
+  "count_id": "bfe273a86747ae17",
   "symbol": "XRPUSDT",
   "timeframe": "5m",
   "analysis_mode": "recent",
@@ -332,23 +334,23 @@ Kısaltılmış örnek: gerçek bir yanıttan alındı (XRPUSDT 5m, 1000 mum, `p
   "status": "counted",
   "fallback_label": null,
   "tentative": false,
-  "total_valid_counts": 93,
+  "total_valid_counts": 13,
   "pivots": [
     {"index": 960, "timestamp": "2026-12-04T20:30:00Z", "price": 0.761, "kind": "L", "scale": 20, "tie_group": null}
   ],
   "ranked_counts": [
     {
-      "rank": 1,
-      "confidence": 0.5741951792506296,
-      "score_breakdown": {"total": 0.5741951792506296, "fibonacci": 0.6526464985613877, "alternation": 0.2618825269488634, "time_ratio": 0.9207310386770127, "diagonal_overlap": 1.0, "diagonal_shape": 0.5},
-      "invalidation": {"price": 0.9621, "rule_id": "R-IMP-1", "reason": "Break beyond Wave 1 origin (0.9621) invalidates impulse count"},
+      "rank": 3,
+      "confidence": 0.4939448929607627,
+      "score_breakdown": {"total": 0.4939448929607627, "fibonacci": 0.5, "alternation": 0.5, "time_ratio": 0.6303360244312426, "diagonal_overlap": 1.0, "diagonal_shape": 0.3333333333333333},
+      "invalidation": {"price": 0.9446, "rule_id": "R-DIA-6", "reason": "Break beyond Wave 1 origin (0.9446) invalidates diagonal count"},
       "tree": {
-        "degree": 0, "label": "root", "structure": "impulse",
-        "start_pivot_index": 99, "end_pivot_index": 960,
-        "pivot_indices": [99, 360, 386, 572, 619, 960],
-        "rules_used": ["R-MEAS-1", "R-IMP-1", "R-IMP-2", "R-IMP-3", "R-IMP-4", "R-DIA-5"],
+        "degree": 0, "label": "root", "structure": "diagonal",
+        "start_pivot_index": 280, "end_pivot_index": 960,
+        "pivot_indices": [280, 360, 386, 418, 447, 960],
+        "rules_used": ["R-MEAS-1", "R-MEAS-2", "R-DIA-1", "R-DIA-2", "R-DIA-3", "R-DIA-4", "R-DIA-5", "R-DIA-6", "R-DIA-7", "R-DIA-9"],
         "tentative": false, "verified": true, "verification_scale": 20, "verified_scale": 20,
-        "diagonal_variant": null,
+        "diagonal_variant": "diagonal_333",
         "children": []
       },
       "in_progress": {
@@ -358,11 +360,12 @@ Kısaltılmış örnek: gerçek bir yanıttan alındı (XRPUSDT 5m, 1000 mum, `p
         "overshoot_extreme": {"bar": 991, "timestamp": "2026-12-04T23:05:00Z", "price": 0.6461, "kind": "L", "rule_id": "R-DEC-5"}
       },
       "invalidated_by_price": false,
-      "verified_ratio": 0.5,
-      "out_of_budget": 26,
+      "verified_ratio": 0.6153846153846154,
+      "out_of_budget": 20,
       "tie_group": null,
       "end_provisional": true,
-      "possible_role": null
+      "possible_role": null,
+      "harmony_ratio": 1.0
     }
   ],
   "near_misses": [],
@@ -415,7 +418,7 @@ Oturum hataları tek biçimdedir. `issues[].index`, gönderilen `candles` (alt m
 
 ## Sürümleme
 
-- Yanıt şeması sürümü: `api_schema_version` = `1.15`. Sürüm `büyük.küçük` iki tam sayıdır: `1.10`, `1.9`'dan sonradır; metin ya da ondalık sayı olarak karşılaştırılmaz. Aynı değer OpenAPI `info.version` alanındadır (`GET /openapi.json`) ve `GET /health` yanıtındadır.
+- Yanıt şeması sürümü: `api_schema_version` = `1.16`. Sürüm `büyük.küçük` iki tam sayıdır: `1.10`, `1.9`'dan sonradır; metin ya da ondalık sayı olarak karşılaştırılmaz. Aynı değer OpenAPI `info.version` alanındadır (`GET /openapi.json`) ve `GET /health` yanıtındadır.
 - Yeni alan eklemek küçük sürüm artışıdır. İstemci bilmediği alanları yok saymalıdır.
   - 1.2 → 1.3: `in_progress.tentative_extreme`.
   - 1.3 → 1.4: `in_progress.overshoot_extreme` ve isteğe bağlı `include_candles` sorgu parametresi (varsayılan `true`; göndermeyen istemci için yanıt değişmez).
@@ -430,6 +433,7 @@ Oturum hataları tek biçimdedir. `issues[].index`, gönderilen `candles` (alt m
   - 1.12 → 1.13 (aralık analizi, Faz 36): `POST /analyze` ve `POST /analysis-jobs` isteğinde isteğe bağlı `selection`, yanıtta `AnalyzeResponse.selection` (`SelectionOut`; `selection` gönderilmediyse `null`); `possible_role` değeri `"triangle_4bx"` (yalnızca aralık analizinde); hata kodları `SELECTION_INVALID`, `SELECTION_TOO_SHORT`. `POST /labels/check` kökteki üçgen etiketini artık R-TRI-2 ihlali saymaz. `selection` göndermeyen istemcinin ve oturumların sayımları değişmez.
   - 1.13 → 1.14 (doğrulanamayan adaylar, Faz 37): `POST /analyze` ve `POST /analysis-jobs` isteğinde isteğe bağlı `include_unverified` (varsayılan `false`); yanıtta `unverified_counts` (`UnverifiedCountOut`, `UnverifiedLegOut`), `total_unverified_counts`, `unverified_truncated`. Alan gönderilmezse üçü `null`'dır; diğer her alan, sayımlar, puanlar ve sıra değişmez.
   - 1.14 → 1.15 (eşit fitil varyant sınırı ve unverified listesi, Faz 38): yanıtta her zaman `variants_truncated` (R-PIV-2: bir sayım ölçeğinde eşit fitil seçeneklerinin çarpımı 1024'ü aşarsa her grubun ilk mumu alınır ve alan `true` olur; aksi halde `false`). `unverified_counts[]` her (ilk pivot, son pivot, yapı) için yalnızca en iyi adayı taşır, en çok 10; `total_unverified_counts` bu grupların sayısıdır; adaylarda `verified_same_endpoints` (aynı uçlarda doğrulanmış sayım var; uyarı, filtre değil). 1024 seçeneği aşmayan isteklerin sayımları, puanları ve sırası değişmez.
+  - 1.15 → 1.16 (onaylanan kurallar, Faz 47): yeni alan `ranked_counts[].harmony_ratio` (G-HRM-1, yalnızca bilgi). Eski alanların adı ve biçimi değişmez, ama kurallar değiştiği için sayımlar değişebilir: R-UC-5 (5 dalgalı bacak uçta başlar ve biter) bütün analizlerde ve oturumlarda geçerlidir, `rejected_by_rule` ve `near_misses[].violations[]` `R-UC-5` taşıyabilir; aralık analizi, `pivot_scale` verilmediyse, otomatik N'ye ek olarak N = 9 ile de yapılır (R-PIV-5). `POST /labels/check`'te yeni hata kodu `R-UC-5`: `ok` `false` olur, çizim kaydedilmez.
 - Alan kaldırmak ya da bir alanın anlamını değiştirmek büyük sürüm artışıdır (2.0).
 - Oturum uç noktaları (`/sessions`) 1.3 ile eklendi.
 

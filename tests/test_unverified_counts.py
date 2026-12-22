@@ -241,7 +241,7 @@ def _body(**extra: object) -> dict[str, object]:
 
 
 def test_request_field_defaults_to_false_and_schema_is_1_15() -> None:
-    assert API_SCHEMA_VERSION == "1.15"
+    assert API_SCHEMA_VERSION == "1.16"
     assert AnalyzeRequest.model_validate(_body()).include_unverified is False
 
 
@@ -252,17 +252,24 @@ def test_list_keeps_the_best_per_ends_and_structure_then_ten(
     captured: dict[str, Any] = {}
     assemble = service.assemble_analysis
 
-    def spy(request: Any, series: Any, levels: Any, structure: Any) -> Any:
+    def spy(request: Any, series: Any, levels: Any, structure: Any, **more: Any) -> Any:
+        assert more["extra"] == ()
         captured.update(series=series, levels=levels, structure=structure)
-        return assemble(request, series, levels, structure)
+        return assemble(request, series, levels, structure, **more)
 
     monkeypatch.setattr(service, "assemble_analysis", spy)
+    # P47: these candles have valid counts (needed for the warning below) only without R-UC-5.
+    levels_of = service.analysis_levels
+    monkeypatch.setattr(
+        service, "analysis_levels", lambda *a, **k: levels_of(*a, **(k | {"wave_ends": False}))
+    )
     rows = [
         {"timestamp": c.timestamp.isoformat(), "open": c.open, "high": c.high, "low": c.low,
          "close": c.close, "volume": c.volume}
         for c in load_csv(SOL_1M).candles
     ]
-    body = {"timeframe": "1m", "candles": rows, "include_unverified": True,
+    # N given (P47): the list of one N; 4 is the automatic N of these 101 candles (R-PIV-5).
+    body = {"timeframe": "1m", "candles": rows, "include_unverified": True, "pivot_scale": 4,
             "selection": {"start": rows[40]["timestamp"], "end": rows[140]["timestamp"]}}
     resp = service.run_analysis(AnalyzeRequest.model_validate(body))
     structure = captured["structure"]

@@ -52,6 +52,7 @@ from elliottlens.parser.recursive import (
     _sanitize_ties,
     leg_kinds_match,
     same_bar_high_low_bars,
+    wave_end_breaches_of,
     wave_node_to_wave,
 )
 from elliottlens.pivots.types import Pivot
@@ -81,6 +82,7 @@ from elliottlens.validators.types import (
     Wave,
     WavePosition,
 )
+from elliottlens.validators.wave_ends import Wicks
 from elliottlens.validators.zigzag import MOTIVE_SUBWAVE_COUNT, is_zigzag
 
 APPLIED_RULES: tuple[RuleId, ...] = (RuleId.R_DEC_2, RuleId.R_FRC_3, RuleId.R_FRC_4)
@@ -367,15 +369,23 @@ class _ScaleSearch:
         lower_verifier: LegVerifier | None = None,
         allow_root_triangle: bool = False,
         parser: LegSource | None = None,
+        wicks: Wicks | None = None,
     ) -> None:
-        """``parser`` (P37): one that already parsed ``pivots`` (its memo is reused)."""
+        """``parser`` (P37): one that already parsed ``pivots`` (its memo is reused).
+
+        ``wicks``: R-UC-5 is judged on them; ``None``: it is not judged.
+        """
         self.families = _families(allow_root_triangle)
+        self.wicks = wicks
         self.scale = scale
         self.pivots = pivots
         self.max_depth = max_depth
         if parser is None:
             own = RecursiveParser(
-                max_depth=max_depth, sub_scales=finer, lower_verifier=lower_verifier
+                max_depth=max_depth,
+                sub_scales=finer,
+                lower_verifier=lower_verifier,
+                wicks=wicks,
             )
             own.prepare(pivots)
             parser = own
@@ -436,6 +446,17 @@ class _ScaleSearch:
         ]
         endpoints = [(self.pivots[a], self.pivots[b]) for a, b in pairwise(bounds)]
         selected, validated = _select(family, endpoints, choices, wave_position)
+        breaches = self._wave_ends(family, endpoints, selected)
+        if breaches and family.structure is StructureKind.IMPULSE:
+            # R-UC-5 exception: another verified reading of wave 4 may be the flat it needs.
+            for flat in (c for c in choices[3] if c.structure is StructureKind.FLAT and c.node):
+                trial = (*selected[:3], flat, selected[4])
+                found = self._wave_ends(family, endpoints, trial)
+                if len(found) < len(breaches):
+                    readings = [(c,) for c in trial]
+                    selected, validated = _select(family, endpoints, readings, wave_position)
+                    breaches = found
+        violations.extend(breaches)
         for (start, end), label, choice in zip(endpoints, family.labels, selected, strict=True):
             if choice.node is None:
                 violations.append(
@@ -496,6 +517,44 @@ class _ScaleSearch:
         )
         return item, tuple(children)
 
+    def _wave_ends(
+        self,
+        family: _Family,
+        endpoints: Sequence[tuple[Pivot, Pivot]],
+        selected: Sequence[_LegChoice],
+    ) -> list[NearMissViolation]:
+        """R-UC-5 of the pattern (when it is a five) and of its unverified legs in a five's slot."""
+        if self.wicks is None:
+            return []
+        bars = (*(start.index for start, _ in endpoints), endpoints[-1][1].index)
+        node = WaveNode(
+            structure=family.structure,
+            degree=0,
+            label="near_miss",
+            start_pivot_index=bars[0],
+            end_pivot_index=bars[-1],
+            pivot_indices=bars,
+            rules_used=(),
+            children=tuple(
+                _base_leaf(start, end) if choice.node is None else choice.node
+                for (start, end), choice in zip(endpoints, selected, strict=True)
+            ),
+        )
+        slots = [i for i, slot in enumerate(family.slots) if slot == _MOTIVE]
+        out = []
+        for index, breach in wave_end_breaches_of(node, self.by_bar, self.wicks, slots):
+            label = None if index is None else family.labels[index]
+            leg = "5 dalgalı yapı" if label is None else f"Bacak {label}"
+            out.append(
+                NearMissViolation(
+                    RuleId.R_UC_5,
+                    f"{leg} uçta {'bitmiyor' if breach.end else 'başlamıyor'}: "
+                    f"{breach.bar}. mum {breach.price} fiyatına ulaşıyor (R-UC-5)",
+                    label,
+                )
+            )
+        return out
+
     @staticmethod
     def _from_result(result: Result, labels: tuple[str, ...]) -> list[NearMissViolation]:
         return [
@@ -554,6 +613,7 @@ def search_near_misses(
     clock: Callable[[], float] = time.perf_counter,
     max_range_pivots: int = MAX_NEAR_MISS_PIVOTS,
     allow_root_triangle: bool = False,
+    wicks: Wicks | None = None,
 ) -> NearMissSearch:
     """Return the best rejected candidates ending at each count scale's last pivot.
 
@@ -577,6 +637,7 @@ def search_near_misses(
         max_range_pivots: Largest range searched on one scale (search bound).
         allow_root_triangle: R-TRI-2 range analysis exception (P36): a triangle candidate's
             unknown position is no violation.
+        wicks: R-UC-5: wicks of the candles the pivots count; ``None``: not judged.
 
     Returns:
         Candidates with at least one violation, and whether the budget truncated the search.
@@ -604,7 +665,12 @@ def search_near_misses(
                 continue
             finer = tuple(tuple(pivots_by_scale[s]) for s in reversed(scales) if s < scale)
             search = _ScaleSearch(
-                scale, pivots, finer, max_depth, allow_root_triangle=allow_root_triangle
+                scale,
+                pivots,
+                finer,
+                max_depth,
+                allow_root_triangle=allow_root_triangle,
+                wicks=wicks,
             )
             end = len(pivots) - 1
             wanted = None if start_bars is None else set(start_bars)

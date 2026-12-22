@@ -1,7 +1,9 @@
 """Structured check of one label file (P25.3): ``POST /labels/check`` and ``check_label.py``.
 
 Errors are the import errors of the label contract (``LBL-*``,
-``docs/contracts/label_format.md``): the file is not imported. Warnings never block: v1
+``docs/contracts/label_format.md``): the file is not imported. P47 (human decision): ``R-UC-5``
+is an error too, so a drawing whose five-wave leg does not start and end at its extremes is not
+saved; files stored before the rule still import. Warnings never block: v1
 conversion notes (``LBL-V1-*``), the counts left out because they reach past the last candle
 (``LBL-BEYOND-LAST``, P33.6), ``LBL-SHORT-LEG`` (P25.4, a labeling guideline, not an Elliott
 rule: a leg below ``SHORT_LEG_MIN_CANDLES`` candles without enough lower timeframe candles; an
@@ -40,7 +42,9 @@ from elliottlens.labels.goldset import label_set_of_file
 from elliottlens.labels.label_scale import label_scales
 from elliottlens.labels.short_leg import LBL_SHORT_LEG, SHORT_LEG_MIN_CANDLES, short_legs
 from elliottlens.labels.types import LabelCount, LabelFile, LabelIssue, PivotKind
+from elliottlens.labels.wave_ends import label_wave_ends
 from elliottlens.pivots.multiscale import MIN_FINE_SCALE
+from elliottlens.rules import RuleId
 
 #: P35 gate (human decision): a hand-made pivot that is no detector pivot on any of the tool's
 #: scales. Information about the tool, no rule: the count's result does not depend on it.
@@ -134,7 +138,7 @@ class CheckCount:
 
 @dataclass(frozen=True, slots=True)
 class LabelCheck:
-    """Findings of one label file; ``ok`` = no error, i.e. the file imports.
+    """Findings of one label file; ``ok`` = no error: the file imports and may be saved.
 
     ``short_leg_min_candles`` is the ``LBL-SHORT-LEG`` threshold the check used (clients read
     it from here, P25.4). ``legs`` (P32.3): every leg's source in each audit. ``counts`` (P33.4):
@@ -223,6 +227,21 @@ def pivot_scale_items(count: LabelCount, audit: CountAudit) -> tuple[CheckItem, 
     return tuple(items)
 
 
+def wave_end_items(label_file: LabelFile) -> tuple[CheckItem, ...]:
+    """R-UC-5 (P47, human decision): a five-wave leg not at its extremes is an error."""
+    return tuple(
+        CheckItem(
+            severity="error",
+            code=RuleId.R_UC_5.value,
+            message=found.message,
+            count_id=found.count_id,
+            label=found.label,
+            leg_index=leg_index_of(found.pivot_index),
+        )
+        for found in label_wave_ends(label_file)
+    )
+
+
 def check_label_file(json_path: str | Path, *, strict: bool = False) -> LabelCheck:
     """Findings of the label file ``json_path`` (its CSV next to it); deterministic.
 
@@ -238,6 +257,7 @@ def check_label_file(json_path: str | Path, *, strict: bool = False) -> LabelChe
     label_file = entry.label_file
     items = [_issue_item(w, "warning") for w in label_file.warnings]
     items.extend(_issue_item(i, "info") for i in label_file.infos)
+    items.extend(wave_end_items(label_file))
     scales = label_scales(gold)
     stem = entry.json_path.stem
     # P32.3: a leg with a primary inner count is judged by it, in both audits. P33.4: every
@@ -339,4 +359,5 @@ __all__ = [
     "leg_index_of",
     "leg_summary",
     "pivot_scale_items",
+    "wave_end_items",
 ]

@@ -59,12 +59,12 @@ def _analyze(request: dict[str, Any]) -> dict[str, Any]:
         outcomes.append(analyze(*args, **kwargs))
         return outcomes[-1]
 
-    def keep_structure(req: Any, series: Any, levels: Any, structure: Any) -> Any:
+    def keep_structure(req: Any, series: Any, levels: Any, structure: Any, **more: Any) -> Any:
         ranked = service.rank_parsed(
             series, levels, structure.outcome, mode=structure.mode, top_k=None
         )
         structures.append((ranked, structure.near_misses, structure.unverified))
-        return assemble(req, series, levels, structure)
+        return assemble(req, series, levels, structure, **more)
 
     service.analyze_pivots = keep_outcome  # type: ignore[assignment]
     service.assemble_analysis = keep_structure

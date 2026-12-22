@@ -28,7 +28,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from frozen_guard import refuse_if_frozen
 
 from elliottlens.labels.audit import AuditViolation, audit_gold_set
-from elliottlens.labels.compare import Comparison
+from elliottlens.labels.compare import Comparison, shared_comparison_cache
 from elliottlens.labels.goldset import GoldSet, discover_label_set
 from elliottlens.labels.regression import LABEL_KEY, baseline_comparisons, scale_key
 
@@ -69,7 +69,8 @@ def measure(gold: GoldSet) -> dict[str, Record]:
             "violations": sorted({_violation(v) for v in audit.violations}),
             "rankings": {},
         }
-    found = baseline_comparisons(gold)
+    # The P31 rules: R-UC-5 (P47) came later.
+    found = baseline_comparisons(gold, cache=shared_comparison_cache(wave_ends=False))
     keyed = [(scale_key(row.pivot_scale), row) for row in found.rows]
     keyed += [(LABEL_KEY, row) for row in found.label_rows]
     for n, row in keyed:

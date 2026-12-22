@@ -435,7 +435,9 @@ def audit_count(
     """
     auto = base_scale is None
     n = select_pivot_scale(series) if base_scale is None else base_scale
-    analysis = analysis_levels(series, n, lower=lower if strict else None)
+    # R-UC-5 is judged when a label is checked (``labels/wave_ends.py``), not in the audit: the
+    # audits of stored labels and the frozen reports keep their results.
+    analysis = analysis_levels(series, n, lower=lower if strict else None, wave_ends=False)
     levels = analysis.pivots_by_scale
     lower_verifier = analysis.lower_verifier(max_depth) if strict else None
     scales = tuple(sorted(levels))

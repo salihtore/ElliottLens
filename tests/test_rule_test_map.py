@@ -253,6 +253,17 @@ RULE_TESTS: dict[str, dict[str, str]] = {
         "negative": f"{B}::test_shallow_b_limits_are_exact_for_every_price_step",
         "boundary": f"{B}::test_shallow_b_limits_are_exact_for_every_price_step",
     },
+    "R-UC-5": {  # P47
+        "positive": "test_wave_ends::"
+        "test_the_b_wave_of_a_flat_fourth_may_pass_the_end_of_the_fifth",
+        "negative": "test_wave_ends::test_a_short_fifth_wave_is_invalid",
+        "boundary": "test_wave_ends::test_a_leg_in_order_has_no_breach",
+    },
+    "G-HRM-1": {  # P47: information only
+        "positive": "test_range_nine_harmony::"
+        "test_equal_corrections_score_higher_than_uneven_ones",
+        "negative": "test_range_nine_harmony::test_the_ratio_does_not_change_the_answer",
+    },
 }
 
 # sha256 prefix of each bullet line whose text is the same as before Faz 31.
@@ -278,7 +289,7 @@ UNCHANGED: dict[str, str] = {
 NEEDS_BOUNDARY = frozenset(
     {
         "R-PIV-2", "R-DIA-7", "R-DIA-9", "R-FLT-2", "R-FLT-3", "R-WXY-6", "R-MZZ-2", "R-CMB-3",
-        "G-FLT-2", "G-FLT-4", "R-DEC-2a",
+        "G-FLT-2", "G-FLT-4", "R-DEC-2a", "R-UC-5",
     }
 )
 

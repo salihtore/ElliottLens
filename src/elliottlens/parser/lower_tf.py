@@ -36,7 +36,7 @@ from __future__ import annotations
 import re
 from bisect import bisect_left, bisect_right
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Literal
@@ -58,7 +58,8 @@ from elliottlens.pivots.multiscale import (
 )
 from elliottlens.pivots.types import Pivot
 from elliottlens.rules import RuleId, Violation
-from elliottlens.validators.types import WavePosition
+from elliottlens.validators.types import StructureKind, WavePosition
+from elliottlens.validators.wave_ends import Wicks
 
 #: Error codes of ``LowerTimeframeError`` (API: 422 with this code).
 LOWER_INTERVAL_INVALID = "LOWER_INTERVAL_INVALID"
@@ -471,18 +472,27 @@ class LowerTimeframeVerifier:
             analysis (R-PIV-6 scope).
         max_depth: Parser depth budget of the lower parse.
         max_counts_per_span: Parser bound per structure and span.
+        wave_ends: R-UC-5 on the lower candles for every five-wave leg found there, the
+            verified leg itself included.
     """
 
     lower: LowerTimeframe
     outside_bars: frozenset[int] = frozenset()
     max_depth: int = DEFAULT_MAX_DEPTH
     max_counts_per_span: int = DEFAULT_MAX_COUNTS_PER_SPAN
+    wave_ends: bool = False
+    _wicks: Wicks | None = field(init=False, default=None, repr=False)
     _memo: dict[VerifyKey, tuple[tuple[WaveNode, ...], Violation | None]] = field(
         default_factory=dict
     )
     # P43: a leg is asked for several depths and wave positions; its lower pivots and the
     # parser's memo are the same for all of them.
     _legs: dict[tuple[int, int, str, str], _LowerLeg | Violation] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        """Read the lower wicks once (shared by every leg's parser)."""
+        if self.wave_ends:
+            self._wicks = Wicks.of(self.lower.candles)
 
     def verify(
         self,
@@ -609,7 +619,16 @@ class LowerTimeframeVerifier:
                 f"R-FRC-5: leg {start.index}->{end.index} is not verified on the "
                 f"{interval} candles either (R-FRC-3 holds)",
             )
-        return tuple(_lifted(node, start, end, interval) for node in nodes), None
+        return tuple(
+            replace(_lifted(node, start, end, interval), lower_b_start=self._b_start(node))
+            for node in nodes
+        ), None
+
+    def _b_start(self, node: WaveNode) -> int | None:
+        """The analyzed bar a flat's wave B starts in (R-UC-5 exception); ``None`` otherwise."""
+        if node.structure is not StructureKind.FLAT:
+            return None
+        return bisect_right(self.lower.bar_ranges, node.pivot_indices[1], key=lambda r: r[0]) - 1
 
     def _lower_leg(self, start: Pivot, end: Pivot) -> _LowerLeg | Violation:
         """The leg ``start -> end`` on the lower candles, or why they cannot verify it."""
@@ -622,6 +641,7 @@ class LowerTimeframeVerifier:
             max_depth=self.max_depth,
             max_counts_per_span=self.max_counts_per_span,
             sub_scales=usable,
+            wicks=self._wicks,
         )
         candles, scale = self.lower.candles, usable[0][0].scale
         ends = (

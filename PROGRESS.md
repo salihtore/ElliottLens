@@ -416,7 +416,9 @@ GATE: P35 insan onayı bekliyor
 - 2026-12-22 | P45 | "İyi sayım" bulgularının ölçümü: dalga ucu (UC-H, UC-5, UC-S), geçici bitiş, aralık analizinde ek N. Kural belgesi ve ürün kodu değişmedi. Betik `exp/p45-count-quality` (`78733fb`), rapor `docs/gates/P45_olcum.md`. Kararlar insanda. | docs(P45)
 - 2026-12-22 | P45 kararları | İnsan: UC-5 zorunlu, aralık analizine N = 9; geçici bitişlilerin sırası P46 B'nin sonucunu bekler. Uygulama ayrı fazda; ürün kodu ve kural belgesi henüz değişmedi. | docs(P46)
 - 2026-12-22 | P46 | Geometrik uyum (G) ve bitiş ölçüsünün ölçümü. GÜÇLÜ durumu rastgele pivot kontrolünü geçmedi; G'nin sinyali zayıf. Betik `exp/p46-harmony` (`1fc29ed`), rapor `docs/gates/P46_olcum.md`. Kararlar insanda. | docs(P46)
+- 2026-12-22 | P47 | Onaylanan değişiklikler motorda: R-UC-5 (5 dalgalı bacak uçta başlar ve biter; 4. dalga flat istisnası), aralık analizinde ek N = 9 (R-PIV-5), `harmony_ratio` (G-HRM-1, yalnızca bilgi), şema 1.16. Etiket kaydında R-UC-5 ihlali `error`. Kural belgesine yalnızca insanın verdiği metinler ve R-MEAS-2'ye kısa atıf eklendi (yeni sha256 `25020182…`). ETH 5m etiket dosyası `data/labels_archive/eth/` altında; anlık görüntü `tests/data/labels_snapshot_P47.json`. Ölçüm: gürültü 90 → 44, boş pencere 2 → 10 (30'da), istisna 0 sayım getirdi; 1000 mum + 1m yaklaşık 10 → 22 sn. `--full`: 2227 geçti, 1 kırıldı (P11 karşılaştırması; eski koşula sabitlendi). Rapor `docs/gates/P47.md`. | feat(P47)
 GATE: P36 insan onayı bekliyor
 GATE: P37 insan onayı bekliyor
 GATE: P38 insan onayı bekliyor
 GATE: P43 insan onayı bekliyor
+GATE: P47 insan onayı bekliyor

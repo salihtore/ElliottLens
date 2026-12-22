@@ -164,10 +164,15 @@ def test_api_ranked_counts_expose_verified_ratio_outside_the_score(monkeypatch) 
         "elliottlens.api.service.extract_multiscale_pivots",
         lambda _series, _scales, **_kwargs: hierarchy,
     )
+    # The candles lie on the lines between the pivots: R-UC-5 reads their wicks (P47).
+    path = [
+        a + (b - a) * step / 5
+        for a, b in zip(prices, (*prices[1:], prices[-1]), strict=True)
+        for step in range(5)
+    ]
     candles = [
-        {"timestamp": t.isoformat(), "open": 100.0, "high": 100.0, "low": 100.0,
-         "close": 100.0, "volume": 0.0}
-        for t in timestamps
+        {"timestamp": t.isoformat(), "open": p, "high": p, "low": p, "close": p, "volume": 0.0}
+        for t, p in zip(timestamps, (*path, prices[-1]), strict=True)
     ]
     body = TestClient(create_app()).post(
         "/analyze", json={"pivot_scale": 1, "max_depth": 2, "candles": candles}

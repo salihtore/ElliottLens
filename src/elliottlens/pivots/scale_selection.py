@@ -22,6 +22,8 @@ DENSITY_CANDLE_UNIT: int = 1000
 RANGE_CANDLES_PER_N: int = 25
 RANGE_SCALE_MIN_N: int = 2
 RANGE_SCALE_MAX_N: int = 5
+# R-PIV-5 (P47): a range analysis with the automatic N is also made with this N.
+RANGE_EXTRA_N: int = 9
 
 
 def pivots_per_1000_candles(pivot_count: int, candle_count: int) -> float:
@@ -96,6 +98,7 @@ __all__ = [
     "AUTO_SCALE_MIN_N",
     "DENSITY_CANDLE_UNIT",
     "RANGE_CANDLES_PER_N",
+    "RANGE_EXTRA_N",
     "RANGE_SCALE_MAX_N",
     "RANGE_SCALE_MIN_N",
     "TARGET_PIVOTS_PER_1000_MAX",

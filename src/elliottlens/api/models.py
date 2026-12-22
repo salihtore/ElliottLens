@@ -50,7 +50,10 @@ from elliottlens.scoring.ranking import DEFAULT_TOP_K, PossibleRole
 # ``unverified_counts[].verified_same_endpoints``; the unverified list keeps the best candidate
 # per (first pivot, last pivot, structure), at most 10, and ``total_unverified_counts`` counts
 # those groups.
-API_SCHEMA_VERSION: str = "1.15"
+# 1.16 (P47): ``ranked_counts[].harmony_ratio`` (G-HRM-1, information only). Same fields, new
+# rules: R-UC-5 (a five-wave leg starts and ends at its extremes) and N = 9 besides the
+# automatic N of a range analysis (R-PIV-5); ``POST /labels/check`` has the error ``R-UC-5``.
+API_SCHEMA_VERSION: str = "1.16"
 
 
 class CandleIn(BaseModel):
@@ -205,6 +208,10 @@ class RankedCountOut(BaseModel):
     # R-TRI-2 (P36.2): ``triangle_4bx``: a root triangle (range analysis only) is possibly a
     # wave 4, B or X; ``end_provisional`` keeps its own meaning.
     possible_role: PossibleRole | None = None
+    # G-HRM-1 (P47): how evenly the corrections are sized (0-1, 1 = they disappear on the same
+    # higher timeframe). Information only: never in the order, the score or the validity. null
+    # with fewer than two corrections (three legs) or without a known higher timeframe.
+    harmony_ratio: float | None = None
 
 
 class RuleRejectionDiagnostic(BaseModel):

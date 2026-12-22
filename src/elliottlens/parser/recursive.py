@@ -13,8 +13,8 @@ Fractal verification (R-FRC-1..4):
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, replace
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from itertools import pairwise, product
 from typing import Protocol
 
@@ -44,12 +44,14 @@ from elliottlens.validators.triangle import APPLIED_RULES as TRIANGLE_RULES
 from elliottlens.validators.triangle import is_triangle
 from elliottlens.validators.types import (
     COMBO_STRUCTURES,
+    MOTIVE_STRUCTURES,
     Leg,
     Result,
     StructureKind,
     Wave,
     WavePosition,
 )
+from elliottlens.validators.wave_ends import WaveEndBreach, Wicks, wave_end_breaches
 from elliottlens.validators.zigzag import APPLIED_RULES as ZIGZAG_RULES
 from elliottlens.validators.zigzag import is_zigzag
 
@@ -162,6 +164,8 @@ class WaveNode:
             space); degree and labels are unchanged.
         triangle_ended: R-CMB-4: such a childless leg is a combo whose last component is a
             triangle (``is_triangle_ended`` reads both this flag and the children).
+        lower_b_start: R-UC-5: such a childless leg is a flat: the analyzed bar its wave B
+            starts in (its children stay in the lower candles). Not serialized.
     """
 
     structure: StructureKind
@@ -179,6 +183,7 @@ class WaveNode:
     verified_timeframe: str | None = None
     lower_subwave_count: int = 0
     triangle_ended: bool = False
+    lower_b_start: int | None = field(default=None, compare=False)
 
     @property
     def is_triangle_ended(self) -> bool:
@@ -324,6 +329,85 @@ def end_matches_last_move(node: WaveNode, pivots_by_bar: dict[int, Pivot]) -> bo
     return end_pivot.kind == ("H" if end_pivot.price > start_price else "L")
 
 
+# R-UC-5: legs that need a five by the rules of their structure (R-IMP-4, R-ZZ-1, R-FLT-1). A
+# diagonal's waves 1, 3, 5 may all be threes (R-DIA-3), so an unverified one needs no five.
+FIVE_WAVE_SLOTS: dict[StructureKind, tuple[int, ...]] = {
+    StructureKind.IMPULSE: (0, 2, 4),
+    StructureKind.ZIGZAG: (0, 2),
+    StructureKind.FLAT: (2,),
+}
+
+
+def flat_fourth_stretch(
+    node: WaveNode, pivots_by_bar: Mapping[int, Pivot]
+) -> tuple[int, int] | None:
+    """R-UC-5 exception: the bars of an impulse that may go beyond its end, or ``None``.
+
+    They run from the start of wave B of a flat wave 4 to the end of that wave 4 (its wave C
+    starts at B's end). Only when wave 4 is seen to be a flat and wave 5 passes wave 3's end
+    (equality does not pass it).
+    """
+    if node.structure is not StructureKind.IMPULSE or len(node.children) != FIVE_LEG_COUNT:
+        return None
+    third, fourth = node.children[2], node.children[3]
+    if fourth.structure is not StructureKind.FLAT:
+        return None
+    b_start = fourth.pivot_indices[1] if fourth.children else fourth.lower_b_start
+    if b_start is None:
+        return None
+    start, third_end, end = (
+        pivots_by_bar[bar].price
+        for bar in (node.start_pivot_index, third.end_pivot_index, node.end_pivot_index)
+    )
+    passes = end > third_end if end > start else end < third_end
+    return (b_start, fourth.end_pivot_index) if passes else None
+
+
+def wave_end_breaches_of(
+    node: WaveNode,
+    pivots_by_bar: Mapping[int, Pivot],
+    wicks: Wicks,
+    five_slots: Sequence[int] | None = None,
+) -> tuple[tuple[int | None, WaveEndBreach], ...]:
+    """R-UC-5 breaches of ``node`` as a five-wave leg and of its unverified five-wave legs.
+
+    Each with the index of the leg it is about, ``None`` for ``node`` itself. A verified child
+    is a node of its own and was judged as one. ``five_slots``: the legs that need a five;
+    default ``FIVE_WAVE_SLOTS`` of the structure.
+    """
+
+    def ends(leg: WaveNode, exempt: tuple[int, int] | None = None) -> tuple[WaveEndBreach, ...]:
+        a, b = leg.start_pivot_index, leg.end_pivot_index
+        return wave_end_breaches(
+            wicks, (a, pivots_by_bar[a].price), (b, pivots_by_bar[b].price), exempt=exempt
+        )
+
+    found: list[tuple[int | None, WaveEndBreach]] = []
+    if node.structure in MOTIVE_STRUCTURES:
+        found += [(None, x) for x in ends(node, flat_fourth_stretch(node, pivots_by_bar))]
+    slots = FIVE_WAVE_SLOTS.get(node.structure, ()) if five_slots is None else five_slots
+    for index in slots if node.children else ():
+        if node.children[index].structure is StructureKind.UNKNOWN:
+            found += [(index, x) for x in ends(node.children[index])]
+    return tuple(found)
+
+
+def wave_end_violations(
+    node: WaveNode, pivots_by_bar: Mapping[int, Pivot], wicks: Wicks
+) -> tuple[Violation, ...]:
+    """``wave_end_breaches_of`` as rule violations."""
+    return tuple(
+        Violation(
+            RuleId.R_UC_5,
+            f"R-UC-5: {'five-wave leg' if index is None else f'leg {index + 1}'} of "
+            f"{node.structure.value} {node.start_pivot_index}->{node.end_pivot_index} does not "
+            f"{'end' if breach.end else 'start'} at its extreme: bar {breach.bar} reaches "
+            f"{breach.price}",
+        )
+        for index, breach in wave_end_breaches_of(node, pivots_by_bar, wicks)
+    )
+
+
 def _base_leaf(start: Pivot, end: Pivot) -> WaveNode:
     """Base-degree leg without interior pivots: unverified and unlabeled (R-FRC-4)."""
     return WaveNode(
@@ -465,6 +549,7 @@ class RecursiveParser:
         sub_scales: Sequence[Sequence[Pivot]] = (),
         lower_verifier: LegVerifier | None = None,
         allow_root_triangle: bool = False,
+        wicks: Wicks | None = None,
     ) -> None:
         """Create a parser.
 
@@ -478,6 +563,8 @@ class RecursiveParser:
                 candles) keeps the R-FRC-4 behaviour unchanged.
             allow_root_triangle: R-TRI-2 range analysis exception (P36): a root (unknown
                 position) may be a triangle. Legs always have a position and are unaffected.
+            wicks: R-UC-5: wicks of the candles the pivots' bars count. ``None``: no candles, so
+                R-UC-5 cannot be judged and is not applied (label audits, pivot-only parses).
         """
         if max_depth < 1:
             raise ValueError(f"max_depth must be >= 1, got {max_depth}")
@@ -488,6 +575,7 @@ class RecursiveParser:
         self._raw_sub_scales: tuple[tuple[Pivot, ...], ...] = tuple(tuple(s) for s in sub_scales)
         self._lower = lower_verifier
         self._allow_root_triangle = allow_root_triangle
+        self._wicks = wicks
         self._finer: RecursiveParser | None = None
         self._finer_pivots: tuple[Pivot, ...] = ()
         self._finer_pos: dict[int, int] = {}
@@ -563,6 +651,7 @@ class RecursiveParser:
                 max_counts_per_span=self.max_counts_per_span,
                 sub_scales=self._raw_sub_scales[1:],
                 lower_verifier=self._lower,
+                wicks=self._wicks,
             )
             self._finer._reset(finer_pivots)
             self._finer_pivots = finer_pivots
@@ -889,7 +978,8 @@ class RecursiveParser:
         consistent = [
             node
             for node in collected
-            if self._is_valid(check_wave_fractal(wave_node_to_wave(node, pivots_by_bar)))
+            if self._holds_wave_ends(node, pivots_by_bar)
+            and self._is_valid(check_wave_fractal(wave_node_to_wave(node, pivots_by_bar)))
             and self._holds_own_invalidation(node, pivots_by_bar)
         ]
         return self._bounded((_node_sort_key(node), node) for node in consistent)
@@ -1132,6 +1222,15 @@ class RecursiveParser:
             found.append(_node(StructureKind.DIAGONAL, GEOMETRIC_DIAGONAL_RULES))
         return found
 
+    def _holds_wave_ends(self, node: WaveNode, pivots_by_bar: dict[int, Pivot]) -> bool:
+        """R-UC-5 for ``node`` and its unverified five-wave legs (``wave_end_violations``)."""
+        if self._wicks is None:
+            return True
+        found = wave_end_violations(node, pivots_by_bar, self._wicks)
+        for violation in found:
+            self._record(violation.rule_id, violation.message)
+        return not found
+
     def _holds_own_invalidation(self, node: WaveNode, pivots_by_bar: dict[int, Pivot]) -> bool:
         """Reject a node whose own legs already broke its invalidation level (P11.7).
 
@@ -1352,6 +1451,7 @@ __all__ = [
     "DEFAULT_MAX_COUNTS_PER_SPAN",
     "DEFAULT_MAX_DEPTH",
     "FINER_SCALE_DESCENT",
+    "FIVE_WAVE_SLOTS",
     "KIND_MISMATCH_PRUNING",
     "RECENT_END_OFFSETS",
     "LegSource",
@@ -1364,6 +1464,8 @@ __all__ = [
     "labels_verified",
     "leg_kinds_match",
     "parse_pivots",
+    "wave_end_breaches_of",
+    "wave_end_violations",
     "wave_node_to_wave",
     "without_outside_bars",
 ]

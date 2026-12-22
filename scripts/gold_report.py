@@ -1037,6 +1037,7 @@ def render_report(
     shown_dir: str | None = None,
     inner: bool = False,
     strict: bool = False,
+    wave_ends: bool = True,
 ) -> str:
     """The whole ``docs/quality/<phase>_gold_report.md`` for the gold set in ``directory``.
 
@@ -1051,12 +1052,15 @@ def render_report(
     report made before P35; the text is theirs byte for byte, so its command line does not show
     the flag. By default the user is trusted: inner counts are always read (``inner`` has no
     effect) and the R-FRC-3 cause sections are left out.
+    ``wave_ends=False`` (P47, ``--no-wave-ends``): the engine without R-UC-5, as in every report
+    made before P47; like ``strict`` it is not shown in the text.
     """
     if phase not in REPORT_PHASES:
         raise ValueError(f"phase must be one of {REPORT_PHASES}, got {phase!r}")
     gold = discover_without_lower(directory) if ignore_lower else discover_label_set(directory)
     audits = audit_gold_set(gold, inner=inner, strict=strict)
-    cache = shared_comparison_cache()  # P19.6: analyses shared within the process
+    # P19.6: analyses shared within the process
+    cache = shared_comparison_cache(wave_ends=wave_ends)
     rows = compare_gold_set(gold, cache=cache)
     p28 = phase == "P28"
     p19 = phase == "P19" or p28  # P28 is the P19 report plus the P28 additions
@@ -1269,6 +1273,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         action="store_true",
         help="the engine verifies the legs (R-FRC-3/4/5); reproduces the reports before P35",
     )
+    parser.add_argument(
+        "--no-wave-ends",
+        action="store_true",
+        help="the engine without R-UC-5; reproduces the reports before P47",
+    )
     args = parser.parse_args(argv)
     if args.out is not None:
         refusal = output_refusal(args.out, args.phase, approved_phases(args.progress))
@@ -1283,6 +1292,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         ignore_lower=args.ignore_lower,
         inner=args.inner,
         strict=args.strict,
+        wave_ends=not args.no_wave_ends,
     )
     if args.out is None:
         if hasattr(sys.stdout, "reconfigure"):

@@ -46,6 +46,7 @@ from elliottlens.validators.types import (
     TRIPLE_STRUCTURES,
     StructureKind,
 )
+from elliottlens.validators.wave_ends import Wicks
 
 APPLIED_RULES: tuple[RuleId, ...] = (RuleId.R_FRC_3, RuleId.R_FRC_4, RuleId.R_MEAS_2)
 
@@ -240,7 +241,12 @@ class _Scale:
     """The candidates of one count scale."""
 
     def __init__(
-        self, parsed: ParsedScale, max_depth: int, allow_root_triangle: bool, spend: _Spend
+        self,
+        parsed: ParsedScale,
+        max_depth: int,
+        allow_root_triangle: bool,
+        spend: _Spend,
+        wicks: Wicks | None = None,
     ) -> None:
         self.pivots = parsed.pivots
         self.spend = spend
@@ -252,6 +258,7 @@ class _Scale:
             max_depth,
             allow_root_triangle=allow_root_triangle,
             parser=parsed.parser,
+            wicks=wicks,
         )
         self._states: dict[tuple[object, ...], _LegState] = {}
 
@@ -358,6 +365,7 @@ def search_unverified(
     allow_root_triangle: bool = False,
     known: Sequence[WaveNode] = (),
     step_budget: int | None = UNVERIFIED_STEP_BUDGET,
+    wicks: Wicks | None = None,
 ) -> UnverifiedSearch:
     """Every pattern on the count scales whose only violation is R-FRC-3.
 
@@ -368,13 +376,14 @@ def search_unverified(
         allow_root_triangle: R-TRI-2 range analysis exception (P36).
         known: The valid counts: a pattern verified on another scale is not listed again.
         step_budget: Most boundary sets examined; ``None`` = all.
+        wicks: R-UC-5: wicks of the candles the pivots count; ``None``: not judged.
 
     Returns:
         The candidates without duplicates: the same structure and pivots found twice keeps the
         one with fewer unverified legs (then the coarser scale). Widest range first.
     """
     spend = _Spend(step_budget)
-    scales = [_Scale(p, max_depth, allow_root_triangle, spend) for p in parsed]
+    scales = [_Scale(p, max_depth, allow_root_triangle, spend, wicks) for p in parsed]
     ranges = [(scale, s, e) for scale in scales for s, e in scale.ranges(mode)]
     ranges.sort(
         key=lambda r: (

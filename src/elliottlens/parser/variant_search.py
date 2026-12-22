@@ -59,6 +59,7 @@ from elliottlens.pivots.types import Pivot
 from elliottlens.rules import RuleId
 from elliottlens.validators.fractal import check_wave_fractal
 from elliottlens.validators.types import WavePosition
+from elliottlens.validators.wave_ends import Wicks
 
 _FIVE_FAMILIES = (
     (MOTIVE_FAMILY, IMPULSE_POSITIONS),
@@ -237,6 +238,7 @@ class VariantSearch:
         sub_scales: Sequence[Sequence[Pivot]] = (),
         lower_verifier: LegVerifier | None = None,
         allow_root_triangle: bool = False,
+        wicks: Wicks | None = None,
     ) -> None:
         """Prepare the scales of the chain; arguments as for ``RecursiveParser``.
 
@@ -263,6 +265,7 @@ class VariantSearch:
                 max_depth=max_depth,
                 max_counts_per_span=max_counts_per_span,
                 allow_root_triangle=allow_root_triangle and level == 0,
+                wicks=wicks,
             )
             for level in range(len(self._levels))
         ]
@@ -553,15 +556,17 @@ class VariantSearch:
     def _consistent(
         self, level: int, collected: list[tuple[int, WaveNode]]
     ) -> list[tuple[int, WaveNode]]:
-        """R-FRC-1..4 and the own-leg invalidation level: the candidates that hold them."""
+        """R-UC-5, R-FRC-1..4 and the own-leg invalidation level: the candidates that hold them."""
         rules = self._rules[level]
         kept = []
         for part, node in collected:
             self._rejections.variants = part
             by_bar = self._pivots_by_bar(level, low_bit(part))
-            if rules._is_valid(
-                check_wave_fractal(wave_node_to_wave(node, by_bar))
-            ) and rules._holds_own_invalidation(node, by_bar):
+            if (
+                rules._holds_wave_ends(node, by_bar)
+                and rules._is_valid(check_wave_fractal(wave_node_to_wave(node, by_bar)))
+                and rules._holds_own_invalidation(node, by_bar)
+            ):
                 kept.append((part, node))
         return kept
 
