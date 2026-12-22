@@ -32,7 +32,7 @@ from elliottlens.parser.recursive import (
     FIVE_LEG_COUNT,
     RECENT_END_OFFSETS,
     THREE_LEG_COUNT,
-    RecursiveParser,
+    LegSource,
     WaveNode,
     _redegree,
     leg_kinds_match,
@@ -126,14 +126,14 @@ class UnverifiedSearch:
 
 @dataclass(frozen=True, slots=True)
 class ParsedScale:
-    """The parser of one count scale after its parse, with the pivots it last parsed.
+    """One count scale after its parse: the last equal-wick variant and its leg verifications.
 
-    Its memo already holds most leg verifications the search reads.
+    The memo of ``parser`` already holds most leg verifications the search reads.
     """
 
     scale: int
     pivots: tuple[Pivot, ...]
-    parser: RecursiveParser
+    parser: LegSource
 
 
 class _BudgetExceeded(Exception):

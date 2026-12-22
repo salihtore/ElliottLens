@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Literal
@@ -11,14 +10,14 @@ from elliottlens.parser.candidates import limit_tie_variants
 from elliottlens.parser.recursive import (
     DEFAULT_MAX_COUNTS_PER_SPAN,
     DEFAULT_MAX_DEPTH,
+    LegSource,
     LegVerifier,
-    RecursiveParser,
     RuleRejectionStat,
     WaveNode,
     _node_sort_key,
     without_outside_bars,
 )
-from elliottlens.parser.variant_cache import VariantCache
+from elliottlens.parser.variant_search import VariantSearch
 from elliottlens.pivots.types import Pivot
 from elliottlens.rules import RuleId
 from elliottlens.validators.types import StructureKind, WavePosition, structures_alternate
@@ -34,9 +33,6 @@ APPLIED_RULES: tuple[RuleId, ...] = (
 )
 FALLBACK_LABEL: str = "düzeltici/belirsiz"
 MIN_CHILDREN_FOR_ALTERNATION: int = 5
-# P36.4: share work between the R-PIV-2 variants; ``False`` only reproduces the unshared search
-# for the before/after equality proof.
-VARIANT_SHARING: bool = True
 # R-PIV-2 (P38): above this many equal-wick choices on one count scale only the first candle of
 # every group is taken and the outcome says ``variants_truncated``.
 VARIANT_LIMIT: int = 1024
@@ -114,7 +110,7 @@ def analyze_pivots(
     sub_scales: Sequence[Sequence[Pivot]] = (),
     lower_verifier: LegVerifier | None = None,
     allow_root_triangle: bool = False,
-    on_parsed: Callable[[RecursiveParser, tuple[Pivot, ...]], None] | None = None,
+    on_parsed: Callable[[LegSource, tuple[Pivot, ...]], None] | None = None,
 ) -> ParseOutcome:
     """Run the full rule-based Elliott Wave decision procedure over ``pivots``.
 
@@ -141,9 +137,9 @@ def analyze_pivots(
             ``None`` without lower candles.
         allow_root_triangle: R-TRI-2 range analysis exception (P36): a count itself may be a
             triangle.
-        on_parsed: P37: called once, after everything of the outcome has been read from it, with
-            the parser and the last variant it parsed (its memo is then reusable). The outcome
-            does not depend on it.
+        on_parsed: P37: called once, after everything of the outcome has been read, with the last
+            equal-wick variant and its leg verifications (their memo is then reusable). The
+            outcome does not depend on it.
 
     Returns:
         An immutable ``ParseOutcome``.
@@ -154,46 +150,34 @@ def analyze_pivots(
     # R-PIV-6: an outside bar is no count boundary on this scale; its high and low would
     # otherwise become a zero-length leg inside a tie variant.
     variants, variants_truncated = limit_tie_variants(without_outside_bars(pivots), VARIANT_LIMIT)
-    parser = RecursiveParser(
+    # P43: one search for all variants (no pivot at all: the empty sequence).
+    search = VariantSearch(
+        variants or ((),),
         max_depth=max_depth,
         max_counts_per_span=max_counts_per_span,
         sub_scales=sub_scales,
         lower_verifier=lower_verifier,
         allow_root_triangle=allow_root_triangle,
-        # P36.4: spans without a differing pivot are parsed once for all variants.
-        variant_cache=VariantCache(variants) if VARIANT_SHARING and len(variants) > 1 else None,
     )
 
     unique_counts: dict[tuple[object, ...], WaveNode] = {}
-    attempted_groupings = 0
-    rejection_counts: Counter[RuleId] = Counter()
-    rejection_messages: dict[RuleId, str] = {}
-    partial_counts_by_key: dict[tuple[object, ...], WaveNode] = {}
-    for variant in variants:
-        parse_variant = parser.parse_recent if mode == "recent" else parser.parse
-        for node in parse_variant(variant, position=position):
-            if node.structure is StructureKind.UNKNOWN or not node.children:
-                continue
-            final_node = _mark_tentative(node) if truncated_start else node
-            key = _node_sort_key(final_node)
-            if key not in unique_counts:
-                unique_counts[key] = final_node
-        for node in parser.verified_substructures:
-            if variant and node.end_pivot_index < variant[-1].index:
-                partial_node = _mark_tentative(node) if truncated_start else node
-                partial_counts_by_key.setdefault(_node_sort_key(partial_node), partial_node)
-        stats = parser.stats
-        attempted_groupings += stats.attempted_groupings
-        for rejection in stats.rejected_by_rule:
-            rejection_counts[rejection.rule_id] += rejection.count
-            rejection_messages.setdefault(rejection.rule_id, rejection.message)
-
-    rejected_by_rule = tuple(
-        RuleRejectionStat(rule_id, rejection_counts[rule_id], rejection_messages[rule_id])
-        for rule_id in sorted(rejection_counts, key=lambda item: item.value)
+    for node in search.roots(mode, position):
+        if node.structure is StructureKind.UNKNOWN or not node.children:
+            continue
+        final_node = _mark_tentative(node) if truncated_start else node
+        unique_counts.setdefault(_node_sort_key(final_node), final_node)
+    attempted_groupings = search.attempted_groupings
+    rejected_by_rule = search.rejected_by_rule
+    partial_counts = (
+        ()
+        if unique_counts
+        else tuple(
+            _mark_tentative(node) if truncated_start else node
+            for node in search.partial_counts()
+        )
     )
     if on_parsed is not None and variants:
-        on_parsed(parser, tuple(variants[-1]))
+        on_parsed(search.last_variant(), variants[-1])
 
     if not unique_counts:
         return ParseOutcome(
@@ -206,7 +190,7 @@ def analyze_pivots(
             rejected_by_rule=rejected_by_rule,
             partial_counts=tuple(
                 sorted(
-                    partial_counts_by_key.values(),
+                    partial_counts,
                     key=lambda node: (
                         -node.end_pivot_index,
                         node.start_pivot_index,

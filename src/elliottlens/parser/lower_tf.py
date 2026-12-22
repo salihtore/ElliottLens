@@ -34,7 +34,7 @@ zeros dropped). Everything here is pure and deterministic.
 from __future__ import annotations
 
 import re
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -452,6 +452,15 @@ class LowerLegDiagnosis:
         return self.reason is None or self.reason.rule_id is not RuleId.R_FRC_5
 
 
+@dataclass(frozen=True, slots=True)
+class _LowerLeg:
+    """One leg ready to be verified: its lower ends and a parser prepared on its lower scales."""
+
+    parser: RecursiveParser
+    start: Pivot
+    end: Pivot
+
+
 @dataclass(slots=True)
 class LowerTimeframeVerifier:
     """R-FRC-5 verifier shared by a parser chain (``RecursiveParser(lower_verifier=...)``).
@@ -471,6 +480,9 @@ class LowerTimeframeVerifier:
     _memo: dict[VerifyKey, tuple[tuple[WaveNode, ...], Violation | None]] = field(
         default_factory=dict
     )
+    # P43: a leg is asked for several depths and wave positions; its lower pivots and the
+    # parser's memo are the same for all of them.
+    _legs: dict[tuple[int, int, str, str], _LowerLeg | Violation] = field(default_factory=dict)
 
     def verify(
         self,
@@ -515,7 +527,11 @@ class LowerTimeframeVerifier:
         # an end next to it does not verify the leg (R-PIV-3) and leaves the chain.
         anchored = {
             scale: anchored_level(
-                level, candles, start=(first, start.kind), end=(last, end.kind), scale=scale
+                _between(level, first, last),
+                candles,
+                start=(first, start.kind),
+                end=(last, end.kind),
+                scale=scale,
             )
             for scale, level in zip(lower.scales, lower.levels, strict=True)
         }
@@ -577,31 +593,43 @@ class LowerTimeframeVerifier:
         remaining_depth: int,
         position: WavePosition | None,
     ) -> tuple[tuple[WaveNode, ...], Violation | None]:
-        lower = self.lower
+        key = (start.index, end.index, start.kind, end.kind)
+        leg = self._legs.get(key)
+        if leg is None:
+            leg = self._legs[key] = self._lower_leg(start, end)
+        if isinstance(leg, Violation):
+            return (), leg
+        nodes = leg.parser.verify_leg(
+            leg.start, leg.end, remaining_depth=remaining_depth, position=position
+        )
+        interval = self.lower.interval
+        if not nodes:
+            return (), Violation(
+                RuleId.R_FRC_3,
+                f"R-FRC-5: leg {start.index}->{end.index} is not verified on the "
+                f"{interval} candles either (R-FRC-3 holds)",
+            )
+        return tuple(_lifted(node, start, end, interval) for node in nodes), None
+
+    def _lower_leg(self, start: Pivot, end: Pivot) -> _LowerLeg | Violation:
+        """The leg ``start -> end`` on the lower candles, or why they cannot verify it."""
         prepared = self._prepare(start, end)
         if isinstance(prepared, Violation):
-            return (), prepared
+            return prepared
         first, last, anchored = prepared
-        candles = lower.candles
         usable = tuple(level for level in anchored.values() if level is not None)
         parser = RecursiveParser(
             max_depth=self.max_depth,
             max_counts_per_span=self.max_counts_per_span,
             sub_scales=usable,
         )
-        nodes = parser.verify_leg(
-            _lower_pivot(start, first, candles, usable[0][0].scale),
-            _lower_pivot(end, last, candles, usable[0][0].scale),
-            remaining_depth=remaining_depth,
-            position=position,
+        candles, scale = self.lower.candles, usable[0][0].scale
+        ends = (
+            _lower_pivot(start, first, candles, scale),
+            _lower_pivot(end, last, candles, scale),
         )
-        if not nodes:
-            return (), Violation(
-                RuleId.R_FRC_3,
-                f"R-FRC-5: leg {start.index}->{end.index} is not verified on the "
-                f"{lower.interval} candles either (R-FRC-3 holds)",
-            )
-        return tuple(_lifted(node, start, end, lower.interval) for node in nodes), None
+        parser.prepare(ends)
+        return _LowerLeg(parser, *ends)
 
     def _outside_bar_block(
         self, start: Pivot, end: Pivot, first: int, last: int
@@ -646,6 +674,12 @@ def _end_pivot(index: int, kind: str, candles: Sequence[Candle], scale: int) -> 
         kind=kind,  # type: ignore[arg-type]
         scale=scale,
     )
+
+
+def _between(level: Sequence[Pivot], first: int, last: int) -> Sequence[Pivot]:
+    """The pivots of ``level`` (in candle order) on the candles ``first..last``."""
+    begin = bisect_left(level, first, key=lambda p: p.index)
+    return level[begin : bisect_right(level, last, lo=begin, key=lambda p: p.index)]
 
 
 def _beyond(pivot: Pivot, end: Pivot) -> bool:

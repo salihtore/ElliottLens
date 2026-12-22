@@ -43,6 +43,7 @@ from elliottlens.parser.recursive import (
     TRIANGLE_LABELS,
     TRIANGLE_POSITIONS,
     TRIPLE_POSITIONS,
+    LegSource,
     LegVerifier,
     RecursiveParser,
     WaveNode,
@@ -365,7 +366,7 @@ class _ScaleSearch:
         max_depth: int,
         lower_verifier: LegVerifier | None = None,
         allow_root_triangle: bool = False,
-        parser: RecursiveParser | None = None,
+        parser: LegSource | None = None,
     ) -> None:
         """``parser`` (P37): one that already parsed ``pivots`` (its memo is reused)."""
         self.families = _families(allow_root_triangle)
@@ -373,11 +374,12 @@ class _ScaleSearch:
         self.pivots = pivots
         self.max_depth = max_depth
         if parser is None:
-            parser = RecursiveParser(
+            own = RecursiveParser(
                 max_depth=max_depth, sub_scales=finer, lower_verifier=lower_verifier
             )
-            parser.prepare(pivots)
-        self.parser = parser
+            own.prepare(pivots)
+            parser = own
+        self.parser: LegSource = parser
         self.by_bar = self.parser.pivots_by_bar
         self.by_bar.update({p.index: p for p in pivots})
 

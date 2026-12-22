@@ -48,7 +48,7 @@ from elliottlens.parser.lower_tf import (
 )
 from elliottlens.parser.near_miss import NearMiss, TruncatedReason, search_near_misses
 from elliottlens.parser.recursive import (
-    RecursiveParser,
+    LegSource,
     RuleRejectionStat,
     WaveNode,
     same_bar_high_low_bars,
@@ -211,7 +211,7 @@ def parse_levels(
     P37: ``parsed`` collects each scale's parser after its parse (the outcome is the same).
     """
 
-    def keep(scale: int) -> Callable[[RecursiveParser, tuple[Pivot, ...]], None] | None:
+    def keep(scale: int) -> Callable[[LegSource, tuple[Pivot, ...]], None] | None:
         if parsed is None:
             return None
         return lambda parser, pivots: parsed.append(ParsedScale(scale, pivots, parser))
