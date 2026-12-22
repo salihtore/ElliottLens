@@ -56,6 +56,14 @@ def test_the_two_bullets_end_with_the_decided_text() -> None:
     assert _bullet("R-TRI-2").endswith(R_TRI_2_ROOT)
 
 
+def test_r_meas_2_names_the_legs_r_uc_5_judges() -> None:
+    """Human decision P54: three-wave legs too in a range analysis; the engine did so already."""
+    assert (
+        "Bacağın içindeki daha uç bir fiyat ihlal sayılmaz (5 dalgalı bacakta, aralık analizinde "
+        "3 dalgalı bacakta da, ayrıca R-UC-5 uygulanır)."
+    ) in _bullet("R-MEAS-2")
+
+
 @pytest.mark.parametrize(
     ("candles", "n"),
     [(1, 2), (49, 2), (74, 2), (75, 3), (99, 3), (100, 4), (124, 4), (125, 5), (150, 5), (2000, 5)],

@@ -49,6 +49,7 @@ APPROVED: P47
 APPROVED: P48
 APPROVED: P52
 APPROVED: P53
+APPROVED: P54
 ## Güncel görev
 ## Engeller
 - [x] P32.1 (2026-12-18): `scripts/verify.py --full` kırmızı, P32 değişikliğinden bağımsız. Kırık test: `tests/test_gold_regression.py::test_gold_ranks_do_not_get_worse[data/labels]` → `AVAXUSDT_1h…#c1` ve `SOLUSDT_15m…#c1` için `N_label değişti None → 6`. Neden: `data/labels`'taki CSV'ler bugün 20:15'te başka bir ajan tarafından yeniden yazıldı (ör. AVAX 1h 93 → 142 mum; JSON'lar P31 snapshot'ıyla aynı). Kanıt: P32.1 değişiklikleri `git stash` ile çıkarılıp temiz `HEAD` (5aeed27) üzerinde aynı test koşuldu, aynı iki satırla kırıldı. P32.1 uygulandı, varsayılan `verify` yeşil (1507 geçti), `--full` yalnızca bu testte kırık (1539 geçti, 1 kaldı); `--full` kuralı gereği commit atılmadı, değişiklikler çalışma ağacında. Öneri (koşul sabitleme, gevşetme değil): bu test de P31'de sabitlenen dört test gibi `data/labels_snapshots/P31`'den koşsun; baseline zaten tam o 9 sayımı kapsıyor (`test_baseline_is_recorded_in_the_primary_full_mode`), beklenen değerler değişmez. Onay?
@@ -441,9 +442,9 @@ GATE: P35 insan onayı bekliyor
 - 2026-12-22 | P52–P53 onay | `APPROVED: P52`, `P53` (insan). `scripts/freeze_reports.py --phase P52/P53` → her biri 1 dosya (`docs/gates/Pn.md`). Dal `feat/p53-range-span`, main'e tek PR (P49–P51 raporlarıyla; merge edilmedi). | chore(P53)
 - 2026-12-22 | P54 kararları | İnsan: (1) Aralık analizinde uçlar seçimin dışına çıkmaz; başlangıç seçimin başına en yakın gerçek dönüştür, bitiş son %10'da, yoksa son %25'te aranır. (2) Bitişi olmayan başlangıç atlanır, sonraki gerçek dönüşe geçilir. (3) Aralık analizinde 3 dalgalı bacak da uçta başlar ve biter; istisna yalnızca iç yapısı görülen flat'in B'si (başlangıç) ve üçgenin iç dalgaları (bitiş). (4) Yedek sayımda 3 dalgalı bacağa izin yok. | feat(P54)
 - 2026-12-22 | P54 | Dört karar motorda (`find_range_ends`, `Wicks.every_leg`, `for_fallback`). Kural belgesi insanın tek seferlik izniyle değişti: R-PIV-5, R-UC-5, R-DEC-8 (sha256 `271119c2…` → `651131f4…`); koruma dosyaları aynı, deneme Edit'i reddedildi. Canlı analiz, oturumlar ve şema (1.18) aynı; aralık analizinde uç bulunamazsa `range_ends` `null` ve yeni `range_message`. Ölçüm (12 çizim ve SOL 1h flat, üç seçim biçimi, 39 istek): uçlar 39/39 doğru, bulunan çizim 22 → 26, kaybolan yok, "doğrulanamadı" adayı ortalama 8,2 → 6,2, kısa sayım 61 → 4, yedek 9 → 3, süre 49 → 51 sn. `--full`: 2305 geçti. Üç karar insanda. Rapor `docs/gates/P54.md`. Dal `feat/p54-range-clean`, push yok. | feat(P54)
+- 2026-12-22 | P54 onay ve kararlar | `APPROVED: P54` (insan). İnsan: (1) ajanın P54'te seçtiği ayrıntılar kalır. (2) R-MEAS-2'deki parantez "(5 dalgalı bacakta, aralık analizinde 3 dalgalı bacakta da, ayrıca R-UC-5 uygulanır)" oldu; tek seferlik izinle (sha256 `651131f4…` → `abb7eafc…`), koruma dosyaları aynı, deneme Edit'i reddedildi, motor değişmedi. `scripts/freeze_reports.py --phase P54` → 1 dosya (`docs/gates/P54.md`). Dal `feat/p54-range-clean`, main'e tek PR (merge edilmedi). | chore(P54)
 GATE: P36 insan onayı bekliyor
 GATE: P37 insan onayı bekliyor
 GATE: P38 insan onayı bekliyor
 GATE: P43 insan onayı bekliyor
 GATE: P47 insan onayı bekliyor
-GATE: P54 insan onayı bekliyor
