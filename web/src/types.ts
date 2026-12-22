@@ -1,8 +1,8 @@
 export type PivotKind = "H" | "L";
 export type ReviewDecision = "approve" | "reject" | "correct";
 
-/** API schema version these types describe (P23.4, P24.6, P25.3, P27.2, P31.1, P32.3, P33.4, P36.2, P37.1, P38; `api_schema_version` in responses). */
-export const API_SCHEMA_VERSION = "1.17";
+/** API schema version these types describe (P23.4, P24.6, P25.3, P27.2, P31.1, P32.3, P33.4, P36.2, P37.1, P38, P48, P53; `api_schema_version` in responses). */
+export const API_SCHEMA_VERSION = "1.18";
 
 export interface CandleDto {
   timestamp: string;
@@ -194,6 +194,31 @@ export interface AnalyzeResponseDto {
    * R-UC-5. NOT a valid count: draw it with its warning, never track it. null otherwise.
    */
   fallback_count?: FallbackCountDto | null;
+  /** P53 (1.18), R-PIV-5: selected and used ends of a range analysis; else null. */
+  range_ends?: RangeEndsDto | null;
+  /** P53 (1.18): valid counts from the same start that stop before the end, at most 10. */
+  early_counts?: RankedCountDto[];
+  /** P53 (1.18): number of all such counts (not part of total_valid_counts). */
+  total_early_counts?: number;
+  /** P53 (1.18): set when neither ranked_counts nor early_counts has a count. */
+  range_message?: string | null;
+}
+
+/** P53 (1.18), R-PIV-5: where the range really starts and ends. */
+export interface RangeEndsDto {
+  direction: "up" | "down";
+  start: RangeEndDto;
+  end: RangeEndDto;
+}
+
+/** P53 (1.18): one end as selected and as used; shift in candles, positive = later. */
+export interface RangeEndDto {
+  kind: PivotKind;
+  selected_timestamp: string;
+  selected_price: number;
+  timestamp: string;
+  price: number;
+  shift: number;
 }
 
 /** P48 (1.17), R-DEC-8: the fallback count, its pivots and its R-UC-5 breaches (at least one). */
@@ -272,7 +297,7 @@ export interface UnverifiedCountDto {
   verified_same_endpoints?: boolean;
 }
 
-/** P36.2 (1.13): analyzed range and the margin candles sent around it (margin_full = 4N). */
+/** P36.2 (1.13), P53: the used range (see range_ends) and the candles around it (margin_full = 4N). */
 export interface SelectionDto {
   start: string;
   end: string;

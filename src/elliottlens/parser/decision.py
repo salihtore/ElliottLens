@@ -7,6 +7,7 @@ from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from elliottlens.parser.candidates import limit_tie_variants
+from elliottlens.parser.count_span import CountSpan
 from elliottlens.parser.recursive import (
     DEFAULT_MAX_COUNTS_PER_SPAN,
     DEFAULT_MAX_DEPTH,
@@ -114,6 +115,7 @@ def analyze_pivots(
     on_parsed: Callable[[LegSource, tuple[Pivot, ...]], None] | None = None,
     wicks: Wicks | None = None,
     tie_rules: tuple[LegVerifier | None, Wicks | None] | None = None,
+    span: CountSpan | None = None,
 ) -> ParseOutcome:
     """Run the full rule-based Elliott Wave decision procedure over ``pivots``.
 
@@ -148,6 +150,9 @@ def analyze_pivots(
         tie_rules: ``(lower_verifier, wicks)`` that judge the legs of the R-PIV-2 choice above
             the limit; ``None``: those of the parse. The fallback search (R-DEC-8) gives the
             ones of the main search, so both count the same pivots.
+        span: R-PIV-5 range analysis (P53): only counts from the range's start are searched, in
+            both modes: to its last pivot and to every earlier one. ``partial_counts`` stays
+            empty (such a pattern is a count here).
 
     Returns:
         An immutable ``ParseOutcome``.
@@ -158,6 +163,8 @@ def analyze_pivots(
     # R-PIV-6: an outside bar is no count boundary on this scale; its high and low would
     # otherwise become a zero-length leg inside a tie variant.
     countable = without_outside_bars(pivots)
+    if span is not None:
+        countable = span.pin(countable)
     variants, variants_truncated = limit_tie_variants(countable, VARIANT_LIMIT)
     if variants_truncated:
         tie_verifier, tie_wicks = (lower_verifier, wicks) if tie_rules is None else tie_rules
@@ -182,7 +189,7 @@ def analyze_pivots(
     )
 
     unique_counts: dict[tuple[object, ...], WaveNode] = {}
-    for node in search.roots(mode, position):
+    for node in search.roots(mode, position, span):
         if node.structure is StructureKind.UNKNOWN or not node.children:
             continue
         final_node = _mark_tentative(node) if truncated_start else node
@@ -191,7 +198,7 @@ def analyze_pivots(
     rejected_by_rule = search.rejected_by_rule
     partial_counts = (
         ()
-        if unique_counts
+        if unique_counts or span is not None
         else tuple(
             _mark_tentative(node) if truncated_start else node
             for node in search.partial_counts()

@@ -288,24 +288,35 @@ def _range(seed: int, **more: Any) -> tuple[AnalyzeRequest, list[CandleIn]]:
 
 
 def test_a_range_without_a_count_on_both_scales_has_a_fallback() -> None:
-    request, chosen = _range(21)
+    # P53: other seeds than before, a range's counts now start at its real start; the bars are
+    # those of the answer's candles (from the real start to the real end).
+    request, _ = _range(6)
     answer = run_analysis(request)
     assert answer.pivot_scale == 5 and not answer.ranked_counts
-    _check_warnings(answer, chosen)
+    _check_warnings(answer, answer.candles)
 
 
 def test_a_count_found_with_nine_leaves_no_fallback() -> None:
-    alone, _ = _range(12, pivot_scale=5)  # the automatic N by itself
+    alone, _ = _range(703, pivot_scale=5)  # the automatic N by itself
     assert run_analysis(alone).fallback_count is not None
-    both, _ = _range(12)
+    both, _ = _range(703)
     answer = run_analysis(both)
     assert answer.ranked_counts and answer.fallback_count is None
 
 
+def test_a_count_that_stops_before_the_end_leaves_no_fallback_either() -> None:
+    """R-DEC-8 (P53): it is a valid count, only listed on its own."""
+    alone, _ = _range(323, pivot_scale=5)
+    assert run_analysis(alone).fallback_count is not None
+    both, _ = _range(323)
+    answer = run_analysis(both)
+    assert not answer.ranked_counts and answer.early_counts and answer.fallback_count is None
+
+
 def test_the_fallback_may_come_from_nine() -> None:
-    alone, _ = _range(190, pivot_scale=5)
+    alone, _ = _range(251, pivot_scale=5)
     assert run_analysis(alone).fallback_count is None
-    both, chosen = _range(190)
+    both, _ = _range(251)
     answer = run_analysis(both)
     assert not answer.ranked_counts
-    _check_warnings(answer, chosen)
+    _check_warnings(answer, answer.candles)

@@ -28,6 +28,14 @@ R_PIV_5_NINE = (  # P47 (human decision, 2026-12-22)
     " Aralık analizi otomatik N'ye ek olarak N = 9 ile de yapılır; aynı yapı ve noktalar tek "
     "sayımdır, liste R-DEC-6 ile sıralanır."
 )
+R_PIV_5_ENDS = (  # P53 (human decision, 2026-12-22)
+    " Aralık analizinde başlangıç ve bitiş, seçilen uçların en çok aralığın %10'u kadar içindeki "
+    "ya da dışındaki (dışarıda en çok 36 mum) gerçek uçlardır: fiyat yükseldiyse en düşük dip ve "
+    "en yüksek tepe, düştüyse tersi. Yalnızca gerçek dönüş olan dip ve tepeler adaydır; gerçek "
+    "dönüş yoksa en uç mum alınır. Yön, iki ucu da gerçek dönüş olan yöndür; eşitlikte iki uç "
+    "arasındaki fiyat farkı büyük olan yön alınır. Her sayım bu başlangıçtan başlamak zorundadır. "
+    "Bitişe varmadan biten sayımlar ayrı bölümde verilir. Başka yerden başlayan sayım verilmez."
+)
 R_TRI_2_ROOT = (
     " Konumu bilinmeyen kökte üçgene izin verilmez. İki istisna: (1) aralık analizinde kökteki "
     "üçgen geçerlidir ve \"olası 4/B/X\" olarak işaretlenir; (2) etiket denetiminde kullanıcının "
@@ -44,7 +52,7 @@ def _bullet(rule_id: str) -> str:
 
 
 def test_the_two_bullets_end_with_the_decided_text() -> None:
-    assert _bullet("R-PIV-5").endswith(R_PIV_5_RANGE + R_PIV_5_NINE)
+    assert _bullet("R-PIV-5").endswith(R_PIV_5_RANGE + R_PIV_5_NINE + R_PIV_5_ENDS)
     assert _bullet("R-TRI-2").endswith(R_TRI_2_ROOT)
 
 

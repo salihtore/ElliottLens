@@ -242,7 +242,7 @@ def _body(**extra: object) -> dict[str, object]:
 
 
 def test_request_field_defaults_to_false_and_schema_is_1_15() -> None:
-    assert API_SCHEMA_VERSION == "1.17"
+    assert API_SCHEMA_VERSION == "1.18"
     assert AnalyzeRequest.model_validate(_body()).include_unverified is False
 
 
@@ -269,9 +269,10 @@ def test_list_keeps_the_best_per_ends_and_structure_then_ten(
          "close": c.close, "volume": c.volume}
         for c in load_csv(SOL_1M).candles
     ]
-    # N given (P47): the list of one N; 4 is the automatic N of these 101 candles (R-PIV-5).
-    body = {"timeframe": "1m", "candles": rows, "include_unverified": True, "pivot_scale": 4,
-            "selection": {"start": rows[40]["timestamp"], "end": rows[140]["timestamp"]}}
+    # N given (P47): the list of one N. P53: no ``selection``, a range analysis has one start and
+    # one end, so never more than ten groups; the live analysis fills the list.
+    body = {"timeframe": "1m", "candles": rows[40:141], "include_unverified": True,
+            "pivot_scale": 4}
     resp = service.run_analysis(AnalyzeRequest.model_validate(body))
     structure = captured["structure"]
     ranked = service.rank_unverified(

@@ -40,7 +40,7 @@ crypto-chart isteği 8. `version` paket sürümüdür (`elliottlens.__version__`
 
 <!-- example: HealthResponse -->
 ```json
-{"status": "ok", "version": "0.0.1", "api_schema_version": "1.17"}
+{"status": "ok", "version": "0.0.1", "api_schema_version": "1.18"}
 ```
 
 ### `POST /labels/check` (1.6)
@@ -115,7 +115,7 @@ Gerçek yanıt (`tests/fixtures/labels/invalid/` dosyası):
 <!-- example: LabelCheckResponse -->
 ```json
 {
-  "api_schema_version": "1.17",
+  "api_schema_version": "1.18",
   "ok": false,
   "strict": false,
   "short_leg_min_candles": 8,
@@ -165,17 +165,31 @@ Bir `counts[]` satırı (1.10; örnek: 5m'lik bir sayımın 1m'lik iç sayımı,
 `POST /analyze` (ve `POST /analysis-jobs`) isteğe bağlı `selection` alanıyla yalnızca seçilen mumları analiz eder. Alan yoksa yanıt 1.12 ile aynıdır (`api_schema_version` ve `"selection": null` dışında). Oturumlarda (`/sessions`) aralık analizi yoktur.
 
 - İstek: `"selection": {"start": "…", "end": "…"}`. İkisi de `candles` içindeki bir mumun açılış zamanıdır; iki uç da seçime dahildir.
-- Pay mumları: `candles`, seçimin iki yanında fazladan mum içerir. Pivotun iki yanında N mum gerekir (R-PIV-1); pay gönderilmezse seçimin ilk ve son mumları pivot olamaz, uçtan uca sayım bulunmaz. **Her yanda 36 mum** her seçim için yeter (1.16: N = 9'un en büyük ölçeği 36; önceden 20). 20 mum gönderen istemci de çalışır, yalnızca N = 9'un en kaba ölçeğinin uç pivotları eksik kalabilir. Seçim son mumlara kadar uzanıyorsa sağda ne kadar varsa o kadar gönderilir.
-- Pay mumları yalnızca pivot doğrulamak içindir. Sayımlar seçimin içinde başlar ve biter; `invalidated_by_price`, `end_provisional` ve `in_progress` yalnızca seçimin mumlarına bakar.
+- Pay mumları: `candles`, seçimin iki yanında fazladan mum içerir. Pivotun iki yanında N mum gerekir (R-PIV-1); pay gönderilmezse seçimin ilk ve son mumları pivot olamaz, uçtan uca sayım bulunmaz. **Her yanda 72 mum** her seçim için yeter (1.18: gerçek uç en çok 36 mum dışarıda aranır, N = 9'un en büyük ölçeği de 36'dır; önceden 36). Daha az gönderen istemci de çalışır; dışarıdaki gerçek uç bulunamayabilir ya da kaba ölçeklerin uç pivotları eksik kalabilir. Seçim son mumlara kadar uzanıyorsa sağda ne kadar varsa o kadar gönderilir.
+- Pay mumları gerçek uçları bulmak ve pivot doğrulamak içindir. Sayımlar kullanılan aralığın içindedir (aşağıda "Aralığın uçları"); `invalidated_by_price`, `end_provisional` ve `in_progress` yalnızca bu aralığın mumlarına bakar.
 - N: `pivot_scale` verilmezse seçimin mum sayısından hesaplanır: `max(2, ⌊mum / 25⌋)`, en çok 5 (R-PIV-5). Pay mumları sayılmaz. Verilirse verilen değer kullanılır.
 - N = 9 (1.16): `pivot_scale` verilmediyse seçim N = 9 ile de analiz edilir. İki analizin sayımları tek listededir: aynı yapı ve aynı noktalar tek sayımdır (iyi sıradaki kalır), sıra R-DEC-6'dır; `total_valid_counts` bu birleşik listeyi sayar. Doğrulanamayan adaylar da aynı biçimde birleşir. `pivot_scale`, `pivots`, `diagnostics` ve `margin_full` otomatik N'yi anlatır; N = 9 sayımlarının o ölçeklerde bulunmayan pivotları `verification_pivots`'tadır.
 - En kısa seçim **20 mum** (pay mumları sayılmaz); daha kısası `SELECTION_TOO_SHORT`. Üst sınır yoktur.
-- Bar numaraları seçime göredir: bar 0 = seçimin ilk mumu. `candles`, `candle_count`, `first_timestamp` ve `last_timestamp` seçimi tanımlar (pay mumları dönmez).
-- Yanıttaki `selection`: `start`, `end`, `margin_before` ve `margin_after` (gönderilen pay mumu sayısı), `margin_full` (bu N'de her yanda kullanılabilen en çok pay, 4N). Pay `margin_full`'dan azsa o uçta kaba ölçeklerin pivotları eksik kalabilir.
+- Bar numaraları kullanılan aralığa göredir (1.18): bar 0 = gerçek başlangıç mumu, seçilen ilk mum olmayabilir. `candles`, `candle_count`, `first_timestamp` ve `last_timestamp` bu aralığı tanımlar (pay mumları dönmez). İstemci barları kendi seçtiği mumlarla değil, `selection.start` ile `selection.end` arasındaki mumlarla eşlemelidir.
+- Yanıttaki `selection`: `start`, `end` (kullanılan aralık), `margin_before` ve `margin_after` (bu aralığın iki yanındaki pay mumu sayısı), `margin_full` (bu N'de her yanda kullanılabilen en çok pay, 4N). Pay `margin_full`'dan azsa o uçta kaba ölçeklerin pivotları eksik kalabilir.
 - Kökte üçgen yalnızca burada geçerlidir (R-TRI-2) ve `possible_role`: `triangle_4bx` taşır. İstemci onu "olası 4/B/X" olarak işaretlemelidir. Üçgenle biten kombo kökte yine yasaktır (R-CMB-4).
-- `lower_candles` / `lower_interval` aynen kullanılır; seçimin dışındaki alt mumlar yok sayılır. N=2'de alt veri ölçeği de 2'dir (R-FRC-5).
+- `lower_candles` / `lower_interval` aynen kullanılır; kullanılan aralığın dışındaki alt mumlar yok sayılır. Uç dışarı kayabildiği için alt mumlar seçimin iki yanında mum sayısının %10'unu (en çok 36 mum) da kapsamalıdır. N=2'de alt veri ölçeği de 2'dir (R-FRC-5).
 - `count_id` seçimi de kapsar.
 - Hatalar `422`, `detail.code` ile: `SELECTION_INVALID` (uç bir mumun açılış zamanı değil ya da `end`, `start`'tan önce), `SELECTION_TOO_SHORT` (20 mumdan kısa). `POST /analysis-jobs`'ta iş `failed` olur ve mesaj `error` alanındadır.
+
+### Aralığın uçları (1.18)
+
+Aralık analizi baştan sona sayar (R-PIV-5): fiyat 10'dan 20'ye çıktıysa her sayım 10'dan başlar. Seçilen uçlar tam tepe ya da dip olmayabilir; motor gerçek uçları seçimin %10'u kadar içeride ve dışarıda (dışarıda en çok 36 mum) arar. Yalnızca gerçek dönüşler adaydır: iki yanındaki o kadar mumun hepsinden uç olan dip ya da tepe. Pencerede yoksa en uç mum alınır. Pay eksikse mum, gelen mumlara göre değerlendirilir. Oturumlar ve `selection` göndermeyen istekler değişmez.
+
+- `range_ends` (yalnızca aralık analizinde, aksi halde `null`): `direction` (`"up"` ya da `"down"`), `start` ve `end`. Her uçta:
+  - `kind`: `"L"` = dip, `"H"` = tepe.
+  - `selected_timestamp`, `selected_price`: seçilen mum ve o mumun bu türdeki fitili.
+  - `timestamp`, `price`: kullanılan mum ve fiyatı.
+  - `shift`: kullanılan mumun seçilenden kaç mum kaydığı; artı = daha geç, eksi = daha erken, 0 = aynı mum.
+- `ranked_counts`, `unverified_counts`, `near_misses` ve `fallback_count` yalnızca gerçek başlangıçtan gerçek bitişe uzanan sayım ve adayları taşır. `verified_substructures` boştur.
+- `early_counts`: aynı başlangıçtan başlayan ama bitişe varmadan biten geçerli sayımlar, en çok 10. Biçimi `ranked_counts` ile aynıdır, `rank` kendi içinde 1'den başlar. Ayrı bir bölümde gösterilmelidir. `total_early_counts`: hepsinin sayısı. `total_valid_counts` ve `status` bunları saymaz.
+- Başka yerden başlayan sayım hiçbir listede yoktur. `fallback_count` da aynı başlangıçtandır ve yalnızca `ranked_counts` ile `early_counts` ikisi de boşsa dolar.
+- `range_message`: iki liste de boşsa "bu başlangıçtan sayım bulunamadı", aksi halde `null`. Motor başka bir başlangıç denemez.
 
 ### Eşit fitil varyantları (1.15, R-PIV-2)
 
@@ -263,7 +277,7 @@ Yanıt (`201 Created`):
 <!-- example: SessionOut -->
 ```json
 {
-  "api_schema_version": "1.17",
+  "api_schema_version": "1.18",
   "session_id": "6f1c2d0a9b8e4f3a8c7d6e5f4a3b2c1d",
   "symbol": "XRPUSDT",
   "interval": "5m",
@@ -339,7 +353,7 @@ Kısaltılmış örnek: gerçek bir yanıttan alındı (XRPUSDT 5m, 1000 mum, `p
 <!-- example-partial: AnalyzeResponse -->
 ```json
 {
-  "api_schema_version": "1.17",
+  "api_schema_version": "1.18",
   "count_id": "bfe273a86747ae17",
   "symbol": "XRPUSDT",
   "timeframe": "5m",
@@ -433,7 +447,7 @@ Oturum hataları tek biçimdedir. `issues[].index`, gönderilen `candles` (alt m
 
 ## Sürümleme
 
-- Yanıt şeması sürümü: `api_schema_version` = `1.17`. Sürüm `büyük.küçük` iki tam sayıdır: `1.10`, `1.9`'dan sonradır; metin ya da ondalık sayı olarak karşılaştırılmaz. Aynı değer OpenAPI `info.version` alanındadır (`GET /openapi.json`) ve `GET /health` yanıtındadır.
+- Yanıt şeması sürümü: `api_schema_version` = `1.18`. Sürüm `büyük.küçük` iki tam sayıdır: `1.10`, `1.9`'dan sonradır; metin ya da ondalık sayı olarak karşılaştırılmaz. Aynı değer OpenAPI `info.version` alanındadır (`GET /openapi.json`) ve `GET /health` yanıtındadır.
 - Yeni alan eklemek küçük sürüm artışıdır. İstemci bilmediği alanları yok saymalıdır.
   - 1.2 → 1.3: `in_progress.tentative_extreme`.
   - 1.3 → 1.4: `in_progress.overshoot_extreme` ve isteğe bağlı `include_candles` sorgu parametresi (varsayılan `true`; göndermeyen istemci için yanıt değişmez).
@@ -451,6 +465,7 @@ Oturum hataları tek biçimdedir. `issues[].index`, gönderilen `candles` (alt m
   - 1.15 → 1.16 (onaylanan kurallar, Faz 47): yeni alan `ranked_counts[].harmony_ratio` (G-HRM-1, yalnızca bilgi). Eski alanların adı ve biçimi değişmez, ama kurallar değiştiği için sayımlar değişebilir: R-UC-5 (5 dalgalı bacak uçta başlar ve biter) bütün analizlerde ve oturumlarda geçerlidir, `rejected_by_rule` ve `near_misses[].violations[]` `R-UC-5` taşıyabilir; aralık analizi, `pivot_scale` verilmediyse, otomatik N'ye ek olarak N = 9 ile de yapılır (R-PIV-5). `POST /labels/check`'te yeni hata kodu `R-UC-5`: `ok` `false` olur, çizim kaydedilmez.
   - 1.16 → 1.17 (yedek sayım, Faz 48): yeni alan `AnalyzeResponse.fallback_count` (`FallbackCountOut`, `WaveEndViolationOut`; R-DEC-8). Yalnızca uyan sayım yokken dolabilir, aksi halde `null`. Eski alanların hiçbiri değişmez. Sayımı olmayan mumlarda analiz daha uzun sürer (ikinci arama).
   - 1.17, Faz 52 (sürüm değişmedi, alan eklenmedi): `unverified_counts` bir gruptan en çok 3 aday taşır; 1024 eşit fitil seçeneği aşılınca mum iç yapıya göre seçilir. 1024'ü aşmayan isteklerde `unverified_counts` dışındaki her alan aynıdır.
+  - 1.17 → 1.18 (baştan sona aralık analizi, Faz 53): yeni alanlar `range_ends` (`RangeEndsOut`, `RangeEndOut`), `early_counts`, `total_early_counts`, `range_message`. **Aralık analizinde `selection` ve bar numaraları artık kullanılan aralığa göredir;** uç kayarsa seçilen mumlarla eşleşmez, istemci güncellenmelidir. Listeler yalnızca gerçek başlangıçtan başlayan sayımları taşır. `selection` göndermeyen isteklerde ve oturumlarda yalnızca yeni alanlar varsayılan değerleriyle eklenir.
 - Alan kaldırmak ya da bir alanın anlamını değiştirmek büyük sürüm artışıdır (2.0).
 - Oturum uç noktaları (`/sessions`) 1.3 ile eklendi.
 

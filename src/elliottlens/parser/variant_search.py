@@ -23,12 +23,14 @@ from typing import Literal
 
 from elliottlens.parser import recursive
 from elliottlens.parser.candidates import _tie_runs
+from elliottlens.parser.count_span import CountSpan
 from elliottlens.parser.recursive import (
     ABC_FAMILY,
     ABC_POSITIONS,
     ATOMIC_LEG_COUNT,
     COMPLEX_FAMILY,
     COUNT_END_MESSAGE,
+    DEFAULT_MAX_COUNTS_PER_SPAN,
     DOUBLE_POSITIONS,
     FIVE_LEG_COUNT,
     FOUR_PIVOT_COUNT,
@@ -287,35 +289,46 @@ class VariantSearch:
         return self._rejections.by_rule()
 
     def roots(
-        self, mode: Literal["recent", "full"], position: WavePosition | None
+        self,
+        mode: Literal["recent", "full"],
+        position: WavePosition | None,
+        span: CountSpan | None = None,
     ) -> list[WaveNode]:
         """Every variant's counts: variant by variant, each in the order its own parse has.
 
         The ranges are those of ``RecursiveParser.parse`` (``"full"``) and ``parse_recent``
-        (``"recent"``, R-DEC-5).
+        (``"recent"``, R-DEC-5). With ``span`` (P53, pivots of ``CountSpan.pin``) they are, in
+        both modes, those from the first pivot to every later one, the widest first.
         """
         pivots = self._levels[0].pivots[0]
         last = len(pivots) - 1
         found: list[tuple[int, WaveNode]] = []
-        if mode == "full":
+        if mode == "full" and span is None:
             if last > 0:
                 spans = self._span(0, 0, last, self._max_depth, position, self._all)
                 found = self._verified_roots(spans)
         elif len(pivots) >= FOUR_PIVOT_COUNT:
-            for offset in RECENT_END_OFFSETS:
-                end = last - offset
-                for start in range(end - THREE_LEG_COUNT + 1):
-                    # P15.4: legs whose kinds match join pivots of opposite kinds.
-                    if recursive.KIND_MISMATCH_PRUNING and pivots[start].kind == pivots[end].kind:
-                        continue
-                    spans = self._span(0, start, end, self._max_depth, position, self._all)
-                    for mask, node in self._verified_roots(spans):
-                        if end_matches_last_move(node, self._pivots_by_bar(0, low_bit(mask))):
-                            found.append((mask, node))
-                        else:
-                            self._reject(0, mask, RuleId.R_DEC_5, COUNT_END_MESSAGE)
+            for start, end in self._recent_ranges(last) if span is None else _from_start(pivots, span):
+                # P15.4: legs whose kinds match join pivots of opposite kinds.
+                if recursive.KIND_MISMATCH_PRUNING and pivots[start].kind == pivots[end].kind:
+                    continue
+                spans = self._span(0, start, end, self._max_depth, position, self._all)
+                for mask, node in self._verified_roots(spans):
+                    if end_matches_last_move(node, self._pivots_by_bar(0, low_bit(mask))):
+                        found.append((mask, node))
+                    else:
+                        self._reject(0, mask, RuleId.R_DEC_5, COUNT_END_MESSAGE)
         # Stable: within a variant the search order stays.
         return [node for _, node in sorted(found, key=lambda item: low_bit(item[0]))]
+
+    @staticmethod
+    def _recent_ranges(last: int) -> list[tuple[int, int]]:
+        """``(start, end)`` positions of the recent ranges (R-DEC-5)."""
+        return [
+            (start, last - offset)
+            for offset in RECENT_END_OFFSETS
+            for start in range(last - offset - THREE_LEG_COUNT + 1)
+        ]
 
     def partial_counts(self) -> list[WaveNode]:
         """Verified patterns inside the searched spans that end before their variant's last pivot.
@@ -706,18 +719,15 @@ def select_tied_pivots(
             return False
         bars = (start.index, end.index)
         if bars not in verified:
-            # The leg alone as a count scale: the finer scales resolve their ties towards it.
-            leg = VariantSearch(
-                ((start, end),),
+            verified[bars] = _leg_verified(
+                start,
+                end,
                 max_depth=max_depth,
                 max_counts_per_span=max_counts_per_span,
-                sub_scales=[
-                    [p for p in scale if bars[0] <= p.index <= bars[1]] for scale in sub_scales
-                ],
+                sub_scales=sub_scales,
                 lower_verifier=lower_verifier,
                 wicks=wicks,
             )
-            verified[bars] = bool(leg.leg(0, 0, 1, max_depth - 1, None, 1))
         return verified[bars]
 
     runs = _tie_runs(pivots)
@@ -731,6 +741,72 @@ def select_tied_pivots(
         # ``max`` keeps the first of equals, and a run is in bar order.
         chosen.append(max(run, key=lambda p: is_verified(before, p) + is_verified(p, after)))
     return tuple(chosen)
+
+
+def select_tied_end(
+    candidates: Sequence[Pivot],
+    neighbour: Pivot | None,
+    *,
+    max_depth: int,
+    max_counts_per_span: int = DEFAULT_MAX_COUNTS_PER_SPAN,
+    sub_scales: Sequence[Sequence[Pivot]] = (),
+    lower_verifier: LegVerifier | None = None,
+    wicks: Wicks | None = None,
+) -> Pivot:
+    """The equal-wick candle a range analysis starts or ends at (P53; R-PIV-2, R-PIV-5).
+
+    The first candle whose leg to ``neighbour`` is verified inside (R-FRC-4, R-FRC-5), else the
+    first one. ``neighbour`` is the next pivot of the other kind inside the range: the leg on
+    the other side is outside it and belongs to no count.
+    """
+    for candidate in candidates:
+        if neighbour is None:
+            break
+        start, end = sorted((candidate, neighbour), key=lambda p: p.index)
+        if _leg_verified(
+            start,
+            end,
+            max_depth=max_depth,
+            max_counts_per_span=max_counts_per_span,
+            sub_scales=sub_scales,
+            lower_verifier=lower_verifier,
+            wicks=wicks,
+        ):
+            return candidate
+    return candidates[0]
+
+
+def _leg_verified(
+    start: Pivot,
+    end: Pivot,
+    *,
+    max_depth: int,
+    max_counts_per_span: int,
+    sub_scales: Sequence[Sequence[Pivot]],
+    lower_verifier: LegVerifier | None,
+    wicks: Wicks | None,
+) -> bool:
+    """True when the inner structure of the leg is verified on ``sub_scales`` or below."""
+    # The leg alone as a count scale: the finer scales resolve their ties towards it.
+    search = VariantSearch(
+        ((start, end),),
+        max_depth=max_depth,
+        max_counts_per_span=max_counts_per_span,
+        sub_scales=[
+            [p for p in scale if start.index <= p.index <= end.index] for scale in sub_scales
+        ],
+        lower_verifier=lower_verifier,
+        wicks=wicks,
+    )
+    return bool(search.leg(0, 0, 1, max_depth - 1, None, 1))
+
+
+def _from_start(pivots: Sequence[Pivot], span: CountSpan) -> list[tuple[int, int]]:
+    """``(start, end)`` positions of the counts of a range analysis, the widest first (P53)."""
+    last = len(pivots) - 1
+    if span.to_end_only:
+        return [(0, last)] if span.is_end(pivots[last]) else []
+    return [(0, end) for end in range(last, THREE_LEG_COUNT - 1, -1)]
 
 
 def _without(mask: int, found: _Found) -> int:
@@ -761,4 +837,4 @@ def _sanitized(
     return out
 
 
-__all__ = ["ParsedVariant", "VariantSearch", "select_tied_pivots"]
+__all__ = ["ParsedVariant", "VariantSearch", "select_tied_end", "select_tied_pivots"]

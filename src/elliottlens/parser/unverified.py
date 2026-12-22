@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Literal
 
+from elliottlens.parser.count_span import CountSpan
 from elliottlens.parser.invalidation import invalidation_breached_by_own_legs
 from elliottlens.parser.lower_tf import LowerTimeframeVerifier
 from elliottlens.parser.near_miss import _MOTIVE, NearMiss, _Family, _ScaleSearch
@@ -262,12 +263,19 @@ class _Scale:
         )
         self._states: dict[tuple[object, ...], _LegState] = {}
 
-    def ranges(self, mode: Literal["recent", "full"]) -> list[tuple[int, int]]:
-        """``(start, end)`` positions a count may span (R-DEC-5), as in the parse."""
+    def ranges(
+        self, mode: Literal["recent", "full"], span: CountSpan | None = None
+    ) -> list[tuple[int, int]]:
+        """``(start, end)`` positions a count may span (R-DEC-5), as in the parse.
+
+        With ``span`` (P53) only the one from the range's start to its end.
+        """
         last = len(self.pivots) - 1
         if last < THREE_LEG_COUNT:
             return []
-        if mode == "full":
+        if span is not None:
+            pairs = [(0, last)] if span.is_end(self.pivots[last]) else []
+        elif mode == "full":
             pairs = [(0, last)]
         else:
             pairs = [(s, last - o) for o in RECENT_END_OFFSETS for s in range(last - o)]
@@ -366,6 +374,7 @@ def search_unverified(
     known: Sequence[WaveNode] = (),
     step_budget: int | None = UNVERIFIED_STEP_BUDGET,
     wicks: Wicks | None = None,
+    span: CountSpan | None = None,
 ) -> UnverifiedSearch:
     """Every pattern on the count scales whose only violation is R-FRC-3.
 
@@ -377,6 +386,8 @@ def search_unverified(
         known: The valid counts: a pattern verified on another scale is not listed again.
         step_budget: Most boundary sets examined; ``None`` = all.
         wicks: R-UC-5: wicks of the candles the pivots count; ``None``: not judged.
+        span: R-PIV-5 range analysis (P53): only candidates from its start to its end;
+            ``parsed`` then comes from a parse with the same span.
 
     Returns:
         The candidates without duplicates: the same structure and pivots found twice keeps the
@@ -384,7 +395,7 @@ def search_unverified(
     """
     spend = _Spend(step_budget)
     scales = [_Scale(p, max_depth, allow_root_triangle, spend, wicks) for p in parsed]
-    ranges = [(scale, s, e) for scale in scales for s, e in scale.ranges(mode)]
+    ranges = [(scale, s, e) for scale in scales for s, e in scale.ranges(mode, span)]
     ranges.sort(
         key=lambda r: (
             r[0].pivots[r[1]].index - r[0].pivots[r[2]].index,

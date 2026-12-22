@@ -13,12 +13,15 @@ from typing import Any, Literal
 from elliottlens.parser import decision
 from elliottlens.parser.candidates import limit_tie_variants
 from elliottlens.parser.recursive import (
+    COUNT_END_MESSAGE,
     DEFAULT_MAX_COUNTS_PER_SPAN,
     DEFAULT_MAX_DEPTH,
+    THREE_LEG_COUNT,
     RecursiveParser,
     RuleRejectionStat,
     WaveNode,
     _node_sort_key,
+    end_matches_last_move,
     without_outside_bars,
 )
 from elliottlens.pivots.types import Pivot
@@ -40,9 +43,13 @@ def analyze_each_variant(
     on_parsed: Callable[[Any, tuple[Pivot, ...]], None] | None = None,
     wicks: Any = None,
     tie_rules: Any = None,
+    span: Any = None,
 ) -> decision.ParseOutcome:
     """``analyze_pivots`` as before the variants shared any work (below the variant limit)."""
-    variants, truncated = limit_tie_variants(without_outside_bars(pivots), decision.VARIANT_LIMIT)
+    countable = without_outside_bars(pivots)
+    if span is not None:
+        countable = span.pin(countable)
+    variants, truncated = limit_tie_variants(countable, decision.VARIANT_LIMIT)
     assert not truncated, "P52: above the limit one candle of every group is chosen"
     parser = RecursiveParser(
         max_depth=max_depth, max_counts_per_span=max_counts_per_span, sub_scales=sub_scales,
@@ -57,8 +64,32 @@ def analyze_each_variant(
     attempted = 0
     rejected: Counter[RuleId] = Counter()
     messages: dict[RuleId, str] = {}
+    def from_start(variant: tuple[Pivot, ...], *, position: Any) -> list[WaveNode]:
+        """P53: every range from the first pivot, the widest first."""
+        parser._reset(variant)
+        last = len(variant) - 1
+        ends = range(last, THREE_LEG_COUNT - 1, -1)
+        if span.to_end_only:
+            ends = ends[:1] if span.is_end(variant[last]) else ends[:0]
+        found = []
+        for end in ends:
+            if variant[0].kind == variant[end].kind:
+                continue
+            raw = parser._parse_span(
+                variant, parser._all_by_bar, start_pos=0, end_pos=end,
+                remaining_depth=max_depth, position=position,
+            )
+            for root in parser._verified_roots(raw):
+                if end_matches_last_move(root, parser._all_by_bar):
+                    found.append(root)
+                else:
+                    parser._record(RuleId.R_DEC_5, COUNT_END_MESSAGE)
+        return found
+
     for variant in variants:
         parse = parser.parse_recent if mode == "recent" else parser.parse
+        if span is not None:
+            parse = from_start  # type: ignore[assignment]
         for node in parse(variant, position=position):
             if node.structure is not StructureKind.UNKNOWN and node.children:
                 counts.setdefault(_node_sort_key(node), mark(node))
@@ -82,7 +113,7 @@ def analyze_each_variant(
             RuleRejectionStat(r, rejected[r], messages[r])
             for r in sorted(rejected, key=lambda item: item.value)
         ),
-        partial_counts=() if counts else tuple(sorted(
+        partial_counts=() if counts or span is not None else tuple(sorted(
             partials.values(),
             key=lambda n: (-n.end_pivot_index, n.start_pivot_index, _node_sort_key(n)),
         )),

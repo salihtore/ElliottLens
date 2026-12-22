@@ -23,7 +23,7 @@ from elliottlens.api.store import InMemoryCountStore
 from elliottlens.labeling import SQLiteLabelStore
 from elliottlens.parser.near_miss import search_near_misses
 from elliottlens.pivots import extract_multiscale_pivots
-from tests.test_lower_tf_verification import ZIGZAG_LOWER, ZIGZAG_UPPER
+from tests.test_lower_tf_verification import aggregate, lower_candles, path_points
 
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
 STEP = 4  # candles per sub-leg
@@ -180,6 +180,17 @@ def test_an_explicit_scale_is_kept() -> None:
     assert (result["pivot_scale"], result["pivot_scale_auto"]) == (2, False)
 
 
+# Zigzag 100 -> 140 -> 118 -> 156 over 25 5m candles (P53: the selection is the pattern itself). The
+# pullbacks of A and C last 2 minutes, so only the 1m candles show their five sub-waves.
+LONG_ZIGZAG = (
+    (160, 0), (100, 50),
+    (112, 14), (108, 2), (130, 20), (126, 2), (140, 12),
+    (126, 10), (133, 5), (118, 10),
+    (128, 14), (125, 2), (146, 20), (143, 2), (156, 12),
+    (120, 50),
+)  # fmt: skip
+
+
 def _lower_body(**extra: Any) -> dict[str, Any]:
     def rows(candles: Any) -> list[dict[str, Any]]:
         return [
@@ -188,11 +199,15 @@ def _lower_body(**extra: Any) -> dict[str, Any]:
             for c in candles
         ]
 
-    upper = rows(ZIGZAG_UPPER)
+    path = [float(LONG_ZIGZAG[0][0])]
+    for (a, _), (b, minutes) in pairwise(LONG_ZIGZAG):
+        path += path_points((a, b), minutes)[1:]
+    lower = lower_candles(path)
+    upper = rows(aggregate(lower, 5))
     return {
         "symbol": "SYN", "timeframe": "5m", "candles": upper, "top_k": 10,
-        "selection": {"start": upper[0]["timestamp"], "end": upper[-1]["timestamp"]},
-        "lower_interval": "1m", "lower_candles": rows(ZIGZAG_LOWER[: len(ZIGZAG_UPPER) * 5]),
+        "selection": {"start": upper[10]["timestamp"], "end": upper[34]["timestamp"]},
+        "lower_interval": "1m", "lower_candles": rows(lower[: len(upper) * 5]),
         **extra,
     }
 
@@ -255,7 +270,7 @@ def test_count_id_covers_the_selection() -> None:
 
 def test_the_contract_describes_1_13() -> None:
     text = (Path(__file__).parent.parent / "docs/contracts/analysis_api.md").read_text("utf-8")
-    assert API_SCHEMA_VERSION == "1.17" and "1.12 → 1.13" in text  # 1.17 (P48) keeps it
+    assert API_SCHEMA_VERSION == "1.18" and "1.12 → 1.13" in text  # 1.18 (P53) keeps it
     section = text.split("### Aralık analizi (1.13)", 1)[1].split("\n### ", 1)[0]
     terms = ["selection", "SELECTION_INVALID", "SELECTION_TOO_SHORT", "triangle_4bx"]
     for term in (*terms, *SelectionOut.model_fields):

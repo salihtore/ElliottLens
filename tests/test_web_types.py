@@ -31,6 +31,8 @@ from elliottlens.api.models import (
     LiveCandleIn,
     LowerWarningOut,
     OvershootExtremeOut,
+    RangeEndOut,
+    RangeEndsOut,
     RankedCountOut,
     SelectionOut,
     SessionCreateRequest,
@@ -80,6 +82,8 @@ RESPONSES: dict[str, type[BaseModel]] = {
     "UnverifiedLegDto": UnverifiedLegOut,  # P37.1 (1.14)
     "FallbackCountDto": FallbackCountOut,  # P48 (1.17)
     "WaveEndViolationDto": WaveEndViolationOut,  # P48 (1.17)
+    "RangeEndsDto": RangeEndsOut,  # P53 (1.18)
+    "RangeEndDto": RangeEndOut,  # P53 (1.18)
 }
 #: Request DTOs: same keys, and ``?`` exactly where the model has a default.
 REQUESTS: dict[str, type[BaseModel]] = {
@@ -148,7 +152,7 @@ def test_schema_version_constant_matches_the_api() -> None:
     # -> 1.13 (P36.2: range analysis selection, possible_role triangle_4bx).
     # -> 1.14 (P37.1: include_unverified, unverified_counts)
     # -> 1.15 (P38: variants_truncated, unverified_counts[].verified_same_endpoints).
-    assert m.group(1) == API_SCHEMA_VERSION == "1.17"
+    assert m.group(1) == API_SCHEMA_VERSION == "1.18"
 
 
 def test_unverified_option_and_reasons_match_the_api() -> None:

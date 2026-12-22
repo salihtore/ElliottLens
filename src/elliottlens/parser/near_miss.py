@@ -28,6 +28,7 @@ from itertools import pairwise, product
 from typing import Literal
 
 from elliottlens.parser import recursive
+from elliottlens.parser.count_span import CountSpan
 from elliottlens.parser.invalidation import invalidation_breached_by_own_legs
 from elliottlens.parser.recursive import (
     _PRICE_ONLY_DIAGONAL_LEGS,
@@ -614,6 +615,7 @@ def search_near_misses(
     max_range_pivots: int = MAX_NEAR_MISS_PIVOTS,
     allow_root_triangle: bool = False,
     wicks: Wicks | None = None,
+    span: CountSpan | None = None,
 ) -> NearMissSearch:
     """Return the best rejected candidates ending at each count scale's last pivot.
 
@@ -638,6 +640,8 @@ def search_near_misses(
         allow_root_triangle: R-TRI-2 range analysis exception (P36): a triangle candidate's
             unknown position is no violation.
         wicks: R-UC-5: wicks of the candles the pivots count; ``None``: not judged.
+        span: R-PIV-5 range analysis (P53): only candidates from its start to its end
+            (``start_bars`` is not read then).
 
     Returns:
         Candidates with at least one violation, and whether the budget truncated the search.
@@ -660,8 +664,13 @@ def search_near_misses(
             raw = tuple(pivots_by_scale[scale])
             # R-PIV-6: no candidate leg starts or ends at an outside bar of this scale.
             outside = same_bar_high_low_bars(raw)
-            pivots = _sanitize_ties(tuple(p for p in raw if p.index not in outside), frozenset())
+            inside = tuple(p for p in raw if p.index not in outside)
+            if span is not None:
+                inside = span.pin(inside)
+            pivots = _sanitize_ties(inside, frozenset())
             if len(pivots) < MIN_RANGE_PIVOTS:
+                continue
+            if span is not None and not span.is_end(pivots[-1]):
                 continue
             finer = tuple(tuple(pivots_by_scale[s]) for s in reversed(scales) if s < scale)
             search = _ScaleSearch(
@@ -674,6 +683,8 @@ def search_near_misses(
             )
             end = len(pivots) - 1
             wanted = None if start_bars is None else set(start_bars)
+            if span is not None:
+                wanted = {span.start_bar}
             starts = [
                 i
                 for i in range(end)
