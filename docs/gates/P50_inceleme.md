@@ -238,6 +238,12 @@ Alt mum verilince dış mum da 5 bacağı ve 3 çizimi etkiliyor.
    - b) 3. seçeneği ölçmek.
    - c) Önce SOL dışında daha çok çizim toplamak.
 
+### Kararlar (insan, 2026-12-22)
+
+1. **Ucu geçen mum:** kendi dibi ya da tepesi düzeltmenin bitişi sayılabilir.
+2. **Aynı fiyatlı iki uç:** bitiş iç yapıya göre seçilir.
+3. **Sıradaki adım:** 2. ve 3. seçenek birlikte ölçüldü, sonuç [P51_olcum.md](P51_olcum.md).
+
 ## Yeniden üretim
 
 Betikler ve çıktılar `data/p50/` altında, git dışı. Bacakların parça sayıları `why.txt`, denenen kural, mum ve fiyatlar `legs_a.txt` ile `legs_b.txt` içinde.
