@@ -40,6 +40,11 @@ APPROVED: P35
 APPROVED: P36
 APPROVED: P37
 APPROVED: P38
+APPROVED: P39
+APPROVED: P40
+APPROVED: P41
+APPROVED: P42
+APPROVED: P43
 ## Güncel görev
 ## Engeller
 - [x] P32.1 (2026-12-18): `scripts/verify.py --full` kırmızı, P32 değişikliğinden bağımsız. Kırık test: `tests/test_gold_regression.py::test_gold_ranks_do_not_get_worse[data/labels]` → `AVAXUSDT_1h…#c1` ve `SOLUSDT_15m…#c1` için `N_label değişti None → 6`. Neden: `data/labels`'taki CSV'ler bugün 20:15'te başka bir ajan tarafından yeniden yazıldı (ör. AVAX 1h 93 → 142 mum; JSON'lar P31 snapshot'ıyla aynı). Kanıt: P32.1 değişiklikleri `git stash` ile çıkarılıp temiz `HEAD` (5aeed27) üzerinde aynı test koşuldu, aynı iki satırla kırıldı. P32.1 uygulandı, varsayılan `verify` yeşil (1507 geçti), `--full` yalnızca bu testte kırık (1539 geçti, 1 kaldı); `--full` kuralı gereği commit atılmadı, değişiklikler çalışma ağacında. Öneri (koşul sabitleme, gevşetme değil): bu test de P31'de sabitlenen dört test gibi `data/labels_snapshots/P31`'den koşsun; baseline zaten tam o 9 sayımı kapsıyor (`test_baseline_is_recorded_in_the_primary_full_mode`), beklenen değerler değişmez. Onay?
@@ -404,6 +409,11 @@ GATE: P35 insan onayı bekliyor
 - 2026-12-21 | P36–P38 onay | `APPROVED: P36`, `P37`, `P38` (insan). `scripts/freeze_reports.py --phase P36/P37/P38` → her biri 1 dosya (`docs/gates/Pn.md`). Dal `feat/p38-limits`, main'e tek PR (merge edilmedi).
 - 2026-12-21 | R-DEC-2a düzeltme | İnsanın tek seferlik izniyle R-DEC-2a'da iki değişiklik: seçilen aday soluk ve soru işaretli taslak etiketle gösterilebilir (kesin etiket yok, etiket kümesine kaydedilmez); grupta kalan aday sayımlarla aynı sıralamada (R-DEC-5, R-DEC-6) ilk gelendir, liste bu sırayla verilir. sha256 `d1f9bca9…` → `4e40605e…`; koruma dosyaları aynı, deneme Edit'i reddedildi. Kod değişmedi (davranış zaten buydu). Yeni test: aynı uçlu iki flat, yüksek puanlısı fiyatla geçersiz → geçerli olan kalır; yanıtta bacak `label`'ları doğrulandı. Kontrat güncellendi. Dal `fix/r-dec-2a`.
 - 2026-12-21 | SOL çıkarma | İnsan kararı (SOL sayımlarının hepsi sorunlu): `data/labels`'taki 4 SOL etiket dosyası (14 sayım) ve 6 `.bak` kopyası `data/labels_archive/sol/`'a taşındı (silinmedi); SOL CSV'leri (mum) duruyor. Donmuş anlık görüntüler ve sha256 listeleri değişmedi. Güncel kümenin yeni hali `data/labels_snapshots/P40` (`labels_snapshot_P40.json`): 4 dosya, 8 sayım. Koşul sabitleme: `test_real_gold_set_is_all_v2_and_valid`'deki `wxyxz` beklentisi ve `test_p19_subcount_diagnosis` P37 anlık görüntüsünden okunur; beklentiler aynı. Yeni test `test_sol_labels_are_out_of_the_current_set`. Dal `data/sol-remove`.
+- 2026-12-22 | P43.1 | Eşit fitil (R-PIV-2) varyantları tek aramada çözülür (`parser/variant_search.py`; `variant_cache.py` kalktı); `LowerTimeframeVerifier` bacak başına hazırlığı saklar. Kural belgesi, şema (1.15), `VARIANT_LIMIT` ve unverified bütçesi aynı. P42 betiğinin "aynı sıradaki pivotun fiyatı bütün varyantlarda aynı" varsayımı R-PIV-6 elemesinde yanlıştı; ürün kodu bu durumu da çözer, testle sabit. Başvuru yolu yalnızca testlerde (`tests/variant_reference.py`). | perf(P43.1)
+- 2026-12-22 | P43.2 | `scripts/engine_compare.py` (run / compare / measure). Eski motor `be76d02` ile 209 istekte 209 birebir aynı. | test(P43.2)
+- 2026-12-22 | P43.3 | Kapı raporu `docs/gates/P43.md`. XRP 5m 1000 mum + 1m: 43–49 → 8–10 sn, 628 → 330 MB; 2000 mum + 1m: 585 → 35 sn, 6181 → 1106 MB. `verify --full` 2168 geçti, 163 sn. Dal `feat/p43-speed`. | docs(P43.3)
+- 2026-12-22 | P39–P43 onay | `APPROVED: P39`, `P40`, `P41`, `P42`, `P43` (insan). Kararlar: 2000 mumun alan alan karşılaştırması atlandı; `fix/label-mixed-dates` (`LBL-DATES`) aynı PR'a girer ve `test_labels_snapshot.py` yalnızca arşivlenen 4 SOL dosyasını yasaklar. P39–P42'nin raporu `Pn.md` adında olmadığı için dondurma aracı onları görmüyordu; asıl raporun sha256'sını taşıyan kısa `docs/gates/P39.md`–`P42.md` eklendi. `scripts/freeze_reports.py --phase P39/P40/P41/P42/P43` → her biri 1 dosya. Birleşmiş dalda (etiket dalından önce) `--full` 2169 geçti, 136 sn; sonrasında `--full` koşulmadı (insan kararı). Dal `feat/p39-p43`, main'e tek PR (merge edilmedi). | chore(P43)
 GATE: P36 insan onayı bekliyor
 GATE: P37 insan onayı bekliyor
 GATE: P38 insan onayı bekliyor
+GATE: P43 insan onayı bekliyor

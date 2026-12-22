@@ -1,7 +1,7 @@
-"""P36.4: sharing work between equal-wick variants (R-PIV-2) changes nothing but the time.
+"""P36.4, P43: sharing work between equal-wick variants (R-PIV-2) changes nothing but the time.
 
-Every case is analyzed with ``VARIANT_SHARING`` off (each variant on its own, as before P36.4)
-and on; counts, scores, order, partial counts and statistics must be identical.
+Every case is analyzed with each variant on its own (``variant_reference``) and with the
+product's one search; counts, scores, order, partial counts and statistics must be identical.
 """
 
 from __future__ import annotations
@@ -10,13 +10,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from variant_reference import analyze_each_variant
 
 from elliottlens.api import service
 from elliottlens.api.models import AnalyzeRequest
 from elliottlens.api.service import run_analysis
 from elliottlens.data.loader import load_csv
 from elliottlens.data.schema import Candle
-from elliottlens.parser import decision
 from elliottlens.parser.candidates import resolve_tie_variants
 from elliottlens.parser.recursive import RecursiveParser, without_outside_bars
 
@@ -75,25 +75,26 @@ def test_sharing_gives_the_identical_analysis(name: str, monkeypatch: pytest.Mon
     variants: list[int] = []
     outcomes: list[Any] = []
     computed = [0]
-    analyze, span = service.analyze_pivots, RecursiveParser._compute_span
+    together, bounded = service.analyze_pivots, RecursiveParser._bounded
 
-    def spy(pivots: Any, **kwargs: Any) -> Any:
-        variants.append(len(resolve_tie_variants(without_outside_bars(pivots))))
-        outcomes.append(analyze(pivots, **kwargs))
-        return outcomes[-1]
+    def counted(self: RecursiveParser, *args: Any) -> Any:
+        computed[0] += 1  # the last step of every parsed span
+        return bounded(self, *args)
 
-    def counted(self: RecursiveParser, *args: Any, **kwargs: Any) -> Any:
-        computed[0] += 1
-        return span(self, *args, **kwargs)
-
-    monkeypatch.setattr(service, "analyze_pivots", spy)
-    monkeypatch.setattr(RecursiveParser, "_compute_span", counted)
+    monkeypatch.setattr(RecursiveParser, "_bounded", counted)
     request = AnalyzeRequest.model_validate({"symbol": "SOL", "top_k": 10, **CASES[name]})
 
     def run(sharing: bool) -> tuple[Any, list[Any], int]:
         outcomes.clear()
         computed[0] = 0
-        monkeypatch.setattr(decision, "VARIANT_SHARING", sharing)
+        analyze = together if sharing else analyze_each_variant
+
+        def spy(pivots: Any, **kwargs: Any) -> Any:
+            variants.append(len(resolve_tie_variants(without_outside_bars(pivots))))
+            outcomes.append(analyze(pivots, **kwargs))
+            return outcomes[-1]
+
+        monkeypatch.setattr(service, "analyze_pivots", spy)
         response = run_analysis(request).model_dump(mode="json")
         # ``ParseOutcome`` leaves its statistics out of ``==``: compare them explicitly.
         found = [

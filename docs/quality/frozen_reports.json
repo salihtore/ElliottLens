@@ -80,6 +80,21 @@
     },
     "P38": {
       "docs/gates/P38.md": "5b4af6ce94ff4002a99f3f0731fc591b558d0239dc4d31ed52015e23fd39315b"
+    },
+    "P39": {
+      "docs/gates/P39.md": "0b2e62f2128f7a99ff53f01bc3521c50f393e353f6e2d3d413d1db817004b884"
+    },
+    "P40": {
+      "docs/gates/P40.md": "dee1ca1841314b60bd8d1ebcebf9d69a907512a944cd0c0543d56714bd8ee96b"
+    },
+    "P41": {
+      "docs/gates/P41.md": "6e4909d1699a2d229afe8ee954d1628a59123ac7a0f048d62cc9d71da0663976"
+    },
+    "P42": {
+      "docs/gates/P42.md": "8289d61fc948f4b35bcc8265b77d50f2b8cfd7a810256d33da779c7c190a4583"
+    },
+    "P43": {
+      "docs/gates/P43.md": "90ab02611567d2d6ffd1a2f4b0b1345c88da888782b7f88ca5f9834c9bc58f78"
     }
   }
 }

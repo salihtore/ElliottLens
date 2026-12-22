@@ -33,6 +33,7 @@ WRITERS: dict[str, Callable[[ModuleType, Path], list[str]]] = {
     "coarse_lower_report": lambda m, out: ["--out", str(out)],  # P30
     "coverage_report": lambda m, out: ["--out", str(out)],
     "diagnosis_report": lambda m, out: ["--out", str(out)],
+    "engine_compare": lambda m, out: ["run", str(out.parent), str(out)],  # P43.2
     "gold_report": lambda m, out: ["--phase", m.REPORT_PHASES[-1], "--out", str(out)],
     "label_migration": lambda m, out: ["--out", str(out)],  # P31.5
     "live_replay": lambda m, out: ["--out", str(out)],
