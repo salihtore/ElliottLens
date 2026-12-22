@@ -146,6 +146,21 @@ def test_the_eth_5m_label_is_archived_unchanged() -> None:
     assert snapshot_problems(p47, ROOT / p47["directory"]) == []
 
 
+def test_p49_is_p47_plus_the_sol_8h_label() -> None:
+    """P49 (human decision, 2026-12-22): the linked SOL 8h label and its candles were added."""
+    p47, p49 = (
+        json.loads((MANIFESTS / f"labels_snapshot_{phase}.json").read_text(encoding="utf-8"))
+        for phase in ("P47", "P49")
+    )
+    assert p49["directory"] == "data/labels_snapshots/P49"
+    assert {name: p49["files"].get(name) for name in p47["files"]} == p47["files"]
+    added = set(p49["files"]) - set(p47["files"])
+    assert len(added) == 5 and all(name.startswith("SOLUSDT_") for name in added)
+    if not (ROOT / "data" / "labels").is_dir():
+        pytest.skip("data/ not present (git-ignored); the label snapshots live there.")
+    assert snapshot_problems(p49, ROOT / p49["directory"]) == []
+
+
 def test_p28_manifest_shape() -> None:
     manifest = json.loads((MANIFESTS / "labels_snapshot_P28.json").read_text(encoding="utf-8"))
     assert manifest["directory"] == "data/labels_snapshots/P28"
