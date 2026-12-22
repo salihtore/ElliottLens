@@ -45,6 +45,7 @@ APPROVED: P40
 APPROVED: P41
 APPROVED: P42
 APPROVED: P43
+APPROVED: P47
 ## Güncel görev
 ## Engeller
 - [x] P32.1 (2026-12-18): `scripts/verify.py --full` kırmızı, P32 değişikliğinden bağımsız. Kırık test: `tests/test_gold_regression.py::test_gold_ranks_do_not_get_worse[data/labels]` → `AVAXUSDT_1h…#c1` ve `SOLUSDT_15m…#c1` için `N_label değişti None → 6`. Neden: `data/labels`'taki CSV'ler bugün 20:15'te başka bir ajan tarafından yeniden yazıldı (ör. AVAX 1h 93 → 142 mum; JSON'lar P31 snapshot'ıyla aynı). Kanıt: P32.1 değişiklikleri `git stash` ile çıkarılıp temiz `HEAD` (5aeed27) üzerinde aynı test koşuldu, aynı iki satırla kırıldı. P32.1 uygulandı, varsayılan `verify` yeşil (1507 geçti), `--full` yalnızca bu testte kırık (1539 geçti, 1 kaldı); `--full` kuralı gereği commit atılmadı, değişiklikler çalışma ağacında. Öneri (koşul sabitleme, gevşetme değil): bu test de P31'de sabitlenen dört test gibi `data/labels_snapshots/P31`'den koşsun; baseline zaten tam o 9 sayımı kapsıyor (`test_baseline_is_recorded_in_the_primary_full_mode`), beklenen değerler değişmez. Onay?
@@ -417,6 +418,8 @@ GATE: P35 insan onayı bekliyor
 - 2026-12-22 | P45 kararları | İnsan: UC-5 zorunlu, aralık analizine N = 9; geçici bitişlilerin sırası P46 B'nin sonucunu bekler. Uygulama ayrı fazda; ürün kodu ve kural belgesi henüz değişmedi. | docs(P46)
 - 2026-12-22 | P46 | Geometrik uyum (G) ve bitiş ölçüsünün ölçümü. GÜÇLÜ durumu rastgele pivot kontrolünü geçmedi; G'nin sinyali zayıf. Betik `exp/p46-harmony` (`1fc29ed`), rapor `docs/gates/P46_olcum.md`. Kararlar insanda. | docs(P46)
 - 2026-12-22 | P47 | Onaylanan değişiklikler motorda: R-UC-5 (5 dalgalı bacak uçta başlar ve biter; 4. dalga flat istisnası), aralık analizinde ek N = 9 (R-PIV-5), `harmony_ratio` (G-HRM-1, yalnızca bilgi), şema 1.16. Etiket kaydında R-UC-5 ihlali `error`. Kural belgesine yalnızca insanın verdiği metinler ve R-MEAS-2'ye kısa atıf eklendi (yeni sha256 `25020182…`). ETH 5m etiket dosyası `data/labels_archive/eth/` altında; anlık görüntü `tests/data/labels_snapshot_P47.json`. Ölçüm: gürültü 90 → 44, boş pencere 2 → 10 (30'da), istisna 0 sayım getirdi; 1000 mum + 1m yaklaşık 10 → 22 sn. `--full`: 2227 geçti, 1 kırıldı (P11 karşılaştırması; eski koşula sabitlendi). Rapor `docs/gates/P47.md`. | feat(P47)
+- 2026-12-22 | P47 onay ve kararlar | P47 onaylandı (insan). `harmony_ratio` 3 bacaklı yapılarda `null` kalır; 4. dalga flat istisnası büyük itkiyi kapsamaz (kod ve kural belgesi değişmez); süre artışı (1000 mum + 1m, yaklaşık 22 sn) kabul. `scripts/freeze_reports.py --phase P47`. Dal `feat/p47-apply`, main'e tek PR (P45 ve P46 raporlarıyla; merge edilmedi). | chore(P47)
+- Sıradaki iş (insan, 2026-12-22): Kurallara uyan sayım yoksa, elenen en iyi sayımı R-UC-5 uyarısıyla göster.
 GATE: P36 insan onayı bekliyor
 GATE: P37 insan onayı bekliyor
 GATE: P38 insan onayı bekliyor
