@@ -414,6 +414,8 @@ GATE: P35 insan onayı bekliyor
 - 2026-12-22 | P43.3 | Kapı raporu `docs/gates/P43.md`. XRP 5m 1000 mum + 1m: 43–49 → 8–10 sn, 628 → 330 MB; 2000 mum + 1m: 585 → 35 sn, 6181 → 1106 MB. `verify --full` 2168 geçti, 163 sn. Dal `feat/p43-speed`. | docs(P43.3)
 - 2026-12-22 | P39–P43 onay | `APPROVED: P39`, `P40`, `P41`, `P42`, `P43` (insan). Kararlar: 2000 mumun alan alan karşılaştırması atlandı; `fix/label-mixed-dates` (`LBL-DATES`) aynı PR'a girer ve `test_labels_snapshot.py` yalnızca arşivlenen 4 SOL dosyasını yasaklar. P39–P42'nin raporu `Pn.md` adında olmadığı için dondurma aracı onları görmüyordu; asıl raporun sha256'sını taşıyan kısa `docs/gates/P39.md`–`P42.md` eklendi. `scripts/freeze_reports.py --phase P39/P40/P41/P42/P43` → her biri 1 dosya. Birleşmiş dalda (etiket dalından önce) `--full` 2169 geçti, 136 sn; sonrasında `--full` koşulmadı (insan kararı). Dal `feat/p39-p43`, main'e tek PR (merge edilmedi). | chore(P43)
 - 2026-12-22 | P45 | "İyi sayım" bulgularının ölçümü: dalga ucu (UC-H, UC-5, UC-S), geçici bitiş, aralık analizinde ek N. Kural belgesi ve ürün kodu değişmedi. Betik `exp/p45-count-quality` (`78733fb`), rapor `docs/gates/P45_olcum.md`. Kararlar insanda. | docs(P45)
+- 2026-12-22 | P45 kararları | İnsan: UC-5 zorunlu, aralık analizine N = 9; geçici bitişlilerin sırası P46 B'nin sonucunu bekler. Uygulama ayrı fazda; ürün kodu ve kural belgesi henüz değişmedi. | docs(P46)
+- 2026-12-22 | P46 | Geometrik uyum (G) ve bitiş ölçüsünün ölçümü. GÜÇLÜ durumu rastgele pivot kontrolünü geçmedi; G'nin sinyali zayıf. Betik `exp/p46-harmony` (`1fc29ed`), rapor `docs/gates/P46_olcum.md`. Kararlar insanda. | docs(P46)
 GATE: P36 insan onayı bekliyor
 GATE: P37 insan onayı bekliyor
 GATE: P38 insan onayı bekliyor
