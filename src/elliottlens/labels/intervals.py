@@ -59,6 +59,45 @@ def name_conflicts(doc: Mapping[str, Any]) -> list[str]:
     return problems
 
 
+def date_conflicts(
+    doc: Mapping[str, Any], series: OHLCVSeries, others: Mapping[str, OHLCVSeries]
+) -> list[str]:
+    """Timeframes whose candles share no moment with the file's own ``interval`` (LBL-DATES).
+
+    One file holds one stretch of the chart: such a timeframe comes from drawings of another
+    date that were saved along. ``series`` are the candles of ``interval``, ``others`` those of
+    the other timeframes. The message names the counts drawn on the timeframe.
+    """
+    main = doc["interval"]
+    problems = []
+    for interval, candles in others.items():
+        if _overlap(series, main, candles, interval):
+            continue
+        ids = [c["id"] for c in doc["counts"] if count_interval(c, main) == interval]
+        drawn = f"; {interval} sayımları: {', '.join(ids)}" if ids else ""
+        problems.append(
+            f"{main} mumları ({_dates(series)}) ile {interval} mumları ({_dates(candles)}) hiç "
+            f"örtüşmüyor{drawn}. Dosyada başka tarihten kalmış çizim var: eskisini çizim "
+            "aracında silip yeniden kaydedin"
+        )
+    return problems
+
+
+def _overlap(a: OHLCVSeries, a_interval: str, b: OHLCVSeries, b_interval: str) -> bool:
+    a_step, b_step = interval_duration(a_interval), interval_duration(b_interval)
+    if not a.candles or not b.candles or a_step is None or b_step is None:
+        return True  # nothing to compare; other checks report it
+    return (
+        a.candles[0].timestamp < b.candles[-1].timestamp + b_step
+        and b.candles[0].timestamp < a.candles[-1].timestamp + a_step
+    )
+
+
+def _dates(series: OHLCVSeries) -> str:
+    first, last = series.candles[0].timestamp, series.candles[-1].timestamp
+    return f"{first:%Y-%m-%d %H:%M} – {last:%Y-%m-%d %H:%M} UTC"
+
+
 def divides(lower: str, upper: str) -> bool:
     """R-FRC-5: whether ``lower`` is a proper divisor of ``upper``."""
     small, large = interval_duration(lower), interval_duration(upper)
@@ -97,6 +136,7 @@ def whole_upper_candles(
 
 
 __all__ = [
+    "date_conflicts",
     "divides",
     "interval_files",
     "name_conflicts",
